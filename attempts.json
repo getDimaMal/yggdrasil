@@ -72,6 +72,17 @@
       "reason": "operator_resume",
       "seq": 2,
       "target": null
+    },
+    {
+      "action": "pause",
+      "actor": "mock-ci",
+      "at": "2026-12-09T16:49:00.824065+00:00",
+      "event_id": "a46b5e6e5fc9908a839703389032e16e92487c353f2f1ae177a28e0ea940d545",
+      "manifest": "10f8f7203208cb277224caa52f47272eaf0ebcb679958680165d00557f75452c",
+      "prev": "51b989dd8a19c11b4c05c23ed57604fa4052b8ca1baea5cf4e57a8b136fb4782",
+      "reason": "operator_pause",
+      "seq": 3,
+      "target": null
     }
   ],
   "protocol": "attempt-journal-v1"
