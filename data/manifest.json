@@ -196,7 +196,8 @@
     "Previous WA XLSX and WA/CCSS lexical experiments remain historical evidence, not required inputs of the WA/VA release rebuild.",
     "Persisted seven exact metadata outputs; full source descriptions and independent raw archive not included.",
     "R04 compares saved AI rationales and frozen source metadata; direct source text unavailable in review session. All four cases remain unresolved, one internal label/rationale contradiction identified.",
-    "Historical commit identifiers are provenance only; current data, implementation and static inference protocol are verified directly by byte-derived hashes without Git history. No exact prior ChatGPT protocol or raw provider request replay is claimed."
+    "Historical commit identifiers are provenance only; current data, implementation and static inference protocol are verified directly by byte-derived hashes without Git history. No exact prior ChatGPT protocol or raw provider request replay is claimed.",
+    "Prior review audit: 31/32 records resolve to frozen tasks; one task ID is absent and quarantined. The claimed first-32 ordering is not confirmed. Historical source verification status has not been independently re-established."
   ],
   "runtime": {
     "python": "3.12",
@@ -453,5 +454,37 @@
       "path": "pipeline/src/validate_data.py",
       "git_blob_sha256": "f93deb1e15c914059f702cbfb98c78ca6b8f25705d0ee2432984f4af7fcb5215"
     }
-  ]
+  ],
+  "prior_review_audit": {
+    "status": "one_record_quarantined_all_provisional",
+    "diagnostic_run": 48380530602,
+    "diagnostic": {
+      "expected_first_32_order": false,
+      "findings": [
+        {
+          "batch": "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json",
+          "issues": [
+            "task_id_not_in_frozen_sample"
+          ],
+          "task_id": "wa-va-v1:2565ced75c7bb4bc11d8bc51352b2d486915f8d6c8a65c10ac9c3777b0bfca"
+        }
+      ],
+      "matching_record_count": 31,
+      "total_records": 32,
+      "unique_ids": 32
+    },
+    "dispositions": [
+      {
+        "task_id": "wa-va-v1:2565ced75c7bb4bc11d8bc51352b2d486915f8d6c8a65c10ac9c3777b0bfca",
+        "batch": "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json",
+        "wa_code": "M.5.DA.DS.3*",
+        "va_code": "DM.CM.3a",
+        "status": "quarantined_unresolved_task_identity",
+        "eligible_for_analysis": false,
+        "eligible_for_benchmark": false,
+        "eligible_for_canonical_integration": false
+      }
+    ],
+    "policy": "Retain original historical evidence bytes. Exclude quarantined records from all analysis and evaluation; do not silently repair IDs or claim the batches exactly cover tasks 1–32. The 31 linked records remain provisional, not ground truth. The four Groq pilot comparisons are not quarantined."
+  }
 }

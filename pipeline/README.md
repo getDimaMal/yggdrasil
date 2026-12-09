@@ -51,7 +51,7 @@ Historical identifiers and original_path mappings preserve provenance only.
 | L1 | normalized/learning-commons | Source nodes by ID, original framework, codes, grade labels, description hash, source links, attribution; hierarchy edges by ID and endpoints |
 | L2 | candidates/wa-va-math | Directional top-ten candidates with similarity, reverse rank, exact-text hash evidence and grade-label evidence; stratified audit samples |
 | L2 | reviews/wa-va-math/primary_tasks.json | Stable pair ID and both primary descriptors with ordered ancestor groups; no ranking scores |
-| L3 | reviews/wa-va-math/ai | 32 prior provisional judgments and four attributed Groq results; IDs resolve to frozen task descriptors |
+| L3 | reviews/wa-va-math/ai | 32 preserved prior records (31 linked, one quarantined) and four attributed Groq results; see manifest prior_review_audit |
 | L3 | reviews/wa-va-math/protocol.json | Static Groq instructions, response schema, encoding and parameters; not an execution client |
 | L4 | reviews/wa-va-math/scientific_review.json | Four comparisons, rationale and evidence pointers, disagreement and unresolved status |
 | L5 | not included | Canonical graph deferred until academic audit and integration review |
@@ -79,8 +79,11 @@ permission for other datasets or new API calls.
 
 Four Groq comparisons use 5,883 historical tokens. Relation agreement 1/4,
 grade-label agreement 4/4, one observed label/rationale contradiction; all
-four unresolved. The prior 32 judgments are also provisional; their historical
-source-verification status is retained but not independently re-established.
+four unresolved. The prior 32 judgments are preserved, but only 31 resolve to the frozen tasks.
+One record with an absent task ID is quarantined in the manifest and is not
+eligible for analysis, benchmarking or graph integration. The batches' claimed
+first-32 ordering is not confirmed. The four pilot comparisons are unaffected.
+Historical source-verification status is not independently re-established.
 Agreement is not accuracy, and exact model replay is not promised. No new
 inference or graph modification is supported by v0.1. The original source
 descriptions and complete rendered requests are not included.

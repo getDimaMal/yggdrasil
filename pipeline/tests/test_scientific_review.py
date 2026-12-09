@@ -82,7 +82,7 @@ class ScientificReviewTests(unittest.TestCase):
         self.assertEqual(verify_report()["unresolved_pairs"],4)
 
 
-    def test_all_prior_review_records_resolve(self):
+    def test_prior_review_provenance_and_quarantine(self):
         from review import LABELS, GRADE_LABELS
         m=json.loads((ROOT/MANIFEST).read_bytes())
         record=next(r for r in m["generated"] if r["id"]=="primary_tasks.json")
@@ -130,8 +130,24 @@ class ScientificReviewTests(unittest.TestCase):
         diagnostic={"total_records":len(seen),"unique_ids":len(set(seen)),
                     "matching_record_count":len(seen)-len(findings),
                     "expected_first_32_order":seen==task_ids[:32],"findings":findings}
+        audit=m["prior_review_audit"]
+        self.assertEqual(diagnostic,audit["diagnostic"])
+        self.assertEqual(audit["status"],"one_record_quarantined_all_provisional")
+        quarantined=audit["dispositions"]
+        self.assertEqual({r["task_id"] for r in quarantined},{r["task_id"] for r in findings})
+        self.assertEqual(len(quarantined),len(findings))
+        for r in quarantined:
+            self.assertEqual(r["status"],"quarantined_unresolved_task_identity")
+            self.assertIs(r["eligible_for_analysis"],False)
+            self.assertIs(r["eligible_for_benchmark"],False)
+            self.assertIs(r["eligible_for_canonical_integration"],False)
+            self.assertEqual(r["batch"],next(f["batch"] for f in findings if f["task_id"]==r["task_id"]))
+            batch=json.loads((ROOT/r["batch"]).read_bytes())
+            original=next(d for d in batch["decisions"] if d["task_id"]==r["task_id"])
+            self.assertEqual((r["wa_code"],r["va_code"]),(original["wa_code"],original["va_code"]))
+        snap=json.loads((ROOT/m["inference"]["snapshot"]).read_bytes())
+        self.assertTrue({r["task_id"] for r in quarantined}.isdisjoint(a["task_id"] for a in snap["attempts"]))
         print("PRIOR_REVIEW_PROVENANCE "+json.dumps(diagnostic,sort_keys=True))
-        self.assertFalse(findings or seen!=task_ids[:32],"historical review provenance requires explicit disposition")
 
     def test_public_data_inventory(self):
         m=json.loads((ROOT/MANIFEST).read_bytes())
