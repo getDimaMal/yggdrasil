@@ -34,7 +34,7 @@ A validated JSON schema is not a validated scientific judgment.
 | ID | State | Deliverable | Acceptance gate |
 |---|---|---|---|
 | M0 | Pilot verified | WA, VA, CCSS import, exact matching, lexical baseline | Pinned source versions and hashes; reproducible tests |
-| M1 | In progress | Durable input manifests, regeneration and checkpoint storage | Restore frozen tasks without reliance on expiring artifacts; identical hashes |
+| M1 | WA/VA sample rebuild verified; persistent checkpoints pending | Durable input manifests, regeneration and checkpoint storage | Restore frozen tasks without reliance on expiring artifacts; identical hashes |
 | M2 | Adapter tested; live blocked (HTTP 403) | Provider-neutral adapter; Groq free-tier synthetic smoke test | No paid API calls, strict schema, credential isolation, 429 stops safely |
 | M3 | Blocked (provider access and source rights) | Real-source Groq pilot | Verify dataset/download rights and provider terms first; compare a fixed small sample to prior preliminary reviews |
 | M4 | Planned | Bounded open-model CPU experiment on standard Actions runner | Pin model/runtime revision and verify license; measure runtime, peak memory, schema success and agreement on same sample |
@@ -73,7 +73,7 @@ production service. Keep existing paid OpenAI adapter disabled by default.
   ground truth; use for initial agreement checks only, with adjudication before evaluation claims.
 - OpenAI pilot: five tests and four real-input dry-run tasks passed; zero API calls.
 - Groq account Free and environment secret setup confirmed by owner. Groq adapter and common provider interface committed; six new mock tests and five existing tests passed, synthetic dry run passed. Live run 48347200240 stopped at first request with HTTP 403; no validated completions. Cause not yet determined; no retry or paid fallback. Check organization/project model permissions and account eligibility, then explicitly authorize a new smoke test.
-- Learning Commons relationship export SHA-256 now pinned. Rebuild workflow committed to regenerate the WA/VA sample from original versioned sources and verify frozen task digest without old artifacts. End-to-end reproduction not yet confirmed.
+- Learning Commons relationship export SHA-256 now pinned. Rebuild workflow committed to regenerate the WA/VA sample from original versioned sources and verify frozen task digest without old artifacts. End-to-end reproduction verified by run 48347435643: original primary task SHA-256 reproduced exactly without prior artifacts. Persistent checkpoints and broader source regeneration remain pending.
 - Existing temporary artifacts expire 2026-12-23. Treat durable reproducibility as a priority.
 - No accepted semantic labels or canonical graph changes recorded by this pipeline.
 
@@ -104,7 +104,7 @@ text in public logs or results unless authorized. Define a release-level licensi
 ## Next work
 
 - Resolve Groq 403 via authorized model/account settings; capture only safe allowlisted error codes in a subsequent explicitly activated test. No automatic retry.
-- Verify the new artifact-independent rebuild workflow against frozen SHA-256 digests before artifact expiration.
+- Extend verified artifact-independent rebuild to other pipeline inputs and implement durable checkpoints.
 - Keep routine pushes dry. Live activation requires explicit authorization and remains synthetic-only until source rights are verified.
 - Record measured limits, response quality and model behavior; decide whether CPU inference
   is worthwhile before expanding the queue.
