@@ -98,6 +98,9 @@ class QueueCheckpoint(GitCheckpoint):
         self.tasks=prepare(provider)
         super().__init__(root,remote,allow_initialize=allow_initialize)
 
+    def select(self):
+        return choose(self.journal.snapshot()["attempts"],self.tasks)
+
     def validate_snapshot(self,snapshot):
         records=snapshot["attempts"]
         seen=set()
@@ -147,16 +150,17 @@ def summarize(cp,calls,status):
         "provider_calls":0,"mock_calls":calls,"status":status,
         "accepted_labels":0,"main_graph_modified":False,"real_source_sent":False}
 
-def execute(root,remote,provider,*,limit=MAX_BATCH,initialize=False,verify_only=False):
+def execute(root,remote,provider,*,limit=MAX_BATCH,initialize=False,verify_only=False,
+            checkpoint_class=QueueCheckpoint):
     if type(limit) is not int or not 1<=limit<=MAX_BATCH:
         raise ValueError("batch_limit")
     root=Path(root)
     calls=0
     for i in range(limit+1):
-        cp=QueueCheckpoint(root/("before-"+str(i)),remote,provider,
+        cp=checkpoint_class(root/("before-"+str(i)),remote,provider,
                            allow_initialize=initialize and i==0 and not verify_only)
         try:
-            task,status=choose(cp.journal.snapshot()["attempts"],cp.tasks)
+            task,status=cp.select()
             if verify_only or task is None or i==limit:
                 return summarize(cp,calls,"batch_limit" if task and i==limit else status)
             try:
@@ -182,7 +186,7 @@ def execute(root,remote,provider,*,limit=MAX_BATCH,initialize=False,verify_only=
                 state,error="quota_pause","quota_pause_429"
             else:
                 state,error="unknown_outcome","mock_or_validation_failed"
-        cp=QueueCheckpoint(root/("after-"+str(i)),remote,provider)
+        cp=checkpoint_class(root/("after-"+str(i)),remote,provider)
         try:
             matching=[r for r in cp.journal.snapshot()["attempts"] if r["attempt_id"]==attempt]
             if len(matching)!=1 or matching[0]["state"]!="leased":
