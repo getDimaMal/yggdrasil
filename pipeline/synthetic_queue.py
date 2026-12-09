@@ -94,8 +94,15 @@ def normalized_result(decision,meta,task):
 
 class QueueCheckpoint(GitCheckpoint):
     state_ref=STATE_REF
+    provider_name="mock"
+    reservation_limits={"max_daily_calls":10,"max_daily_tokens":50000,
+                        "max_minute_calls":4,"max_minute_tokens":20000}
+
+    def prepare_tasks(self,provider):
+        return prepare(provider)
+
     def __init__(self,root,remote,provider,*,allow_initialize=False):
-        self.tasks=prepare(provider)
+        self.tasks=self.prepare_tasks(provider)
         super().__init__(root,remote,allow_initialize=allow_initialize)
 
     def select(self):
@@ -108,7 +115,7 @@ class QueueCheckpoint(GitCheckpoint):
             ident=r["task_id"]
             t=self.tasks.get(ident)
             if (not t or ident in seen or r["identity"]!=t["identity"] or
-                    r["attempt_id"]!=digest(t["identity"]) or r["provider"]!="mock" or
+                    r["attempt_id"]!=digest(t["identity"]) or r["provider"]!=self.provider_name or
                     r["request_sha256"]!=t["identity"]["request_sha256"] or
                     r["token_reservation"]!=t["reservation"]):
                 raise CheckpointError("invalid_manifest_identity")
@@ -147,13 +154,18 @@ def summarize(cp,calls,status):
         "completed":sum(r["state"]=="provisional" for r in records),
         "pending":len(cp.tasks)-len(records),
         "held":sum(r["state"]!="provisional" for r in records),
-        "provider_calls":0,"mock_calls":calls,"status":status,
+        "provider_calls":calls if cp.provider_name=="groq" else 0,
+        "mock_calls":calls if cp.provider_name=="mock" else 0,"status":status,
         "accepted_labels":0,"main_graph_modified":False,"real_source_sent":False}
 
 def execute(root,remote,provider,*,limit=MAX_BATCH,initialize=False,verify_only=False,
-            checkpoint_class=QueueCheckpoint):
+            checkpoint_class=QueueCheckpoint,key="mock"):
     if type(limit) is not int or not 1<=limit<=MAX_BATCH:
         raise ValueError("batch_limit")
+    if provider.name!=checkpoint_class.provider_name:
+        raise ValueError("checkpoint_provider_mismatch")
+    if provider.name=="groq" and not verify_only and (not key or key=="mock"):
+        raise ValueError("missing_live_key")
     root=Path(root)
     calls=0
     for i in range(limit+1):
@@ -166,8 +178,7 @@ def execute(root,remote,provider,*,limit=MAX_BATCH,initialize=False,verify_only=
             try:
                 attempt=cp.journal.reserve(**task["identity"],
                     token_reservation=task["reservation"],now=now(),
-                    max_daily_calls=10,max_daily_tokens=50000,
-                    max_minute_calls=4,max_minute_tokens=20000)
+                    **cp.reservation_limits)
             except QueueError as exc:
                 if str(exc)=="quota_pause":
                     return summarize(cp,calls,"paused_local_quota")
@@ -177,7 +188,7 @@ def execute(root,remote,provider,*,limit=MAX_BATCH,initialize=False,verify_only=
             cp.close()
         calls+=1
         try:
-            decision,meta=provider.complete(task["body"],"mock")
+            decision,meta=provider.complete(task["body"],key)
             result=normalized_result(decision,meta,task)
             state,error="provisional",None
         except Exception as exc:
@@ -185,7 +196,7 @@ def execute(root,remote,provider,*,limit=MAX_BATCH,initialize=False,verify_only=
             if isinstance(exc,ProviderError) and str(exc)=="quota_pause_429":
                 state,error="quota_pause","quota_pause_429"
             else:
-                state,error="unknown_outcome","mock_or_validation_failed"
+                state,error="unknown_outcome","provider_or_validation_failed"
         cp=checkpoint_class(root/("after-"+str(i)),remote,provider)
         try:
             matching=[r for r in cp.journal.snapshot()["attempts"] if r["attempt_id"]==attempt]
