@@ -1,10 +1,10 @@
 {
   "attempts": [
     {
-      "actual_tokens": null,
+      "actual_tokens": 700,
       "attempt_id": "74ab596c90a0edaef134f6e752598d1b8c371b90d29d695cc0d7197353a34977",
       "error_code": null,
-      "finished_at": null,
+      "finished_at": "2026-12-09T16:39:41.879527+00:00",
       "identity": {
         "model": "openai/gpt-oss-120b",
         "protocol": "synthetic-worker-v1",
@@ -16,8 +16,32 @@
       "provider": "mock",
       "request_sha256": "ec3b813351a24ae52f1099ea075ebf5061f1ababaf3e75fbb12a4eeb24ca1a47",
       "reserved_at": "2026-12-09T16:39:40.187378+00:00",
-      "result": null,
-      "state": "leased",
+      "result": {
+        "decision": {
+          "evidence_ids": [
+            "synthetic-worker-v1:rectangle:a",
+            "synthetic-worker-v1:rectangle:b"
+          ],
+          "grade_comparison": "same_or_overlapping",
+          "rationale": "The first task includes an extra calculation.",
+          "relation": "wa_broader",
+          "va_components": [
+            "area"
+          ],
+          "wa_components": [
+            "area",
+            "perimeter"
+          ]
+        },
+        "expected_relation_match": true,
+        "usage": {
+          "elapsed_ms": 1,
+          "input_tokens": 500,
+          "output_tokens": 200,
+          "total_tokens": 700
+        }
+      },
+      "state": "provisional",
       "task_id": "synthetic-worker-v1:rectangle",
       "token_reservation": 3638
     }
