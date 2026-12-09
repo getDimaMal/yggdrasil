@@ -39,7 +39,7 @@ A validated JSON schema is not a validated scientific judgment.
 | M3 | Blocked (source rights verification) | Real-source Groq pilot | Verify dataset/download rights and provider terms first; compare a fixed small sample to prior preliminary reviews |
 | M4 | Planned | Bounded open-model CPU experiment on standard Actions runner | Pin model/runtime revision and verify license; measure runtime, peak memory, schema success and agreement on same sample |
 | M5 | Planned | Quality benchmark and independent adjudication | Separate development and held-out groups, independent reference review, per-relation metrics and disagreement analysis |
-| M6 | Local attempt journal verified; cross-run durability pending | Autonomous bounded queue | Persist job state, idempotency, quota accounting, pause/resume, failure isolation, no duplicate submission on unknown outcomes |
+| M6 | Synthetic remote checkpoints verified; live orchestration pending | Autonomous bounded queue | Persist job state, idempotency, quota accounting, pause/resume, failure isolation, no duplicate submission on unknown outcomes |
 | M7 | Planned | Expand US and multilingual sources | Source registry and rights checks; adapters for Europe, Russia, China; language-aware evaluation |
 | M8 | Planned | Canonical integration | Existing academic audit complete, staged additions/reorganization reviewed, provenance retained, no automatic deletion, reversible graph revision |
 
@@ -77,7 +77,8 @@ production service. Keep existing paid OpenAI adapter disabled by default.
 - Existing temporary artifacts expire 2026-12-23. Treat durable reproducibility as a priority.
 - No accepted semantic labels or canonical graph changes recorded by this pipeline.
 - Rights review 2026-12-09: public Learning Commons license page identifies US academic standards as open, with row-specific licenses and attribution; the dataset catalog page requires sign-in. Real-source API use remains gated pending exact download terms. Groq data controls state that inference content is not retained by default, except limited reliability/abuse logging for up to 30 days; Zero Data Retention is available to all customers. Account ZDR setting is not verified. No real source sent.
-- M6: transactional SQLite attempt journal added (attempt_journal.py). Stable task/source/protocol/provider/model/request identity, pre-request reservation, conservative UTC daily and rolling-minute quotas, immutable terminal results, unknown outcomes blocked from automatic resubmission. Local journal verification run 48350306803 passed all 9 tests, including reopening the database, duplicate prevention, quota reservations and unknown outcomes. Cross-run persistent storage and orchestration are not yet implemented. Aggregate Groq smoke evidence is committed in pipeline/audits/groq_synthetic_pilot_evidence.json.
+- M6: transactional SQLite attempt journal added (attempt_journal.py). Stable task/source/protocol/provider/model/request identity, pre-request reservation, conservative UTC daily and rolling-minute quotas, immutable terminal results, unknown outcomes blocked from automatic resubmission. Local journal verification run 48350306803 passed all 9 tests, including reopening the database, duplicate prevention, quota reservations and unknown outcomes. Aggregate Groq smoke evidence is committed in pipeline/audits/groq_synthetic_pilot_evidence.json.
+- M6 cloud checkpoint pilot: git_checkpoint.py, checkpoint_demo.py and test_git_checkpoint.py added. Separate public state/auditor-synthetic branch stores SQLite and a matching JSON snapshot, containing mock-only tasks. Non-force push and verified remote head form the durability barrier; stale writers are rejected, failed/ambiguous pushes must not trigger provider requests. Run 48351083027 passed 13 unit tests and all reserve/recover/restore jobs on separate runners. Two leases persisted, one mock result recovered, one unknown outcome held; three duplicate/replay reservations blocked on final restore, zero provider calls. State commits d88355cfb96fcd868012ab980c9e1f7b62edf7e55e1fb4b3cdfcb9afbe403045 and 905c43f206095519f96a8a6ad8b4ecf3df9d0a9a7956856642f2b5f8cede7d8e verified. Live orchestration not yet wired to checkpoint store; real-source rights remain gated. The synthetic branch is not a production queue, has no real sources or secrets, and is not a tamper-proof store.
 
 ## Review and persistence contract
 
@@ -105,8 +106,8 @@ text in public logs or results unless authorized. Define a release-level licensi
 
 ## Next work
 
-- Verify exact dataset/download terms before M3; consult authenticated catalog and enable Groq ZDR if available in the owner account. Synthetic smoke evidence preserved and local journal verified; implement durable cross-run checkpoints with explicit storage and concurrency guarantees.
-- Extend verified artifact-independent rebuild to other pipeline inputs and implement durable checkpoints.
+- Verify exact dataset/download terms before M3; consult authenticated catalog and enable Groq ZDR if available in the owner account. Synthetic smoke evidence preserved; local journal and synthetic remote checkpoint barrier verified. Next implement bounded end-to-end provider worker with durable pre-call reservations and post-call results; test only synthetic cases until real-source rights are verified.
+- Extend verified artifact-independent rebuild to other pipeline inputs; assess state-branch protection, growth, concurrent writers and reconciliation before production use.
 - Keep routine pushes dry. Live activation requires explicit authorization and remains synthetic-only until source rights are verified.
 - Record actual token use, response quality and model behavior in a fixed real-source pilot only after rights checks; decide whether CPU inference is worthwhile before expanding the queue.
 
