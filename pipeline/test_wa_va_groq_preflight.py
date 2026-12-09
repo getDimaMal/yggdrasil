@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from wa_va_groq_preflight import (
-    descriptors, verify_descriptor, plan, check_rights, sha, RIGHTS_FILE,
+    descriptors, enrich, verify_descriptor, plan, check_rights, sha, RIGHTS_FILE,
     NODES_SHA, TASKS_SHA, CC_BY, RELEASE,
 )
 
@@ -38,6 +38,19 @@ class PreflightTests(unittest.TestCase):
         self.assertFalse(r["rights"]["live_enabled"])
         self.assertNotIn("Calculate the area",json.dumps(r))
         self.assertEqual(r["verified_descriptors"],8)
+    def test_enrich_frozen_descriptors(self):
+        from copy import deepcopy
+        tasks=deepcopy(self.tasks)
+        case=list(descriptors(tasks).values())
+        rows=deepcopy(case)
+        for node in descriptors(tasks).values():
+            node.pop("author")
+            node.pop("jurisdiction")
+        restored=enrich(tasks,rows)
+        self.assertEqual(restored,self.tasks)
+        rows[0]["case_uuid"]="wrong"
+        with self.assertRaisesRegex(ValueError,"frozen_descriptor_conflict"):
+            enrich(tasks,rows)
     def test_missing_evidence(self):
         self.verified.pop(next(iter(self.verified)))
         with self.assertRaisesRegex(ValueError,"incomplete_evidence"):
