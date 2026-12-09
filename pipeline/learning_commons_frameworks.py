@@ -10,8 +10,7 @@ import json
 from pathlib import Path
 import urllib.request
 
-from learning_commons_probe import URL, RELEASE, CC_BY, MAX_LINE
-from knowledge_models import serialize_table
+from release_common import URL, RELEASE, CC_BY, MAX_LINE, serialize_table
 
 ROOTS = {
     "6becf2d7-2232-5ead-983f-9f0a4de24ab7": "CCSS",

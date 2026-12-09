@@ -7,14 +7,69 @@ import argparse
 from collections import Counter, defaultdict
 import hashlib
 import json
+import math
+import re
+import unicodedata
 from pathlib import Path
-from wa_reconcile import read_verified, CASE_EXPORT_SHA
-from wa_ccss_lexical import lexical_rank, load_ccss_texts
+from release_common import read_verified, CASE_EXPORT_SHA
+from learning_commons_frameworks import stream, URL, NODES_SHA, rights
 
 WA = "891e4b6c-bcad-5e26-874d-211b247fa3b4"
 VA = "99fe6155-0533-5f65-bba7-dda76ad3fb7a"
 SAMPLE_PER_STRATUM = 12
 DEPTH = 10
+
+
+KS = (1, 5, 10)
+TOKEN = re.compile(r"\d+(?:\.\d+)?|[^\W\d_]+|[+−×÷=<>≤≥^/%]", re.UNICODE)
+
+def features(text):
+    tokens = TOKEN.findall(unicodedata.normalize("NFKC", text).casefold())
+    return Counter(["u:" + t for t in tokens] +
+                   ["b:" + a + " " + b for a, b in zip(tokens, tokens[1:])])
+
+
+def lexical_rank(corpus, queries):
+    counts = {i: features(text) for i, text in corpus.items()}
+    df = Counter(t for bag in counts.values() for t in bag)
+    idf = {t: math.log((1 + len(corpus)) / (1 + n)) + 1 for t, n in df.items()}
+
+    def vector(bag):
+        v = {t: (1 + math.log(n)) * idf[t] for t, n in bag.items() if t in idf}
+        norm = math.sqrt(sum(w*w for w in v.values()))
+        return {t: w/norm for t,w in v.items()} if norm else {}
+
+    docs = {i: vector(bag) for i, bag in counts.items()}
+    result = {}
+    for q, text in sorted(queries.items()):
+        vec = vector(features(text))
+        scores = [(i, sum(w * doc.get(t, 0.0) for t,w in vec.items()))
+                  for i, doc in docs.items()]
+        # No arbitrary zero-score matches.
+        result[q] = sorted(((i, round(s, 12)) for i,s in scores if s > 0),
+                           key=lambda pair: (-pair[1], pair[0]))[:max(KS)]
+    return result
+
+def load_selected_texts(case_rows):
+    wanted = {r["id"]: r for r in case_rows}
+    texts = {}
+    def consume(node):
+        ident = node["identifier"]
+        if ident not in wanted:
+            return
+        p = node["properties"]
+        if not rights(p):
+            raise ValueError("Unexpected selected standard item rights")
+        text = str(p.get("description") or "").strip()
+        if not text or hashlib.sha256(text.encode()).hexdigest() != wanted[ident]["description_sha256"]:
+            raise ValueError("selected standard description hash mismatch")
+        if ident in texts:
+            raise ValueError("Duplicate selected standard text")
+        texts[ident] = text
+    stream(URL, consume, 512*1024*1024, NODES_SHA)
+    if set(texts) != set(wanted):
+        raise ValueError("Missing selected standard reference text")
+    return texts
 
 
 def grade_evidence(a, b):
@@ -113,7 +168,7 @@ def main():
     if (len(wa),len(va))!=(1057,1654) or len(selected)!=len(wa)+len(va):
         raise ValueError("Framework population changed")
     # The existing loader verifies item rights, hashes and pinned source bytes.
-    texts=load_ccss_texts(selected)
+    texts=load_selected_texts(selected)
     result=compare(wa,va,{i:texts[i] for i in wa},{i:texts[i] for i in va})
     a.output.mkdir(parents=True,exist_ok=True)
     hashes={}

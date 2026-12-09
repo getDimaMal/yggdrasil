@@ -45,8 +45,7 @@ jobs:
       - name: Verify release layout and data
         run: |
           set -euo pipefail
-          python pipeline/verify_release_layout.py
-          python -m unittest discover -s pipeline -p test_verify_release_manifest.py -v
+          python -m unittest discover -s pipeline -p "test_*.py" -v
           python pipeline/verify_release_manifest.py
-          python -m unittest discover -s pipeline -p test_scientific_review.py -v
+          python pipeline/verify_release_data.py
           python pipeline/test_scientific_review.py

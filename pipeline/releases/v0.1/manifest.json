@@ -368,5 +368,15 @@
     "independent_adjudication": false,
     "accepted_labels": 0,
     "unresolved_pairs": 4
+  },
+  "current_runtime": {
+    "python": "3.12",
+    "dependencies": {},
+    "note": "Current release verification and source-rebuild code uses the Python standard library. Historical runtime above is retained for the frozen experiment."
+  },
+  "operational_scope": {
+    "workflow": ".github/workflows/knowledge-release-v01.yml",
+    "live_inference": false,
+    "history_policy": "Historical experimental code and workflows are retained only in Git history. Preserve reachability of baseline_commit when merging; do not squash and delete the only ref without a durable history reference."
   }
 }

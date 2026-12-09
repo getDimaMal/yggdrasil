@@ -1,33 +1,21 @@
-"""Shared metadata-only representation and deterministic serialization."""
+"""Shared deterministic source pins, file checks and metadata serialization."""
 import csv
+import hashlib
 import io
 import json
-from dataclasses import asdict, dataclass
 
+RELEASE = "v1.17.0"
+URL = f"https://cdn.learningcommons.org/knowledge-graph/{RELEASE}/exports/nodes.jsonl?ref=docs_curl"
+MAX_LINE = 2 * 1024 * 1024
+CC_BY = "https://creativecommons.org/licenses/by/4.0/"
 
-@dataclass(frozen=True)
-class Standard:
-    id: str
-    source_id: str
-    source_version: str
-    source_sha256: str
-    source_url: str
-    source_sheet: str
-    source_row: int
-    external_id: str
-    country: str
-    region: str
-    discipline: str
-    education_stage: str
-    grade_or_course: str
-    domain: str
-    statement_sha256: str
-    node_type: str = "educational_requirement"
-    level: str = "Foundation"
+CASE_EXPORT_SHA = "e639a662bb07a209fc730b7fb199abb5b70d36b02b445b7b0df672b4f14e88d5"
 
-    def record(self):
-        return asdict(self)
-
+def read_verified(path, expected):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"Unexpected input digest: {path.name}")
+    return json.loads(data)
 
 def serialize_table(name, records, fields):
     buf = io.StringIO(newline="")

@@ -1,12 +1,10 @@
-"""Freeze the seven metadata-only R03 files, never raw statements or prompts."""
-import argparse
+"""Validate the seven frozen metadata-only datasets without writes or inference."""
 import json
-from pathlib import Path
 from collections import Counter
 
-from verify_release_manifest import ROOT, MANIFEST, require, sha, blob_sha, verify
+from verify_release_manifest import ROOT, MANIFEST, require, sha, blob_sha
 from learning_commons_frameworks import NODE_FIELDS, EDGE_FIELDS, ROOTS
-from wa_va_review_packet import descriptor, task_id, index_hierarchy, context
+from wa_va_review_packet import task_id, index_hierarchy, context
 from wa_va_matching import WA, VA
 
 LICENSE="https://creativecommons.org/licenses/by/4.0/"
@@ -74,47 +72,21 @@ def validate_data(data):
             "sampled_queries":96,"primary_tasks":len(tasks),"cc_by_credited_rows":len(nodes)+len(edges),
             "frameworks":dict(sorted(Counter(r["framework_key"] for r in nodes).items()))}
 
-def freeze(root,generated_root,*,publish=False):
-    manifest_path=root/MANIFEST
-    m=json.loads(manifest_path.read_bytes())
-    report=verify(root,m,generated_root=generated_root)
-    require(report["generated_files_verified"]==7,"missing_generated_files")
+def verify_data(root=ROOT):
+    m=json.loads((root/MANIFEST).read_bytes())
     data={}
-    payloads=[]
     total=0
     for r in m["generated"]:
-        raw=(generated_root/r["stage"]/r["file"]).read_bytes()
-        require(len(raw)<=MAX_FILE and sha(raw)==r["sha256"],"file_limit_or_digest")
+        raw=(root/r["planned_path"]).read_bytes()
+        require(r["storage"]=="git_versioned" and len(raw)==r["size_bytes"]<=MAX_FILE
+                and sha(raw)==r["sha256"] and blob_sha(raw)==r["git_blob_sha256"],
+                "metadata_file_integrity")
         total+=len(raw)
         data[r["id"]]=json.loads(raw)
-        dest=root/r["planned_path"]
-        require(not dest.exists() or dest.read_bytes()==raw,"existing_file_differs")
-        payloads.append((r,dest,raw))
-    require(total<=MAX_TOTAL,"total_size_limit")
-    counts=validate_data(data)
-    report.update(counts,files=7,total_bytes=total,source_text_exported=False,
-                  raw_archive_present=False,api_calls=0)
-    if publish:
-        for r,dest,raw in payloads:
-            dest.parent.mkdir(parents=True,exist_ok=True)
-            dest.write_bytes(raw)
-            r.update(storage="git_versioned",size_bytes=len(raw),git_blob_sha256=blob_sha(raw))
-        m["rights"]["scope"]="Four verified WA/VA pairs for API; seven metadata-only files validated against pinned CC BY 4.0 rows and hierarchy edges; no raw text or full dataset redistribution."
-        m["metadata_publication"]={"policy":"selected_metadata_only_v1",
-            "change_notice":"Extracted metadata, hashes, hierarchy and computed candidate rankings from Learning Commons v1.17.0; not official equivalence or endorsed alignment. Source author, attribution, license and CASE links retained in framework_nodes.json and hierarchy_edges.json; candidate IDs resolve to these records.",
-            "validation":report}
-        m["limitations"]=[s for s in m["limitations"] if "R03 remains open" not in s]
-        m["limitations"].append("Persisted seven exact metadata outputs; full source descriptions and independent raw archive not included.")
-        manifest_path.write_text(json.dumps(m,indent=2)+"\n",encoding="utf-8")
-        require(verify(root,m)["generated_files_verified"]==7,"post_copy_verification")
+    require(len(data)==7 and total<=MAX_TOTAL,"metadata_file_set")
+    report=validate_data(data)
+    report.update(files=7,total_bytes=total,source_text_exported=False,api_calls=0)
     return report
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--generated-root",type=Path,required=True)
-    p.add_argument("--publish",action="store_true")
-    a=p.parse_args()
-    print(json.dumps(freeze(ROOT,a.generated_root,publish=a.publish),sort_keys=True))
-
 if __name__=="__main__":
-    main()
+    print(json.dumps(verify_data(),sort_keys=True))

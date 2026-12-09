@@ -10,8 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from knowledge_models import serialize_table
-from wa_reconcile import read_verified, CASE_EXPORT_SHA
+from release_common import serialize_table, read_verified, CASE_EXPORT_SHA
 from wa_va_matching import WA, VA
 
 EDGE_SHA = "8871bccb41e415881db9d3cebc53e77459a77d5e6f648bb823bea8d68352a8c7"

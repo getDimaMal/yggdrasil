@@ -44,5 +44,28 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"summary_binding"):
             verify(ROOT,m,read_historical=lambda o:self.historical[o["path"]])
 
+
+    def test_frozen_data_structure(self):
+        from verify_release_data import verify_data
+        result=verify_data(ROOT)
+        self.assertEqual(result["files"],7)
+        self.assertEqual(result["primary_tasks"],96)
+        self.assertEqual(result["directional_candidates"],27110)
+        self.assertEqual(result["cc_by_credited_rows"],8231)
+
+    def test_release_workflow_boundary(self):
+        folder=ROOT/".github/workflows"
+        active={p.name for p in folder.iterdir() if p.is_file()
+                and p.name.startswith("knowledge-") and p.suffix in (".yml",".yaml")}
+        self.assertEqual(active,{"knowledge-release-v01.yml"})
+        self.assertFalse((ROOT/"pipeline/experiments").exists())
+        ci=(folder/"knowledge-release-v01.yml").read_text(encoding="utf-8")
+        for forbidden in ("secrets.", "contents: write", "pull_request_target", "git push",
+                          "GROQ_API_KEY", "OPENAI_API_KEY", "download-artifact",
+                          "schedule:", "workflow_run:"):
+            self.assertNotIn(forbidden,ci)
+        self.assertIn("contents: read",ci)
+        self.assertIn("pull_request:",ci)
+
 if __name__=="__main__":
     unittest.main()
