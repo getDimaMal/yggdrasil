@@ -1,0 +1,26 @@
+{
+  "attempts": [
+    {
+      "actual_tokens": null,
+      "attempt_id": "13f316631144ad0bbf8a5e5894d0caf619f29fa57fb1ff78ad9492dfd11ee41d",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "openai/gpt-oss-120b",
+        "protocol": "synthetic-queue-groq-v1",
+        "provider": "groq",
+        "request_sha256": "bf86a7b002e43f143294127d2683f3c36e4fd89d4daa3d28f3f2870b9b813591",
+        "source_sha256": "10f8f7203208cb277224caa52f47272eaf0ebcb679958680165d00557f75452c",
+        "task_id": "synthetic-queue-v1:fractions"
+      },
+      "provider": "groq",
+      "request_sha256": "bf86a7b002e43f143294127d2683f3c36e4fd89d4daa3d28f3f2870b9b813591",
+      "reserved_at": "2026-12-09T16:52:46.067596+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "synthetic-queue-v1:fractions",
+      "token_reservation": 3596
+    }
+  ],
+  "protocol": "attempt-journal-v1"
+}
