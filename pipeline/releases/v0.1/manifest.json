@@ -253,6 +253,12 @@
       "git_blob_sha256": "8363eb932167bffeab5ecfda7b3898907240edd4112595f26f2aadeac978bd4f",
       "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
       "role": "historical_generator"
+    },
+    {
+      "path": "pipeline/wa_math_grade6.py",
+      "git_blob_sha256": "f9156dd5a3929b043e5354e8b4b84baba6400efc7df0fff412aa8ddb24501bb4",
+      "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
+      "role": "historical_generator"
     }
   ],
   "stages": {
@@ -297,5 +303,14 @@
     "No canonical graph edits or independently accepted semantic labels.",
     "Historical generator blobs identify the fixed baseline; later operational cleanup must not silently alter the reproducibility contract.",
     "Previous WA XLSX and WA/CCSS lexical experiments remain historical evidence, not required inputs of the WA/VA release rebuild."
-  ]
+  ],
+  "runtime": {
+    "python": "3.12",
+    "dependencies": {
+      "openpyxl": "3.1.5",
+      "defusedxml": "0.7.1",
+      "et-xmlfile": "2.0.0",
+      "cryptography": "46.0.3"
+    }
+  }
 }
