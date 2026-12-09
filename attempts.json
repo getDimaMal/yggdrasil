@@ -26,6 +26,27 @@
     },
     {
       "actual_tokens": null,
+      "attempt_id": "351be4c1de0052356ae7c0b1edbb9c5579e718da10e71f8159db1bd822d6a6a0",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "mock",
+        "protocol": "checkpoint-demo-v1",
+        "provider": "mock",
+        "request_sha256": "879391ab209ba63e16fb83fd64be0e7003da8cef33c92a061cabaf464c553dfd",
+        "source_sha256": "synthetic-only",
+        "task_id": "synthetic-checkpoint:48351537108:complete"
+      },
+      "provider": "mock",
+      "request_sha256": "879391ab209ba63e16fb83fd64be0e7003da8cef33c92a061cabaf464c553dfd",
+      "reserved_at": "2026-12-09T16:38:34.218641+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "synthetic-checkpoint:48351537108:complete",
+      "token_reservation": 100
+    },
+    {
+      "actual_tokens": null,
       "attempt_id": "80344513fd3ad438ba0dc0a44bfd3fbd497a0a21f078e15efae18e10b8acdbcc",
       "error_code": "simulated_interruption",
       "finished_at": "2026-12-09T16:36:29.468317+00:00",
@@ -43,6 +64,27 @@
       "result": null,
       "state": "unknown_outcome",
       "task_id": "synthetic-checkpoint:48351083027:interrupted",
+      "token_reservation": 100
+    },
+    {
+      "actual_tokens": null,
+      "attempt_id": "e0d5625d94150b43eed38f32723c04df8bbe5f156f46a0943c5b83c7ea33a989",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "mock",
+        "protocol": "checkpoint-demo-v1",
+        "provider": "mock",
+        "request_sha256": "078473b744fce800a8269294c660d55ad936d7df6de2e54d0ecddef6a2a6ebc7",
+        "source_sha256": "synthetic-only",
+        "task_id": "synthetic-checkpoint:48351537108:interrupted"
+      },
+      "provider": "mock",
+      "request_sha256": "078473b744fce800a8269294c660d55ad936d7df6de2e54d0ecddef6a2a6ebc7",
+      "reserved_at": "2026-12-09T16:38:34.218658+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "synthetic-checkpoint:48351537108:interrupted",
       "token_reservation": 100
     }
   ],
