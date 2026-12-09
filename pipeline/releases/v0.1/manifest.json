@@ -31,7 +31,7 @@
   ],
   "rights": {
     "record": "pipeline/source_rights/wa-va-lc-v1.17.0.json",
-    "scope": "four verified WA/VA pairs for API; planned persisted metadata subject to R03 rights validation",
+    "scope": "Four verified WA/VA pairs for API; seven metadata-only files validated against pinned CC BY 4.0 rows and hierarchy edges; no raw text or full dataset redistribution.",
     "license": "https://creativecommons.org/licenses/by/4.0/",
     "catalog": "https://platform.learningcommons.org/dataset-catalog",
     "publication": "retain row attribution, license, source and change notice; no raw statement export"
@@ -47,8 +47,10 @@
         "lc-nodes",
         "lc-relationships"
       ],
-      "storage": "rebuild_only_pending_R03",
-      "planned_path": "pipeline/releases/v0.1/data/frameworks/framework_nodes.json"
+      "storage": "git_versioned",
+      "planned_path": "pipeline/releases/v0.1/data/frameworks/framework_nodes.json",
+      "size_bytes": 4276570,
+      "git_blob_sha256": "1d559b6f66b19eff004bcb3577ce6668a060eb2152fe3d547c66fdd948b3a024"
     },
     {
       "id": "hierarchy_edges.json",
@@ -60,8 +62,10 @@
         "lc-nodes",
         "lc-relationships"
       ],
-      "storage": "rebuild_only_pending_R03",
-      "planned_path": "pipeline/releases/v0.1/data/frameworks/hierarchy_edges.json"
+      "storage": "git_versioned",
+      "planned_path": "pipeline/releases/v0.1/data/frameworks/hierarchy_edges.json",
+      "size_bytes": 2732365,
+      "git_blob_sha256": "e66e7a89c07320bb668f95924af21e919665c43557aaaf0825104f3180f3ef45"
     },
     {
       "id": "wa_to_va_candidates.json",
@@ -73,8 +77,10 @@
         "framework_nodes.json",
         "lc-nodes"
       ],
-      "storage": "rebuild_only_pending_R03",
-      "planned_path": "pipeline/releases/v0.1/data/matching/wa_to_va_candidates.json"
+      "storage": "git_versioned",
+      "planned_path": "pipeline/releases/v0.1/data/matching/wa_to_va_candidates.json",
+      "size_bytes": 2670012,
+      "git_blob_sha256": "e4b54d2e810cbbb04e872fb515d426647872361d81b1c5d3fda48ad92ec6ee19"
     },
     {
       "id": "va_to_wa_candidates.json",
@@ -86,8 +92,10 @@
         "framework_nodes.json",
         "lc-nodes"
       ],
-      "storage": "rebuild_only_pending_R03",
-      "planned_path": "pipeline/releases/v0.1/data/matching/va_to_wa_candidates.json"
+      "storage": "git_versioned",
+      "planned_path": "pipeline/releases/v0.1/data/matching/va_to_wa_candidates.json",
+      "size_bytes": 4194260,
+      "git_blob_sha256": "d4f4dea19af0b5369d341bb691820f8fb6198ecfc6f9ce8fa6eb7593ec615746"
     },
     {
       "id": "wa_to_va_audit_sample.json",
@@ -99,8 +107,10 @@
         "wa_to_va_candidates.json",
         "va_to_wa_candidates.json"
       ],
-      "storage": "rebuild_only_pending_R03",
-      "planned_path": "pipeline/releases/v0.1/data/matching/wa_to_va_audit_sample.json"
+      "storage": "git_versioned",
+      "planned_path": "pipeline/releases/v0.1/data/matching/wa_to_va_audit_sample.json",
+      "size_bytes": 21107,
+      "git_blob_sha256": "4897a2e0d9726f7d82fc6e0cf6d05f57539dc0fd0b80b30d2062c18fc74e937a"
     },
     {
       "id": "va_to_wa_audit_sample.json",
@@ -112,8 +122,10 @@
         "wa_to_va_candidates.json",
         "va_to_wa_candidates.json"
       ],
-      "storage": "rebuild_only_pending_R03",
-      "planned_path": "pipeline/releases/v0.1/data/matching/va_to_wa_audit_sample.json"
+      "storage": "git_versioned",
+      "planned_path": "pipeline/releases/v0.1/data/matching/va_to_wa_audit_sample.json",
+      "size_bytes": 20816,
+      "git_blob_sha256": "76886bd63bddf031d0c7349f38252fc00355127c26b88b647a113b32f41f0925"
     },
     {
       "id": "primary_tasks.json",
@@ -129,8 +141,10 @@
         "wa_to_va_audit_sample.json",
         "va_to_wa_audit_sample.json"
       ],
-      "storage": "rebuild_only_pending_R03",
-      "planned_path": "pipeline/releases/v0.1/data/review/primary_tasks.json"
+      "storage": "git_versioned",
+      "planned_path": "pipeline/releases/v0.1/data/review/primary_tasks.json",
+      "size_bytes": 1111044,
+      "git_blob_sha256": "8cb7c464984b00b6d1cb9058a3532a23115eb6e3a8a60700460a0b064b7b2af8"
     }
   ],
   "repository_objects": [
@@ -299,10 +313,10 @@
   },
   "limitations": [
     "Raw inputs are not independently archived; availability of pinned external source URLs is required for clean regeneration.",
-    "Generated outputs are currently content-addressed by digest but not yet persisted in the release tree; R03 remains open.",
     "No canonical graph edits or independently accepted semantic labels.",
     "Historical generator blobs identify the fixed baseline; later operational cleanup must not silently alter the reproducibility contract.",
-    "Previous WA XLSX and WA/CCSS lexical experiments remain historical evidence, not required inputs of the WA/VA release rebuild."
+    "Previous WA XLSX and WA/CCSS lexical experiments remain historical evidence, not required inputs of the WA/VA release rebuild.",
+    "Persisted seven exact metadata outputs; full source descriptions and independent raw archive not included."
   ],
   "runtime": {
     "python": "3.12",
@@ -311,6 +325,39 @@
       "defusedxml": "0.7.1",
       "et-xmlfile": "2.0.0",
       "cryptography": "46.0.3"
+    }
+  },
+  "metadata_publication": {
+    "policy": "selected_metadata_only_v1",
+    "change_notice": "Extracted metadata, hashes, hierarchy and computed candidate rankings from Learning Commons v1.17.0; not official equivalence or endorsed alignment. Source author, attribution, license and CASE links retained in framework_nodes.json and hierarchy_edges.json; candidate IDs resolve to these records.",
+    "validation": {
+      "release": "v0.1",
+      "sources_pinned": 2,
+      "generated_digests_pinned": 7,
+      "generated_files_verified": 7,
+      "historical_blobs_verified": 21,
+      "provisional_reviews_verified": 4,
+      "relation_agreements": 1,
+      "grade_agreements": 4,
+      "total_tokens": 5883,
+      "accepted_labels": 0,
+      "api_calls": 0,
+      "raw_archive_present": false,
+      "canonical_graph_modified": false,
+      "nodes": 4117,
+      "hierarchy_edges": 4114,
+      "directional_candidates": 27110,
+      "sampled_queries": 96,
+      "primary_tasks": 96,
+      "cc_by_credited_rows": 8231,
+      "frameworks": {
+        "CCSS": 837,
+        "VA-2023": 1759,
+        "WA-2026": 1521
+      },
+      "files": 7,
+      "total_bytes": 15026174,
+      "source_text_exported": false
     }
   }
 }

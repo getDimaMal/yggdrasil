@@ -1,0 +1,722 @@
+[
+  {
+    "source_code": "G.RLT.3c.iv",
+    "source_grades": "9;10;11;12",
+    "source_id": "fc1c0622-fe02-5a16-8ce6-216502f0642d",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.157646819763,
+      "target_id": "17eab1f0-95e9-568b-81fe-5eabf2cf6110"
+    }
+  },
+  {
+    "source_code": "G.PC.3",
+    "source_grades": "9;10;11;12",
+    "source_id": "650957d1-6309-5297-9060-60c38952fd05",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 6,
+      "score": 0.179022120193,
+      "target_id": "8502626b-254b-5df3-bb31-e93875c7f602"
+    }
+  },
+  {
+    "source_code": "G.RLT.3c.i",
+    "source_grades": "9;10;11;12",
+    "source_id": "947bac26-f792-5fc1-b342-825f8cb3ae2b",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 6,
+      "score": 0.172881080961,
+      "target_id": "3697a587-a905-56aa-9fd4-f1bd5c2507bc"
+    }
+  },
+  {
+    "source_code": "CM.EP.2b.iii",
+    "source_grades": "9;10;11;12",
+    "source_id": "d2ac8fdb-210a-5dc7-853f-92db89fe6365",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.116062288796,
+      "target_id": "9ce38d81-0224-502a-81ef-007c5b59cb6f"
+    }
+  },
+  {
+    "source_code": "DS.2b.iii",
+    "source_grades": "9;10;11;12",
+    "source_id": "3945484f-4eeb-57da-b070-94f8fdca3c6b",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 10,
+      "score": 0.162166485615,
+      "target_id": "01779667-5395-5782-83c7-d86dfde7c827"
+    }
+  },
+  {
+    "source_code": "2.NS.2",
+    "source_grades": "2",
+    "source_id": "2d45f60c-87c6-589e-9eca-d16683562bc4",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 10,
+      "score": 0.162051234531,
+      "target_id": "9aebbbb1-024c-559b-9d3f-f59f1590bed4"
+    }
+  },
+  {
+    "source_code": "DM.GT.3\u2020",
+    "source_grades": "9;10;11;12",
+    "source_id": "14a6b0aa-370f-578c-bb17-03d37def2283",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.138706241482,
+      "target_id": "430cde94-df8c-53c8-a92c-f20f468affc7"
+    }
+  },
+  {
+    "source_code": "A2.EO.3a",
+    "source_grades": "9;10;11;12",
+    "source_id": "5303fcd9-4366-5733-a582-e2af4cd11b9f",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.121481591197,
+      "target_id": "e435d92e-e2d8-5910-83d2-f3d48771813c"
+    }
+  },
+  {
+    "source_code": "AFDA.AF.2g",
+    "source_grades": "9;10;11;12",
+    "source_id": "57db57d6-3310-5524-8741-1c80ad9b9440",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.146022309005,
+      "target_id": "fafa06fa-7f19-543f-aa23-5da97caa52cc"
+    }
+  },
+  {
+    "source_code": "5.MG.2f",
+    "source_grades": "5",
+    "source_id": "3b0eef17-3672-510c-a84c-1ad7b0943b37",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.181179854842,
+      "target_id": "9a014571-999e-58d3-a045-1f9270c58d95"
+    }
+  },
+  {
+    "source_code": "6.PFA.4",
+    "source_grades": "6",
+    "source_id": "d02b57d5-29f3-5460-a073-a166c99f1e08",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 3,
+      "score": 0.1933021785,
+      "target_id": "6a047b50-6e83-5593-9114-9a10a831bd76"
+    }
+  },
+  {
+    "source_code": "CM.CP.5",
+    "source_grades": "9;10;11;12",
+    "source_id": "68a7c458-c556-517d-9814-43a07f672386",
+    "status": "unreviewed",
+    "stratum": "low_score_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.123562821491,
+      "target_id": "1a087229-9bdd-56ea-b4e0-32b5759c5be7"
+    }
+  },
+  {
+    "source_code": "MA.CF.1b.vii",
+    "source_grades": "9;10;11;12",
+    "source_id": "1e369837-834d-511d-8827-bc2dbbff28e3",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.215606517508,
+      "target_id": "48cddfe6-415b-5e1c-aff0-a450ca261f00"
+    }
+  },
+  {
+    "source_code": "3.MG.3c",
+    "source_grades": "3",
+    "source_id": "4e89a73e-1617-5c20-92f4-fd411e09391e",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.248247055692,
+      "target_id": "33c87599-c952-55d7-8ceb-6bdcc0df5ed1"
+    }
+  },
+  {
+    "source_code": "8.PFA.5",
+    "source_grades": "8",
+    "source_id": "bd842e39-69fe-5ff2-a037-22d97a85eeb1",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.270007748056,
+      "target_id": "b43fdc65-92e8-5907-9ac9-ead40eade96f"
+    }
+  },
+  {
+    "source_code": "MA.CF.1b.i",
+    "source_grades": "9;10;11;12",
+    "source_id": "4dfc679d-50e1-5794-84d2-2caff912659d",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.26264515162,
+      "target_id": "48cddfe6-415b-5e1c-aff0-a450ca261f00"
+    }
+  },
+  {
+    "source_code": "4.MG.1b.iii",
+    "source_grades": "4",
+    "source_id": "ce0bd29b-3dc6-50ff-bf44-d937b67b9a97",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.20307408848,
+      "target_id": "8693878c-88a9-5f60-870a-fc61a68ad3ad"
+    }
+  },
+  {
+    "source_code": "8.PFA.5g",
+    "source_grades": "8",
+    "source_id": "a1a5a382-85ef-555f-b6ef-f37a316f43ce",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.362710537779,
+      "target_id": "b43fdc65-92e8-5907-9ac9-ead40eade96f"
+    }
+  },
+  {
+    "source_code": "DM.CM.3f",
+    "source_grades": "9;10;11;12",
+    "source_id": "ad4dcb52-8ac3-526a-8d4e-21ea00f21a80",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.216058251148,
+      "target_id": "70a860e3-cf93-5ba7-af62-5ed56260653a"
+    }
+  },
+  {
+    "source_code": "3.MG.3c.ii",
+    "source_grades": "3",
+    "source_id": "a23b1146-a6de-529c-98c3-6df66fa770bb",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.22412267003,
+      "target_id": "33c87599-c952-55d7-8ceb-6bdcc0df5ed1"
+    }
+  },
+  {
+    "source_code": "MA.CF.2e",
+    "source_grades": "9;10;11;12",
+    "source_id": "d727a716-22d7-5158-8c95-8780fd68c512",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.225710509569,
+      "target_id": "12eaaa01-94a6-5cae-9587-e5311fb8b1e0"
+    }
+  },
+  {
+    "source_code": "A.EI.3a",
+    "source_grades": "9;10;11;12",
+    "source_id": "a9b8b8b5-8b08-56fa-8d52-415990e288df",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.21881509613,
+      "target_id": "68103544-cba9-5304-9db2-963ba300dac7"
+    }
+  },
+  {
+    "source_code": "DM.CM.3a",
+    "source_grades": "9;10;11;12",
+    "source_id": "46dfc03d-31b7-5f9e-aef1-f91bfbdde546",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.280935432193,
+      "target_id": "2ee554b9-b14d-566d-93d9-26e57ed0bc71"
+    }
+  },
+  {
+    "source_code": "CM.AP.1c",
+    "source_grades": "9;10;11;12",
+    "source_id": "1777108e-6080-5c47-843c-79fef2201432",
+    "status": "unreviewed",
+    "stratum": "nonreciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": null,
+      "score": 0.200764771488,
+      "target_id": "1a087229-9bdd-56ea-b4e0-32b5759c5be7"
+    }
+  },
+  {
+    "source_code": "7.CE.2",
+    "source_grades": "7",
+    "source_id": "09ed80df-3a94-51f8-b5ca-73158772b9ce",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.209578160478,
+      "target_id": "fa2e2d53-589e-54e9-9110-f6445d8898ce"
+    }
+  },
+  {
+    "source_code": "1.NS.3a",
+    "source_grades": "1",
+    "source_id": "f2e5b32f-761b-5d57-bce2-dbd4e9110bb5",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.31479595106,
+      "target_id": "113902b7-7fd9-53b1-8406-517232bf0e47"
+    }
+  },
+  {
+    "source_code": "A2.ST.1j",
+    "source_grades": "9;10;11;12",
+    "source_id": "f17d9812-5651-5d78-973c-9442bf6e3cac",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.30954855221,
+      "target_id": "d261df3a-76ed-57cc-9572-345e03a823b0"
+    }
+  },
+  {
+    "source_code": "MA.FR.2f",
+    "source_grades": "9;10;11;12",
+    "source_id": "d00d4cda-8208-59a0-b742-27bd3c065751",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.262031033031,
+      "target_id": "6170d5ec-7917-53ef-8135-43e9bdd553d9"
+    }
+  },
+  {
+    "source_code": "A2.ST.3d",
+    "source_grades": "9;10;11;12",
+    "source_id": "6a4c20cd-7266-5122-b5d4-a2a84c027999",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.492785806973,
+      "target_id": "04dd90d8-2a1a-5725-b5e5-3ed21f0f01a7"
+    }
+  },
+  {
+    "source_code": "2.PS.1d",
+    "source_grades": "2",
+    "source_id": "a37f4450-8972-5b4c-879b-39e423da4e75",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.386752054817,
+      "target_id": "f6cad38e-bf5d-554f-a2bb-c4234ee708c5"
+    }
+  },
+  {
+    "source_code": "K.MG.1a.ii",
+    "source_grades": "K",
+    "source_id": "5e479747-8c52-58ef-9f5a-bc187880b10c",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.279537422887,
+      "target_id": "763682c8-7083-542d-9b68-1833aabc3a46"
+    }
+  },
+  {
+    "source_code": "6.PFA.4b",
+    "source_grades": "6",
+    "source_id": "dace27cc-115f-56df-b15b-9d23f7e24fce",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.265070151623,
+      "target_id": "c9c5c803-2e3c-5d10-a5a3-56524ad90417"
+    }
+  },
+  {
+    "source_code": "4.CE.2g.i",
+    "source_grades": "4",
+    "source_id": "5c4dac3f-1136-5e59-a2ef-6f4845096b3e",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.258631760748,
+      "target_id": "7ce58c05-8dba-50ce-bda6-d0bdd0cdf467"
+    }
+  },
+  {
+    "source_code": "G.DF.1",
+    "source_grades": "9;10;11;12",
+    "source_id": "46827c14-2d0d-5428-960d-aa762293d7c0",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.298785496886,
+      "target_id": "26f19239-cd09-52cf-9d32-9a8847610095"
+    }
+  },
+  {
+    "source_code": "AFDA.AF.1d",
+    "source_grades": "9;10;11;12",
+    "source_id": "8dd5a915-c81c-5732-a69b-0b335065ce40",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.358113781032,
+      "target_id": "7f31477d-7429-5dbe-b326-a12d54b335fd"
+    }
+  },
+  {
+    "source_code": "3.CE.2c",
+    "source_grades": "3",
+    "source_id": "91f75514-f0a0-5bbd-9bf8-bd22b0d6dec2",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top1",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 1,
+      "score": 0.273573850748,
+      "target_id": "2780d79f-52dd-5bde-bd55-336b1fb74627"
+    }
+  },
+  {
+    "source_code": "7.MG.1b",
+    "source_grades": "7",
+    "source_id": "aaba7c99-a871-5d48-848a-31db700ceaa5",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 3,
+      "score": 0.250333452994,
+      "target_id": "e9d6efa9-b814-5b06-a16d-0fc25ef98c92"
+    }
+  },
+  {
+    "source_code": "7.PS.1b",
+    "source_grades": "7",
+    "source_id": "19bdd326-341a-5eea-b5e5-70db3e50bd14",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 10,
+      "score": 0.203277975457,
+      "target_id": "301c3e47-26b3-5365-b8bc-37041c964c2f"
+    }
+  },
+  {
+    "source_code": "G.PC.4b.vi",
+    "source_grades": "9;10;11;12",
+    "source_id": "079ce3f0-0fc4-5d8e-ab9a-7a5ea78a4957",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 2,
+      "score": 0.316631469872,
+      "target_id": "4749b514-2498-598f-b492-16b1c38310b9"
+    }
+  },
+  {
+    "source_code": "5.CE.3b.i",
+    "source_grades": "5",
+    "source_id": "f2135139-90e3-5a87-bcf7-163cfc42249b",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 6,
+      "score": 0.218495733967,
+      "target_id": "d6c69b13-a1bc-5f02-a0d4-47bdf3c37a4d"
+    }
+  },
+  {
+    "source_code": "6.PFA.2e",
+    "source_grades": "6",
+    "source_id": "0eba37aa-9b0b-5a47-9d3c-953737697aab",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 2,
+      "score": 0.245382058331,
+      "target_id": "3ffef8cb-fa64-5a2d-9e02-a9d1ad9fcb62"
+    }
+  },
+  {
+    "source_code": "MA.AG.3f",
+    "source_grades": "9;10;11;12",
+    "source_id": "bf0a5dea-44a0-5794-8d04-aae5103ed465",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 6,
+      "score": 0.26348607041,
+      "target_id": "51f99837-9092-5d30-8b2a-fd77e79d47e6"
+    }
+  },
+  {
+    "source_code": "1.MG.3h",
+    "source_grades": "1",
+    "source_id": "bd8573ce-c36f-54ee-87bf-ef1e9cd8e604",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 3,
+      "score": 0.278992371589,
+      "target_id": "f78f0615-9ed3-5364-b89b-69e986dee371"
+    }
+  },
+  {
+    "source_code": "7.PS.2g",
+    "source_grades": "7",
+    "source_id": "1c7d3ce4-539d-531a-abb7-b72b47e7bf37",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "disjoint_labels",
+      "rank": 1,
+      "reverse_rank_at_10": 3,
+      "score": 0.247228842855,
+      "target_id": "099356d4-0937-5e26-8483-8055af79bc3f"
+    }
+  },
+  {
+    "source_code": "A2.EI.3b",
+    "source_grades": "9;10;11;12",
+    "source_id": "d8e06c1e-0170-563c-a173-65a85d36afb2",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 6,
+      "score": 0.29000090076,
+      "target_id": "0db1d360-beb9-5be6-9e38-42fc7bb50a4f"
+    }
+  },
+  {
+    "source_code": "MA.CF.1",
+    "source_grades": "9;10;11;12",
+    "source_id": "b34e95fd-215d-535d-858e-fdbead7b4531",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 4,
+      "score": 0.281686943166,
+      "target_id": "48cddfe6-415b-5e1c-aff0-a450ca261f00"
+    }
+  },
+  {
+    "source_code": "G.TR.2c",
+    "source_grades": "9;10;11;12",
+    "source_id": "fd58c401-1d8a-567e-8734-7c815818e0d6",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 2,
+      "score": 0.218560355799,
+      "target_id": "077c0c75-fca1-50f0-bc91-09c6da181bd9"
+    }
+  },
+  {
+    "source_code": "T.IE.2a",
+    "source_grades": "9;10;11;12",
+    "source_id": "cbc6a83f-4b47-53fe-803b-c26f426d1a49",
+    "status": "unreviewed",
+    "stratum": "reciprocal_top10",
+    "top_candidate": {
+      "exact_statement_hash": false,
+      "grade_evidence": "overlap",
+      "rank": 1,
+      "reverse_rank_at_10": 9,
+      "score": 0.200102233366,
+      "target_id": "1fb2152d-81ca-5e28-a245-6e4f13d2ed27"
+    }
+  }
+]
