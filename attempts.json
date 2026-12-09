@@ -163,6 +163,27 @@
       "token_reservation": 4652
     },
     {
+      "actual_tokens": null,
+      "attempt_id": "34e652fb8360e3c3d0753869e208bb844b12fd4e647796f1bca53338f0b3494c",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "openai/gpt-oss-120b",
+        "protocol": "wa-va-groq-pilot-v1",
+        "provider": "groq",
+        "request_sha256": "5e15d0cd623add4c70090edbdf8790f4ecdba423aa3cd5413c7ec3a97483c03f",
+        "source_sha256": "2a67ddc441a6ac84b0dc9069aaeaa74f7b6035b6c794f967c8ee0c42ed75e962",
+        "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466"
+      },
+      "provider": "groq",
+      "request_sha256": "5e15d0cd623add4c70090edbdf8790f4ecdba423aa3cd5413c7ec3a97483c03f",
+      "reserved_at": "2026-12-09T17:10:58.123062+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "token_reservation": 5319
+    },
+    {
       "actual_tokens": 1395,
       "attempt_id": "c267c45b8df049e72aa50a50a90e2801085596d0ef17a64afefba57c98b73d11",
       "error_code": null,
