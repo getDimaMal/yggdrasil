@@ -1,0 +1,26 @@
+{
+  "attempts": [
+    {
+      "actual_tokens": null,
+      "attempt_id": "74ab596c90a0edaef134f6e752598d1b8c371b90d29d695cc0d7197353a34977",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "openai/gpt-oss-120b",
+        "protocol": "synthetic-worker-v1",
+        "provider": "mock",
+        "request_sha256": "ec3b813351a24ae52f1099ea075ebf5061f1ababaf3e75fbb12a4eeb24ca1a47",
+        "source_sha256": "synthetic-only",
+        "task_id": "synthetic-worker-v1:rectangle"
+      },
+      "provider": "mock",
+      "request_sha256": "ec3b813351a24ae52f1099ea075ebf5061f1ababaf3e75fbb12a4eeb24ca1a47",
+      "reserved_at": "2026-12-09T16:39:40.187378+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "synthetic-worker-v1:rectangle",
+      "token_reservation": 3638
+    }
+  ],
+  "protocol": "attempt-journal-v1"
+}
