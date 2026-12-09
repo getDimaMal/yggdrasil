@@ -1,24 +1,112 @@
 # Yggdrasil
 
-Yggdrasil aims to build a versioned academic knowledge graph from diverse
-educational sources. **v0.1 is a reproducible research pilot**, not the
-canonical graph or a production AI service.
+Академический атлас отображает одну карту как интерактивный граф и таблицу. Первый набор данных содержит 125 демонстрационных узлов по математике, физике, химии, информатике и инженерным наукам. Фактическая схема академического аудита недоступна. Текущий контракт предварительный и может измениться после аудита. Содержание и внешние коды в демо синтетические.
 
-The pilot uses Learning Commons v1.17.0 mathematics metadata (Washington,
-Virginia and Common Core), compares Washington and Virginia requirements, and
-retains provisional model judgments. No semantic label has been accepted.
+## Локальный запуск
 
-| Directory | Purpose |
-|---|---|
-| [pipeline/src](pipeline/src) | Source acquisition, matching, review preparation, validation |
-| [pipeline/tests](pipeline/tests) | Regression and evidence integrity tests |
-| [data](data) | Versioned source metadata, rankings, tasks and scientific reviews |
-| [.github/workflows](.github/workflows) | One read-only verification workflow |
+Нужны Python 3.10 или новее, Node.js 20.19+ в ветке 20 либо 22.12+ и npm.
 
-Start with [pipeline instructions](pipeline/README.md), [data manifest](data/manifest.json)
-and [roadmap](ROADMAP.md). The existing [project task](YGGDRASIL_TASK.md)
-remains unchanged.
+Выполните команды из корня репозитория.
 
-Current verification works without Git history or AI credentials; a squash
-merge is supported. Full source regeneration requires the pinned external
-exports. No application or canonical graph is included in this release.
+```bash
+python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
+cd web
+npm ci
+npm run dev
+```
+
+Откройте адрес из вывода Vite. Граф размещает области знаний по колонкам, а академические уровни по горизонтальным полосам. Перетаскивание фона перемещает граф. Кнопки «−», «+» и «Вся выборка» управляют масштабом. Нажатие на узел выделяет его предков, потомков и прямые предпосылки в текущей выборке. Нажатие на фон снимает выделение.
+
+В таблице заголовки столбцов меняют сортировку. Поиск по названию или ID и фильтры применяются к обоим представлениям. Карточка выбранного узла сохраняется при переключении вида и показывает его связи по всей карте.
+
+## Проверки и production-сборка
+
+```bash
+# Из корня репозитория
+python3 -m unittest discover -s tests -v
+python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
+cd web
+npm ci
+npm run typecheck
+npm run build
+npm run preview
+```
+
+Перед сборкой после изменения CSV пересоберите JSON. Vite берёт `knowledge/graph.json` напрямую и включает его в `web/dist/` как статический ресурс. Тот же файл доступен агентам в `knowledge/`. JSON генерируется конвертером.
+
+Для pull request в `dev` workflow **MVP CI** запускает Python-тесты, проверяет побайтовое совпадение сохранённого JSON с результатом конвертации демо-CSV, проверяет типы TypeScript, собирает приложение и запускает Playwright.
+
+Браузерные тесты используют отдельный набор данных и проверяют граф, таблицу, сохранение состояния при переключении, поиск и пустую выборку. Из каталога `web` установите Chromium и запустите тесты. Команда предварительно собирает приложение, а Playwright запускает локальный preview-сервер.
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+С установленным Google Chrome можно запустить `PLAYWRIGHT_BROWSER_CHANNEL=chrome npm run test:e2e`.
+
+## GitHub Pages
+
+После первого пуша в `dev` выберите **Settings → Pages → Build and deployment → Source → GitHub Actions**. Workflow **Publish atlas to GitHub Pages** пересобирает демо-карту и публикует `web/dist/` при обновлении `dev`. Если первый запуск произошёл до включения Pages, запустите workflow вручную во вкладке **Actions** для ветки `dev`. В результате запуска указан адрес сайта.
+
+Перед загрузкой workflow проверяет состав `web/dist/`. В артефакт входят `index.html`, собранные JS, CSS и шрифты, а также один JSON с демонстрационной картой. Ту же проверку выполняет CI. Локально её можно запустить из корня командой `python3 scripts/check_pages_artifact.py` после сборки с демонстрационными данными.
+
+## Временный контракт
+
+CSV записывается в UTF-8 с разделителем-запятой и стандартным экранированием полей в двойных кавычках. Порядок колонок произвольный. Заголовок содержит следующие поля.
+
+| Поле | Значение |
+| --- | --- |
+| `id` | Непустой, стабильный, уникальный ID без `;`. У синтетических узлов префикс `MOCK-`. |
+| `parent_id` | ID родителя. Для корня поле пустое. |
+| `name` | Непустое название узла. |
+| `level` | `Foundation`, `Bachelor`, `Master` или пустое поле. |
+| `type` | `domain`, `discipline` или `topic`. |
+| `domain` | Непустое название области знания. |
+| `prerequisite_ids` | ID необходимых знаний через `;`. Для узлов без таких связей поле пустое. |
+| `external_codes` | Необязательные внешние коды через `;`. В демо используется синтетический префикс `DEMO-`. |
+| `description` | Краткое описание. Поле может быть пустым. |
+
+JSON версии 1 состоит из `metadata`, `nodes` и `edges`. Связь `contains` идёт от родителя к дочернему узлу, `prerequisite` — от необходимого знания к зависимому. Дополнительные колонки сохраняются в `node.attributes` как строки. Интерфейс использует основные поля контракта.
+
+Конвертер сохраняет порядок строк и элементов списков. Он отклоняет дубли ID и связей, отсутствующие концы рёбер, самоссылки и циклы каждого из двух типов связей. При ошибке команда возвращает ненулевой код, а предыдущий JSON остаётся доступным.
+
+## Подключение результата аудита
+
+Когда появится экспорт с тем же CSV-контрактом, сохраните его по согласованному пути и передайте конвертеру в режиме `audit`. Для будущего файла `map/academic_map.csv` команда выглядит так.
+
+```bash
+python3 scripts/build_graph.py --input map/academic_map.csv --output knowledge/graph.json --mode audit
+```
+
+Режим `mock` используется по умолчанию и включает метку Demo / Mock data. Режим `audit` убирает её. После замены данных соберите приложение заново. Если у аудитора другая схема или отдельные файлы узлов и связей, адаптируйте конвертер к формату экспорта с сохранением JSON-контракта.
+
+## Ограничения MVP
+
+- Полная карта открывается общим планом. На узких экранах для чтения подписей удобно приблизить граф или переключиться на таблицу.
+- Раскладка группирует узлы по областям и упорядочивает их по иерархии. Много предпосылок на общем плане могут пересекаться.
+
+Интерфейс использует UIKit 8, Graph 1.13 и отдельный пакет Gravity UI Table 2 для сортируемой таблицы. React 18 входит в поддерживаемый диапазон всех трёх пакетов. [Документация UIKit](https://gravity-ui.com/libraries/uikit), [документация Graph](https://gravity-ui.com/libraries/graph), [документация Table](https://gravity-ui.com/libraries/table).
+
+## Исследовательский конвейер знаний
+
+Отдельный пилот Knowledge Pipeline v0.1 импортирует метаданные Learning
+Commons v1.17.0 и исследует сопоставление требований Washington и Virginia
+по математике. Он не изменяет демонстрационную карту или канонический
+академический граф; оценки ИИ остаются предварительными.
+
+- [pipeline/src](pipeline/src) — реализация, [pipeline/tests](pipeline/tests) — проверки.
+- [data/manifest.json](data/manifest.json) — версии, происхождение, данные и доказательства.
+- [pipeline/README.md](pipeline/README.md) — команды проверки и воспроизведения.
+- [ROADMAP.md](ROADMAP.md) — план развития конвейера.
+
+## Разработка и релизы
+
+Один технический Issue — один feature PR в `dev` — один squash-коммит.
+`main` предназначена только для согласованных релизов из `dev`.
+В PR указываются номер Issue и родительские ID проектного бэклога.
+Если `main` остаётся default branch, Issue закрывается после подтверждённого
+merge в `dev` отдельным действием: GitHub не закрывает его автоматически по
+closing keyword в PR, направленном в недефолтную ветку.
+Релизный PR `dev → main` — отдельный этап; не удалять постоянную ветку `dev`.
+Публикация Pages из `dev` остаётся демонстрационным окружением.

@@ -3,7 +3,8 @@ name: Knowledge pipeline - v0.1 verification
 on:
   push:
     branches:
-      - feature/knowledge-pipeline
+      - 'feature/**'
+      - dev
       - main
     paths:
       - 'pipeline/**'
@@ -11,6 +12,7 @@ on:
       - '.github/workflows/knowledge-release-v01.yml'
   pull_request:
     branches:
+      - dev
       - main
     paths:
       - 'pipeline/**'
@@ -23,6 +25,7 @@ permissions:
 
 jobs:
   verify:
+    name: Knowledge pipeline verification
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

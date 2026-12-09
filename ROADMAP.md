@@ -6,7 +6,7 @@ into the canonical graph before that audit is completed and reviewed.
 
 ## Principles
 
-- Small self-contained releases; squash merge, then feature-branch deletion.
+- One technical issue, one feature PR into dev, one squash commit; main only receives approved release PRs from dev. Keep dev as a permanent branch. Close the technical issue after verified integration into dev (manual if main is the default branch).
 - Preserve source codes, editions, context, attribution and uncertainty.
 - Distinguish retrieval candidates, provisional AI judgments, and validated
   knowledge. No automatic approval, deletion or merging of canonical topics.
@@ -17,7 +17,7 @@ into the canonical graph before that audit is completed and reviewed.
 
 ## Release gates: Knowledge Pipeline v0.1 (release candidate)
 
-Goal: open a reviewable Pull Request from feature/knowledge-pipeline to main,
+Goal: open a reviewable Pull Request from feature/knowledge-pipeline to dev,
 titled "feat: introduce reproducible knowledge pipeline v0.1". Do not merge,
 tag, or publish a release until the owner reviews it.
 
@@ -40,7 +40,7 @@ The self-contained v0.1 tree supersedes the earlier experiment archive and histo
 | R05 | Done | Minimal standalone code/data architecture | Prior consolidation and minimization verified in runs 48369190480 and 48371666881. Commit ae884e6cd9a4ae372e09cb7dfca57b9dd173e9da5c263e0f5bb473d1f5be64a6 separates pipeline/src, pipeline/tests and data/{sources,normalized,candidates,reviews}; 12 original evidence/data files moved by exact blob identity, static Groq protocol added, manifest v2 pins six current modules, seven generated datasets and six evidence files. Historical commit identifiers are informational only. Run 48374963299 exported the exact tree without .git and passed all 24 tests, verified all 7 datasets and four provisional comparisons with zero inference. Full external-source rebuild remains R06. |
 | R06 | Done | Clean reproduction and regression | Run 48378884549 on commit 31e339ede7fdecf1ab8aba150a629e4e012d4780ea63219ddfb31257131b9735 completed successfully: 24 tests, standalone exported tree without .git, two pinned raw source exports, seven rebuilt datasets byte-identical to tracked files, six implementation and six evidence files verified, zero inference. Main and feature have no application build inputs; build N/A. |
 | R07 | Done | Documentation and final diff review | Compact README and data contracts, scoped attribution/rights, one read-only workflow, no live inference or obsolete archive. Initial diagnostic runs 48380411720 and 48380530602 exposed one historical review ID absent from frozen tasks; manifest preserves original bytes and quarantines it, 31/32 linked, claimed first-32 order unconfirmed. Final run 48380723051 passed 26 tests and verified the disposition, seven datasets, six evidence files, six modules and four unaffected pilot comparisons. All semantic labels remain provisional. App build N/A. |
-| R08 | Done | Open Pull Request | [PR #2](https://github.com/getDimaMal/yggdrasil/pull/2) opened from feature/knowledge-pipeline to main, with 29 added files, verified run links, scientific limitations and squash-safe architecture. Owner review and Squash and Merge remain pending; main unchanged. |
+| R08 | Done | Open Pull Request | [PR #2](https://github.com/getDimaMal/yggdrasil/pull/2) initially opened against main and retargeted to dev. Issue #3 tracks this work. Integration includes the existing atlas MVP; both pipeline and application CI must pass. Owner review and squash merge into dev remain pending; main unchanged. |
 
 Execution rule: update this checklist in place after each verified milestone.
 Record commit IDs, run IDs, file paths and hashes where relevant. Do not mark
