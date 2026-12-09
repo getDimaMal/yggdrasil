@@ -5,12 +5,13 @@ Only Groq synthetic execution is enabled by the current workflow.
 """
 import json
 import time
-import urllib.request
-import urllib.error
+import subprocess
+import tempfile
+from pathlib import Path
 from typing import Protocol
 
 from ai_analytical_auditor import (
-    INSTRUCTIONS, SCHEMA, NoRedirect, encode, request_body, call_api,
+    INSTRUCTIONS, SCHEMA, encode, request_body, call_api,
 )
 
 GROQ_MODEL = "openai/gpt-oss-120b"
@@ -77,21 +78,44 @@ class GroqProvider:
             raise ProviderError("configuration_missing_or_invalid")
         if len(encode(body)) > GROQ_MAX_BYTES:
             raise ProviderError("request_size_limit")
-        request = urllib.request.Request(GROQ_URL, data=encode(body),
-            headers={"Authorization": "Bearer " + key,
-                     "Content-Type": "application/json"}, method="POST")
+        if any(c in key for c in '\r\n"\\'):
+            raise ProviderError("malformed_key")
         start = time.monotonic()
+        # Use documented curl transport. Authorization stays in stdin, never
+        # in process arguments, public artifacts, or logs. No redirects/retries.
         try:
-            with urllib.request.build_opener(NoRedirect()).open(request, timeout=90) as response:
-                raw = response.read(MAX_RESPONSE + 1)
-                quota = {h: safe_integer(response.headers.get(h)) for h in (
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                request_file, response_file, header_file = (
+                    root/"request.json", root/"response.json", root/"headers")
+                request_file.write_bytes(encode(body))
+                proc = subprocess.run([
+                    "curl", "--silent", "--max-time", "90", "--proto", "=https",
+                    "--max-filesize", str(MAX_RESPONSE), "--config", "-",
+                    "--header", "Content-Type: application/json",
+                    "--data-binary", "@"+str(request_file),
+                    "--dump-header", str(header_file),
+                    "--output", str(response_file), "--write-out", "%{http_code}",
+                    GROQ_URL],
+                    input='header = "Authorization: Bearer '+key+'"\n',
+                    text=True, capture_output=True, timeout=95, check=False)
+                if proc.returncode != 0 or not proc.stdout.isdigit():
+                    raise ProviderError("transport_unknown_outcome")
+                status = int(proc.stdout)
+                if status == 429:
+                    raise ProviderError("quota_pause_429")
+                if status != 200:
+                    raise ProviderError("http_"+str(status))
+                raw = response_file.read_bytes()
+                headers = {}
+                for line in header_file.read_text(encoding="iso-8859-1").splitlines():
+                    if ":" in line:
+                        h,v=line.split(":",1)
+                        headers[h.lower()] = v.strip()
+                quota = {h: safe_integer(headers.get(h)) for h in (
                     "x-ratelimit-limit-requests", "x-ratelimit-limit-tokens",
                     "x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens")}
-        except urllib.error.HTTPError as exc:
-            if exc.code == 429:
-                raise ProviderError("quota_pause_429") from None
-            raise ProviderError("http_" + str(exc.code)) from None
-        except (urllib.error.URLError, TimeoutError):
+        except (OSError, subprocess.TimeoutExpired):
             raise ProviderError("transport_unknown_outcome") from None
         if len(raw) > MAX_RESPONSE:
             raise ProviderError("response_size_limit")
