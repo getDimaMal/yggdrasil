@@ -1,8 +1,7 @@
 """Check R04 report against frozen data and the two original AI records."""
-import copy
+from collections import Counter
 import json
 import unittest
-from pathlib import Path
 from validate_manifest import ROOT, MANIFEST, blob_sha, sha, require, resolve_path
 
 def verify_report(root=ROOT):
@@ -81,6 +80,58 @@ def verify_report(root=ROOT):
 class ScientificReviewTests(unittest.TestCase):
     def test_release_review(self):
         self.assertEqual(verify_report()["unresolved_pairs"],4)
+
+
+    def test_all_prior_review_records_resolve(self):
+        from review import LABELS, GRADE_LABELS
+        m=json.loads((ROOT/MANIFEST).read_bytes())
+        record=next(r for r in m["generated"] if r["id"]=="primary_tasks.json")
+        tasks=json.loads((ROOT/record["path"]).read_bytes())
+        nodes_record=next(r for r in m["generated"] if r["id"]=="framework_nodes.json")
+        nodes={n["id"]:n for n in json.loads((ROOT/nodes_record["path"]).read_bytes())}
+        task_ids=[t["task_id"] for t in tasks]
+        self.assertEqual(task_ids,sorted(task_ids))
+        by_task={t["task_id"]:t for t in tasks}
+        source=next(s for s in m["sources"] if s["id"]=="lc-nodes")
+        paths=sorted(o["path"] for o in m["evidence_objects"]
+                     if o["role"]=="historical_ai_review" and "review_batch_" in o["path"])
+        self.assertEqual(len(paths),2)
+        seen=[]
+        for path in paths:
+            batch=json.loads((ROOT/path).read_bytes())
+            self.assertEqual(batch["source_sha256"],source["sha256"])
+            self.assertEqual(batch["source_url"],source["url"])
+            self.assertEqual(batch["primary_tasks_sha256"],record["sha256"])
+            self.assertEqual(batch["accepted_labels"],0)
+            self.assertIs(batch["main_graph_modified"],False)
+            self.assertEqual(len(batch["decisions"]),16)
+            self.assertEqual(Counter(d["proposed_relation"] for d in batch["decisions"]),batch["counts"])
+            for d in batch["decisions"]:
+                tid=d["task_id"]
+                seen.append(tid)
+                task=by_task[tid]
+                self.assertEqual(d["review_status"],"ai_provisional_verified_source")
+                self.assertIn(d["proposed_relation"],LABELS)
+                self.assertIn(d["grade_comparison"],GRADE_LABELS)
+                self.assertTrue(d["rationale"].strip())
+                for side,short in (("washington","wa"),("virginia","va")):
+                    n=task[side]["node"]
+                    self.assertEqual(d[short+"_code"],n["statement_code"])
+                    if short+"_node_id" in d:
+                        self.assertEqual(d[short+"_node_id"],n["id"])
+                    self.assertEqual(nodes[n["id"]]["attribution"],n["attribution"])
+                    self.assertEqual(n["license"],m["rights"]["license"])
+                    self.assertTrue(n["attribution"].strip())
+        self.assertEqual(seen,task_ids[:32])
+
+    def test_public_data_inventory(self):
+        m=json.loads((ROOT/MANIFEST).read_bytes())
+        expected={MANIFEST}|{r["path"] for r in m["generated"]+m["evidence_objects"]}
+        entries=list((ROOT/"data").rglob("*"))
+        self.assertFalse(any(p.is_symlink() for p in entries))
+        actual={p.relative_to(ROOT).as_posix() for p in entries if p.is_file()}
+        self.assertEqual(actual,expected)
+        self.assertTrue(all((ROOT/path).stat().st_size<=20*1024*1024 for path in actual))
 
 if __name__=="__main__":
     print(json.dumps(verify_report(),sort_keys=True))
