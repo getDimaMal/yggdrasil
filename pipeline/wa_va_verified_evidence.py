@@ -63,8 +63,11 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ("tasks","public-key","output"):
         parser.add_argument("--"+name,type=Path,required=True)
+    parser.add_argument("--offset",type=int,default=0)
     a=parser.parse_args()
-    tasks=read_verified(a.tasks,TASKS_SHA)[:BATCH_SIZE]
+    if a.offset < 0 or a.offset % BATCH_SIZE:
+        raise ValueError("Offset must be a nonnegative batch boundary")
+    tasks=read_verified(a.tasks,TASKS_SHA)[a.offset:a.offset+BATCH_SIZE]
     if len(tasks)!=BATCH_SIZE:
         raise ValueError("Unexpected review batch")
     wanted=select(tasks)
@@ -85,7 +88,7 @@ def main():
     a.output.mkdir(parents=True,exist_ok=True)
     (a.output/"wrapped_key.bin").write_bytes(wrapped)
     (a.output/"evidence.enc").write_bytes(ciphertext)
-    report={"verified_tasks":len(tasks),"verified_descriptions":len(descriptions),
+    report={"batch_offset":a.offset,"verified_tasks":len(tasks),"verified_descriptions":len(descriptions),
             "source_sha256":source["sha256"],"tasks_sha256":TASKS_SHA,
             "encrypted_evidence_sha256":hashlib.sha256(ciphertext).hexdigest(),
             "public_key_sha256":hashlib.sha256(a.public_key.read_bytes()).hexdigest(),
