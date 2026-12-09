@@ -316,7 +316,8 @@
     "No canonical graph edits or independently accepted semantic labels.",
     "Historical generator blobs identify the fixed baseline; later operational cleanup must not silently alter the reproducibility contract.",
     "Previous WA XLSX and WA/CCSS lexical experiments remain historical evidence, not required inputs of the WA/VA release rebuild.",
-    "Persisted seven exact metadata outputs; full source descriptions and independent raw archive not included."
+    "Persisted seven exact metadata outputs; full source descriptions and independent raw archive not included.",
+    "R04 compares saved AI rationales and frozen source metadata; direct source text unavailable in review session. All four cases remain unresolved, one internal label/rationale contradiction identified."
   ],
   "runtime": {
     "python": "3.12",
@@ -359,5 +360,13 @@
       "total_bytes": 15026174,
       "source_text_exported": false
     }
+  },
+  "scientific_review": {
+    "path": "pipeline/releases/v0.1/scientific_review.json",
+    "git_blob_sha256": "97be3adea4abd6b2881b347b61c9564cbad224ca447d38071b069915e77c9482",
+    "kind": "comparison_of_saved_provisional_analyses",
+    "independent_adjudication": false,
+    "accepted_labels": 0,
+    "unresolved_pairs": 4
   }
 }
