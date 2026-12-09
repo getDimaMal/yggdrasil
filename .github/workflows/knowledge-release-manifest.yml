@@ -1,0 +1,41 @@
+name: Knowledge pipeline - v0.1 manifest verification
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - 'pipeline/releases/v0.1/manifest.json'
+      - 'pipeline/verify_release_manifest.py'
+      - 'pipeline/test_verify_release_manifest.py'
+      - '.github/workflows/knowledge-release-manifest.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch frozen historical baseline
+        run: |
+          baseline="$(python -c 'import json; print(json.load(open("pipeline/releases/v0.1/manifest.json"))["baseline_commit"])')"
+          [[ "$baseline" =~ ^[0-9a-f]{64}$ ]]
+          git fetch --no-tags --depth=1 origin "$baseline"
+          test "$(git rev-parse FETCH_HEAD)" = "$baseline"
+      - name: Verify manifest and offline tests
+        run: |
+          python -m unittest discover -s pipeline -p test_verify_release_manifest.py -v
+          python pipeline/verify_release_manifest.py
