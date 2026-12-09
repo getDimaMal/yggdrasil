@@ -1,0 +1,45 @@
+name: Knowledge pipeline - Grade 6 extraction
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - 'pipeline/wa_math_grade6.py'
+      - 'pipeline/test_wa_math_grade6.py'
+      - '.github/workflows/knowledge-grade6.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1 et-xmlfile==2.0.0
+      - name: Unit tests
+        run: python -m unittest discover -s pipeline -p test_wa_math_grade6.py -v
+      - name: Extract Grade 6 metadata from official workbook
+        run: python pipeline/wa_math_grade6.py --output "$RUNNER_TEMP/grade6"
+      - name: Publish validation summary
+        run: |
+          echo '## Grade 6 validation' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/grade6/validation.json" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: wa-math-grade6-metadata
+          path: ${{ runner.temp }}/grade6/
+          if-no-files-found: error
+          retention-days: 14
