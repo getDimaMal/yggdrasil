@@ -1,0 +1,120 @@
+# Yggdrasil — Knowledge Pipeline & AI Auditor Roadmap
+
+Status: working plan, 2026-12-09. Update this file in place as milestones are verified.
+Scope: engineering pipeline for academic knowledge. The current academic audit remains primary;
+cross-standard proposals must not be applied to the canonical graph until that audit is completed
+and an explicit integration review takes place.
+
+## Objective and constraints
+
+- Reproducible acquisition, normalization, matching, analytical review and validation of educational sources.
+- Zero additional paid API budget for the present phase; no personal computer required for routine runs.
+- Public-repository standard GitHub Actions runners for repository-related tests and bounded experiments,
+  subject to GitHub usage limits and terms; do not use Actions as an unrestricted inference service.
+- Provider-neutral AI layer. No automatic paid fallback, paid-tier upgrade, or attempts to bypass quotas.
+- Preserve original source occurrences, codes, edition, context, provenance and uncertainty.
+- Add missing knowledge and propose reorganizations during cross-standard reconciliation; never
+  automatically delete or merge canonical topics.
+- Keep source texts out of public GitHub logs, commits and artifacts unless redistribution rights
+  are verified. External API processing and public derivative-output rights must be checked separately.
+- Keep credentials in GitHub environment Secrets. No secrets in prompts, source code or logs.
+
+## Architecture
+
+Source registry -> acquisition -> normalized source graph -> deterministic retrieval ->
+review queue -> LLMProvider -> provisional analytical decisions -> independent validation ->
+staging proposals -> explicit academic-graph review -> versioned CSV/JSON and visualization.
+
+The source graph and Yggdrasil canonical graph are distinct. Retrieval scores are not semantic
+confidence or evidence of curriculum gaps. The model does not receive repository write access.
+A validated JSON schema is not a validated scientific judgment.
+
+## Milestones
+
+| ID | State | Deliverable | Acceptance gate |
+|---|---|---|---|
+| M0 | Pilot verified | WA, VA, CCSS import, exact matching, lexical baseline | Pinned source versions and hashes; reproducible tests |
+| M1 | In progress | Durable input manifests, regeneration and checkpoint storage | Restore frozen tasks without reliance on expiring artifacts; identical hashes |
+| M2 | Planned | Provider-neutral adapter; Groq free-tier synthetic smoke test | No paid API calls, strict schema, credential isolation, 429 stops safely |
+| M3 | Planned | Real-source Groq pilot | Verify dataset/download rights and provider terms first; compare a fixed small sample to prior preliminary reviews |
+| M4 | Planned | Bounded open-model CPU experiment on standard Actions runner | Pin model/runtime revision and verify license; measure runtime, peak memory, schema success and agreement on same sample |
+| M5 | Planned | Quality benchmark and independent adjudication | Separate development and held-out groups, independent reference review, per-relation metrics and disagreement analysis |
+| M6 | Planned | Autonomous bounded queue | Persist job state, idempotency, quota accounting, pause/resume, failure isolation, no duplicate submission on unknown outcomes |
+| M7 | Planned | Expand US and multilingual sources | Source registry and rights checks; adapters for Europe, Russia, China; language-aware evaluation |
+| M8 | Planned | Canonical integration | Existing academic audit complete, staged additions/reorganization reviewed, provenance retained, no automatic deletion, reversible graph revision |
+
+M1 and M2 may proceed in parallel. M3 is blocked until source-specific rights and account access are verified.
+M4 is optional if free API performance is sufficient. M7 acquisition may be researched independently;
+integration remains gated by the current academic audit.
+
+## Free-provider policy
+
+Primary candidate: Groq Free, openai/gpt-oss-120b, Chat Completions strict JSON Schema.
+As documented on 2026-12-09, the published Free limits include 30 requests/minute,
+1,000 requests/day, 8,000 tokens/minute and 200,000 tokens/day for this model.
+Actual account limits and eligibility may differ. Read the console limits before use.
+Use conservative configurable caps, not these advertised maxima; initially 4 synthetic
+requests maximum, then 4 real pairs only after rights approval. A rate limit, exhausted
+quota or unavailable model pauses the queue. No retry loops or provider switching to evade quotas.
+Do not upgrade to a paid plan. Provider accounts and availability are user controlled.
+
+Backup experiment: a small open-weight GGUF model on llama.cpp inside a standard Linux Actions
+runner, with version/hash pinning, runtime and model-license checks, memory/time limits,
+structured outputs and synthetic input first. This is experimental, not a proven free
+production service. Keep existing paid OpenAI adapter disabled by default.
+
+## Current evidence
+
+- WA/CCSS lexical benchmark: 228 publisher-reference queries; TF-IDF Hit@10 227/228.
+  This is selected positive-reference retrieval, not semantic accuracy.
+- WA/VA bidirectional matching: 2,711 source requirements; 27,110 directional candidates;
+  96 sampled queries. Similarity strata are not curriculum coverage estimates.
+- Two committed provisional AI review batches contain 32 decisions. These are not independent
+  ground truth; use for initial agreement checks only, with adjudication before evaluation claims.
+- OpenAI pilot: five tests and four real-input dry-run tasks passed; zero API calls.
+- Existing temporary artifacts expire 2026-12-23. Treat durable reproducibility as a priority.
+- No accepted semantic labels or canonical graph changes recorded by this pipeline.
+
+## Review and persistence contract
+
+Stable task ID + source/version hashes + protocol version + provider/model/configuration identify
+a review attempt. Preserve separate attempts; never silently overwrite decisions. Store original
+paraphrased rationale, evidence IDs, relation, grade context, uncertainty and status.
+Task states: pending, leased, provisional, needs_review, failed_retryable, failed_terminal,
+approved. Approval requires independent review; a second model is a consistency check, not
+automatically ground truth. Prevent accidental resubmission after ambiguous network failures.
+Persist metadata and allowed outputs in versioned storage, not Actions artifacts alone.
+Record actual usage and elapsed runtime; stop before configured quotas. No plaintext source
+text in public logs or results unless authorized. Define a release-level licensing manifest.
+
+## Activation checklist (owner)
+
+1. Create or sign into a Groq account if available in your region; remain on Free.
+2. Create a dedicated project/key, check account rate limits and data controls.
+3. Create GitHub environment ai-auditor-pilot; set GROQ_API_KEY as an environment secret.
+   Review deployment branch restrictions. Do not send the key in chat.
+4. The first provider smoke test must use synthetic educational examples only.
+5. Only enable real-source API processing once dataset/download permissions and output
+   publication permissions are documented. No rights-approval flag until then.
+6. Review the workflow before placing it on the default branch or enabling a schedule.
+   Until this is explicitly reviewed, development remains on feature/knowledge-pipeline.
+
+## Next work
+
+- Add the Groq adapter and mocked tests using the common schema; no real API call on push.
+- Prepare synthetic smoke test, free-only execution guard and pause-on-quota behavior.
+- Make frozen inputs regenerable before artifact expiration.
+- Run an explicitly activated synthetic test once the owner has configured the secret.
+- Record measured limits, response quality and model behavior; decide whether CPU inference
+  is worthwhile before expanding the queue.
+
+## References
+
+- Groq limits: https://console.groq.com/docs/rate-limits
+- Groq structured outputs: https://console.groq.com/docs/structured-outputs
+- Groq data controls: https://console.groq.com/docs/your-data
+- Groq projects: https://console.groq.com/docs/projects
+- GitHub Actions billing: https://docs.github.com/en/actions/concepts/billing-and-usage
+- GitHub Actions limits: https://docs.github.com/en/actions/reference/limits
+- Learning Commons dataset licensing: https://github.com/learning-commons-org/knowledge-graph/blob/v1.17.0/LICENSE.md
+- Existing pilot: AI_AUDITOR.md
