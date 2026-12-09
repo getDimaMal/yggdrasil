@@ -159,3 +159,80 @@ test('keeps the filtered level and safely renders a single node at high zoom', a
     await expect(page.getByRole('heading', {name: 'Spectral decomposition'})).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+test('keeps filters, search, and the selected node when switching between graph and table', async ({page}) => {
+    const graph = await openGraph(page);
+    const domain = page.getByRole('combobox', {name: 'Область'});
+    const level = page.getByRole('combobox', {name: 'Уровень'});
+    const search = page.getByRole('searchbox');
+    const graphOption = page.getByRole('radio', {name: 'Граф', exact: true});
+    const tableOption = page.getByRole('radio', {name: 'Таблица', exact: true});
+    const table = page.getByRole('table', {name: 'Узлы академической карты'});
+
+    await domain.click();
+    await page.getByRole('option', {name: 'Mathematics', exact: true}).click();
+    await level.click();
+    await page.getByRole('option', {name: 'Bachelor', exact: true}).click();
+    await search.fill('  EiGeN  ');
+    await expect.poll(() => graph.block('linear').exists()).toBe(false);
+    await graph.block('eigen').click();
+    await expect.poll(() => graph.getSelectedBlockIds()).toEqual(['eigen']);
+
+    await tableOption.press('Space');
+    await expect(tableOption).toBeChecked();
+    await expect(graph.root).toHaveCount(0);
+    await expect(table.locator('tbody').getByRole('row')).toHaveCount(1);
+    await expect(table.getByRole('row', {name: /Eigenvalues/})).toHaveClass(/node-row-selected/);
+    await expect(page.getByRole('heading', {name: 'Eigenvalues', exact: true})).toBeVisible();
+    await expect(search).toHaveValue('  EiGeN  ');
+    await expect(domain).toContainText('Mathematics');
+    await expect(level).toContainText('Bachelor');
+
+    await graphOption.press('Space');
+    await expect(graphOption).toBeChecked();
+    await graph.waitForReady();
+    await expect.poll(() => graph.getSelectedBlockIds()).toEqual(['eigen']);
+    await expect(search).toHaveValue('  EiGeN  ');
+
+    await tableOption.press('Space');
+    await search.clear();
+    await expect(table.locator('tbody').getByRole('row')).toHaveCount(5);
+    await table.getByRole('button', {name: 'Limits', exact: true}).click();
+    await graphOption.press('Space');
+    await graph.waitForReady();
+    await expect.poll(() => graph.getSelectedBlockIds()).toEqual(['limits']);
+    await expect.poll(() => graph.block('motion').exists()).toBe(false);
+    await expect.poll(() => graph.block('spectral').exists()).toBe(false);
+    await expect(page.getByRole('heading', {name: 'Limits', exact: true})).toBeVisible();
+});
+
+test('searches by name and ID, shows an empty result in both views, and resets filters', async ({page}) => {
+    const graph = await openGraph(page);
+    const search = page.getByRole('searchbox');
+    const table = page.getByRole('table', {name: 'Узлы академической карты'});
+    const empty = page.getByRole('heading', {name: 'Узлы не найдены'});
+
+    await search.fill('  SpEcTrAl  ');
+    await expect.poll(() => graph.block('spectral').exists()).toBe(true);
+    await expect.poll(() => graph.block('eigen').exists()).toBe(false);
+    await page.getByRole('radio', {name: 'Таблица', exact: true}).press('Space');
+
+    await search.fill('  MaTrIcEs  ');
+    await expect(table.locator('tbody').getByRole('row')).toHaveCount(1);
+    await expect(table.getByRole('button', {name: 'Matrix notation', exact: true})).toBeVisible();
+
+    await search.fill('no-matching-node');
+    await expect(empty).toBeVisible();
+    await expect(table).toHaveCount(0);
+    await expect(page.getByText(`Узлы 0 из ${map.nodes.length}`, {exact: true})).toBeVisible();
+    await page.getByRole('radio', {name: 'Граф', exact: true}).press('Space');
+    await expect(empty).toBeVisible();
+    await expect(graph.root).toHaveCount(0);
+
+    await page.getByRole('button', {name: 'Сбросить', exact: true}).click();
+    await expect(search).toHaveValue('');
+    await expect(empty).toHaveCount(0);
+    await graph.waitForReady();
+    await expect.poll(() => graph.block('linear').exists()).toBe(true);
+    await expect(page.getByText(`Узлы ${map.nodes.length} из ${map.nodes.length}`, {exact: true})).toBeVisible();
+});

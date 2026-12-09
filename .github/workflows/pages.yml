@@ -36,6 +36,8 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Verify the Pages artifact
+        run: python3 scripts/check_pages_artifact.py
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web/dist

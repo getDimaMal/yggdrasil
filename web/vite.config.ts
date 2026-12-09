@@ -5,6 +5,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig({
     base: './',
+    publicDir: false,
     plugins: [react()],
     server: {
         fs: {

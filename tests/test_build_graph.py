@@ -31,7 +31,7 @@ class BuildGraphTest(unittest.TestCase):
     def run_converter(self, input_path, *args):
         return subprocess.run(
             [sys.executable, SCRIPT, "--input", input_path, "--output", self.output, *args],
-            check=False, capture_output=True, text=True, encoding="utf-8",
+            cwd=ROOT, check=False, capture_output=True, text=True, encoding="utf-8",
         )
 
     def test_valid_fixture_including_utf8_and_csv_escaping(self):
@@ -62,6 +62,14 @@ class BuildGraphTest(unittest.TestCase):
         self.assertEqual(expected, self.output.read_bytes())
         self.assertIn("Физика".encode(), expected)
         self.assertIs(json.loads(expected)["metadata"]["isMock"], True)
+
+    def test_committed_demo_graph_matches_mock_csv(self):
+        result = self.run_converter(Path("map/mock_academic_map.csv"), "--mode", "mock")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(
+            self.output.read_bytes() == (ROOT / "knowledge/graph.json").read_bytes(),
+            "Regenerate knowledge/graph.json from map/mock_academic_map.csv in mock mode.",
+        )
 
     def test_duplicate_id(self):
         self.write_rows({"id": "MOCK-001"}, {"id": "MOCK-001"})
