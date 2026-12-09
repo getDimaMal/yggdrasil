@@ -1,10 +1,10 @@
 {
   "attempts": [
     {
-      "actual_tokens": null,
+      "actual_tokens": 80,
       "attempt_id": "0f38e3b48f8d8b5da657f79f1beec224900886186457f5240474c3bdfdf50b66",
       "error_code": null,
-      "finished_at": null,
+      "finished_at": "2026-12-09T16:36:29.465003+00:00",
       "identity": {
         "model": "mock",
         "protocol": "checkpoint-demo-v1",
@@ -16,16 +16,19 @@
       "provider": "mock",
       "request_sha256": "711335307c3ecb11d7f6279a98860ccf16ba3be52f28621f5d1cb4d5da6ff92b",
       "reserved_at": "2026-12-09T16:36:17.857342+00:00",
-      "result": null,
-      "state": "leased",
+      "result": {
+        "mock": true,
+        "relation": "equivalent"
+      },
+      "state": "provisional",
       "task_id": "synthetic-checkpoint:48351083027:complete",
       "token_reservation": 100
     },
     {
       "actual_tokens": null,
       "attempt_id": "80344513fd3ad438ba0dc0a44bfd3fbd497a0a21f078e15efae18e10b8acdbcc",
-      "error_code": null,
-      "finished_at": null,
+      "error_code": "simulated_interruption",
+      "finished_at": "2026-12-09T16:36:29.468317+00:00",
       "identity": {
         "model": "mock",
         "protocol": "checkpoint-demo-v1",
@@ -38,7 +41,7 @@
       "request_sha256": "5f509b0d31aee9c2670120bd7cc75eaee96dbcf9daece8a7240cfa28c3646938",
       "reserved_at": "2026-12-09T16:36:17.857361+00:00",
       "result": null,
-      "state": "leased",
+      "state": "unknown_outcome",
       "task_id": "synthetic-checkpoint:48351083027:interrupted",
       "token_reservation": 100
     }
