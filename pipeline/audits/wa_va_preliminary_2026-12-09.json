@@ -1,0 +1,67 @@
+{
+  "protocol": "wa-va-review-v1",
+  "review_status": "provisional_document_based",
+  "reviewer": "ChatGPT (AI-assisted preliminary review)",
+  "reviewed_at": "2026-12-09",
+  "source_review_run": 48295499445,
+  "source_artifact_id": 16280630545,
+  "source_artifact_sha256": "27ec16db5836cfc27036a9d09a3520a23cbfcf8622f14a2a07fa5f3b0c1c186b",
+  "limitations": [
+    "Selected four accessible pairs, not representative sampling.",
+    "Official publisher document text accessed through indexed PDF extraction; screenshot and direct CASE item access failed.",
+    "Exact pinned CASE text and ancestor descriptions could not be independently verified; these are not accepted labels.",
+    "No independent human adjudication; no accuracy estimate or curriculum gap claim."
+  ],
+  "decisions": [
+    {
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "wa_code": "M.8.R.F.1",
+      "va_code": "AFDA.AF.2g",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "rationale": "WA asks for the definition of a function and its graph as ordered input-output pairs. VA asks for recognition of horizontal or vertical asymptotes where present. The former is foundational to the latter, but the required performance is distinct.",
+      "evidence_refs": [
+        "https://ospi.k12.wa.us/sites/default/files/2026-08/wa-learning-standards-mathematics.pdf#page=57",
+        "https://www.doe.virginia.gov/home/showpublisheddocument/49329/638500838178870000#page=197"
+      ]
+    },
+    {
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "wa_code": "M.2.DA.MD.10",
+      "va_code": "2.PS.1d",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Both require constructing bar graphs. WA also asks for picture graphs and one-step problems, while VA specifies axes, titles and different bounds on categories and scale. Neither requirement as written entails the other.",
+      "evidence_refs": [
+        "https://ospi.k12.wa.us/sites/default/files/2026-08/wa-learning-standards-mathematics.pdf#page=24",
+        "https://www.doe.virginia.gov/home/showpublisheddocument/49329/638500838178870000#page=46"
+      ]
+    },
+    {
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+      "wa_code": "M.K.DA.MD.2",
+      "va_code": "K.MG.1a.ii",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Direct comparison of height is shared. WA covers measurable attributes generally; VA's particular subitem specifies height and inherits an explicit justification requirement. Scope and demanded performance differ, so strict entailment is not established.",
+      "evidence_refs": [
+        "https://ospi.k12.wa.us/sites/default/files/2026-08/wa-learning-standards-mathematics.pdf#page=15",
+        "https://www.doe.virginia.gov/home/showpublisheddocument/49329/638500838178870000#page=9"
+      ]
+    },
+    {
+      "task_id": "wa-va-v1:0b5dfaa77317f0578ce698ee020cea5f77ebdb2d385f87f620f1291dbff0d00b",
+      "wa_code": "M.6.DA.SP.5.c",
+      "va_code": "PS.DS.2b",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "different",
+      "rationale": "Both concern variability, including interquartile range. WA also asks for computation of central tendency and contextual distribution features; VA specifically requires interpretation of several dispersion measures, including variance and standard deviation. Neither entails the other.",
+      "evidence_refs": [
+        "https://ospi.k12.wa.us/sites/default/files/2026-08/wa-learning-standards-mathematics.pdf#page=45",
+        "https://www.doe.virginia.gov/home/showpublisheddocument/49329/638500838178870000#page=250"
+      ]
+    }
+  ],
+  "accepted_labels": 0,
+  "main_graph_modified": false
+}
