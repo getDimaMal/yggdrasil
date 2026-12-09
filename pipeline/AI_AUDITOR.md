@@ -1,5 +1,7 @@
 # AI Analytical Auditor — pilot
 
+Current project direction: see [ROADMAP.md](ROADMAP.md). The paid OpenAI pilot is optional and remains disabled; the next provider pilot targets Groq Free using synthetic inputs.
+
 The algorithmic matcher remains independent of the language model. The new
 auditor consumes hash-verified review tasks, not the canonical academic graph.
 It emits provisional judgments only; no nodes are merged, added or deleted.
