@@ -1,13 +1,13 @@
 import copy
 import json
 import unittest
-from verify_release_manifest import ROOT, MANIFEST, blob_sha, sha, shape, verify
+from verify_release_manifest import ROOT, MANIFEST, blob_sha, sha, shape, verify, git
 
 class ManifestTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.m=json.loads((ROOT/MANIFEST).read_bytes())
-        cls.historical={o["path"]:(ROOT/o["path"]).read_bytes()
+        cls.historical={o["path"]:git(ROOT,"show",o["commit"]+":"+o["path"])
                         for o in cls.m["repository_objects"]}
     def test_git_blob_not_file_hash(self):
         self.assertNotEqual(blob_sha(b"abc"),sha(b"abc"))
