@@ -1,0 +1,141 @@
+name: Knowledge pipeline - bounded live Groq queue
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - '.github/workflows/knowledge-live-synthetic-queue.yml'
+      - 'pipeline/live_synthetic_queue.py'
+      - 'pipeline/test_live_synthetic_queue.py'
+      - 'pipeline/synthetic_queue.py'
+      - 'pipeline/attempt_journal.py'
+      - 'pipeline/git_checkpoint.py'
+      - 'pipeline/llm_providers.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knowledge-live-groq-queue-v1
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Offline regressions only
+        run: |
+          for test in test_attempt_journal.py test_git_checkpoint.py test_synthetic_worker.py test_groq_smoke.py test_ai_analytical_auditor.py test_synthetic_queue.py test_queue_control.py test_live_synthetic_queue.py; do
+            python -m unittest discover -s pipeline -p "$test" -v || exit 1
+          done
+  first-batch:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/knowledge-pipeline' && github.event.head_commit.message == 'Activate bounded three-task Groq queue pilot' && github.run_attempt == 1
+    needs: verify
+    environment: ai-auditor-pilot
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    outputs:
+      may_continue: ${{ steps.batch.outputs.may_continue }}
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Execute at most two synthetic tasks
+        id: batch
+        env:
+          STATE_TOKEN: ${{ github.token }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set -euo pipefail
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$STATE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$GIT_CONFIG_VALUE_0"
+          unset STATE_TOKEN
+          python pipeline/live_synthetic_queue.py --root "$RUNNER_TEMP/queue" --remote "https://github.com/getDimaMal/yggdrasil.git" --initialize --limit 2 | tee "$RUNNER_TEMP/report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["provider_calls"]<=2 and r["real_source_sent"] is False; print("may_continue="+str(r["status"]=="batch_limit" and r["completed"]==2 and r["held"]==0).lower())' "$RUNNER_TEMP/report.json" >> "$GITHUB_OUTPUT"
+  remaining:
+    if: needs.first-batch.outputs.may_continue == 'true'
+    needs: first-batch
+    environment: ai-auditor-pilot
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Allow local rolling-minute window to elapse before new batch
+        run: sleep 65
+      - name: Restore and process at most one remaining task
+        env:
+          STATE_TOKEN: ${{ github.token }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set -euo pipefail
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$STATE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$GIT_CONFIG_VALUE_0"
+          unset STATE_TOKEN
+          python pipeline/live_synthetic_queue.py --root "$RUNNER_TEMP/queue" --remote "https://github.com/getDimaMal/yggdrasil.git" --limit 1 | tee "$RUNNER_TEMP/report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["provider_calls"]<=1 and r["real_source_sent"] is False' "$RUNNER_TEMP/report.json"
+  restore:
+    if: always() && needs.first-batch.result == 'success'
+    needs: [first-batch, remaining]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Read-only restore without an API key
+        run: |
+          set -euo pipefail
+          python pipeline/live_synthetic_queue.py --root "$RUNNER_TEMP/queue" --remote "https://github.com/getDimaMal/yggdrasil.git" --verify-only | tee "$RUNNER_TEMP/report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["provider_calls"]==0 and r["real_source_sent"] is False' "$RUNNER_TEMP/report.json"
