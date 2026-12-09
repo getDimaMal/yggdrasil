@@ -1,0 +1,26 @@
+{
+  "attempts": [
+    {
+      "actual_tokens": null,
+      "attempt_id": "01f63a8753cb8b0a8a49c39610f04466382ae068d8fa3a0147a941653a3b8408",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "openai/gpt-oss-120b",
+        "protocol": "wa-va-groq-pilot-v1",
+        "provider": "groq",
+        "request_sha256": "a2caba3dc9c17a9a2569e617a2fb8362290bd100cc1d3848f192a226d958261f",
+        "source_sha256": "2a67ddc441a6ac84b0dc9069aaeaa74f7b6035b6c794f967c8ee0c42ed75e962",
+        "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c"
+      },
+      "provider": "groq",
+      "request_sha256": "a2caba3dc9c17a9a2569e617a2fb8362290bd100cc1d3848f192a226d958261f",
+      "reserved_at": "2026-12-09T17:08:47.050861+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "token_reservation": 4652
+    }
+  ],
+  "protocol": "attempt-journal-v1"
+}
