@@ -107,11 +107,15 @@ h1, h2, h3, h4, p {
     padding: 10px 14px;
 }
 
-.legend, .zoom-controls {
+.graph-legends, .legend, .zoom-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+}
+
+.graph-legends {
+    gap: 6px 18px;
 }
 
 .legend {
@@ -138,10 +142,44 @@ h1, h2, h3, h4, p {
     border-top-style: dashed;
 }
 
+.node-legend li span {
+    box-sizing: border-box;
+    height: 9px;
+    border: 1px solid;
+    border-radius: 2px;
+}
+
 .graph-stage {
     height: clamp(365px, 61vh, 720px);
     border-block: 1px solid var(--atlas-border);
     background: #f7faf8;
+}
+
+.graph-level-band {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px solid #d2e0d6;
+    border-radius: 12px;
+    background: #eef5f0;
+}
+
+.graph-level-band[data-level=""] {
+    background: #f0f2f0;
+    border-color: #dadfda;
+}
+
+.graph-level-label {
+    display: block;
+    box-sizing: border-box;
+    width: 145px;
+    height: 100%;
+    padding: 16px 0 0 13px;
+    border-right: 2px solid rgba(35, 88, 73, 0.12);
+    color: var(--atlas-green);
+    font-size: 23px;
+    font-weight: 650;
+    line-height: 32px;
+    white-space: nowrap;
 }
 
 .graph-hint {

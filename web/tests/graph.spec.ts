@@ -1,0 +1,161 @@
+import type {TMultipointConnection} from '@gravity-ui/graph';
+import {GraphPO} from '@gravity-ui/graph/playwright';
+import {expect, test} from '@playwright/test';
+import type {Page} from '@playwright/test';
+
+import {map} from './graph-fixture';
+
+test.beforeEach(async ({page}) => {
+    await page.route(/\/assets\/graph-[^/]+\.json$/, (route) => route.fulfill({json: map}));
+});
+
+async function openGraph(page: Page) {
+    await page.goto('/');
+    const graph = new GraphPO(page.getByRole('region', {name: 'Граф академической карты'}));
+    await graph.waitForReady();
+    await expect.poll(() => graph.block('linear').exists()).toBe(true);
+    return graph;
+}
+
+test('arranges nodes in columns and spaced level bands with labels on the left', async ({page}) => {
+    const graph = await openGraph(page);
+    const bands = graph.root.locator('.graph-level-band');
+    const labels = graph.root.locator('.graph-level-label');
+    await expect(labels).toHaveText(['Без уровня', 'Foundation', 'Bachelor', 'Master']);
+
+    const [math, matrices, linear, vectors, eigen, analysis, limits, spectral, quantum] = await Promise.all(
+        ['math', 'matrices', 'linear', 'vectors', 'eigen', 'analysis', 'limits', 'spectral', 'quantum']
+            .map((id) => graph.block(id).getGeometry()),
+    );
+    expect(vectors.x).toBe(linear.x);
+    expect(analysis.x).toBe(linear.x);
+    expect(quantum.x).toBeGreaterThan(linear.x);
+    const topicPitch = vectors.y - linear.y;
+    expect(eigen.y - vectors.y).toBe(topicPitch);
+    expect(limits.y - analysis.y).toBe(topicPitch);
+    expect(analysis.y - eigen.y).toBeGreaterThan(topicPitch);
+
+    const bandRects = await bands.evaluateAll((elements) =>
+        elements.map((element) => ({rect: element.getBoundingClientRect().toJSON()})),
+    );
+    const labelRights = await labels.evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().right),
+    );
+    const graphOrigin = await graph.root.evaluate((element) => element.getBoundingClientRect().toJSON());
+    const camera = await graph.camera().getState();
+    for (const [index, block] of [math, matrices, linear, spectral].entries()) {
+        const {rect} = bandRects[index];
+        const centerY = graphOrigin.y + camera.y + (block.y + block.height / 2) * camera.scale;
+        expect(centerY).toBeGreaterThan(rect.top);
+        expect(centerY).toBeLessThan(rect.bottom);
+        expect(labelRights[index]).toBeLessThan(graphOrigin.x + camera.x + block.x * camera.scale);
+        if (index > 0) {
+            expect(rect.top).toBeGreaterThan(bandRects[index - 1].rect.bottom);
+        }
+    }
+});
+
+test('routes hierarchy through horizontal and vertical segments and keeps prerequisites dashed', async ({page}) => {
+    const graph = await openGraph(page);
+    for (const id of ['contains:linear:eigen', 'contains:eigen:spectral', 'contains:physics:units']) {
+        const connection = await graph.connection(id).getState() as TMultipointConnection | null;
+        const points = connection?.points ?? [];
+        expect(connection?.dashed).toBe(false);
+        expect(points.length).toBeGreaterThan(2);
+        for (const [index, point] of points.slice(1).entries()) {
+            const previous = points[index];
+            expect(point.x === previous.x || point.y === previous.y).toBe(true);
+        }
+    }
+    await expect.poll(() => graph.connection('prerequisite:motion:eigen').getState())
+        .toMatchObject({dashed: true, sourceBlockId: 'motion', targetBlockId: 'eigen'});
+});
+
+test('highlights the chosen branch and direct prerequisites without moving the camera', async ({page}) => {
+    const graph = await openGraph(page);
+    const cameraBefore = await graph.camera().getState();
+    const blockBefore = await graph.block('eigen').getGeometry();
+    await graph.block('eigen').click();
+
+    await expect(page.getByRole('heading', {name: 'Eigenvalues'})).toBeVisible();
+    await expect.poll(() => graph.getSelectedBlockIds()).toEqual(['eigen']);
+    for (const id of ['math', 'linear', 'spectral', 'matrices', 'motion']) {
+        await expect.poll(() => graph.block(id).getState()).toMatchObject({meta: {appearance: 'related'}});
+    }
+    for (const id of ['vectors', 'analysis', 'physics', 'states']) {
+        await expect.poll(() => graph.block(id).getState()).toMatchObject({meta: {appearance: 'muted'}});
+    }
+    for (const id of ['contains:math:linear', 'contains:linear:eigen', 'contains:eigen:spectral',
+        'prerequisite:matrices:eigen', 'prerequisite:motion:eigen']) {
+        await expect.poll(() => graph.connection(id).isSelected()).toBe(true);
+    }
+    await expect.poll(() => graph.connection('prerequisite:eigen:states').isSelected()).toBe(false);
+    expect(await graph.camera().getState()).toEqual(cameraBefore);
+    expect(await graph.block('eigen').getGeometry()).toEqual(blockBefore);
+
+    await graph.clickAt({x: blockBefore.x - 156, y: blockBefore.y});
+    await expect.poll(() => graph.getSelectedBlockIds()).toEqual([]);
+    await expect.poll(() => graph.connection('prerequisite:motion:eigen').isSelected()).toBe(false);
+    await expect.poll(() => graph.block('analysis').getState()).toMatchObject({meta: {appearance: 'normal'}});
+});
+
+function sampleBlockColors(graph: GraphPO, id: string) {
+    return graph.evaluate((instance, blockId) => {
+        const block = instance.api.getBlockById(blockId);
+        const canvas = instance.getGraphCanvas();
+        const context = canvas.getContext('2d');
+        if (!block || !context) {
+            throw new Error(`Cannot sample colors for ${blockId}`);
+        }
+        const {width, height} = instance.cameraService.getCameraState();
+        const sample = (x: number, y: number) => {
+            const [screenX, screenY] = instance.cameraService.getAbsoluteXY(x, y);
+            return Array.from(context.getImageData(screenX * canvas.width / width, screenY * canvas.height / height, 1, 1).data);
+        };
+        return {
+            fill: sample(block.x + block.width - 28, block.y + 6),
+            marker: sample(block.x + block.width - 8, block.y + block.height / 2),
+        };
+    }, id);
+}
+
+test('renders discipline and topic styles before and during branch selection', async ({page}) => {
+    const graph = await openGraph(page);
+    const legend = page.getByRole('list', {name: 'Типы узлов'});
+    await expect(legend.getByRole('listitem')).toHaveText(['Дисциплина', 'Тема']);
+
+    await expect.poll(() => sampleBlockColors(graph, 'linear')).toEqual({
+        fill: [217, 233, 245, 255], marker: [85, 122, 151, 255],
+    });
+    await expect.poll(() => sampleBlockColors(graph, 'spectral')).toEqual({
+        fill: [255, 255, 255, 255], marker: [255, 255, 255, 255],
+    });
+
+    await graph.block('eigen').click();
+    await expect.poll(() => sampleBlockColors(graph, 'linear')).toEqual({
+        fill: [215, 234, 250, 255], marker: [85, 122, 151, 255],
+    });
+    await expect.poll(() => sampleBlockColors(graph, 'spectral')).toEqual({
+        fill: [230, 243, 235, 255], marker: [230, 243, 235, 255],
+    });
+});
+
+test('keeps the filtered level and safely renders a single node at high zoom', async ({page}) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const graph = await openGraph(page);
+    await graph.block('eigen').click();
+    await page.getByRole('combobox', {name: 'Уровень'}).click();
+    await page.getByRole('option', {name: 'Master', exact: true}).click();
+
+    await expect(graph.root.locator('.graph-level-label')).toHaveText(['Master']);
+    await expect.poll(() => graph.block('eigen').exists()).toBe(false);
+    await expect.poll(() => graph.getSelectedBlockIds()).toEqual([]);
+    await expect.poll(() => graph.block('spectral').getState()).toMatchObject({meta: {appearance: 'normal'}});
+    const camera = graph.camera();
+    await page.getByRole('button', {name: 'Увеличить'}).click();
+    expect((await camera.getState()).scale).toBeGreaterThan(0.7);
+    await graph.block('spectral').click();
+    await expect(page.getByRole('heading', {name: 'Spectral decomposition'})).toBeVisible();
+    expect(errors).toEqual([]);
+});
