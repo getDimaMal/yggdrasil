@@ -1,0 +1,64 @@
+name: Knowledge pipeline - CCSS code diagnosis
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - 'pipeline/wa_ccss_code_diagnosis.py'
+      - 'pipeline/test_wa_ccss_code_diagnosis.py'
+      - 'pipeline/wa_ccss_reference_audit.py'
+      - 'pipeline/wa_ccss_lexical.py'
+      - 'pipeline/test_wa_ccss_lexical.py'
+      - '.github/workflows/knowledge-code-diagnosis.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact SHA-256 revision
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse --show-object-format)" = sha256
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1 et-xmlfile==2.0.0
+      - name: Unit tests
+        run: python -m unittest discover -s pipeline -p 'test_wa_ccss*.py' -v
+      - name: Retrieve validated source exports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48290378000 --repo "$GITHUB_REPOSITORY" --name wa-math-k12-metadata --dir "$RUNNER_TEMP/wa-xlsx"
+          gh run download 48291903991 --repo "$GITHUB_REPOSITORY" --name learning-commons-math-frameworks --dir "$RUNNER_TEMP/wa-case"
+          gh run download 48293642995 --repo "$GITHUB_REPOSITORY" --name wa-ccss-retrieval-comparison --dir "$RUNNER_TEMP/frozen-rankings"
+      - name: Diagnose unresolved codes
+        run: |
+          python pipeline/wa_ccss_code_diagnosis.py --xlsx "$RUNNER_TEMP/wa-xlsx/standards.json" --crosswalk "$RUNNER_TEMP/wa-xlsx/crosswalk.json" --case "$RUNNER_TEMP/wa-case/framework_nodes.json" --rankings "$RUNNER_TEMP/frozen-rankings/ranked_candidates.json" --output "$RUNNER_TEMP/code-diagnosis"
+      - name: Publish summary
+        run: |
+          echo '## WA to CCSS code diagnosis' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/code-diagnosis/summary.json" >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wa-ccss-code-diagnosis
+          path: ${{ runner.temp }}/code-diagnosis/
+          if-no-files-found: error
+          retention-days: 14
