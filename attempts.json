@@ -95,6 +95,27 @@
       "state": "provisional",
       "task_id": "synthetic-queue-v1:fractions",
       "token_reservation": 3596
+    },
+    {
+      "actual_tokens": null,
+      "attempt_id": "f6aec1c1f3ab9bfdaca9259965d79d048bd1ab3dad0ccdb63858d6f7f8a2de71",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "openai/gpt-oss-120b",
+        "protocol": "synthetic-queue-v1",
+        "provider": "mock",
+        "request_sha256": "40d454fb0be7c77cef3443977ee7d4d9b3450d85cc5f720e92b5bb8eba6ff44f",
+        "source_sha256": "10f8f7203208cb277224caa52f47272eaf0ebcb679958680165d00557f75452c",
+        "task_id": "synthetic-queue-v1:median"
+      },
+      "provider": "mock",
+      "request_sha256": "40d454fb0be7c77cef3443977ee7d4d9b3450d85cc5f720e92b5bb8eba6ff44f",
+      "reserved_at": "2026-12-09T16:49:22.679035+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "synthetic-queue-v1:median",
+      "token_reservation": 3567
     }
   ],
   "control_protocol": "queue-control-v1",
