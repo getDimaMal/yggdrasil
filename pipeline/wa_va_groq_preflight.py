@@ -13,7 +13,7 @@ from ai_analytical_auditor import task_payload, encode
 from learning_commons_frameworks import stream, URL, NODES_SHA, rights, strval, grades
 from learning_commons_probe import RELEASE, CC_BY
 from wa_va_verified_evidence import TASKS_SHA, verify_node
-from wa_reconcile import read_verified
+from wa_reconcile import read_verified, CASE_EXPORT_SHA
 from llm_providers import GroqProvider, ProviderError, GROQ_MAX_BYTES, GROQ_MAX_OUTPUT
 
 VERSION="wa-va-groq-preflight-v1"
@@ -35,6 +35,23 @@ def descriptors(tasks):
                     raise ValueError("missing_license_or_credit")
                 out[n["id"]]=n
     return out
+
+def enrich(tasks,case_rows):
+    # The frozen task packet intentionally omits author and jurisdiction.
+    # Recover them from the separately hash-verified framework metadata,
+    # without changing task identity or rewriting the frozen input.
+    by_id={r["id"]:r for r in case_rows}
+    if len(by_id)!=len(case_rows):
+        raise ValueError("duplicate_case_metadata")
+    for task in tasks:
+        for side in ("washington","virginia"):
+            item=task[side]
+            for n in [item["node"]]+[n for level in item["ancestors_by_distance"] for n in level]:
+                row=by_id[n["id"]]
+                if any(row.get(k,"")!=v for k,v in n.items()):
+                    raise ValueError("frozen_descriptor_conflict")
+                n.update(author=row["author"],jurisdiction=row["jurisdiction"])
+    return tasks
 
 def verify_descriptor(node,expected):
     p=node["properties"]
@@ -120,10 +137,11 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--tasks",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--case",type=Path,required=True)
     a=p.parse_args()
     review=json.loads(RIGHTS_FILE.read_text())
     check_rights(review)
-    tasks=read_verified(a.tasks,TASKS_SHA)[:LIMIT]
+    tasks=enrich(read_verified(a.tasks,TASKS_SHA)[:LIMIT],read_verified(a.case,CASE_EXPORT_SHA))
     wanted=descriptors(tasks)
     verified={}
     def consume(n):
