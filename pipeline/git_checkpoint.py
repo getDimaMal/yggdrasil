@@ -39,6 +39,8 @@ def git(root, *args, allowed=(0,)):
 class GitCheckpoint:
     state_ref = STATE_REF
 
+    journal_class = Journal
+
     def validate_snapshot(self, snapshot):
         if any(not r["task_id"].startswith("synthetic-checkpoint:") or
                r["provider"] != "mock" or r["identity"]["source_sha256"] != "synthetic-only"
@@ -64,7 +66,7 @@ class GitCheckpoint:
                 raise CheckpointError("unexpected_state_tree")
             if any(not (self.root/n).is_file() or (self.root/n).is_symlink() for n in FILES):
                 raise CheckpointError("invalid_state_files")
-            self.journal = Journal(self.root/DB_NAME)
+            self.journal = self.journal_class(self.root/DB_NAME)
             try:
                 expected = json.loads((self.root/SNAPSHOT_NAME).read_text(encoding="utf-8"))
                 if self.journal.snapshot() != expected:
@@ -74,7 +76,7 @@ class GitCheckpoint:
                 self.journal.close()
                 raise
         elif allow_initialize:
-            self.journal = Journal(self.root/DB_NAME)
+            self.journal = self.journal_class(self.root/DB_NAME)
         else:
             raise CheckpointError("state_branch_missing")
         self.closed = False
