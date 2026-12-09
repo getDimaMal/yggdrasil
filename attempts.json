@@ -1,10 +1,10 @@
 {
   "attempts": [
     {
-      "actual_tokens": null,
+      "actual_tokens": 778,
       "attempt_id": "0ea2e1c60fa4ac0ca9f800d68c3800948a7ffd0286692782c531477f48f3f11a",
       "error_code": null,
-      "finished_at": null,
+      "finished_at": "2026-12-09T16:52:54.871219+00:00",
       "identity": {
         "model": "openai/gpt-oss-120b",
         "protocol": "synthetic-queue-groq-v1",
@@ -16,8 +16,36 @@
       "provider": "groq",
       "request_sha256": "12d825c7c6070dc62997abacb19e43c5f59bca3280778a07f6f47b70c5e56c83",
       "reserved_at": "2026-12-09T16:52:51.612705+00:00",
-      "result": null,
-      "state": "leased",
+      "result": {
+        "decision": {
+          "evidence_ids": [
+            "synthetic-queue-v1:triangle:b",
+            "synthetic-queue-v1:triangle:a"
+          ],
+          "grade_comparison": "same_or_overlapping",
+          "rationale": "Both standards target grade 6. Washington requires calculating triangle area (same as Virginia) and additionally requires calculating triangle perimeter, making Washington's requirement broader than Virginia's.",
+          "relation": "wa_broader",
+          "va_components": [
+            "calculate triangle area from base and height"
+          ],
+          "wa_components": [
+            "calculate triangle area from supplied dimensions",
+            "calculate triangle perimeter from supplied dimensions"
+          ]
+        },
+        "expected_relation_match": true,
+        "quota": {
+          "x-ratelimit-remaining-requests": 998,
+          "x-ratelimit-remaining-tokens": 7234
+        },
+        "usage": {
+          "elapsed_ms": 806,
+          "input_tokens": 535,
+          "output_tokens": 243,
+          "total_tokens": 778
+        }
+      },
+      "state": "provisional",
       "task_id": "synthetic-queue-v1:triangle",
       "token_reservation": 3607
     },
