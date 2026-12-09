@@ -48,10 +48,10 @@ jobs:
           pouJEvFEKQywotfjm4CEgR6rdzCztGPhGHPaFxnYk5epAgMBAAE=
           -----END PUBLIC KEY-----
           PEM
-          python pipeline/wa_va_verified_evidence.py --tasks "$RUNNER_TEMP/review/primary_tasks.json" --public-key "$RUNNER_TEMP/reviewer.pem" --output "$RUNNER_TEMP/encrypted-evidence"
+          python pipeline/wa_va_verified_evidence.py --tasks "$RUNNER_TEMP/review/primary_tasks.json" --public-key "$RUNNER_TEMP/reviewer.pem" --offset 16 --output "$RUNNER_TEMP/encrypted-evidence"
       - uses: actions/upload-artifact@v4
         with:
-          name: wa-va-encrypted-evidence
+          name: wa-va-encrypted-evidence-02
           path: ${{ runner.temp }}/encrypted-evidence/
           if-no-files-found: error
           retention-days: 1
