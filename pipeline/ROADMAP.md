@@ -112,30 +112,68 @@ text in public logs or results unless authorized. Define a release-level licensi
 
 ## Near-term finish line: Knowledge Pipeline v0.1 (release candidate)
 
-Freeze scope to the existing Washington/Virginia mathematics experiment. Do not
-expand sources, add providers, schedule jobs, or rewrite the graph before this
-release candidate is reviewed. This is a small reproducible research deliverable,
-not production readiness or validated curriculum coverage.
+Goal: open a reviewable Pull Request from feature/knowledge-pipeline to main,
+titled "feat: introduce reproducible knowledge pipeline v0.1". Do not merge,
+tag, or publish a release until the owner reviews it.
 
-Acceptance checklist:
-- [x] Real-source four-pair run and independent restore verified (48357800378).
-- [x] Freeze attributed model decisions and comparison to prior AI judgments in
-  pipeline/audits/wa_va_groq_pilot_v1.json, separately from mutable worker state.
-- [ ] Assemble a single versioned release manifest for source URLs, hashes, rights,
-  normalized graph, retrieval candidates, frozen tasks, model protocol, run and code
-  revisions; preserve permitted metadata outputs with stable filenames and digests.
-- [ ] Confirm clean rebuild and release verification without any inference or reliance
-  on expiring artifacts. Explicitly document dependence on external raw source URLs;
-  an independent raw archive remains a separate M1 task.
-- [ ] Produce a compact review report for all four pairs, with three disagreements
-  flagged for adjudication against original evidence. Never turn model agreement
-  into an accuracy claim; unresolved cases may remain unresolved in the release.
-- [ ] Document entrypoints, limitations and how to inspect/reproduce the release.
-  Keep it on the feature branch; tag/merge only following release review.
+Freeze the scientific scope to the existing Washington/Virginia mathematics
+experiment and its supporting Common Core metadata/baseline. No additional
+inference is needed. This is a reproducible research deliverable, not production
+readiness or validated curriculum coverage. The current academic audit remains
+independent and the canonical graph is not modified.
 
-No additional API calls are needed to close this candidate. Full data archive,
-general production scheduling, branch protection, independent expert benchmark,
-multilingual expansion and canonical integration remain future work.
+### Ordered release checklist
+
+| ID | Status | Work package | Acceptance evidence |
+|---|---|---|---|
+| R01 | Done | Freeze scope and inventory changes | Four-pair pilot and independent restore completed in run 48357800378; attributed snapshot in pipeline/audits/wa_va_groq_pilot_v1.json; initial main-to-feature comparison recorded below |
+| R02 | Next | Versioned data and lineage manifest | One release manifest identifies each source/version/license/hash, normalized graph, directional candidates, frozen tasks, prior reviews and Groq snapshot; code revision, run IDs and generation protocol recorded; no dependence on mutable branch names alone |
+| R03 | Pending | Persist permitted intermediate data | Preserve L1/L2 metadata and the frozen task sample as versioned, inspectable files or immutable content-addressed objects; verify digests; no source text or unrestricted dataset exports without rights review; document external raw-file dependency |
+| R04 | Pending | Scientific review report | Present all four pairs, model opinions, original evidence IDs, disagreement and limits; review against available verified source context where possible; mark unresolved cases explicitly; zero automatic approvals or canonical edits |
+| R05 | Pending | Consolidate operational entrypoints | Identify release-supported modules/workflows versus historical experiments; keep research evidence; remove or disable redundant automatic triggers, expired-artifact dependencies and live API activation paths from routine release/PR CI; no secret or state writes in ordinary verification |
+| R06 | Pending | Clean reproduction and regression | A fresh cloud runner restores/rebuilds the pinned source graph and candidate/task outputs, verifies release digests and saved model decisions without any inference or old artifacts; run relevant Python tests and the existing application build/test commands |
+| R07 | Pending | Documentation and final diff review | Provide repository entrypoint, directory/data-layer map, schema/lineage, reproduction commands, limitations and next steps; inspect entire main-to-feature diff, permissions, secret handling, license attribution, large files, workflow safety and application compatibility; resolve release-blocking issues |
+| R08 | Pending | Open Pull Request | Open feature/knowledge-pipeline -> main only after R02-R07 acceptance evidence is recorded; include changes, test/run links, limitations and future work; owner reviews before any merge |
+
+Execution rule: update this checklist in place after each verified milestone.
+Record commit IDs, run IDs, file paths and hashes where relevant. Do not mark
+a task done merely because code has been written or a workflow launched.
+If a check fails, fix the blocker or explicitly narrow the deliverable and
+record the limitation; do not expand the scope to unrelated engineering work.
+
+### Data contract for v0.1
+
+- L0 raw source: pinned external URLs, release, SHA-256, rights and access
+  metadata. An independent archival copy is not required for this release;
+  source availability is a documented dependency. Hashes cannot recover lost files.
+- L1 normalized and L2 algorithmic: preserve the permitted metadata outputs,
+  frozen task descriptors and candidate rankings, or a verified immutable
+  content-addressed representation with a versioned manifest. Keep generated
+  files distinct from canonical academic data.
+- L3 model review: retain attributed decisions from both prior AI review and
+  Groq; preserve attempt IDs and exact input/protocol provenance; keep scientific
+  results separate from mutable SQLite worker state. Do not publish raw prompts
+  or responses.
+- L4 adjudication: a review report with explicit unresolved status is sufficient
+  for this candidate. Agreement is not accuracy or independent ground truth.
+- L5 canonical graph: out of scope; no modifications or integration.
+
+### Baseline inventory (before release-plan update)
+
+Compared main to feature/knowledge-pipeline on 2026-12-09: 126 commits ahead,
+0 behind, 86 added files (27 workflows and 59 pipeline files); no existing
+application files modified. Base and merge-base:
+f576e580ab8ec8efc076e9ff986576ea8d57bb5785e44b7d9101546577d8762d.
+This is an inventory, not a completed security, code or compatibility review.
+The release review must recompute the final comparison.
+
+### Explicitly deferred
+
+Independent raw-data archive, complete benchmark and adjudication, more
+sources/providers, general production queue, scheduled execution, state-ref
+protection and orphan reconciliation, multilingual coverage, canonical graph
+integration and UI features beyond regression compatibility. State branches
+remain pilot evidence, not the final data repository.
 
 ## Next work
 
