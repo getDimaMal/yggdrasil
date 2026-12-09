@@ -1,0 +1,107 @@
+name: Knowledge pipeline - v0.1 freeze metadata
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - '.github/workflows/knowledge-release-freeze.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knowledge-release-freeze-v01
+  cancel-in-progress: false
+
+jobs:
+  freeze:
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Activate v0.1 metadata freeze' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      frozen_commit: ${{ steps.publish.outputs.frozen_commit }}
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch historical baseline and verify manifest
+        run: |
+          set -euo pipefail
+          baseline="$(python -c 'import json; print(json.load(open("pipeline/releases/v0.1/manifest.json"))["baseline_commit"])')"
+          [[ "$baseline" =~ ^[0-9a-f]{64}$ ]]
+          git fetch --no-tags --depth=1 origin "$baseline"
+          test "$(git rev-parse FETCH_HEAD)" = "$baseline"
+          python -m unittest discover -s pipeline -p test_verify_release_manifest.py -v
+          python pipeline/verify_release_manifest.py
+      - name: Install pinned dependencies
+        run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1 et-xmlfile==2.0.0
+      - name: Rebuild from pinned sources
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python pipeline/learning_commons_frameworks.py --output "$RUNNER_TEMP/data/frameworks"
+          python pipeline/wa_va_matching.py --case "$RUNNER_TEMP/data/frameworks/framework_nodes.json" --output "$RUNNER_TEMP/data/matching"
+          python pipeline/wa_va_review_packet.py --case "$RUNNER_TEMP/data/frameworks/framework_nodes.json" --edges "$RUNNER_TEMP/data/frameworks/hierarchy_edges.json" --matching "$RUNNER_TEMP/data/matching" --output "$RUNNER_TEMP/data/review"
+      - name: Validate metadata, licenses and exact bytes before staging
+        run: |
+          set -euo pipefail
+          python pipeline/freeze_release_data.py --generated-root "$RUNNER_TEMP/data" --publish
+          python pipeline/verify_release_manifest.py
+          python -m unittest discover -s pipeline -p test_verify_release_manifest.py -v
+      - name: Publish only the allowlisted release files
+        id: publish
+        env:
+          STATE_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add -- pipeline/releases/v0.1/manifest.json pipeline/releases/v0.1/data/frameworks/framework_nodes.json pipeline/releases/v0.1/data/frameworks/hierarchy_edges.json pipeline/releases/v0.1/data/matching/wa_to_va_candidates.json pipeline/releases/v0.1/data/matching/va_to_wa_candidates.json pipeline/releases/v0.1/data/matching/wa_to_va_audit_sample.json pipeline/releases/v0.1/data/matching/va_to_wa_audit_sample.json pipeline/releases/v0.1/data/review/primary_tasks.json
+          python -c 'import json,subprocess; m=json.load(open("pipeline/releases/v0.1/manifest.json")); expected={"pipeline/releases/v0.1/manifest.json",*(r["planned_path"] for r in m["generated"])}; actual=set(subprocess.check_output(["git","diff","--cached","--name-only"],text=True).splitlines()); assert actual==expected, "unexpected staged paths"'
+          git -c user.name=yggdrasil-release -c user.email=yggdrasil-release@users.noreply.github.com commit -m "Freeze v0.1 seven verified metadata datasets"
+          frozen="$(git rev-parse HEAD)"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$STATE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$GIT_CONFIG_VALUE_0"
+          unset STATE_TOKEN
+          git push origin HEAD:refs/heads/feature/knowledge-pipeline
+          test "$(git ls-remote --heads origin refs/heads/feature/knowledge-pipeline | cut -f1)" = "$frozen"
+          echo "frozen_commit=$frozen" >> "$GITHUB_OUTPUT"
+  restore:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact published revision
+        env:
+          FROZEN: ${{ needs.freeze.outputs.frozen_commit }}
+        run: |
+          set -euo pipefail
+          [[ "$FROZEN" =~ ^[0-9a-f]{64}$ ]]
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$FROZEN"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$FROZEN"
+          baseline="$(python -c 'import json; print(json.load(open("pipeline/releases/v0.1/manifest.json"))["baseline_commit"])')"
+          [[ "$baseline" =~ ^[0-9a-f]{64}$ ]]
+          git fetch --no-tags --depth=1 origin "$baseline"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore and verify all seven files offline
+        run: |
+          set -euo pipefail
+          python pipeline/verify_release_manifest.py | tee "$RUNNER_TEMP/report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["generated_files_verified"]==7 and r["api_calls"]==0' "$RUNNER_TEMP/report.json"
