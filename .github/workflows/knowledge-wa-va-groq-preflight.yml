@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: knowledge-wa-va-groq-preflight
+  cancel-in-progress: true
+
 jobs:
   preflight:
     runs-on: ubuntu-latest
@@ -40,7 +44,7 @@ jobs:
       - name: Rebuild frozen tasks
         run: python pipeline/wa_va_review_packet.py --case "$RUNNER_TEMP/case/framework_nodes.json" --edges "$RUNNER_TEMP/case/hierarchy_edges.json" --matching "$RUNNER_TEMP/matching" --output "$RUNNER_TEMP/review"
       - name: Verify evidence and prepare Groq requests in memory only
-        run: python pipeline/wa_va_groq_preflight.py --tasks "$RUNNER_TEMP/review/primary_tasks.json" --output "$RUNNER_TEMP/preflight"
+        run: python pipeline/wa_va_groq_preflight.py --case "$RUNNER_TEMP/case/framework_nodes.json" --tasks "$RUNNER_TEMP/review/primary_tasks.json" --output "$RUNNER_TEMP/preflight"
       - uses: actions/upload-artifact@v4
         with:
           name: wa-va-groq-preflight-metadata
