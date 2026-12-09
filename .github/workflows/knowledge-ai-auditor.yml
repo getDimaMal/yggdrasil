@@ -1,0 +1,106 @@
+name: Knowledge pipeline - AI analytical auditor
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - 'pipeline/ai_analytical_auditor.py'
+      - 'pipeline/test_ai_analytical_auditor.py'
+      - '.github/workflows/knowledge-ai-auditor.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Dry run or approved paid API pilot'
+        type: choice
+        options:
+          - dry_run
+          - live
+        default: dry_run
+      offset:
+        description: 'Zero-based task offset'
+        type: number
+        default: 0
+      limit:
+        description: 'Number of pairs (1–8)'
+        type: number
+        default: 4
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: knowledge-ai-auditor
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Unit tests (mock transport)
+        run: python -m unittest discover -s pipeline -p test_ai_analytical_auditor.py -v
+      - name: Retrieve frozen sample
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 48295499445 --repo "$GITHUB_REPOSITORY" --name wa-va-expert-review --dir "$RUNNER_TEMP/review"
+      - name: Validate real source input without calling AI API
+        run: python pipeline/ai_analytical_auditor.py --tasks "$RUNNER_TEMP/review/primary_tasks.json" --offset 0 --limit 4 --output "$RUNNER_TEMP/auditor-dry"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-auditor-dry-run
+          path: ${{ runner.temp }}/auditor-dry/
+          if-no-files-found: error
+          retention-days: 14
+
+  live:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'live' && github.ref == 'refs/heads/feature/knowledge-pipeline'
+    needs: verify
+    environment: ai-auditor-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Retrieve frozen sample
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 48295499445 --repo "$GITHUB_REPOSITORY" --name wa-va-expert-review --dir "$RUNNER_TEMP/review"
+      - name: Execute approved API pilot
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AUDITOR_RIGHTS_APPROVAL: ${{ vars.AUDITOR_RIGHTS_APPROVAL }}
+          TASK_OFFSET: ${{ inputs.offset }}
+          TASK_LIMIT: ${{ inputs.limit }}
+        run: |
+          python pipeline/ai_analytical_auditor.py --live --tasks "$RUNNER_TEMP/review/primary_tasks.json" --offset "$TASK_OFFSET" --limit "$TASK_LIMIT" --output "$RUNNER_TEMP/auditor-live"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-auditor-provisional-results
+          path: ${{ runner.temp }}/auditor-live/
+          if-no-files-found: ignore
+          retention-days: 14
