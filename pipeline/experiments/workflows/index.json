@@ -1,0 +1,217 @@
+{
+  "schema": "knowledge-workflow-archive-v1",
+  "source_commit": "d33a82509690bb9ed2917b4f8d9ace46481df15e38fcd8ccf8cf4d910f3ef2da",
+  "hash_contract": "SHA-256 Git blob object ID over exact bytes and blob header; original Git object reused without rewriting.",
+  "workflows": [
+    {
+      "name": "knowledge-ai-auditor.yml",
+      "original_path": ".github/workflows/knowledge-ai-auditor.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-ai-auditor.yml",
+      "size_bytes": 3863,
+      "git_blob_sha256": "600147257cc49db032dd09a105761a71d844f4580d67711553f1a23de9004521"
+    },
+    {
+      "name": "knowledge-attempt-journal.yml",
+      "original_path": ".github/workflows/knowledge-attempt-journal.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-attempt-journal.yml",
+      "size_bytes": 971,
+      "git_blob_sha256": "b16c967c59cd1b4392e205b4edf4d8ec0036917f2f2f44e2a95fbe6a456da67d"
+    },
+    {
+      "name": "knowledge-audit.yml",
+      "original_path": ".github/workflows/knowledge-audit.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-audit.yml",
+      "size_bytes": 2064,
+      "git_blob_sha256": "a1f20c6660b2c1936ffa2d9039b65580eba394dd33265fd006b1447e4b2adac2"
+    },
+    {
+      "name": "knowledge-cloud-checkpoints.yml",
+      "original_path": ".github/workflows/knowledge-cloud-checkpoints.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-cloud-checkpoints.yml",
+      "size_bytes": 4137,
+      "git_blob_sha256": "0f038427232eda59821f2987f5c9e6cb8ee4a44068ee5a73017126f9624b9f94"
+    },
+    {
+      "name": "knowledge-code-diagnosis.yml",
+      "original_path": ".github/workflows/knowledge-code-diagnosis.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-code-diagnosis.yml",
+      "size_bytes": 2717,
+      "git_blob_sha256": "bd12135443cea9a3ce0609bac071b29a34aa2bc9d8ace4aaca9a8102682eba02"
+    },
+    {
+      "name": "knowledge-compare.yml",
+      "original_path": ".github/workflows/knowledge-compare.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-compare.yml",
+      "size_bytes": 2448,
+      "git_blob_sha256": "d7f64e452cd5ae7d56f102ea93a15ca2bd63baea1f9ee74bd9f7318bbd50d0c0"
+    },
+    {
+      "name": "knowledge-consolidate-v01.yml",
+      "original_path": ".github/workflows/knowledge-consolidate-v01.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-consolidate-v01.yml",
+      "size_bytes": 5745,
+      "git_blob_sha256": "2a604d896da8f80d67a16333d7f5655616b39e8d0d8e0c0580f7bdd7e549e200"
+    },
+    {
+      "name": "knowledge-frameworks.yml",
+      "original_path": ".github/workflows/knowledge-frameworks.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-frameworks.yml",
+      "size_bytes": 1780,
+      "git_blob_sha256": "392b6a6ead669bf12f58ef9b2decd365947f33c43ac581e5b6d166661057d8b7"
+    },
+    {
+      "name": "knowledge-grade6.yml",
+      "original_path": ".github/workflows/knowledge-grade6.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-grade6.yml",
+      "size_bytes": 1877,
+      "git_blob_sha256": "05de96359a697d903b6c73ecf33b9c29f18e780f0a5edd7ee1ac885681e9d134"
+    },
+    {
+      "name": "knowledge-groq-access.yml",
+      "original_path": ".github/workflows/knowledge-groq-access.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-groq-access.yml",
+      "size_bytes": 2677,
+      "git_blob_sha256": "2469a2269c489653448bccf8b6108582208196878c43b70a60594dcff9be1bc1"
+    },
+    {
+      "name": "knowledge-groq-smoke.yml",
+      "original_path": ".github/workflows/knowledge-groq-smoke.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-groq-smoke.yml",
+      "size_bytes": 3021,
+      "git_blob_sha256": "df6ce2e2feeed0deb2c2130256ce09e902aa3954254d79b9203460626463e049"
+    },
+    {
+      "name": "knowledge-k12.yml",
+      "original_path": ".github/workflows/knowledge-k12.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-k12.yml",
+      "size_bytes": 1975,
+      "git_blob_sha256": "fc2c65a374d72709a810ea79e288b8c401868d9bddd5a0676b1dfdeafe67786c"
+    },
+    {
+      "name": "knowledge-learning-commons.yml",
+      "original_path": ".github/workflows/knowledge-learning-commons.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-learning-commons.yml",
+      "size_bytes": 1486,
+      "git_blob_sha256": "474e6fac47bc750935c6f808448bc13c645670beceffadd7095d46c2cc9c6dc2"
+    },
+    {
+      "name": "knowledge-lexical.yml",
+      "original_path": ".github/workflows/knowledge-lexical.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-lexical.yml",
+      "size_bytes": 2355,
+      "git_blob_sha256": "32d1500f1beb8960f9f3becb406c61b0a76b91a10fec4522a7422202ab75244e"
+    },
+    {
+      "name": "knowledge-live-synthetic-queue.yml",
+      "original_path": ".github/workflows/knowledge-live-synthetic-queue.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-live-synthetic-queue.yml",
+      "size_bytes": 6316,
+      "git_blob_sha256": "43b002740a94930337eb11a5ae42b64d15a4c51bb0fb255a2d12c8edf5000ef2"
+    },
+    {
+      "name": "knowledge-queue-control.yml",
+      "original_path": ".github/workflows/knowledge-queue-control.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-queue-control.yml",
+      "size_bytes": 8259,
+      "git_blob_sha256": "15f0d71cd91420107efb7d57a375de55f824ad12af8baf27957388035476bc4f"
+    },
+    {
+      "name": "knowledge-rebuild-wa-va.yml",
+      "original_path": ".github/workflows/knowledge-rebuild-wa-va.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-rebuild-wa-va.yml",
+      "size_bytes": 2088,
+      "git_blob_sha256": "c9168a24cc6f6b468a078a0222da03426414c053a3838a8f0488402f593414ea"
+    },
+    {
+      "name": "knowledge-reconcile.yml",
+      "original_path": ".github/workflows/knowledge-reconcile.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-reconcile.yml",
+      "size_bytes": 2105,
+      "git_blob_sha256": "87457fe98999104b6ae90d972d35e73735bc2f500d3cdb52eb3e4148e2ea4fd1"
+    },
+    {
+      "name": "knowledge-reference-audit.yml",
+      "original_path": ".github/workflows/knowledge-reference-audit.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-reference-audit.yml",
+      "size_bytes": 2675,
+      "git_blob_sha256": "574d3d8e7dcc0648f637a00b0c65992ff7c466be66bc5ad9bcb44211ad5e8b19"
+    },
+    {
+      "name": "knowledge-release-freeze.yml",
+      "original_path": ".github/workflows/knowledge-release-freeze.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-release-freeze.yml",
+      "size_bytes": 5714,
+      "git_blob_sha256": "0fa4ed486e6c8cfdb302d1d59bd2e0d5bc5a80603495b17206761a884d91ef87"
+    },
+    {
+      "name": "knowledge-release-manifest.yml",
+      "original_path": ".github/workflows/knowledge-release-manifest.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-release-manifest.yml",
+      "size_bytes": 1683,
+      "git_blob_sha256": "3f143f9264d1e466b3204b19390aa8062a30e07b8d6eb46cf4b00f423e934a29"
+    },
+    {
+      "name": "knowledge-source-probe.yml",
+      "original_path": ".github/workflows/knowledge-source-probe.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-source-probe.yml",
+      "size_bytes": 2850,
+      "git_blob_sha256": "778a2f7afc72fc83a371882eefe038fa13968604090953640817aeeb74bfaedc"
+    },
+    {
+      "name": "knowledge-synthetic-queue.yml",
+      "original_path": ".github/workflows/knowledge-synthetic-queue.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-synthetic-queue.yml",
+      "size_bytes": 5596,
+      "git_blob_sha256": "09518945bb002ed03f05858e1783cc46c078552b9717495e8c6e07da63b84530"
+    },
+    {
+      "name": "knowledge-synthetic-worker.yml",
+      "original_path": ".github/workflows/knowledge-synthetic-worker.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-synthetic-worker.yml",
+      "size_bytes": 5863,
+      "git_blob_sha256": "a2138625a979433c3bbfb82c4f11233bf304fa0c4ac15eea6bbb1f27ab0aada1"
+    },
+    {
+      "name": "knowledge-verified-evidence.yml",
+      "original_path": ".github/workflows/knowledge-verified-evidence.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-verified-evidence.yml",
+      "size_bytes": 2354,
+      "git_blob_sha256": "a8b92d0351f9630fcd5de47255e3989a8ec27dbf109b6c6baac2911ded2dd7d4"
+    },
+    {
+      "name": "knowledge-wa-va-groq-pilot.yml",
+      "original_path": ".github/workflows/knowledge-wa-va-groq-pilot.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-wa-va-groq-pilot.yml",
+      "size_bytes": 4991,
+      "git_blob_sha256": "8363eb932167bffeab5ecfda7b3898907240edd4112595f26f2aadeac978bd4f"
+    },
+    {
+      "name": "knowledge-wa-va-groq-preflight.yml",
+      "original_path": ".github/workflows/knowledge-wa-va-groq-preflight.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-wa-va-groq-preflight.yml",
+      "size_bytes": 2282,
+      "git_blob_sha256": "7c7776d8ef7f459b6452035862c014a3a31372662b670d1b0d5b665735e9e2e3"
+    },
+    {
+      "name": "knowledge-wa-va-review.yml",
+      "original_path": ".github/workflows/knowledge-wa-va-review.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-wa-va-review.yml",
+      "size_bytes": 2395,
+      "git_blob_sha256": "d74402860e5bb5bfd7f57a5225579e8542e3c9bb0b62613cb10fc0e27c01f3e4"
+    },
+    {
+      "name": "knowledge-wa-va.yml",
+      "original_path": ".github/workflows/knowledge-wa-va.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-wa-va.yml",
+      "size_bytes": 2174,
+      "git_blob_sha256": "719e683edd3b7ed18ec46fc631fd9b1bbb844009d97a66457d9eb188a0beed51"
+    },
+    {
+      "name": "knowledge-workbook-schema.yml",
+      "original_path": ".github/workflows/knowledge-workbook-schema.yml",
+      "archived_path": "pipeline/experiments/workflows/knowledge-workbook-schema.yml",
+      "size_bytes": 4799,
+      "git_blob_sha256": "ecffdb65f66e4bb010263234f80cb738aaa9e41327c2af773690c434c0ee91fb"
+    }
+  ]
+}

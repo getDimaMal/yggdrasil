@@ -46,7 +46,7 @@ def verify(root=ROOT):
         check(r["original_path"]==".github/workflows/"+name and
               r["archived_path"]==ARCHIVE+"/"+name,"archive_path")
         raw=(archive/name).read_bytes()
-        check(len(raw)==r["size_bytes"] and hashlib.sha256(raw).hexdigest()==r["sha256"],
+        check(len(raw)==r["size_bytes"] and hashlib.sha256(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==r["git_blob_sha256"],
               "archive_integrity:"+name)
     ci=(workflow_dir/ACTIVE).read_text(encoding="utf-8")
     for forbidden in ("secrets.", "contents: write", "pull_request_target", "git push",
