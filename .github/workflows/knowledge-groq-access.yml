@@ -12,58 +12,48 @@ permissions:
 
 jobs:
   diagnosis:
-    if: github.event.head_commit.message == 'Diagnose Groq metadata access without inference' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'Check Groq catalog using documented curl client' && github.run_attempt == 1
     environment: ai-auditor-pilot
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check model metadata access (no completions)
+      - name: Check catalog using documented curl client (no completions)
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request, urllib.error
-          from urllib.parse import quote
+          import json, os, subprocess, tempfile
+          from pathlib import Path
           key = os.environ.get("GROQ_API_KEY")
-          if not key:
-              raise SystemExit("missing_key")
-          model = "openai/gpt-oss-120b"
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, *args, **kwargs):
-                  return None
-          opener = urllib.request.build_opener(NoRedirect())
-          codes = {"model_permission_blocked_org", "model_permission_blocked_project",
-                   "permissions_error", "invalid_api_key", "model_not_found",
-                   "model_decommissioned", "model_terms_required", "blocked_api_access",
-                   "unsupported_country_region_territory", "rate_limit_exceeded"}
-          def check(name, url):
-              req = urllib.request.Request(url, headers={"Authorization":"Bearer "+key},
-                                           method="GET")
-              result = {"probe":name}
+          if not key or any(c in key for c in '\r\n"\\'):
+              raise SystemExit("missing_or_malformed_key")
+          # Supply authorization through stdin, never command line or logs.
+          with tempfile.TemporaryDirectory() as tmp:
+              body=Path(tmp)/"body"
+              proc=subprocess.run([
+                  "curl","--silent","--max-time","20","--proto","=https",
+                  "--config","-","--output",str(body),"--write-out","%{http_code}",
+                  "https://api.groq.com/openai/v1/models"],
+                  input='header = "Authorization: Bearer '+key+'"\n',
+                  text=True,capture_output=True,check=False)
+              report={"probe":"catalog","client":"curl","transport_exit":proc.returncode,
+                      "status":proc.stdout if proc.stdout.isdigit() else "unknown"}
+              raw=body.read_bytes()[:1048576] if body.exists() else b""
               try:
-                  with opener.open(req, timeout=20) as res:
-                      result["status"] = res.status
-                      data = json.loads(res.read(1024*1024+1))
-                  if name == "catalog":
-                      result["target_listed"] = any(x.get("id")==model for x in data.get("data",[]))
+                  data=json.loads(raw)
+                  if report["status"]=="200":
+                      report["target_listed"]=any(x.get("id")=="openai/gpt-oss-120b" for x in data.get("data",[]))
                   else:
-                      result["target_returned"] = data.get("id")==model
-              except urllib.error.HTTPError as exc:
-                  result["status"] = exc.code
-                  try:
-                      e = json.loads(exc.read(16384)).get("error",{})
-                      code = e.get("code")
-                      result["error_code"] = code if isinstance(code,str) and code in codes else "unclassified"
-                  except (ValueError, AttributeError, TypeError):
-                      result["error_code"] = "unclassified"
-              except (urllib.error.URLError, TimeoutError, ValueError):
-                  result["status"] = "transport_or_parse_error"
-              print(json.dumps(result,sort_keys=True))
-              return result
-          base = "https://api.groq.com/openai/v1/models"
-          catalog = check("catalog", base)
-          if catalog.get("status") == 200:
-              check("target_metadata", base+"/"+quote(model,safe=""))
-          print("Completion requests: 0")
+                      err=data.get("error",{})
+                      code=err.get("code")
+                      allowed={"model_permission_blocked_org","model_permission_blocked_project",
+                               "invalid_api_key","unsupported_country_region_territory","permissions_error"}
+                      report["error_code"]=code if isinstance(code,str) and code in allowed else "unclassified_json"
+              except (ValueError,AttributeError,TypeError):
+                  report["error_format"]="non_json"
+                  if b"error code: 1010" in raw.lower():
+                      report["edge_error"]="1010"
+              print(json.dumps(report,sort_keys=True))
+              print("Completion requests: 0")
           PY
