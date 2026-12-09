@@ -1,0 +1,79 @@
+name: Knowledge pipeline - v0.1 verification
+
+on:
+  push:
+    branches:
+      - 'feature/**'
+      - dev
+      - main
+    paths:
+      - 'pipeline/**'
+      - 'data/**'
+      - '.github/workflows/knowledge-release-v01.yml'
+  pull_request:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'pipeline/**'
+      - 'data/**'
+      - '.github/workflows/knowledge-release-v01.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Knowledge pipeline verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify standalone snapshot without Git history
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          snapshot="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$snapshot"
+          cd "$snapshot"
+          test ! -e .git
+          export PYTHONPATH="$PWD/pipeline/src"
+          python -m unittest discover -s pipeline/tests -p "test_*.py" -v
+          python pipeline/src/validate_manifest.py
+          python pipeline/src/validate_data.py
+          python pipeline/tests/test_scientific_review.py
+      - name: Rebuild seven datasets from pinned external sources
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Verify standalone v0.1 source reconstruction')
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          snapshot="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$snapshot"
+          cd "$snapshot"
+          test ! -e .git
+          export PYTHONPATH="$PWD/pipeline/src"
+          out="$(mktemp -d)"
+          python pipeline/src/sources.py --output "$out/frameworks"
+          python pipeline/src/matching.py --case "$out/frameworks/framework_nodes.json" --output "$out/matching"
+          python pipeline/src/review.py --case "$out/frameworks/framework_nodes.json" --edges "$out/frameworks/hierarchy_edges.json" --matching "$out/matching" --output "$out/review"
+          python pipeline/src/validate_manifest.py --generated-root "$out"
+          python - "$out" <<'PY'
+          import json, sys
+          from pathlib import Path
+          m=json.loads(Path("data/manifest.json").read_bytes())
+          out=Path(sys.argv[1])
+          for r in m["generated"]:
+              assert (out/r["stage"]/r["file"]).read_bytes()==Path(r["path"]).read_bytes(), r["id"]
+          print(json.dumps({"byte_identical_rebuilt_files":len(m["generated"]),"git_history_required":False,"additional_provider_calls":0}))
+          PY
