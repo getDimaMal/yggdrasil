@@ -98,10 +98,10 @@
       "token_reservation": 3596
     },
     {
-      "actual_tokens": null,
+      "actual_tokens": 776,
       "attempt_id": "d1a6769a6e38640d96da4463c51e08fef59f0c03874f5a0aec6b37b641da604c",
       "error_code": null,
-      "finished_at": null,
+      "finished_at": "2026-12-09T16:54:25.848912+00:00",
       "identity": {
         "model": "openai/gpt-oss-120b",
         "protocol": "synthetic-queue-groq-v1",
@@ -113,8 +113,35 @@
       "provider": "groq",
       "request_sha256": "40d454fb0be7c77cef3443977ee7d4d9b3450d85cc5f720e92b5bb8eba6ff44f",
       "reserved_at": "2026-12-09T16:54:22.646953+00:00",
-      "result": null,
-      "state": "leased",
+      "result": {
+        "decision": {
+          "evidence_ids": [
+            "synthetic-queue-v1:median:b",
+            "synthetic-queue-v1:median:a"
+          ],
+          "grade_comparison": "same_or_overlapping",
+          "rationale": "Virginia's requirement asks learners to identify geometric pairs of perpendicular lines, while Washington's requirement asks learners to compute the statistical median of a set of numbers. The mathematical objects and tasks are distinct with no entailment, making the requirements unrelated despite being for the same grade.",
+          "relation": "unrelated",
+          "va_components": [
+            "identify pairs of perpendicular lines"
+          ],
+          "wa_components": [
+            "find the median of a numeric data set"
+          ]
+        },
+        "expected_relation_match": true,
+        "quota": {
+          "x-ratelimit-remaining-requests": 998,
+          "x-ratelimit-remaining-tokens": 7134
+        },
+        "usage": {
+          "elapsed_ms": 972,
+          "input_tokens": 532,
+          "output_tokens": 244,
+          "total_tokens": 776
+        }
+      },
+      "state": "provisional",
       "task_id": "synthetic-queue-v1:median",
       "token_reservation": 3567
     }
