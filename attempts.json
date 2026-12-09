@@ -161,6 +161,27 @@
       "state": "provisional",
       "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
       "token_reservation": 4652
+    },
+    {
+      "actual_tokens": null,
+      "attempt_id": "c267c45b8df049e72aa50a50a90e2801085596d0ef17a64afefba57c98b73d11",
+      "error_code": null,
+      "finished_at": null,
+      "identity": {
+        "model": "openai/gpt-oss-120b",
+        "protocol": "wa-va-groq-pilot-v1",
+        "provider": "groq",
+        "request_sha256": "7617809cd339d5b8ea840e64746ec16f3d09b0d2757f0e7dd112f828c465ab0c",
+        "source_sha256": "2a67ddc441a6ac84b0dc9069aaeaa74f7b6035b6c794f967c8ee0c42ed75e962",
+        "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76"
+      },
+      "provider": "groq",
+      "request_sha256": "7617809cd339d5b8ea840e64746ec16f3d09b0d2757f0e7dd112f828c465ab0c",
+      "reserved_at": "2026-12-09T17:09:52.570792+00:00",
+      "result": null,
+      "state": "leased",
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "token_reservation": 5238
     }
   ],
   "protocol": "attempt-journal-v1"
