@@ -43,6 +43,10 @@ npm run test:e2e
 
 С установленным Google Chrome можно запустить `PLAYWRIGHT_BROWSER_CHANNEL=chrome npm run test:e2e`.
 
+## GitHub Pages
+
+После первого пуша в `dev` выберите **Settings → Pages → Build and deployment → Source → GitHub Actions**. Workflow **Publish atlas to GitHub Pages** пересобирает демо-карту и публикует `web/dist/` при обновлении `dev`. Если первый запуск произошёл до включения Pages, запустите workflow вручную во вкладке **Actions** для ветки `dev`. В результате запуска указан адрес сайта.
+
 ## Временный контракт
 
 CSV записывается в UTF-8 с разделителем-запятой и стандартным экранированием полей в двойных кавычках. Порядок колонок произвольный. Заголовок содержит следующие поля.
