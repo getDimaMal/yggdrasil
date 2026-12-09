@@ -1,8 +1,7 @@
-import io
 import json
 import tempfile
 import unittest
-import urllib.error
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
@@ -61,13 +60,14 @@ class GroqTests(unittest.TestCase):
     def test_transport_429_no_retry(self):
         _,payload,_=next(fixtures())
         provider=GroqProvider()
-        error=urllib.error.HTTPError(GROQ_URL,429,"rate limit",{},io.BytesIO(b"private"))
-        with patch("llm_providers.urllib.request.build_opener") as builder:
-            opener=builder.return_value
-            opener.open.side_effect=error
+        with patch("llm_providers.subprocess.run") as transport:
+            transport.return_value=subprocess.CompletedProcess([],0,"429","")
             with self.assertRaisesRegex(ProviderError,"quota_pause_429"):
                 provider.complete(provider.prepare(payload),"fake")
-            self.assertEqual(opener.open.call_count,1)
+            self.assertEqual(transport.call_count,1)
+            args, kwargs=transport.call_args
+            self.assertNotIn("fake",str(args))
+            self.assertIn("Bearer fake",kwargs["input"])
     def test_missing_secret(self):
         with tempfile.TemporaryDirectory() as tmp:
             provider=FakeProvider()
