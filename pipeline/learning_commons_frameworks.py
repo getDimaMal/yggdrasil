@@ -20,6 +20,7 @@ ROOTS = {
 }
 NODES_SHA = "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0"
 REL_URL = URL.replace("/nodes.jsonl", "/relationships.jsonl")
+REL_SHA = "e8ce6bc06d1befff9cd77bb705fd6fd4a02afd5adf20b34c50430c138a54435b"
 NODE_FIELDS = ("id", "framework_id", "framework_key", "case_uuid", "case_uri",
                "statement_code", "alternate_code", "statement_type",
                "normalized_type", "grades", "jurisdiction", "description_sha256",
@@ -175,7 +176,7 @@ def main():
             return
         rel.append(dict(id=e["identifier"], source_id=e["source_identifier"],
                         target_id=e["target_identifier"], properties=e["properties"]))
-    edge_report = stream(REL_URL, consume_edge, 2 * 1024 * 1024 * 1024)
+    edge_report = stream(REL_URL, consume_edge, 2 * 1024 * 1024 * 1024, REL_SHA)
     result = build(nodes, rel, ROOTS)
     if result != build(nodes, rel, ROOTS):
         raise ValueError("Non-deterministic framework extraction")
@@ -188,7 +189,7 @@ def main():
               "hierarchy_edges": len(edges), "rights_review_items": len(review),
               "status": "review_required" if review else "passed",
               "statement_text_exported": False, "semantic_matching_performed": False,
-              "relationships_digest_pinned": False,
+              "relationships_digest_pinned": True,
               "file_sha256": {n: hashlib.sha256(v.encode()).hexdigest() for n,v in files.items()}}
     files["validation.json"] = json.dumps(report, indent=2, sort_keys=True) + "\n"
     args.output.mkdir(parents=True, exist_ok=True)
