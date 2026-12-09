@@ -37,6 +37,14 @@ def git(root, *args, allowed=(0,)):
 
 
 class GitCheckpoint:
+    state_ref = STATE_REF
+
+    def validate_snapshot(self, snapshot):
+        if any(not r["task_id"].startswith("synthetic-checkpoint:") or
+               r["provider"] != "mock" or r["identity"]["source_sha256"] != "synthetic-only"
+               for r in snapshot["attempts"]):
+            raise CheckpointError("non_synthetic_state_rejected")
+
     def __init__(self, root, remote, *, allow_initialize=False):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -47,9 +55,9 @@ class GitCheckpoint:
         git(self.root, "config", "user.email", "yggdrasil-state@users.noreply.github.com")
         git(self.root, "remote", "add", "origin", remote)
         listed = git(self.root, "ls-remote", "--exit-code", "--heads",
-                     "origin", STATE_REF, allowed=(0,2))
+                     "origin", self.state_ref, allowed=(0,2))
         if listed.returncode == 0:
-            git(self.root, "fetch", "--no-tags", "--depth=1", "origin", STATE_REF)
+            git(self.root, "fetch", "--no-tags", "--depth=1", "origin", self.state_ref)
             git(self.root, "checkout", "--detach", "FETCH_HEAD")
             tracked = set(git(self.root,"ls-files").stdout.splitlines())
             if tracked != FILES:
@@ -61,6 +69,7 @@ class GitCheckpoint:
                 expected = json.loads((self.root/SNAPSHOT_NAME).read_text(encoding="utf-8"))
                 if self.journal.snapshot() != expected:
                     raise CheckpointError("snapshot_mismatch")
+                self.validate_snapshot(expected)
             except Exception:
                 self.journal.close()
                 raise
@@ -79,12 +88,7 @@ class GitCheckpoint:
         if self.closed:
             raise CheckpointError("checkpoint_closed")
         snapshot = self.journal.snapshot()
-        # This branch is exclusively synthetic; reject any accidental real
-        # task, even if it carries otherwise valid metadata.
-        if any(not r["task_id"].startswith("synthetic-checkpoint:") or
-               r["provider"] != "mock" or r["identity"]["source_sha256"] != "synthetic-only"
-               for r in snapshot["attempts"]):
-            raise CheckpointError("non_synthetic_state_rejected")
+        self.validate_snapshot(snapshot)
         (self.root/SNAPSHOT_NAME).write_text(
             json.dumps(snapshot, indent=2, sort_keys=True, ensure_ascii=False)+"\n",
             encoding="utf-8")
@@ -94,8 +98,8 @@ class GitCheckpoint:
         head = git(self.root,"rev-parse","HEAD").stdout.strip()
         # Non-force fast-forward push is the optimistic concurrency guard.
         # Never merge or retry stale state automatically.
-        git(self.root,"push","origin","HEAD:"+STATE_REF)
-        listed = git(self.root,"ls-remote","--exit-code","--heads","origin",STATE_REF)
+        git(self.root,"push","origin","HEAD:"+self.state_ref)
+        listed = git(self.root,"ls-remote","--exit-code","--heads","origin",self.state_ref)
         if listed.stdout.split()[0] != head:
             raise CheckpointError("remote_head_changed")
         return head
