@@ -97,10 +97,10 @@
       "token_reservation": 3596
     },
     {
-      "actual_tokens": null,
+      "actual_tokens": 700,
       "attempt_id": "f6aec1c1f3ab9bfdaca9259965d79d048bd1ab3dad0ccdb63858d6f7f8a2de71",
       "error_code": null,
-      "finished_at": null,
+      "finished_at": "2026-12-09T16:49:25.508331+00:00",
       "identity": {
         "model": "openai/gpt-oss-120b",
         "protocol": "synthetic-queue-v1",
@@ -112,8 +112,35 @@
       "provider": "mock",
       "request_sha256": "40d454fb0be7c77cef3443977ee7d4d9b3450d85cc5f720e92b5bb8eba6ff44f",
       "reserved_at": "2026-12-09T16:49:22.679035+00:00",
-      "result": null,
-      "state": "leased",
+      "result": {
+        "decision": {
+          "evidence_ids": [
+            "synthetic-queue-v1:median:b",
+            "synthetic-queue-v1:median:a"
+          ],
+          "grade_comparison": "same_or_overlapping",
+          "rationale": "Mock fixture classification, not an independent analysis.",
+          "relation": "unrelated",
+          "va_components": [
+            "synthetic example"
+          ],
+          "wa_components": [
+            "synthetic example"
+          ]
+        },
+        "expected_relation_match": true,
+        "quota": {
+          "x-ratelimit-remaining-requests": 50,
+          "x-ratelimit-remaining-tokens": 20000
+        },
+        "usage": {
+          "elapsed_ms": 1,
+          "input_tokens": 500,
+          "output_tokens": 200,
+          "total_tokens": 700
+        }
+      },
+      "state": "provisional",
       "task_id": "synthetic-queue-v1:median",
       "token_reservation": 3567
     }
