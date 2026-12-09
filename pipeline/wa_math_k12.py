@@ -1,6 +1,6 @@
 """Normalize K-12 OSPI mathematics metadata and publisher crosswalk rows."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import fields
 import hashlib
 import io
@@ -126,23 +126,46 @@ def run(wb):
     k8, skipped_k8 = normalize_sheet(krows, K8, "K-8")
     hs, skipped_hs = normalize_sheet(read_rows(wb[HS]), HS, "High school")
     records = sorted(k8 + hs, key=lambda r: r["external_id"])
-    ids = {r["external_id"] for r in records}
-    if len(ids) != len(records):
-        raise ValueError("Duplicate standard identifiers")
+    groups = defaultdict(list)
+    for record in records:
+        groups[record["external_id"]].append(record)
+    ids = set(groups)
+    duplicates = []
+    for code, group in sorted(groups.items()):
+        if len(group) == 1:
+            continue
+        duplicates.append({
+            "external_id": code, "occurrences": [
+                {"sheet": r["source_sheet"], "row": r["source_row"]} for r in group],
+            "distinct_statement_hashes": len({r["statement_sha256"] for r in group}),
+            "distinct_domains": len({r["domain"] for r in group}),
+        })
+        for r in group:
+            r["id"] += f":{r['source_sheet']}:{r['source_row']}"
+    if len({r["id"] for r in records}) != len(records):
+        raise ValueError("Duplicate internal occurrence identifiers")
     reference = extract(krows, 33)
     actual = [r for r in records if r["education_stage"] == "K-8" and r["grade_or_course"] == "6"]
     key = lambda r: (r["external_id"], r["source_row"], r["statement_sha256"])
     if sorted(map(key, reference)) != sorted(map(key, actual)):
         raise ValueError("Grade 6 regression")
     maps, map_issues = normalize_crosswalk(read_rows(wb[CROSS]), ids)
+    ambiguous = {d["external_id"] for d in duplicates}
+    for mapping in maps:
+        if ambiguous.intersection(mapping["wa_codes"].split(";")):
+            if mapping["status"] == "resolved":
+                map_issues.append({"row": mapping["source_row"], "reason": "ambiguous_wa_identifier"})
+            mapping["status"] = "review"
     output = serialize_table("standards", records, tuple(f.name for f in fields(Standard)))
     output.update(serialize_table("crosswalk", maps, MAP_FIELDS))
-    review = {"standard_rows": {K8: skipped_k8, HS: skipped_hs}, "crosswalk_rows": map_issues}
+    review = {"standard_rows": {K8: skipped_k8, HS: skipped_hs}, "crosswalk_rows": map_issues, "duplicate_external_ids": duplicates}
     output["review.json"] = json.dumps(review, indent=2, sort_keys=True) + "\n"
     report = {
-        "status": "review_required" if any((skipped_k8, skipped_hs, map_issues)) else "passed",
+        "status": "review_required" if any((skipped_k8, skipped_hs, map_issues, duplicates)) else "passed",
         "source_id": SOURCE_ID, "source_url": URL, "source_sha256": SHA256,
         "record_count": len(records), "unique_external_ids": len(ids),
+        "duplicate_external_id_groups": len(duplicates),
+        "unique_internal_ids": len({r["id"] for r in records}),
         "k8_count": len(k8), "high_school_count": len(hs),
         "k8_by_grade": dict(sorted(Counter(r["grade_or_course"] for r in k8).items())),
         "high_school_by_course": dict(sorted(Counter(r["grade_or_course"] for r in hs).items())),
