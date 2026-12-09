@@ -1,0 +1,47 @@
+{
+  "schema": "source-rights-v1",
+  "reviewed_at": "2026-12-09",
+  "dataset": "Learning Commons U.S. academic standards, WA-2026 and VA-2023 mathematics",
+  "release": "v1.17.0",
+  "source_url": "https://cdn.learningcommons.org/knowledge-graph/v1.17.0/exports/nodes.jsonl?ref=docs_curl",
+  "nodes_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+  "primary_tasks_sha256": "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902",
+  "evidence": [
+    {
+      "url": "https://github.com/learning-commons-org/knowledge-graph/blob/v1.17.0/LICENSE.md",
+      "finding": "Versioned license framework inspected via GitHub: open licenses apply at dataset/download and row level; catalog-specific terms must be checked."
+    },
+    {
+      "url": "https://docs.learningcommons.org/knowledge-graph/resources/license",
+      "finding": "Dataset-specific licenses and access categories govern; mixed or gated data cannot be assumed open."
+    },
+    {
+      "url": "https://creativecommons.org/licenses/by/4.0/legalcode.en",
+      "finding": "CC BY 4.0 permits reproduction and adaptation subject to applicable conditions including attribution when sharing."
+    },
+    {
+      "url": "https://console.groq.com/docs/legal/services-agreement",
+      "finding": "Section 4.2 requires rights to submit inputs; no training without permission; limited service and reliability retention."
+    },
+    {
+      "url": "https://console.groq.com/docs/your-data",
+      "finding": "Chat completions eligible for ZDR; optional reliability logging up to 30 days by default."
+    }
+  ],
+  "dataset_catalog": {
+    "url": "https://platform.learningcommons.org/dataset-catalog",
+    "status": "not_verified",
+    "note": "Exact dataset/download terms could not be inspected in authenticated catalog."
+  },
+  "permissions": {
+    "external_api_processing": "pending_catalog_review",
+    "public_derivative_output": "pending_catalog_review"
+  },
+  "groq": {
+    "account_zdr": "not_verified",
+    "model": "openai/gpt-oss-120b",
+    "tier": "owner_confirmed_free"
+  },
+  "decision": "blocked_live",
+  "note": "Metadata-only preflight; row labels are evidence, not a substitute for specific download permission. No legal conclusion or authorization to submit real source text."
+}
