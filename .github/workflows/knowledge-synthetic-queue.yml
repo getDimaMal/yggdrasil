@@ -1,0 +1,125 @@
+name: Knowledge pipeline - synthetic queue
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - '.github/workflows/knowledge-synthetic-queue.yml'
+      - 'pipeline/synthetic_queue.py'
+      - 'pipeline/test_synthetic_queue.py'
+      - 'pipeline/git_checkpoint.py'
+      - 'pipeline/attempt_journal.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knowledge-synthetic-queue-v1
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Offline queue and worker regression
+        run: |
+          for test in test_attempt_journal.py test_git_checkpoint.py test_synthetic_worker.py test_groq_smoke.py test_ai_analytical_auditor.py test_synthetic_queue.py; do
+            python -m unittest discover -s pipeline -p "$test" -v || exit 1
+          done
+  batch-one:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/knowledge-pipeline' && github.event.head_commit.message == 'Activate mock multi-task queue verification' && github.run_attempt == 1
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Process first two tasks using mock only
+        env:
+          STATE_TOKEN: ${{ github.token }}
+        run: |
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$STATE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$GIT_CONFIG_VALUE_0"
+          unset STATE_TOKEN
+          python pipeline/synthetic_queue.py --root "$RUNNER_TEMP/queue" --remote "https://github.com/getDimaMal/yggdrasil.git" --initialize --limit 2 | tee "$RUNNER_TEMP/report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert (r["completed"],r["pending"],r["mock_calls"],r["provider_calls"],r["status"])==(2,1,2,0,"batch_limit")' "$RUNNER_TEMP/report.json"
+  batch-two:
+    needs: batch-one
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Resume remaining task on a new runner
+        env:
+          STATE_TOKEN: ${{ github.token }}
+        run: |
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$STATE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$GIT_CONFIG_VALUE_0"
+          unset STATE_TOKEN
+          python pipeline/synthetic_queue.py --root "$RUNNER_TEMP/queue" --remote "https://github.com/getDimaMal/yggdrasil.git" --limit 2 | tee "$RUNNER_TEMP/report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert (r["completed"],r["pending"],r["mock_calls"],r["provider_calls"],r["status"])==(3,0,1,0,"completed")' "$RUNNER_TEMP/report.json"
+  restore:
+    needs: batch-two
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install cryptography==46.0.3
+      - name: Verify completed queue with read-only access
+        run: |
+          python pipeline/synthetic_queue.py --root "$RUNNER_TEMP/queue" --remote "https://github.com/getDimaMal/yggdrasil.git" --verify-only | tee "$RUNNER_TEMP/report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert (r["completed"],r["pending"],r["mock_calls"],r["provider_calls"],r["status"])==(3,0,0,0,"completed")' "$RUNNER_TEMP/report.json"
