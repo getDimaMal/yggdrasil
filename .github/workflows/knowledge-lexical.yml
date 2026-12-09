@@ -1,4 +1,4 @@
-name: Knowledge pipeline - WA to CCSS lexical baseline
+name: Knowledge pipeline - lexical benchmark
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
   actions: read
 
 jobs:
-  reconcile:
+  benchmark:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,10 +30,13 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse --show-object-format)" = sha256
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Install pinned workbook reader
-        run: python3 -m venv "$RUNNER_TEMP/lexical-venv" && "$RUNNER_TEMP/lexical-venv/bin/python" -m pip install openpyxl==3.1.5 defusedxml==0.7.1 et-xmlfile==2.0.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1 et-xmlfile==2.0.0
       - name: Unit tests
-        run: "$RUNNER_TEMP/lexical-venv/bin/python" -m unittest discover -s pipeline -p test_wa_ccss_lexical.py -v
+        run: python -m unittest discover -s pipeline -p test_wa_ccss_lexical.py -v
       - name: Retrieve validated source exports
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,7 +45,7 @@ jobs:
           gh run download 48291903991 --repo "$GITHUB_REPOSITORY" --name learning-commons-math-frameworks --dir "$RUNNER_TEMP/wa-case"
       - name: Evaluate lexical baseline
         run: |
-          "$RUNNER_TEMP/lexical-venv/bin/python" pipeline/wa_ccss_lexical.py --xlsx "$RUNNER_TEMP/wa-xlsx/standards.json" --crosswalk "$RUNNER_TEMP/wa-xlsx/crosswalk.json" --case "$RUNNER_TEMP/wa-case/framework_nodes.json" --output "$RUNNER_TEMP/wa-lexical"
+          python pipeline/wa_ccss_lexical.py --xlsx "$RUNNER_TEMP/wa-xlsx/standards.json" --crosswalk "$RUNNER_TEMP/wa-xlsx/crosswalk.json" --case "$RUNNER_TEMP/wa-case/framework_nodes.json" --output "$RUNNER_TEMP/wa-lexical"
       - name: Publish summary
         run: |
           echo '## WA to CCSS lexical benchmark' >> "$GITHUB_STEP_SUMMARY"
