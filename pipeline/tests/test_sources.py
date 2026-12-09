@@ -1,5 +1,5 @@
 import unittest
-from learning_commons_frameworks import build, grades, CC_BY
+from sources import build, grades, CC_BY
 
 
 def node(**kw):

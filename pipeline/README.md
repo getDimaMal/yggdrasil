@@ -1,49 +1,34 @@
 # Knowledge Pipeline v0.1
 
-A small reproducible WA-2026 / VA-2023 mathematics research release candidate.
-The current tree contains only the working import, matching, task generation,
-verification, relevant tests and scientific data. Historical experimental
-workflows and unused prototypes are retained in Git history, not copied into
-the working tree. No new provider calls are enabled or needed for v0.1.
+Code in `src/`, tests in `tests/`, scientific data in the repository's
+`data/` directory. Python 3.12 standard library only. The current release
+does not require Git history, a provider key, previous workflow artifacts,
+or additional packages. Historical identifiers are informational.
 
-## Run and verify
-
-Python 3.12 standard library only; use a SHA-256 Git checkout with access to
-the pinned baseline commit specified by `releases/v0.1/manifest.json`.
-
-From the repository root:
-
+From repository root:
 ```sh
-python -m unittest discover -s pipeline -p 'test_*.py' -v
-python pipeline/verify_release_manifest.py
-python pipeline/verify_release_data.py
-python pipeline/test_scientific_review.py
+export PYTHONPATH="$PWD/pipeline/src"
+python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
+python pipeline/src/validate_manifest.py
+python pipeline/src/validate_data.py
+python pipeline/tests/test_scientific_review.py
 ```
 
-Rebuild the seven frozen metadata outputs from the pinned source exports:
-
+Rebuild from pinned external source exports:
 ```sh
-mkdir -p /tmp/yggdrasil-v01
-python pipeline/learning_commons_frameworks.py --output /tmp/yggdrasil-v01/frameworks
-python pipeline/wa_va_matching.py --case /tmp/yggdrasil-v01/frameworks/framework_nodes.json --output /tmp/yggdrasil-v01/matching
-python pipeline/wa_va_review_packet.py --case /tmp/yggdrasil-v01/frameworks/framework_nodes.json --edges /tmp/yggdrasil-v01/frameworks/hierarchy_edges.json --matching /tmp/yggdrasil-v01/matching --output /tmp/yggdrasil-v01/review
-python pipeline/verify_release_manifest.py --generated-root /tmp/yggdrasil-v01
+out="$(mktemp -d)"
+python pipeline/src/sources.py --output "$out/frameworks"
+python pipeline/src/matching.py --case "$out/frameworks/framework_nodes.json" --output "$out/matching"
+python pipeline/src/review.py --case "$out/frameworks/framework_nodes.json" --edges "$out/frameworks/hierarchy_edges.json" --matching "$out/matching" --output "$out/review"
+python pipeline/src/validate_manifest.py --generated-root "$out"
 ```
 
-## Data and scope
-
-- `releases/v0.1/`: manifest, seven versioned metadata datasets, unresolved
-  scientific review report.
-- `audits/`: preserved preliminary AI judgments and attributed Groq snapshot.
-- `source_rights/`: frozen rights record.
-- `ROADMAP.md`: release gates and future milestones.
-
-Raw source exports remain external, pinned by SHA-256; original statements
-are not redistributed. Four real pilot comparisons remain provisional.
-Historical provider integration and journal implementations can be inspected
-at the manifest's baseline commit, and are deliberately absent from current
-operational code. Retain baseline history when merging: prefer a history-
-preserving merge, or preserve the exact baseline with a durable ref before
-a squash merge and branch deletion. No canonical graph modification.
-
-R06 verifies exact reconstruction with the reduced current implementation.
+The working algorithms currently support only the frozen WA/VA mathematics
+sample. Generic names indicate responsibilities, not support for arbitrary
+countries. The source adapter will evolve as new datasets are admitted.
+The manifest binds six current modules and all seven datasets by hashes.
+The original evidence bytes are unchanged; historical embedded paths resolve
+through the manifest's original_path mapping. The static Groq protocol is
+retained as data, without an execution client. No new inference or canonical
+graph modifications. Full raw exports are not locally archived, so rebuilding
+depends on supplier availability.

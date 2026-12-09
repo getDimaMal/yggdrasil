@@ -1,8 +1,8 @@
 import json
 import unittest
 
-from wa_va_review_packet import prepare, task_id
-from wa_va_matching import WA, VA
+from review import prepare, task_id
+from matching import WA, VA
 
 
 def node(ident, root, code, kind="Standard"):

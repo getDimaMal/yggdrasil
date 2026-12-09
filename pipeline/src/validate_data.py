@@ -2,10 +2,10 @@
 import json
 from collections import Counter
 
-from verify_release_manifest import ROOT, MANIFEST, require, sha, blob_sha
-from learning_commons_frameworks import NODE_FIELDS, EDGE_FIELDS, ROOTS
-from wa_va_review_packet import task_id, index_hierarchy, context
-from wa_va_matching import WA, VA
+from validate_manifest import ROOT, MANIFEST, require, sha, blob_sha
+from sources import NODE_FIELDS, EDGE_FIELDS, ROOTS
+from review import task_id, index_hierarchy, context
+from matching import WA, VA
 
 LICENSE="https://creativecommons.org/licenses/by/4.0/"
 CANDIDATE_FIELDS={"target_id","rank","score","reverse_rank_at_10","exact_statement_hash","grade_evidence"}
@@ -77,7 +77,7 @@ def verify_data(root=ROOT):
     data={}
     total=0
     for r in m["generated"]:
-        raw=(root/r["planned_path"]).read_bytes()
+        raw=(root/r["path"]).read_bytes()
         require(r["storage"]=="git_versioned" and len(raw)==r["size_bytes"]<=MAX_FILE
                 and sha(raw)==r["sha256"] and blob_sha(raw)==r["git_blob_sha256"],
                 "metadata_file_integrity")

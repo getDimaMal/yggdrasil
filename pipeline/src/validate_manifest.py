@@ -5,10 +5,9 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
-import subprocess
 
-ROOT=Path(__file__).resolve().parent.parent
-MANIFEST="pipeline/releases/v0.1/manifest.json"
+ROOT=Path(__file__).resolve().parents[2]
+MANIFEST="data/manifest.json"
 HEX=re.compile(r"[0-9a-f]{64}")
 EXPECTED_FILES={
     "framework_nodes.json","hierarchy_edges.json",
@@ -37,8 +36,12 @@ def safe_path(value):
             "unsafe_manifest_path")
     return value
 
-def git(root,*args):
-    return subprocess.check_output(["git","-C",str(root),*args],stderr=subprocess.PIPE)
+def resolve_path(m,value):
+    safe_path(value)
+    for r in m["generated"]+m["evidence_objects"]:
+        if value in (r["path"],r.get("original_path")):
+            return r["path"]
+    raise ValueError("unknown_evidence_path:"+value)
 
 def literal(data,name):
     for node in ast.parse(data).body:
@@ -47,9 +50,8 @@ def literal(data,name):
     raise ValueError("missing_pin:"+name)
 
 def shape(m):
-    require(m["schema"]=="yggdrasil-knowledge-release-manifest-v1"
+    require(m["schema"]=="yggdrasil-knowledge-release-manifest-v2"
             and m["release"]=="v0.1" and m["status"]=="release_candidate","manifest_version")
-    require(bool(HEX.fullmatch(m["baseline_commit"])),"invalid_baseline")
     sources=m["sources"]
     require(len(sources)==2 and {s["id"] for s in sources}=={"lc-nodes","lc-relationships"},"source_set")
     seen={s["id"] for s in sources}
@@ -62,67 +64,85 @@ def shape(m):
         require(r["layer"] in ("L1","L2") and r["id"] not in seen and r["file"]==r["id"]
                 and r["stage"] in m["stages"] and bool(HEX.fullmatch(r["sha256"])),"generated_pin")
         require(bool(r["inputs"]) and set(r["inputs"])<=seen,"lineage_order")
-        require(safe_path(r["planned_path"])=="pipeline/releases/v0.1/data/"+r["stage"]+"/"+r["file"],
-                "generated_path")
-        require(r["storage"] in ("rebuild_only_pending_R03","git_versioned"),"storage_status")
+        directory={"frameworks":"data/normalized/learning-commons",
+                   "matching":"data/candidates/wa-va-math",
+                   "review":"data/reviews/wa-va-math"}[r["stage"]]
+        require(safe_path(r["path"])==directory+"/"+r["file"],"generated_path")
+        require(r["storage"]=="git_versioned","storage_status")
         seen.add(r["id"])
-    paths=set()
-    for o in m["repository_objects"]:
+    paths={r["path"] for r in m["generated"]}
+    original={r["original_path"] for r in m["generated"]}
+    require(len(original)==len(m["generated"]),"duplicate_original_path")
+    for o in m["evidence_objects"]:
         path=safe_path(o["path"])
-        require(path not in paths and o["commit"]==m["baseline_commit"]
-                and HEX.fullmatch(o["git_blob_sha256"])
-                and o["role"] in ("historical_ai_review","rights_evidence","historical_generator"),
-                "repository_pin")
+        require(path.startswith("data/") and path not in paths and
+                HEX.fullmatch(o["git_blob_sha256"]),"evidence_pin")
         paths.add(path)
-    for path in [m["rights"]["record"],m["inference"]["snapshot"],m["inference"]["prior"]]:
-        require(path in paths,"missing_repository_pin")
+        if "original_path" in o:
+            old=safe_path(o["original_path"])
+            require(old not in original,"duplicate_original_path")
+            original.add(old)
+    for path in [m["rights"]["record"],m["inference"]["snapshot"],m["inference"]["prior"],
+                 m["inference"]["protocol_path"],m["scientific_review"]["path"]]:
+        require(path in paths,"missing_evidence_pin")
+    code_paths={o["path"] for o in m["implementation"]}
+    require(code_paths=={"pipeline/src/"+n+".py" for n in
+            ("common","sources","matching","review","validate_manifest","validate_data")}
+            and len(m["implementation"])==6,"implementation_set")
+    for o in m["implementation"]:
+        require(safe_path(o["path"]).startswith("pipeline/src/") and
+                HEX.fullmatch(o["git_blob_sha256"]),"implementation_pin")
     for s in m["stages"].values():
-        require(s["entrypoint"] in paths,"missing_generator_pin")
+        require(s["entrypoint"] in code_paths,"missing_generator_pin")
 
-def verify(root,m,*,read_historical=None,generated_root=None):
+def verify(root,m,*,read_file=None,generated_root=None):
     shape(m)
-    if read_historical is None:
-        require(git(root,"rev-parse","--show-object-format").decode().strip()=="sha256","git_format")
-        read_historical=lambda o:git(root,"show",o["commit"]+":"+o["path"])
-    historical={}
-    for o in m["repository_objects"]:
-        data=read_historical(o)
-        require(blob_sha(data)==o["git_blob_sha256"],"historical_blob_mismatch:"+o["path"])
-        historical[o["path"]]=data
-        # Immutable scientific results and rights evidence must also be
-        # present in the release checkout; historical generators may move.
-        if o["role"]!="historical_generator":
-            require((root/o["path"]).read_bytes()==data,"current_evidence_mismatch:"+o["path"])
+    read_file=read_file or (lambda path:(root/path).read_bytes())
+    evidence={}
+    for o in m["evidence_objects"]:
+        data=read_file(o["path"])
+        require(blob_sha(data)==o["git_blob_sha256"],"evidence_blob_mismatch:"+o["path"])
+        evidence[o["path"]]=data
+    implementation={}
+    for o in m["implementation"]:
+        data=read_file(o["path"])
+        require(blob_sha(data)==o["git_blob_sha256"],"implementation_blob_mismatch:"+o["path"])
+        implementation[o["path"]]=data
     src={s["id"]:s for s in m["sources"]}
     nodes=src["lc-nodes"]
     rel=src["lc-relationships"]
     url="https://cdn.learningcommons.org/knowledge-graph/"+nodes["release"]+"/exports/nodes.jsonl?ref=docs_curl"
     require(nodes["url"]==url and rel["url"]==url.replace("/nodes.jsonl","/relationships.jsonl"),"source_url")
-    require(literal(historical["pipeline/learning_commons_probe.py"],"RELEASE")==nodes["release"],"source_release")
-    framework=historical["pipeline/learning_commons_frameworks.py"]
+    require(literal(implementation["pipeline/src/common.py"],"RELEASE")==nodes["release"],"source_release")
+    framework=implementation["pipeline/src/sources.py"]
     require(literal(framework,"NODES_SHA")==nodes["sha256"] and literal(framework,"REL_SHA")==rel["sha256"],"source_digest")
     expected={r["id"]:r["sha256"] for r in m["generated"]}
-    packet=historical["pipeline/wa_va_review_packet.py"]
+    packet=implementation["pipeline/src/review.py"]
     pins={**literal(packet,"FROZEN"),
           "hierarchy_edges.json":literal(packet,"EDGE_SHA"),
-          "framework_nodes.json":literal(historical["pipeline/wa_reconcile.py"],"CASE_EXPORT_SHA"),
-          "primary_tasks.json":literal(historical["pipeline/wa_va_verified_evidence.py"],"TASKS_SHA")}
+          "framework_nodes.json":literal(implementation["pipeline/src/common.py"],"CASE_EXPORT_SHA"),
+          "primary_tasks.json":json.loads(evidence[m["inference"]["protocol_path"]])["primary_tasks_sha256"]}
     require(expected==pins,"generated_pin_mismatch")
-    rights=json.loads(historical[m["rights"]["record"]])
+    rights=json.loads(evidence[m["rights"]["record"]])
     require(rights["nodes_sha256"]==nodes["sha256"] and rights["source_url"]==nodes["url"]
             and rights["release"]==nodes["release"] and rights["primary_tasks_sha256"]==expected["primary_tasks.json"]
             and rights["decision"]=="approved_bounded_four_pair_pilot"
             and rights["activation"]["max_attempts"]==4,"rights_binding")
     inf=m["inference"]
-    snap=json.loads(historical[inf["snapshot"]])
-    prior=json.loads(historical[inf["prior"]])
+    protocol=json.loads(evidence[inf["protocol_path"]])
+    require(protocol["schema"]=="yggdrasil-inference-protocol-v1" and protocol["protocol"]==inf["protocol"]
+            and protocol["provider"]==inf["provider"] and protocol["model"]==inf["model"]
+            and protocol["source_sha256"]==nodes["sha256"] and protocol["primary_tasks_sha256"]==expected["primary_tasks.json"]
+            and protocol["limits"]["new_calls_authorized"] is False and bool(protocol["system_instructions"]),"protocol_binding")
+    snap=json.loads(evidence[inf["snapshot"]])
+    prior=json.loads(evidence[inf["prior"]])
     require(snap["source"]["nodes_sha256"]==prior["source_sha256"]==nodes["sha256"]
             and snap["source"]["primary_tasks_sha256"]==prior["primary_tasks_sha256"]==expected["primary_tasks.json"],
             "review_source_binding")
     require(snap["lineage"]["workflow_run"]==inf["workflow_run"]
             and snap["lineage"]["activation_commit"]==inf["activation_commit"]
-            and snap["lineage"]["prior_git_blob"]==blob_sha(historical[inf["prior"]])
-            and snap["lineage"]["prior_path"]==inf["prior"] and snap["lineage"]["rights_path"]==m["rights"]["record"],
+            and snap["lineage"]["prior_git_blob"]==blob_sha(evidence[inf["prior"]])
+            and resolve_path(m,snap["lineage"]["prior_path"])==inf["prior"] and resolve_path(m,snap["lineage"]["rights_path"])==m["rights"]["record"],
             "review_run_binding")
     refs={r["task_id"]:r for r in prior["decisions"]}
     comparisons={r["task_id"]:r for r in snap["comparisons"]}
@@ -139,13 +159,18 @@ def verify(root,m,*,read_historical=None,generated_root=None):
         prev=refs[tid]
         require(r["state"]=="provisional" and i["task_id"]==tid and r["attempt_id"]==digest(i)
                 and i["provider"]==r["provider"]==inf["provider"]
-                and i["model"]==inf["model"]==literal(historical["pipeline/llm_providers.py"],"GROQ_MODEL")
+                and i["model"]==inf["model"]==protocol["model"]
                 and i["protocol"]==inf["protocol"]
                 and HEX.fullmatch(i["source_sha256"]) and HEX.fullmatch(i["request_sha256"])
                 and i["request_sha256"]==r["request_sha256"],"attempt_identity")
         require(v["source_sha256"]==nodes["sha256"] and v["source_url"]==nodes["url"]
                 and v["primary_tasks_sha256"]==expected["primary_tasks.json"]
                 and v["review_status"]=="ai_provisional_api" and bool(v["change_notice"]),"result_provenance")
+        schema=protocol["response_format"]["json_schema"]["schema"]
+        require(set(d)==set(schema["required"]) and d["relation"] in schema["properties"]["relation"]["enum"]
+                and d["grade_comparison"] in schema["properties"]["grade_comparison"]["enum"]
+                and isinstance(d["rationale"],str) and all(isinstance(d[k],list) and all(isinstance(x,str) for x in d[k])
+                    for k in ("wa_components","va_components","evidence_ids")),"response_schema_binding")
         credits=v["attribution"]
         require(bool(credits) and all(a["license"]==CREDIT_LICENSE and a["attribution"].strip()
                                        for a in credits)
@@ -170,13 +195,13 @@ def verify(root,m,*,read_historical=None,generated_root=None):
     checked=0
     for r in m["generated"]:
         path=(generated_root/r["stage"]/r["file"] if generated_root is not None
-              else root/r["planned_path"])
+              else root/r["path"])
         if generated_root is not None or r["storage"]=="git_versioned":
             require(sha(path.read_bytes())==r["sha256"],"generated_bytes_mismatch:"+r["id"])
             checked+=1
     return {"release":m["release"],"sources_pinned":len(src),
             "generated_digests_pinned":len(expected),"generated_files_verified":checked,
-            "historical_blobs_verified":len(historical),"provisional_reviews_verified":len(attempts),
+            "evidence_files_verified":len(evidence),"implementation_files_verified":len(implementation),"git_history_required":False,"provisional_reviews_verified":len(attempts),
             "relation_agreements":relation_matches,"grade_agreements":grade_matches,
             "total_tokens":tokens,"accepted_labels":0,"api_calls":0,
             "raw_archive_present":False,"canonical_graph_modified":False}

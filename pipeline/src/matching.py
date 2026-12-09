@@ -11,8 +11,8 @@ import math
 import re
 import unicodedata
 from pathlib import Path
-from release_common import read_verified, CASE_EXPORT_SHA
-from learning_commons_frameworks import stream, URL, NODES_SHA, rights
+from common import read_verified, CASE_EXPORT_SHA
+from sources import stream, URL, NODES_SHA, rights
 
 WA = "891e4b6c-bcad-5e26-874d-211b247fa3b4"
 VA = "99fe6155-0533-5f65-bba7-dda76ad3fb7a"

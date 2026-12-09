@@ -3,7 +3,7 @@ import copy
 import json
 import unittest
 from pathlib import Path
-from verify_release_manifest import ROOT, MANIFEST, blob_sha, sha, require
+from validate_manifest import ROOT, MANIFEST, blob_sha, sha, require, resolve_path
 
 def verify_report(root=ROOT):
     m=json.loads((root/MANIFEST).read_bytes())
@@ -16,12 +16,12 @@ def verify_report(root=ROOT):
             report["release"]==m["release"] and not r["independent_adjudication"],
             "review_report_version")
     link=report["lineage"]
-    snap_path=root/link["snapshot_path"]
-    prior_path=root/link["prior_path"]
-    task_path=root/link["task_path"]
-    require(link["snapshot_path"]==m["inference"]["snapshot"] and
-            link["prior_path"]==m["inference"]["prior"] and
-            link["task_path"]==next(x["planned_path"] for x in m["generated"] if x["id"]=="primary_tasks.json"),
+    snap_path=root/resolve_path(m,link["snapshot_path"])
+    prior_path=root/resolve_path(m,link["prior_path"])
+    task_path=root/resolve_path(m,link["task_path"])
+    require(resolve_path(m,link["snapshot_path"])==m["inference"]["snapshot"] and
+            resolve_path(m,link["prior_path"])==m["inference"]["prior"] and
+            resolve_path(m,link["task_path"])==next(x["path"] for x in m["generated"] if x["id"]=="primary_tasks.json"),
             "review_report_paths")
     require(blob_sha(snap_path.read_bytes())==link["snapshot_git_blob"] and
             blob_sha(prior_path.read_bytes())==link["prior_git_blob"] and

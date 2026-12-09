@@ -1,5 +1,5 @@
 import unittest
-from wa_va_matching import compare, grade_evidence, summarize_direction
+from matching import compare, grade_evidence, summarize_direction
 
 
 def node(code, digest, grades="6"):
