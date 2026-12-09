@@ -49,7 +49,7 @@ jobs:
           retention-days: 14
 
   synthetic-live:
-    # The owner has confirmed Free account, key setup and model permissions (second smoke test). Only the specifically
+    # The owner has confirmed Free account, key setup and model permissions (documented curl transport smoke test). Only the specifically
     # authorized activation commit triggers an API call; later pushes are dry.
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/knowledge-pipeline' && github.event.head_commit.message == 'Activate one-time Groq synthetic smoke test' && github.run_attempt == 1
     needs: verify
