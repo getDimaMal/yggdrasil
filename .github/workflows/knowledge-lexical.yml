@@ -1,0 +1,57 @@
+name: Knowledge pipeline - WA to CCSS lexical baseline
+
+on:
+  push:
+    branches:
+      - feature/knowledge-pipeline
+    paths:
+      - 'pipeline/wa_ccss_lexical.py'
+      - 'pipeline/test_wa_ccss_lexical.py'
+      - '.github/workflows/knowledge-lexical.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact SHA-256 revision
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse --show-object-format)" = sha256
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install pinned workbook reader
+        run: python3 -m venv "$RUNNER_TEMP/lexical-venv" && "$RUNNER_TEMP/lexical-venv/bin/python" -m pip install openpyxl==3.1.5 defusedxml==0.7.1 et-xmlfile==2.0.0
+      - name: Unit tests
+        run: "$RUNNER_TEMP/lexical-venv/bin/python" -m unittest discover -s pipeline -p test_wa_ccss_lexical.py -v
+      - name: Retrieve validated source exports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48290378000 --repo "$GITHUB_REPOSITORY" --name wa-math-k12-metadata --dir "$RUNNER_TEMP/wa-xlsx"
+          gh run download 48291903991 --repo "$GITHUB_REPOSITORY" --name learning-commons-math-frameworks --dir "$RUNNER_TEMP/wa-case"
+      - name: Evaluate lexical baseline
+        run: |
+          "$RUNNER_TEMP/lexical-venv/bin/python" pipeline/wa_ccss_lexical.py --xlsx "$RUNNER_TEMP/wa-xlsx/standards.json" --crosswalk "$RUNNER_TEMP/wa-xlsx/crosswalk.json" --case "$RUNNER_TEMP/wa-case/framework_nodes.json" --output "$RUNNER_TEMP/wa-lexical"
+      - name: Publish summary
+        run: |
+          echo '## WA to CCSS lexical benchmark' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/wa-lexical/summary.json" >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wa-ccss-lexical-benchmark
+          path: ${{ runner.temp }}/wa-lexical/
+          if-no-files-found: error
+          retention-days: 14
