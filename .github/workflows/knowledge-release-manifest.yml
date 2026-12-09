@@ -8,6 +8,8 @@ on:
       - 'pipeline/releases/v0.1/manifest.json'
       - 'pipeline/verify_release_manifest.py'
       - 'pipeline/test_verify_release_manifest.py'
+      - 'pipeline/test_scientific_review.py'
+      - 'pipeline/releases/v0.1/scientific_review.json'
       - '.github/workflows/knowledge-release-manifest.yml'
   workflow_dispatch:
 
@@ -39,3 +41,5 @@ jobs:
         run: |
           python -m unittest discover -s pipeline -p test_verify_release_manifest.py -v
           python pipeline/verify_release_manifest.py
+          python -m unittest discover -s pipeline -p test_scientific_review.py -v
+          python pipeline/test_scientific_review.py
