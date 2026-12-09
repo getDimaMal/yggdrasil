@@ -1,0 +1,18 @@
+{
+  "attempts": [],
+  "control_protocol": "queue-control-v1",
+  "controls": [
+    {
+      "action": "pause",
+      "actor": "mock-ci",
+      "at": "2026-12-09T16:48:38.246697+00:00",
+      "event_id": "a6374a0aa4c422d6408911a6ecb95ab6b72db9a8ea10fe56e87fdd6a47a205d3",
+      "manifest": "10f8f7203208cb277224caa52f47272eaf0ebcb679958680165d00557f75452c",
+      "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "operator_pause",
+      "seq": 1,
+      "target": null
+    }
+  ],
+  "protocol": "attempt-journal-v1"
+}
