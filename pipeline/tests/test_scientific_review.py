@@ -97,6 +97,7 @@ class ScientificReviewTests(unittest.TestCase):
                      if o["role"]=="historical_ai_review" and "review_batch_" in o["path"])
         self.assertEqual(len(paths),2)
         seen=[]
+        findings=[]
         for path in paths:
             batch=json.loads((ROOT/path).read_bytes())
             self.assertEqual(batch["source_sha256"],source["sha256"])
@@ -109,20 +110,28 @@ class ScientificReviewTests(unittest.TestCase):
             for d in batch["decisions"]:
                 tid=d["task_id"]
                 seen.append(tid)
-                task=by_task[tid]
-                self.assertEqual(d["review_status"],"ai_provisional_verified_source")
-                self.assertIn(d["proposed_relation"],LABELS)
-                self.assertIn(d["grade_comparison"],GRADE_LABELS)
-                self.assertTrue(d["rationale"].strip())
-                for side,short in (("washington","wa"),("virginia","va")):
-                    n=task[side]["node"]
-                    self.assertEqual(d[short+"_code"],n["statement_code"])
-                    if short+"_node_id" in d:
-                        self.assertEqual(d[short+"_node_id"],n["id"])
-                    self.assertEqual(nodes[n["id"]]["attribution"],n["attribution"])
-                    self.assertEqual(n["license"],m["rights"]["license"])
-                    self.assertTrue(n["attribution"].strip())
-        self.assertEqual(seen,task_ids[:32])
+                task=by_task.get(tid)
+                issues=[]
+                if task is None:
+                    issues.append("task_id_not_in_frozen_sample")
+                else:
+                    for side,short in (("washington","wa"),("virginia","va")):
+                        n=task[side]["node"]
+                        if d[short+"_code"]!=n["statement_code"]:
+                            issues.append(short+"_code_mismatch")
+                        if short+"_node_id" in d and d[short+"_node_id"]!=n["id"]:
+                            issues.append(short+"_node_id_mismatch")
+                        if nodes[n["id"]]["attribution"]!=n["attribution"] or n["license"]!=m["rights"]["license"] or not n["attribution"].strip():
+                            issues.append(short+"_attribution_mismatch")
+                if d["review_status"]!="ai_provisional_verified_source" or d["proposed_relation"] not in LABELS or d["grade_comparison"] not in GRADE_LABELS or not d["rationale"].strip():
+                    issues.append("invalid_provisional_record")
+                if issues:
+                    findings.append({"task_id":tid,"batch":path,"issues":issues})
+        diagnostic={"total_records":len(seen),"unique_ids":len(set(seen)),
+                    "matching_record_count":len(seen)-len(findings),
+                    "expected_first_32_order":seen==task_ids[:32],"findings":findings}
+        print("PRIOR_REVIEW_PROVENANCE "+json.dumps(diagnostic,sort_keys=True))
+        self.assertFalse(findings or seen!=task_ids[:32],"historical review provenance requires explicit disposition")
 
     def test_public_data_inventory(self):
         m=json.loads((ROOT/MANIFEST).read_bytes())
