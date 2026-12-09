@@ -1,10 +1,10 @@
 {
   "attempts": [
     {
-      "actual_tokens": null,
+      "actual_tokens": 700,
       "attempt_id": "70ad36f4baf15dc0eeb11652fd55bb0cb7225faf74e7a2844fbc2299197f6540",
       "error_code": null,
-      "finished_at": null,
+      "finished_at": "2026-12-09T16:48:56.887920+00:00",
       "identity": {
         "model": "openai/gpt-oss-120b",
         "protocol": "synthetic-queue-v1",
@@ -16,8 +16,35 @@
       "provider": "mock",
       "request_sha256": "bf86a7b002e43f143294127d2683f3c36e4fd89d4daa3d28f3f2870b9b813591",
       "reserved_at": "2026-12-09T16:48:53.110239+00:00",
-      "result": null,
-      "state": "leased",
+      "result": {
+        "decision": {
+          "evidence_ids": [
+            "synthetic-queue-v1:fractions:b",
+            "synthetic-queue-v1:fractions:a"
+          ],
+          "grade_comparison": "same_or_overlapping",
+          "rationale": "Mock fixture classification, not an independent analysis.",
+          "relation": "equivalent",
+          "va_components": [
+            "synthetic example"
+          ],
+          "wa_components": [
+            "synthetic example"
+          ]
+        },
+        "expected_relation_match": true,
+        "quota": {
+          "x-ratelimit-remaining-requests": 50,
+          "x-ratelimit-remaining-tokens": 20000
+        },
+        "usage": {
+          "elapsed_ms": 1,
+          "input_tokens": 500,
+          "output_tokens": 200,
+          "total_tokens": 700
+        }
+      },
+      "state": "provisional",
       "task_id": "synthetic-queue-v1:fractions",
       "token_reservation": 3596
     }
