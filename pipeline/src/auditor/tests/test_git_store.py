@@ -5,10 +5,10 @@ import tempfile
 import unittest
 
 from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
-from auditor.contracts import ValidationError
-from auditor.integrity import encode
-from auditor.runtime.planning import make_plan
-from auditor.storage.journal import initial
+from auditor.models.contracts import ValidationError
+from auditor.models.integrity import encode
+from auditor.services.planning import make_plan
+from auditor.models.reservation import initial
 from auditor.tests.support.deployment import GitReservationStore, REF
 from auditor.tests.support.deployment import pilot_store
 

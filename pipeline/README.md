@@ -266,46 +266,70 @@ generic plan or new workflow requires separate review.
 
 ### Auditor architecture
 
-The completed WA/VA pilot is a versioned implementation, not a generic
-execution engine. The active auditor package is organized by responsibility:
+Auditor is a functional domain of the Yggdrasil modular monolith. Its internal
+architecture is domain-oriented MVC with application services, storages and
+adapters. This is the organization of auditor, not a mandatory layout for
+other pipeline domains. The completed WA/VA pilot remains a versioned method,
+not a generic execution engine.
 
 ```text
 pipeline/src/auditor/
-  config/       providers.json, models.json, storage.json,
-                historical_wa_va_v1.json
-  contracts.py  immutable Provider, Model, Validator, PreparedRequest and request identity
-  integrity.py  canonical encoding, digests and validation primitives
-  providers/    catalog.py, adapters.py, transport.py
+  config/       providers.json, models.json, storage.json, historical_wa_va_v1.json
+                reading.py, storage.py, historical.py
+  models/       contracts.py, integrity.py, context.py, storage.py, catalog.py,
+                reservation.py, receipts.py, wire.py
+  controllers/  owner.py, runner.py
+  services/     context.py, planning.py, authorization.py, owner.py,
+                execution.py, runner.py, publication.py, research.py
+  storages/     store.py, ledger.py
+  adapters/     catalog.py, transport.py, github.py, sources.py
   protocols/    wa_va_multi_agent_v1.py
-  runtime/      context.py, planning.py, authorization.py, controller.py,
-                execution.py, runner.py, publication.py
-  storage/      configuration.py, ledger.py, journal.py, store.py, receipts.py
   tests/        colocated tests and isolated support
 ```
 
 Dependency direction (arrows are imports):
 
-- contracts has no auditor dependency; integrity depends only on contracts.
-- providers depends on contracts and integrity, never on protocols or storage.
-- protocols depends on contracts, integrity, provider request/response framing;
-  it receives an explicit source reader and cannot invoke HTTP model transport.
-- storage depends only on contracts, integrity and its own modules. Scientific
-  identity, decision and technical receipt checks are supplied explicitly.
-- runtime is the composition layer. The historical v1 store is constructed
-  with reviewed checks via `auditor.runtime.controller.pilot_store(configuration=...)`.
-  The historical receipt policy and publication are in runtime/publication.py; provider-neutral
-  receipt accounting and validation mechanics are in storage/receipts.py.
+- Models depend only on other models; immutable contracts, canonical encoding,
+  reservation transitions, replay checks and receipt accounting are independent
+  of Git, SQLite, HTTP and the application services.
+- Configuration loaders depend on models. Historical JSON loading is explicit,
+  bounded and hash-checked. No active launch configuration is provided.
+- Protocols depend on models and the bounded JSON reader, not adapters,
+  storage, services or current execution policy. The pure wire contract is
+  retained in models/wire.py to preserve exact historical request bodies and
+  normalized receipt formats. It does not grant transport authority.
+- Adapters depend on models and configuration readers. Active catalogs enforce
+  the reviewed destination allowlist; transport performs the external HTTP
+  operation, and the GitHub adapter converts and checks external run/job
+  metadata and checked-out Git facts. Source acquisition uses the bounded
+  existing pipeline reader through adapters/sources.py. Metadata is not owner
+  authorization.
+- Storages depend on models and their own persistence mechanisms. Scientific
+  identity and result checks are passed through StoreChecks. Git atomic
+  compare-and-swap, history, readback and SQLite accounting remain here.
+- Services coordinate the existing bounded pilot: planning, authorization,
+  execution, owner transitions, claim waiting, result publication and semantic
+  verification. Owner lifecycle transitions use a checked storage transaction
+  instead of directly manipulating temporary Git repositories. The runner
+  receives the external readers, transport process, clock and output sink
+  explicitly from its controller.
+- Controllers expose the existing owner command boundary and one-shot runner.
+  The retired runner has no default execution authority. No separate view is
+  warranted: receipt lines are machine-readable historical contracts, not UI.
 
-The current catalog is read only by `load_active_catalog()`, not by imports
-or historical verification. The historical validator snapshot is read and
-hash-verified independently; absent, corrupt or changed active configuration
-does not affect historical identity and receipt verification. Provider-specific
-request options, usage and credential allowlist live in providers. Protocol
-source hashes, task preparation, scientific schema, comparison and exact
-pilot policy live in protocols/wa_va_multi_agent_v1.py. Runtime still explicitly
-assembles this bounded v1 protocol; v1 authorization, schema and resource
-limits are not a generic plan interface. No new execution paths, new storage
-backends or launch workflows are introduced.
+The public verification boundary is `auditor.verify_research()`; the existing
+`pipeline/src/validate_research.py` entry point delegates to it. Owner commands
+are exposed by `auditor.controllers.owner.OwnerController`, and the reviewed
+runner entry point is `auditor.controllers.runner.main`. The bounded pilot
+composition is `auditor.services.owner.pilot_store(configuration=...)`.
+Storage, wire, adapter and service internals are not cross-domain APIs.
+
+Historical provider/model parsing uses only the pinned catalog. Current
+destination policy is enforced separately by adapters/catalog.py and transport.
+Protocol source hashes, task preparation, scientific schema, comparison and
+exact pilot policy remain in protocols/wa_va_multi_agent_v1.py. The v1
+authorization, schema, budget and timing rules remain pilot-specific. No new
+execution scope, storage backend, provider or launch workflow is introduced.
 
 Infrastructure is separate from the scientific protocol:
 - `storage.json` defines the exact current remote, journal ref, genesis and
@@ -320,7 +344,8 @@ Infrastructure is separate from the scientific protocol:
   an original capture of launch configuration. Existing run/job IDs, revision,
   receipts and experiment manifests remain in their original historical records.
   Legacy receipt verification loads this snapshot, never current storage or
-  execution configuration. The snapshot cannot authorize execution.
+  execution configuration. The store also selects the pinned historical identity
+  for observed receipts with the exact archived workflow provenance. The snapshot cannot authorize execution.
 - There is intentionally no active runtime.json or live launch configuration.
   Metadata validation takes an explicit `WorkflowIdentity`. A live runner or
   owner controller additionally needs an externally reviewed `ExecutionContext`

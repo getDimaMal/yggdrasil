@@ -2,7 +2,7 @@ import unittest
 from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
 from auditor.tests.support.academic_publication import AcademicFixtureStore
 from auditor.protocols.wa_va_multi_agent_v1 import RESERVED_TOKENS
-from auditor.contracts import ValidationError
+from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import GENESIS, REMOTE
 
 class AcademicReceiptTests(unittest.TestCase):

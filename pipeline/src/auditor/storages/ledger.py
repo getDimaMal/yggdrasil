@@ -11,8 +11,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from auditor.contracts import FAILURES
-from auditor.integrity import HEX, require, utc, encode, digest
+from auditor.models.contracts import FAILURES
+from auditor.models.integrity import HEX, require, utc, encode, digest
 
 class Ledger:
     """One batch, one private persistent file; never recreate on recovery."""

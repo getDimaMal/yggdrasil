@@ -7,7 +7,7 @@ No network, GitHub secrets, live execution or automatic retries here.
 from datetime import datetime, timezone
 import json
 
-from auditor.integrity import HEX, ID, require, utc, positive, digest, encode
+from auditor.models.integrity import HEX, ID, require, utc, positive, digest, encode
 
 SCHEMA = "yggdrasil-cross-run-reservations-v1"
 IDENTITY = {"protocol", "baseline_protocol_sha256", "scope", "task_id",

@@ -2,7 +2,7 @@ import copy
 from dataclasses import replace
 import unittest
 
-from auditor.contracts import ValidationError
+from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR
 from auditor.tests.support.deployment import verify_context, IDENTITY
 

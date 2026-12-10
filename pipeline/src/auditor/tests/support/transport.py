@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import time
 
 from auditor.protocols.wa_va_multi_agent_v1 import historical_validators, prepare_synthetic
-from auditor.integrity import encode
-from auditor.runtime.planning import make_plan
-from auditor.integrity import require, utc, positive
-from auditor.runtime.execution import exact_plan, _run_batch
-from auditor.providers.transport import _bounded_post
+from auditor.models.integrity import encode
+from auditor.services.planning import make_plan
+from auditor.models.integrity import require, utc, positive
+from auditor.services.execution import exact_plan, _run_batch
+from auditor.adapters.transport import _bounded_post
 
 def _curl_once(prepared, key, *, run):
     """One bounded POST; never returns raw error text or logs the key.

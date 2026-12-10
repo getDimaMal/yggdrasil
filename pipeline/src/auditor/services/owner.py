@@ -7,18 +7,20 @@ No CLI accepts an arbitrary log file as an execution authorization.
 """
 from dataclasses import dataclass, replace
 from pathlib import Path
-import tempfile
 import secrets
-from auditor.runtime.authorization import (plan_from_approval, validate_reservation_binding,
-    validate_gate, observe_workflow, verify_observation_continuity)
-from auditor.runtime.publication import (candidate_publication, attach_observed_receipt,
+from auditor.services.authorization import (plan_from_approval, validate_reservation_binding,
+    validate_gate)
+from auditor.adapters.github import observe_workflow, verify_observation_continuity
+from auditor.services.publication import (candidate_publication, attach_observed_receipt,
     LIVE_SCHEMA, validate_live_bundle, validate_bundle, build_bundle, result_pointer)
-from auditor.runtime.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
+from auditor.services.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
 from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
-from auditor.integrity import digest, encode, require, HEX
-from auditor.storage.store import GitReservationStore, StoreChecks
-from auditor.runtime.context import require_execution_context, ExecutionContext, WorkflowIdentity
-from auditor.storage.configuration import load_storage_configuration
+from auditor.models.integrity import require
+from auditor.storages.store import GitReservationStore, StoreChecks
+from auditor.models.context import ExecutionContext, WorkflowIdentity
+from auditor.services.context import require_execution_context
+from auditor.config.storage import load_storage_configuration
+from auditor.config.historical import load_historical_identity
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,19 @@ class _ResultCheck:
 
     def __call__(self,bundle,batch,claim_commit):
         if bundle.get("schema")==LIVE_SCHEMA:
-            return validate_live_bundle(bundle,batch,claim_commit,identity=self.identity)
+            identity = self.identity
+            observation = batch.get("claim", {}).get("observation")
+            if identity is not None and isinstance(observation, dict):
+                # An archived workflow remains bound to its pinned provenance,
+                # not to a later reviewed launch context. Full observation
+                # validation still checks all fields against the selected identity.
+                historical = load_historical_identity()
+                if all(observation.get(k) == v for k, v in (
+                    ("repository", historical.repository), ("workflow", historical.workflow),
+                    ("workflow_id", historical.workflow_id), ("workflow_name", historical.workflow_name),
+                    ("job", historical.job_name), ("branch", historical.ref))):
+                    identity = historical
+            return validate_live_bundle(bundle,batch,claim_commit,identity=identity)
         return validate_bundle(bundle,batch,claim_commit)
 
 
@@ -80,7 +94,7 @@ def observed_result_candidate(snapshot,*,run,job,read_job_logs,identity):
     candidate,pointer=candidate_publication(previous,head,bundle,identity=identity)
     return candidate,bundle,pointer
 
-class OwnerController:
+class OwnerService:
     """Explicit transitions for an externally authenticated owner Git client.
 
     The Git client's credentials must not enter Actions. Only reviewed
@@ -97,28 +111,28 @@ class OwnerController:
         self.store=store
     def reserve(self,approval,*,expected_head,publication_approved=False):
         require_execution_context(self.context,self.store)
-        require(publication_approved is True,"publication_approval")
-        with tempfile.TemporaryDirectory() as directory:
-            head,previous=self.store._load(directory)
-            require(head==expected_head,"store_stale_head")
+        def transition(head, previous):
             require(approval.get("revision")==self.context.reviewed_revision,"execution_revision")
             plan,candidate=reservation_candidate(previous,approval,identity=self.context.identity)
-            sha,state_hash=self.store._publish(directory,head,previous,candidate,
-                                                "Reserve approved academic pilot")
-            return plan,{"reservation_commit":sha,"state_sha256":state_hash}
+            return candidate,None,plan
+        plan,sha,state_hash=self.store._publish_transition(
+            expected_head=expected_head,publication_approved=publication_approved,
+            build=transition,message="Reserve approved academic pilot")
+        return plan,{"reservation_commit":sha,"state_sha256":state_hash}
+
     def claim(self,plan,*,expected_head,event,activation_sha,run,job,publication_approved=False):
         require_execution_context(self.context,self.store)
-        require(publication_approved is True,"publication_approval")
-        with tempfile.TemporaryDirectory() as directory:
-            head,previous=self.store._load(directory)
-            require(head==expected_head,"store_stale_head")
+        def transition(head, previous):
             require(plan.get("revision")==self.context.reviewed_revision,"execution_revision")
             binding,candidate=observed_claim_candidate((head,previous),plan,event=event,
                 activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32),
                 identity=self.context.identity)
-            sha,state_hash=self.store._publish(directory,head,previous,candidate,
-                                                "Claim approved academic pilot")
-            return {**binding,"claim_commit":sha,"state_sha256":state_hash}
+            return candidate,None,binding
+        binding,sha,state_hash=self.store._publish_transition(
+            expected_head=expected_head,publication_approved=publication_approved,
+            build=transition,message="Claim approved academic pilot")
+        return {**binding,"claim_commit":sha,"state_sha256":state_hash}
+
     def close(self, *, expected_head, reason, publication_approved=False):
         """Owner-approved abandonment after the applicable execution window."""
         require_execution_context(self.context,self.store)
@@ -127,14 +141,13 @@ class OwnerController:
 
     def finalize(self,*,expected_head,run,job,read_job_logs,publication_approved=False):
         require_execution_context(self.context,self.store)
-        require(publication_approved is True,"publication_approval")
-        with tempfile.TemporaryDirectory() as directory:
-            head,previous=self.store._load(directory)
-            require(head==expected_head,"store_stale_head")
+        def transition(head,previous):
             require(bool(previous["batches"]) and previous["batches"][-1]["revision"]
                     ==self.context.reviewed_revision,"execution_revision")
             candidate,bundle,pointer=observed_result_candidate((head,previous),
                 run=run,job=job,read_job_logs=read_job_logs,identity=self.context.identity)
-            sha,state_hash=self.store._publish(directory,head,previous,candidate,
-                "Publish authenticated academic receipt",bundle=bundle)
-            return {**pointer,"result_commit":sha,"state_sha256":state_hash}
+            return candidate,bundle,pointer
+        pointer,sha,state_hash=self.store._publish_transition(
+            expected_head=expected_head,publication_approved=publication_approved,
+            build=transition,message="Publish authenticated academic receipt")
+        return {**pointer,"result_commit":sha,"state_sha256":state_hash}

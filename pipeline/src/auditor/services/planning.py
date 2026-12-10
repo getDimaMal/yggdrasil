@@ -1,11 +1,12 @@
 """Plan assembly for the frozen v1 pilot. No new execution scope."""
 from functools import partial
-from auditor.contracts import REQUEST_LIMIT
-from auditor.integrity import HEX, ID, require, utc, positive, encode, digest
+from auditor.models.contracts import REQUEST_LIMIT
+from auditor.models.integrity import HEX, ID, require, utc, positive, encode, digest
 from auditor.protocols.wa_va_multi_agent_v1 import (historical_validators, frozen_reservations,
     RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS, validate_identity as validate_protocol_identity)
 from auditor.protocols import wa_va_multi_agent_v1 as protocol
-from auditor.storage import journal
+from auditor.models import reservation as journal
+from auditor.adapters.sources import stream_frozen_source
 
 # The v1 journal uses the frozen validator contract, not the active catalog.
 def validate_identity(identity):
@@ -99,7 +100,4 @@ def reserve_batch(previous, approved_plan, prepared, *, now=None):
 
 def reconstruct(*,groq_pilot=False):
     """Explicit source acquisition; the protocol receives a bounded reader."""
-    from sources import stream
-    from common import URL
-    return protocol.reconstruct(lambda consume, sha: stream(URL,consume,512*1024*1024,sha),
-                                groq_pilot=groq_pilot)
+    return protocol.reconstruct(stream_frozen_source, groq_pilot=groq_pilot)

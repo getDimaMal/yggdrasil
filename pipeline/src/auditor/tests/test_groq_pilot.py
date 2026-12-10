@@ -2,10 +2,10 @@ import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, legacy_validators, baseline, compare, normalize, prepare_synthetic
-from auditor.integrity import encode
-from auditor.contracts import ValidationError
-from auditor.runtime.planning import validate_identity
-from auditor.runtime.planning import make_plan
+from auditor.models.integrity import encode
+from auditor.models.contracts import ValidationError
+from auditor.services.planning import validate_identity
+from auditor.services.planning import make_plan
 from auditor.tests.support.transport import _curl_once, TransportSession
 from auditor.tests.test_adapters import envelope
 from auditor.tests.test_transport import CurlFixture

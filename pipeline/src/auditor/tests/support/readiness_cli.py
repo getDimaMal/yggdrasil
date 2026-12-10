@@ -1,8 +1,8 @@
 """Historical read-only reconstruction and local rehearsal CLI."""
 import json
-from auditor.runtime.planning import reconstruct
-from auditor.integrity import digest, encode
-from auditor.integrity import require
+from auditor.services.planning import reconstruct
+from auditor.models.integrity import digest, encode
+from auditor.models.integrity import require
 
 def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, verify_claim=False, verify_transport=False, verify_publication=False):
     require(not verify_publication or verify_claim, "arguments")
@@ -13,7 +13,7 @@ def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, ver
     report,new_prepared=reconstruct(groq_pilot=groq_pilot)
     if verify_frozen:
         from auditor.protocols.wa_va_multi_agent_v1 import verify_reconstruction
-        from auditor.runtime.planning import candidate_plan
+        from auditor.services.planning import candidate_plan
         verify_reconstruction(report)
         candidate = candidate_plan(new_prepared, activation_id="offline-check", approval_ref="not-authorized",
             revision="d6adace5243ed16cec6f4369b919749ca0a88a036ea01b2b55e05ea6ce0d1860",

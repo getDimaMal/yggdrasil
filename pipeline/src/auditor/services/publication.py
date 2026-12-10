@@ -3,14 +3,14 @@ import base64
 import json
 import re
 from datetime import datetime, timezone
-from auditor.integrity import digest, encode, HEX, require, utc
+from auditor.models.integrity import digest, encode, HEX, require, utc
 from auditor.protocols.wa_va_multi_agent_v1 import (prepare_synthetic, validate_decision,
     validate_live_decision, frozen_receipt_views, MAX_REQUESTS, SPACING_SECONDS)
-from auditor.providers.adapters import receipt_usage_counts
-from auditor.storage.receipts import validate_receipt, MAX_RESULT_BYTES, BINDING
-from auditor.runtime.planning import verify_extension
-from auditor.runtime.authorization import verify_observation_continuity
-from auditor.runtime.context import load_historical_identity
+from auditor.models.wire import receipt_usage_counts
+from auditor.models.receipts import validate_receipt, MAX_RESULT_BYTES, BINDING
+from auditor.services.planning import verify_extension
+from auditor.adapters.github import verify_observation_continuity
+from auditor.config.historical import load_historical_identity
 
 SCHEMA = "yggdrasil-mock-results-v1"
 

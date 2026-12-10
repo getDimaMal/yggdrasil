@@ -5,11 +5,11 @@ from pathlib import Path
 from threading import Barrier
 import unittest
 
-from auditor.contracts import ValidationError
+from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.tests.support.deployment import GitReservationStore, REF
 from auditor.tests.support.deployment import pilot_store
-from auditor.runtime.planning import claim_batch, verify_extension
+from auditor.services.planning import claim_batch, verify_extension
 import auditor.tests.test_git_store as fixtures
 
 class ClaimTests(unittest.TestCase):

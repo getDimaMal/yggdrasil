@@ -7,10 +7,11 @@ from itertools import combinations
 import json
 from pathlib import Path
 from types import MappingProxyType
-from auditor.contracts import PreparedRequest, Validator, ValidationError, REQUEST_LIMIT, FAILURES
-from auditor.integrity import encode, digest, HEX, require
-from auditor.providers.catalog import _read_config, load_catalog, resolve_validator
-from auditor.providers.adapters import build_request, normalize as normalize_response, public_training_body
+from auditor.models.contracts import PreparedRequest, Validator, ValidationError, REQUEST_LIMIT, FAILURES
+from auditor.models.integrity import encode, digest, HEX, require
+from auditor.config.reading import _read_config
+from auditor.models.catalog import parse_catalog, resolve_validator
+from auditor.models.wire import build_request, normalize as normalize_response, public_training_body
 
 ROOT = Path(__file__).parents[4]
 PROTOCOL = "wa-va-multi-agent-v1"
@@ -29,7 +30,7 @@ def _historical_validators():
             or snapshot["schema"] != "yggdrasil-validator-config-snapshot-v1"
             or snapshot["protocol_id"] != PROTOCOL):
         raise ValidationError("historical_config_schema")
-    providers, models = load_catalog(snapshot["providers"], snapshot["models"], historical=True)
+    providers, models = parse_catalog(snapshot["providers"], snapshot["models"])
     validators = {ident: resolve_validator(providers, models, validator_id=ident,
                     protocol_id=snapshot["protocol_id"], **row)
                   for ident, row in snapshot["validators"].items()}

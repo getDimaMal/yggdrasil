@@ -1,16 +1,8 @@
-"""Validated exact Git target, supplied by trusted composition, never launch input."""
+"""Validated immutable identity of the journal storage target."""
 from dataclasses import dataclass
-import json
 import re
 from pathlib import Path
-from auditor.contracts import ValidationError
-from auditor.integrity import HEX, digest, require
-
-# Review pin for the current deployment; changing the target requires review,
-# not merely editing a manifest or passing a different remote to a runner.
-CONFIG = Path(__file__).parents[1] / "config" / "storage.json"
-CONFIG_SHA256 = "adbe94d80d6e11f27fa3d50442e659d78dac7c5c00e7cd4f5cf3be9bbdba3bf2"
-
+from auditor.models.integrity import HEX, require
 
 @dataclass(frozen=True)
 class StoreConfiguration:
@@ -32,13 +24,3 @@ class StoreConfiguration:
                 and not self.ref.endswith("/"), "store_ref")
         require(isinstance(self.genesis, str) and HEX.fullmatch(self.genesis), "store_genesis")
         require(type(self.read_only) is bool, "store_read_only")
-
-
-def load_storage_configuration():
-    """Explicitly read the reviewed target; no arbitrary path or remote override."""
-    try:
-        raw = CONFIG.read_bytes()
-        require(digest(raw) == CONFIG_SHA256, "storage_config_digest")
-        return StoreConfiguration(**json.loads(raw))
-    except (OSError, ValueError, TypeError):
-        raise ValidationError("storage_config_read") from None

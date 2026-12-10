@@ -13,12 +13,12 @@ from pathlib import Path
 
 from dataclasses import dataclass
 from typing import Callable
-from auditor.contracts import ValidationError
-from auditor.integrity import encode, digest, require, HEX, utc
-from auditor.storage.receipts import MAX_RESULT_BYTES
-from auditor.storage.journal import initial, index, verify_extension, claim_batch, close_batch, terminal
+from auditor.models.contracts import ValidationError
+from auditor.models.integrity import encode, digest, require, HEX, utc
+from auditor.models.receipts import MAX_RESULT_BYTES
+from auditor.models.reservation import initial, index, verify_extension, claim_batch, close_batch, terminal
 
-from auditor.storage.configuration import StoreConfiguration
+from auditor.models.storage import StoreConfiguration
 FILE = "reservations.json"
 MAX_STATE_BYTES = 1_000_000
 
@@ -142,6 +142,42 @@ class GitReservationStore:
         """Fresh protected-ref snapshot with all transitions checked."""
         with tempfile.TemporaryDirectory() as directory:
             return self._load(directory)
+
+    def read_reservation(self,expected):
+        """Read the exact reserved parent even if the owner already claimed this run.
+    
+        Only the current reservation or its immediate child is admissible;
+        all ancestry and state transitions are checked by the protected store.
+        The later claim check still binds the actual run and prevents reuse.
+        """
+        require(isinstance(expected,str) and HEX.fullmatch(expected),"gate_journal_head")
+        with tempfile.TemporaryDirectory() as directory:
+            head,state=self._load(directory)
+            if head==expected:
+                return head,state
+            require(self._git(directory,"rev-list","--parents","-n","1",head).decode().split()
+                    ==[head,expected],"gate_journal_head")
+            before=self._state(directory,expected)
+            require(bool(state["batches"]) and "claim" in state["batches"][-1]
+                    and "result" not in state["batches"][-1]
+                    and "closure" not in state["batches"][-1],"academic_claim_missing")
+            return expected,before
+
+    def _publish_transition(self, *, expected_head, publication_approved, build, message):
+        """Atomically publish a caller-validated domain transition and verify readback.
+
+        This is a persistence operation, not an authorization grant. The application
+        callback must verify execution authority before constructing a candidate.
+        """
+        require(not self.read_only, "store_probe_read_only")
+        require(publication_approved is True, "publication_approval")
+        with tempfile.TemporaryDirectory() as directory:
+            head, previous = self._load(directory)
+            require(head == expected_head, "store_stale_head")
+            candidate, bundle, result = build(head, previous)
+            sha, state_hash = self._publish(directory, head, previous, candidate, message,
+                                            bundle=bundle)
+            return result, sha, state_hash
 
     def reserve(self, approved_plan, prepared, *, expected_head,
                 publication_approved=False):

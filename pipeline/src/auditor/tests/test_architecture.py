@@ -20,11 +20,13 @@ class ArchitectureTests(unittest.TestCase):
         modules = production_modules()
         graph = {}
         allowed = {
-            "contracts": set(), "integrity": {"contracts"},
-            "providers": {"contracts", "integrity", "providers"},
-            "protocols": {"contracts", "integrity", "providers", "protocols"},
-            "storage": {"contracts", "integrity", "storage"},
-            "runtime": {"contracts", "integrity", "providers", "protocols", "storage", "runtime"},
+            "models": {"models"},
+            "config": {"models", "config"},
+            "adapters": {"models", "config", "adapters"},
+            "protocols": {"models", "config", "protocols"},
+            "storages": {"models", "storages"},
+            "services": {"models", "config", "adapters", "protocols", "storages", "services"},
+            "controllers": {"adapters", "services", "controllers"},
         }
         for name, path in modules.items():
             deps = set()
@@ -40,8 +42,8 @@ class ArchitectureTests(unittest.TestCase):
             owner = name.split(".")[1]
             for dep in deps:
                 self.assertIn(dep.split(".")[1], allowed[owner], (name, dep))
-                if owner == "protocols":
-                    self.assertNotEqual(dep, "auditor.providers.transport")
+                if owner == "protocols" and dep.startswith("auditor.config."):
+                    self.assertEqual(dep, "auditor.config.reading")
             graph[name] = deps
         visiting, visited = set(), set()
 

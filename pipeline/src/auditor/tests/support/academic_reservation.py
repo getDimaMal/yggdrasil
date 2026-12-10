@@ -9,16 +9,16 @@ import secrets
 from pathlib import Path
 import tempfile
 
-from auditor.runtime.planning import candidate_plan
+from auditor.services.planning import candidate_plan
 from auditor.protocols.wa_va_multi_agent_v1 import RESERVED_TOKENS
 from auditor.tests.support.deployment import FILE_ACTIVATION as ACTIVATION_FILE, WORKFLOW, JOB, activation_config, verify_activation, candidate_claim, verify_claim_readback
 from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR, activation_message
-from auditor.contracts import ValidationError
-from auditor.integrity import digest, encode
+from auditor.models.contracts import ValidationError
+from auditor.models.integrity import digest, encode
 from auditor.tests.support.deployment import GitReservationStore, REF, FILE
 from auditor.tests.support.deployment import pilot_store
-from auditor.storage.journal import initial
-from auditor.integrity import require
+from auditor.models.reservation import initial
+from auditor.models.integrity import require
 
 def reserve_frozen_local(store, plan, prepared, *, expected_head):
     """Recompute the exact candidate plan before writing to a fixture only."""

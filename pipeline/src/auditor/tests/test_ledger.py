@@ -6,9 +6,9 @@ import tempfile
 import unittest
 
 from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
-from auditor.contracts import ValidationError
-from auditor.storage.ledger import Ledger
-from auditor.runtime.planning import make_plan
+from auditor.models.contracts import ValidationError
+from auditor.storages.ledger import Ledger
+from auditor.services.planning import make_plan
 
 class LedgerTests(unittest.TestCase):
     def setUp(self):

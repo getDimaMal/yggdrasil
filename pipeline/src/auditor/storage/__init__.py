@@ -1,1 +1,0 @@
-"""Auditor storage subsystem."""

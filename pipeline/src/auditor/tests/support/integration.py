@@ -8,12 +8,12 @@ from pathlib import Path
 from types import SimpleNamespace
 import json
 
-from auditor.integrity import encode
+from auditor.models.integrity import encode
 from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
 from auditor.tests.support.controller import run_local_mock
-from auditor.storage.store import GitReservationStore
+from auditor.storages.store import GitReservationStore
 from auditor.tests.support.deployment import pilot_store
-from auditor.integrity import require
+from auditor.models.integrity import require
 from auditor.tests.support.transport import TransportSession
 
 def simulate_full_batch(*, store, plan, prepared, reservation_commit,

@@ -3,11 +3,11 @@ from pathlib import Path
 import unittest
 
 from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
-from auditor.contracts import ValidationError
+from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import ACTOR, BRANCH, REPOSITORY, activation_message
-from auditor.storage.store import GitReservationStore
+from auditor.storages.store import GitReservationStore
 from auditor.tests.support.deployment import pilot_store
-from auditor.runtime.planning import make_plan
+from auditor.services.planning import make_plan
 from auditor.tests.support.integration import simulate_full_batch
 import auditor.tests.test_git_store as fixture
 

@@ -4,10 +4,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auditor.tests.support.academic_reservation import reserve_frozen_local, _fixture_store
-from auditor.contracts import ValidationError
+from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import GitReservationStore, GENESIS
 from auditor.tests.support.deployment import pilot_store
-from auditor.storage.journal import initial
+from auditor.models.reservation import initial
 
 class AcademicReservationTests(unittest.TestCase):
     def test_production_remote_rejected_before_plan_or_io(self):

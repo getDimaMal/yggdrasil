@@ -5,11 +5,11 @@ import json
 import unittest
 
 from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic, prepare
-from auditor.contracts import ValidationError
-from auditor.runtime.planning import make_plan
-from auditor.storage.journal import initial, close_batch
+from auditor.models.contracts import ValidationError
+from auditor.services.planning import make_plan
+from auditor.models.reservation import initial, close_batch
 from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
-from auditor.runtime.planning import reserve_batch, verify_extension
+from auditor.services.planning import reserve_batch, verify_extension
 
 class CrossRunJournalTests(unittest.TestCase):
     def setUp(self):

@@ -7,16 +7,17 @@ from auditor.tests.support.deployment import (SCHEMA as APPROVAL_SCHEMA, plan_fr
     REPOSITORY, BRANCH, WORKFLOW, WORKFLOW_ID, WORKFLOW_NAME, JOB, JOB_NAME,
     observe_workflow)
 from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
-from auditor.runtime.publication import LIVE_SCHEMA as SCHEMA, receipt_lines, validate_live_bundle
+from auditor.services.publication import LIVE_SCHEMA as SCHEMA, receipt_lines, validate_live_bundle
 from auditor.tests.support.deployment import attach_observed_receipt, candidate_publication, IDENTITY, STORAGE
-from auditor.runtime.context import ExecutionContext
-from auditor.contracts import ValidationError
-from auditor.integrity import digest, encode
-from auditor.storage.journal import initial
-from auditor.runtime.planning import append_validated_plan, claim_batch
-from auditor.runtime.authorization import activation_message
-from auditor.storage.store import GitReservationStore
-from auditor.runtime.controller import OwnerController, PILOT_STORE_CHECKS, pilot_store as configured_store
+from auditor.models.context import ExecutionContext
+from auditor.models.contracts import ValidationError
+from auditor.models.integrity import digest, encode
+from auditor.models.reservation import initial
+from auditor.services.planning import append_validated_plan, claim_batch
+from auditor.services.authorization import activation_message
+from auditor.storages.store import GitReservationStore
+from auditor.controllers.owner import OwnerController
+from auditor.services.owner import PILOT_STORE_CHECKS, pilot_store as configured_store
 from auditor.tests.support.deployment import pilot_store
 
 class AcademicLiveTests(unittest.TestCase):
@@ -188,7 +189,7 @@ class AcademicLiveTests(unittest.TestCase):
                 self.check_claim_readback(now=now)
 
     def test_claim_cannot_be_consumed_twice(self):
-        from auditor.runtime.authorization import candidate_claim
+        from auditor.services.authorization import candidate_claim
         with self.assertRaises(ValidationError):
             candidate_claim(self.claimed,binding=self.binding,nonce="f"*64,
                             now="2026-01-01T00:02:01+00:00")
@@ -250,10 +251,12 @@ class AcademicLiveTests(unittest.TestCase):
         import importlib
         from unittest.mock import patch
         with patch("subprocess.run", side_effect=AssertionError("unexpected subprocess")):
-            controller=importlib.import_module("auditor.runtime.controller")
-            runner=importlib.import_module("auditor.runtime.runner")
+            controller=importlib.import_module("auditor.controllers.owner")
+            runner=importlib.import_module("auditor.controllers.runner")
         self.assertTrue(callable(controller.OwnerController))
-        self.assertTrue(callable(runner.wait_for_claim))
+        self.assertTrue(callable(runner.main))
+        service=importlib.import_module("auditor.services.runner")
+        self.assertTrue(callable(service.wait_for_claim))
 
     def test_retired_pilot_workflow_boundary(self):
         # The completed pilot is historical; the active tree must not

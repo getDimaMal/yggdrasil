@@ -1,19 +1,8 @@
-"""Explicit workflow identity and separately approved execution composition.
-
-The historical identity is reconstructed from reviewed pilot records. It is
-not a runtime configuration or evidence of a new execution authorization.
-"""
+"""Immutable workflow identity and trusted execution context."""
 from dataclasses import dataclass
-import json
 import re
-from pathlib import Path
-from auditor.contracts import ValidationError
-from auditor.integrity import HEX, digest, require
-from auditor.storage.configuration import StoreConfiguration
-
-HISTORICAL_CONFIG = Path(__file__).parents[1] / "config" / "historical_wa_va_v1.json"
-HISTORICAL_SHA256 = "bf180d2d6dc60dcefd3bb4838f2282a7e44149908d8728815c60319e690889bc"
-
+from auditor.models.integrity import HEX, require
+from auditor.models.storage import StoreConfiguration
 
 @dataclass(frozen=True)
 class WorkflowIdentity:
@@ -70,19 +59,3 @@ class ExecutionContext:
                 and HEX.fullmatch(self.reviewed_revision), "execution_context")
         require(self.storage.remote == "https://github.com/" + self.identity.repository + ".git",
                 "execution_storage_repository")
-
-
-def require_execution_context(context, store):
-    require(type(context) is ExecutionContext, "execution_context_missing")
-    require(store.configuration == context.storage, "execution_storage_binding")
-    return context
-
-
-def load_historical_identity():
-    """Read the pinned reconstructed provenance independently of active settings."""
-    try:
-        raw = HISTORICAL_CONFIG.read_bytes()
-        require(digest(raw) == HISTORICAL_SHA256, "historical_infrastructure_digest")
-        return WorkflowIdentity(**json.loads(raw))
-    except (OSError, ValueError, TypeError):
-        raise ValidationError("historical_infrastructure_read") from None

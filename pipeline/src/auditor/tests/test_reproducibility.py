@@ -1,7 +1,7 @@
 """Wire compatibility with the reviewed pre-refactor request recipe."""
 import json
 import unittest
-from auditor.integrity import encode, digest
+from auditor.models.integrity import encode, digest
 from auditor.protocols.wa_va_multi_agent_v1 import (
     baseline, historical_validators, prepare, prepare_synthetic, load_frozen_preparation,
     frozen_receipt_views, BASE

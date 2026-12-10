@@ -2,8 +2,8 @@ import copy
 from pathlib import Path
 import unittest
 
-from auditor.contracts import ValidationError
-from auditor.integrity import encode
+from auditor.models.contracts import ValidationError
+from auditor.models.integrity import encode
 from auditor.tests.support.deployment import GitReservationStore, REF
 from auditor.tests.support.deployment import pilot_store
 from auditor.tests.support.controller import run_local_mock

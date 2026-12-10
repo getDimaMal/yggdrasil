@@ -1,7 +1,11 @@
-"""OpenAI-compatible request framing and technical response validation."""
+"""Pure, historically reproducible OpenAI-compatible wire contracts.
+
+No network, credentials, destination policy or execution authority. The
+adapter and the versioned scientific protocol share these exact encodings.
+"""
 import json
-from auditor.contracts import ValidationError, REQUEST_LIMIT, RESPONSE_LIMIT, FAILURES
-from auditor.integrity import encode, digest, require
+from auditor.models.contracts import ValidationError, REQUEST_LIMIT, RESPONSE_LIMIT, FAILURES
+from auditor.models.integrity import encode, digest, require
 
 def build_request(validator, instructions, response_format, payload, *, strict_privacy=False):
     require(validator.provider.id in ("groq", "openrouter"), "request_provider_contract")

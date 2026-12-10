@@ -4,10 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.runtime.planning import candidate_plan
+from auditor.services.planning import candidate_plan
 from auditor.protocols.wa_va_multi_agent_v1 import load_frozen_preparation, verify_reconstruction, EVIDENCE, RESERVED_TOKENS
 from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
-from auditor.contracts import ValidationError
+from auditor.models.contracts import ValidationError
 
 class AcademicPlanTests(unittest.TestCase):
     def test_pinned_manifest(self):

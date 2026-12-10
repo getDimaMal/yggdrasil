@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import unittest
 
 from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
-from auditor.contracts import ValidationError, RESPONSE_LIMIT
-from auditor.integrity import encode
-from auditor.runtime.planning import make_plan
-from auditor.providers.transport import _bounded_post
+from auditor.models.contracts import ValidationError, RESPONSE_LIMIT
+from auditor.models.integrity import encode
+from auditor.services.planning import make_plan
+from auditor.adapters.transport import _bounded_post
 from auditor.tests.support.transport import TransportSession, _curl_once
 from auditor.tests.test_adapters import envelope
 

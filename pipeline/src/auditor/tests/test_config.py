@@ -6,8 +6,8 @@ from dataclasses import FrozenInstanceError
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.contracts import ValidationError
-from auditor.providers.catalog import (CONFIG, configured_validator, load_catalog,
+from auditor.models.contracts import ValidationError
+from auditor.adapters.catalog import (CONFIG, configured_validator, load_catalog,
     resolve_validator, _read_config, load_active_catalog)
 from auditor.protocols.wa_va_multi_agent_v1 import (HISTORICAL_CONFIG,
     HISTORICAL_CONFIG_BLOB, historical_validators, legacy_validators, pilot_validators,
@@ -95,7 +95,7 @@ class CatalogTests(unittest.TestCase):
         expected = pilot_store()._validate_result(bundle, fixture.batch, fixture.head)
         with tempfile.TemporaryDirectory() as d:
             catalog = Path(d)
-            with patch("auditor.providers.catalog.CONFIG", catalog):
+            with patch("auditor.adapters.catalog.CONFIG", catalog):
                 for corrupt in (False, True):
                     if corrupt:
                         (catalog / "providers.json").write_text("{bad json")

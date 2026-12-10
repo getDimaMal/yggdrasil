@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 from auditor.protocols.wa_va_multi_agent_v1 import frozen_tasks, prepare_review
-from auditor.contracts import ValidationError
+from auditor.models.contracts import ValidationError
 
 class PublicTrainingPolicyTests(unittest.TestCase):
     def setUp(self):

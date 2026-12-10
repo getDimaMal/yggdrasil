@@ -1,6 +1,6 @@
 """Provider-neutral validation of receipt integrity and accounting."""
-from auditor.contracts import FAILURES
-from auditor.integrity import HEX, require, utc, encode
+from auditor.models.contracts import FAILURES
+from auditor.models.integrity import HEX, require, utc, encode
 
 MAX_RESULT_BYTES = 100_000
 BINDING = {"run_id","activation_sha","reservation_commit","plan_sha256","claim_commit"}

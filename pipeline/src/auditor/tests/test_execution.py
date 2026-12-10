@@ -5,11 +5,11 @@ import tempfile
 import unittest
 
 from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
-from auditor.contracts import ValidationError
-from auditor.integrity import encode
-from auditor.runtime.planning import make_plan
-from auditor.storage.journal import initial
-from auditor.runtime.planning import reserve_batch
+from auditor.models.contracts import ValidationError
+from auditor.models.integrity import encode
+from auditor.services.planning import make_plan
+from auditor.models.reservation import initial
+from auditor.services.planning import reserve_batch
 from auditor.tests.support.deployment import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
 from auditor.tests.support.execution import simulate_batch
 from auditor.tests.test_adapters import envelope

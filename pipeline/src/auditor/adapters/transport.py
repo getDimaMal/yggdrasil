@@ -8,9 +8,9 @@ import re
 import subprocess
 import tempfile
 
-from auditor.contracts import REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
-from auditor.integrity import require
-from auditor.providers.catalog import check_destination
+from auditor.models.contracts import REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
+from auditor.models.integrity import require
+from auditor.adapters.catalog import check_destination
 
 CURL = "/usr/bin/curl"
 CONNECT_SECONDS = 10
