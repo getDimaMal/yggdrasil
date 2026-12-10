@@ -21,11 +21,14 @@ COUNTS = {"prompt_tokens","completion_tokens","total_tokens"}
 def validate_bundle(bundle, batch, claim_commit):
     return _validate_bundle(bundle,batch,claim_commit,academic_prepared=None)
 
-def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared):
+def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared,academic_live=False):
+    require(not academic_live or academic_prepared is not None,"result_live_scope")
     require(isinstance(bundle,dict) and set(bundle)=={"schema","mode","binding",
         "records","ledger","canonical_changes"}, "result_schema")
-    require(bundle["schema"]==(SCHEMA if academic_prepared is None else "yggdrasil-academic-offline-results-v1")
-            and bundle["mode"]==("offline_mock" if academic_prepared is None else "academic_offline_rehearsal")
+    require(bundle["schema"]==(SCHEMA if academic_prepared is None else
+            "yggdrasil-academic-live-results-v1" if academic_live else "yggdrasil-academic-offline-results-v1")
+            and bundle["mode"]==("offline_mock" if academic_prepared is None else
+            "academic_live" if academic_live else "academic_offline_rehearsal")
             and type(bundle["canonical_changes"]) is int and bundle["canonical_changes"]==0,
             "result_mock_only")
     require("claim" in batch and isinstance(claim_commit,str)
@@ -64,6 +67,7 @@ def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared):
     unknown=0
     overruns=0
     stopped=False
+    last_finished=None
     for record in bundle["records"]:
         require(isinstance(record,dict) and isinstance(record.get("identity"),dict),
                 "result_record")
@@ -90,11 +94,16 @@ def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared):
                 "result_receipt")
         require(utc(claim["claimed_at"])<=utc(row["reserved_at"])<utc(batch["expires_at"])
             and utc(row["reserved_at"])<=utc(row["finished_at"]),"result_time")
+        if academic_live and last_finished is not None:
+            require((utc(row["reserved_at"])-last_finished).total_seconds()>=61,"result_live_spacing")
+        last_finished=utc(row["finished_at"])
         attempted+=1
         if status=="provisional":
             require(set(record)=={"identity","status","decision","usage","response_sha256"},
                     "result_record")
             validate_decision(p,record["decision"])
+            if academic_live:
+                require("OFFLINE FIXTURE ONLY" not in record["decision"]["rationale"],"result_fixture_marker")
             require(isinstance(record["response_sha256"],str)
                 and HEX.fullmatch(record["response_sha256"])
                 and record["response_sha256"]==receipt["response_sha256"],"result_digest")
