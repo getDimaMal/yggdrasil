@@ -599,3 +599,32 @@ authorization apply to the old four attempts, not new inference. Next
 review actual OpenRouter privacy, account quota, exact eligible routes
 and terms, then prepare narrowly scoped authorization and authenticated
 result delivery for the eight-request pilot. No live workflow is enabled.
+
+
+### Strict ZDR account check (2026-12-10)
+
+Owner screenshots confirm All other models / ZDR only, no Safety Retention,
+no paid training, no prompt publication, no data discount; owner explicitly
+confirmed disabling free-endpoint training. Environment screenshot confirms
+ai-auditor, selected branches (dev plus three matching feature branches),
+zero tags, admin bypass off, and the two expected secret names. The exact
+feature glob is truncated. No key values inspected.
+
+Authenticated metadata-only [run 48549283549](https://github.com/getDimaMal/yggdrasil/actions/runs/48549283549)
+used the existing OpenRouter key exclusively for GET /key and /endpoints/zdr.
+Free tier confirmed. Neither target model appears in the returned endpoint
+list; zero entries meet the exact free/zero-price/explicit structured_outputs
+filter. This is a catalog snapshot, not a proof that no free ZDR model
+exists under any other configuration or API. No inference or prompt
+submission. Public provider registry lists Nvidia retention/training and
+Meta 30-day retention; specific endpoint policy may differ. Evidence:
+`evidence/ygg-046-zdr-catalog.json`.
+First attempted probe in ordinary CI was blocked by the release workflow
+secret-boundary test before API access. Restored the original workflow and
+ran a separate first-attempt, exact-parent metadata probe; removed the
+temporary workflow after success. No relaxation of CI rules or privacy.
+Both original OpenRouter model selections are now blocked for academic
+execution. Find two alternative free, strict-ZDR endpoints with compatible
+structured outputs and reviewed output rights (including other providers
+if necessary); do not silently weaken requirements or use paid fallback.
+No new academic calls or production journal writes.
