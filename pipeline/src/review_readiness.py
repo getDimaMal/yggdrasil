@@ -39,12 +39,8 @@ def verify_node(node,props):
             "source_description_digest")
     return text
 
-def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, verify_claim=False, verify_transport=False, verify_publication=False):
-    require(not verify_publication or verify_claim, "arguments")
-    require(not verify_transport or verify_claim, "arguments")
-    require(not verify_claim or verify_frozen, "arguments")
-    require(not verify_reservation or verify_frozen, "arguments")
-    require(not verify_frozen or groq_pilot, "arguments")
+def reconstruct(*,groq_pilot=False):
+    """Reconstruct verified source in memory; no model calls or output."""
     tasks=frozen_tasks()
     nodes,groups=descriptors(tasks)
     found={}
@@ -101,6 +97,15 @@ def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, ver
                       local_minute_tokens=8000,local_daily_tokens=200000,
                       paid_budget=0,execution_authorized=False,
                       reservation_note="byte count plus output cap plus 256; local estimate, not provider token guarantee")
+    return report,tuple(new_prepared)
+
+def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, verify_claim=False, verify_transport=False, verify_publication=False):
+    require(not verify_publication or verify_claim, "arguments")
+    require(not verify_transport or verify_claim, "arguments")
+    require(not verify_claim or verify_frozen, "arguments")
+    require(not verify_reservation or verify_frozen, "arguments")
+    require(not verify_frozen or groq_pilot, "arguments")
+    report,new_prepared=reconstruct(groq_pilot=groq_pilot)
     if verify_frozen:
         from review_academic_plan import verify_reconstruction, candidate_plan
         verify_reconstruction(report)
