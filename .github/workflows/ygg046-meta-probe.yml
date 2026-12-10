@@ -1,0 +1,36 @@
+name: YGG-046 one-shot Muse Ember synthetic probe
+on:
+  push:
+    branches:
+      - feature/ygg-046-multi-agent-validation
+    paths:
+      - '.github/workflows/ygg046-meta-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == '31868df5e2093826a80ccfc07c2b0dd83cecb8b487528f42f2eb5e38a2620ecc' && github.event.head_commit.message == 'YGG-046 activate authorized single Muse Ember synthetic probe 2026-12-10' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ai-auditor-pilot
+    concurrency:
+      group: ygg-046-synthetic-smoke
+      cancel-in-progress: false
+    steps:
+      - name: Checkout exact revision
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify offline before inference
+        run: PYTHONPATH=pipeline/src python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
+      - name: One synthetic Muse Ember request
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python pipeline/tools/ygg046_meta_probe.py
