@@ -159,9 +159,8 @@ provider/model and response hash; usage and schema/evidence IDs are checked.
 Comparison explicitly distinguishes missing results, agreement and disagreement;
 every completed task remains pending independent review, with three pairwise
 comparisons and no automatic majority acceptance. Hashes bind bytes,
-not independent truth or a trusted timestamp. Persisting attempts, durable
-authorization, rights review and safe live execution of academic data are
-not implemented in this increment.
+not independent truth or a trusted timestamp. A local reservation ledger now protects a reviewed batch; durable cross-runner
+storage, rights review and safe live execution of academic data remain open.
 
 Run the new offline fixtures with:
 ```sh
@@ -183,3 +182,55 @@ secret-free. The v0.1 manifest, evidence, frozen implementation and data
 are unchanged. All three model identities passed the simple synthetic probe, not a live
 full-schema academic review. YGG-046 remains open pending source/provider
 rights, durable execution and the four-task comparison.
+
+
+### ai-auditor-pilot — operating checklist (YGG-046 / 03a)
+
+- GitHub Settings → Environments → ai-auditor-pilot. Selected branches and
+  tags: only dev permanently; an exact feature branch may be temporarily
+  allowed by the owner for an approved pilot. No main, wildcard or tags.
+  Disable administrator bypass. Remove the temporary rule after the last
+  approved live test, before closing the PR. Branch deletion does not remove
+  the rule. Branch restrictions are not a substitute for reviewing trusted
+  code and authorizing the actual request.
+- Keep GROQ_API_KEY and OPENROUTER_API_KEY as environment secrets. Gemini
+  is inactive reserve; do not pass its key. Do not duplicate secrets or
+  print values; revoke unused credentials when retired. Use only the
+  explicitly needed secret in a separate job, read-only token permissions,
+  no secrets: inherit and no credentials in command arguments.
+- Ordinary CI (push, PR, merge, rerun), local tests and schedules are
+  inference-free. Use mocks. Live requests require specific owner approval,
+  reviewed exact revision, data rights, model IDs, task IDs, call/token/size
+  bounds and expiry. If direct dispatch is unavailable, use a temporary
+  single-use activation commit bound to exact branch, actor, previous SHA,
+  unique message and first run attempt; remove activation files afterwards.
+  Do not loosen environment restrictions to fix a failed run.
+- Zero paid budget. Check current account billing, available free limits,
+  source rights and provider processing terms before sending data. Explicit
+  free model IDs, OpenRouter require_parameters, no fallback and zero price
+  ceilings. Both OpenRouter models consume the same account quota. Count
+  GitHub runner usage too. At most one synthetic request per approved new
+  or changed model; reuse successful evidence. No retry on 403/429/5xx or
+  timeout; never rotate keys or substitute models to bypass limits.
+- Reserve before send; persist safe usage/status/digests, not keys, source
+  statements, raw prompts or raw responses. Unknown or interrupted attempts
+  stay held. No refund or automatic retry. Independent review is required;
+  agreement never changes the graph.
+- Before completion: verify CI still uses zero inference, remove temporary
+  activation files and branch allowlist, record confirmation of dev-only
+  environment and disabled admin bypass in YGG-046.
+
+`review_ledger.py` implements a local SQLite reservation primitive for a
+single reviewed batch of up to twelve requests. It pins the plan, expiry,
+revision and request identities, aggregates reservations by API provider,
+atomically reserves each request once, retains reservations on failures
+and blocks pending attempts after a reported token overrun. Use an explicitly
+created private file outside the repository; reopen the same file, never
+initialize a replacement after loss or failure. An approval reference is
+metadata, not proof of authorization. Token reservation floors are local
+conservative estimates, not exact provider accounting; actual remaining
+account limits must be checked separately. The ledger only persists safe
+attempt metadata; no network transport is connected. It is not sufficient
+for separate ephemeral Actions runners: a trusted persistent store and
+cross-activation deduplication are required before live execution. No live
+academic run is authorized by this documentation or the offline tests.
