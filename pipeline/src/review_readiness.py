@@ -39,7 +39,8 @@ def verify_node(node,props):
             "source_description_digest")
     return text
 
-def main(*, groq_pilot=False, verify_frozen=False):
+def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False):
+    require(not verify_reservation or verify_frozen, "arguments")
     require(not verify_frozen or groq_pilot, "arguments")
     tasks=frozen_tasks()
     nodes,groups=descriptors(tasks)
@@ -104,12 +105,16 @@ def main(*, groq_pilot=False, verify_frozen=False):
             revision="d6adace5243ed16cec6f4369b919749ca0a88a036ea01b2b55e05ea6ce0d1860",
             expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")
         report.update(frozen_match=True, candidate_plan_sha256=digest(encode(candidate)))
+    if verify_reservation:
+        from review_academic_reservation import verify_local_reservation
+        report["reservation_rehearsal"] = verify_local_reservation(new_prepared, revision=candidate["revision"])
     print(json.dumps(report,sort_keys=True))
 
 if __name__=="__main__":
     try:
         import sys
-        require(sys.argv[1:] in ([],["--groq-pilot"],["--verify-frozen-groq"]),"arguments")
-        main(groq_pilot=bool(sys.argv[1:]), verify_frozen=sys.argv[1:]==["--verify-frozen-groq"])
+        require(sys.argv[1:] in ([],["--groq-pilot"],["--verify-frozen-groq"],["--verify-frozen-reservation"]),"arguments")
+        main(groq_pilot=bool(sys.argv[1:]), verify_frozen=sys.argv[1:] in (["--verify-frozen-groq"],["--verify-frozen-reservation"]),
+             verify_reservation=sys.argv[1:]==["--verify-frozen-reservation"])
     except Exception:
         raise SystemExit("historical_reconstruction_failed") from None
