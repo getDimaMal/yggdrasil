@@ -79,9 +79,9 @@ jobs:
           PY
 
   synthetic-smoke:
-    name: YGG-046 authorized Groq synthetic probe
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == '1e14f306ab669919c1d9e1053a6a28cbeb0599bd4d658a22a0180241dc1f6962' && github.event.head_commit.message == 'YGG-046 activate authorized single Groq synthetic probe 2026-12-10' }}
+    name: YGG-046 authorized Gemini synthetic probe
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == 'b619f0a849feecb6dfd2e30c6afc3a1975e2c9453890d03bf9fe802fe89bf9fc' && github.event.head_commit.message == 'YGG-046 activate authorized single Gemini synthetic probe 2026-12-10' }}
     needs: verify
     uses: ./.github/workflows/ygg046-synthetic-smoke.yml
     secrets:
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

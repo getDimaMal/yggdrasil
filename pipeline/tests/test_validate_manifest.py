@@ -66,27 +66,27 @@ class ManifestTests(unittest.TestCase):
         ci=(folder/"knowledge-release-v01.yml").read_text(encoding="utf-8")
         # The frozen verifier remains secret-free. The only permitted extra job
         # is an owner-authorized, parent-pinned one-shot synthetic probe, after verify.
-        manual_job = "\n  synthetic-smoke:\n    name: YGG-046 authorized Groq synthetic probe\n    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == '1e14f306ab669919c1d9e1053a6a28cbeb0599bd4d658a22a0180241dc1f6962' && github.event.head_commit.message == 'YGG-046 activate authorized single Groq synthetic probe 2026-12-10' }}\n    needs: verify\n    uses: ./.github/workflows/ygg046-synthetic-smoke.yml\n    secrets:\n      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}\n"
+        manual_job = "\n  synthetic-smoke:\n    name: YGG-046 authorized Gemini synthetic probe\n    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == 'b619f0a849feecb6dfd2e30c6afc3a1975e2c9453890d03bf9fe802fe89bf9fc' && github.event.head_commit.message == 'YGG-046 activate authorized single Gemini synthetic probe 2026-12-10' }}\n    needs: verify\n    uses: ./.github/workflows/ygg046-synthetic-smoke.yml\n    secrets:\n      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}\n"
         if "\n  synthetic-smoke:\n" in ci:
             self.assertTrue(ci.endswith(manual_job))
             ci=ci[:-len(manual_job)]
             smoke=(folder/"ygg046-synthetic-smoke.yml").read_text(encoding="utf-8")
             self.assertIn("on:\n  workflow_call:\n    secrets:\n",smoke)
-            self.assertIn("    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == '1e14f306ab669919c1d9e1053a6a28cbeb0599bd4d658a22a0180241dc1f6962' && github.event.head_commit.message == 'YGG-046 activate authorized single Groq synthetic probe 2026-12-10' }}",smoke)
+            self.assertIn("    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == 'b619f0a849feecb6dfd2e30c6afc3a1975e2c9453890d03bf9fe802fe89bf9fc' && github.event.head_commit.message == 'YGG-046 activate authorized single Gemini synthetic probe 2026-12-10' }}",smoke)
             self.assertIn("    environment: ai-auditor-pilot\n",smoke)
             self.assertIn("permissions:\n  contents: read\n",smoke)
-            self.assertIn("run: python pipeline/tools/ygg046_smoke.py --confirm-free --providers groq\n",smoke)
+            self.assertIn("run: python pipeline/tools/ygg046_smoke.py --confirm-free --providers gemini\n",smoke)
             for forbidden in ("secrets: inherit", "contents: write", "pull_request_target",
                               "git push", "schedule:", "workflow_run:", "workflow_dispatch:",
                               "\n  push:", "\n  pull_request:"):
                 self.assertNotIn(forbidden,smoke)
             import re
             self.assertEqual(sorted(re.findall(r"secrets\.([A-Z_]+)",smoke)),
-                             ["GROQ_API_KEY"])
+                             ["GEMINI_API_KEY"])
         else:
             self.assertFalse((folder/"ygg046-synthetic-smoke.yml").exists())
         for forbidden in ("secrets.", "contents: write", "pull_request_target", "git push",
-                          "GROQ_API_KEY", "OPENAI_API_KEY", "download-artifact",
+                          "GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "download-artifact",
                           "schedule:", "workflow_run:"):
             self.assertNotIn(forbidden,ci)
         self.assertIn("contents: read",ci)

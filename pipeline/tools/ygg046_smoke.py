@@ -40,12 +40,15 @@ OPENER = urllib.request.build_opener(NoRedirect())
 def request(provider, key, model):
     headers = {"Content-Type": "application/json"}
     if provider == "gemini":
-        url = "https://generativelanguage.googleapis.com/v1beta/interactions"
-        headers.update({"x-goog-api-key": key, "Api-Revision": "2026-05-20"})
+        url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
+        headers["x-goog-api-key"] = key
         payload = {
-            "model": model, "input": PROMPT, "store": False,
-            "generation_config": {"max_output_tokens": 512},
-            "response_format": {"type": "text", "mime_type": "application/json", "schema": SCHEMA},
+            "contents": [{"role": "user", "parts": [{"text": PROMPT}]}],
+            "generationConfig": {
+                "candidateCount": 1, "maxOutputTokens": 2048,
+                "thinkingConfig": {"thinkingLevel": "LOW", "includeThoughts": False},
+                "responseMimeType": "application/json", "responseJsonSchema": SCHEMA,
+            },
         }
     else:
         url = {
@@ -96,7 +99,19 @@ def response_summary(provider, body):
         return {}
     info = {}
     if provider == "gemini":
-        reason = body.get("status")
+        candidates = body.get("candidates")
+        candidate = candidates[0] if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict) else {}
+        reason = {"STOP": "stop", "MAX_TOKENS": "length", "SAFETY": "content_filter"}.get(candidate.get("finishReason"))
+        content = candidate.get("content", {})
+        parts = content.get("parts", []) if isinstance(content, dict) else []
+        info["has_text"] = any(isinstance(p, dict) and not p.get("thought") and isinstance(p.get("text"), str) and bool(p["text"]) for p in parts) if isinstance(parts, list) else False
+        usage = body.get("usageMetadata")
+        if isinstance(usage, dict):
+            for field, name in (("promptTokenCount", "prompt_tokens"), ("candidatesTokenCount", "completion_tokens"),
+                                ("thoughtsTokenCount", "reasoning_tokens"), ("totalTokenCount", "total_tokens")):
+                val = usage.get(field)
+                if type(val) is int and 0 <= val <= 10000000:
+                    info[name] = val
     else:
         choices = body.get("choices")
         first = choices[0] if isinstance(choices, list) and choices else {}
@@ -126,11 +141,17 @@ def parse(provider, body):
     if body.get("error"):
         raise ProbeError("provider_error_in_response")
     if provider == "gemini":
-        if body.get("status") != "completed":
+        candidates = body.get("candidates")
+        if not isinstance(candidates, list) or len(candidates) != 1 or not isinstance(candidates[0], dict):
+            raise ProbeError("missing_choice")
+        candidate = candidates[0]
+        if candidate.get("finishReason") == "MAX_TOKENS":
+            raise ProbeError("output_token_limit")
+        if candidate.get("finishReason") != "STOP":
             raise ProbeError("generation_incomplete")
-        text = "".join(item["text"] for step in body.get("steps", [])
-                       if step.get("type") == "model_output"
-                       for item in step.get("content", []) if item.get("type") == "text")
+        parts = candidate.get("content", {}).get("parts", [])
+        text = "".join(p["text"] for p in parts if isinstance(p, dict)
+                       and not p.get("thought") and isinstance(p.get("text"), str))
     else:
         choices = body.get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
@@ -163,11 +184,14 @@ def parse(provider, body):
         raise ProbeError("unexpected_synthetic_result")
     return result
 
-def groq_curl(key, model):
-    """Use the previously verified documented curl transport, no retries."""
+def curl_request(provider, key, model):
+    """Use documented HTTPS API transport; never follow redirects or retry."""
+    if provider not in ("groq", "gemini") or model != MODELS[provider][1]:
+        raise ProbeError("invalid_configuration")
     if not key or any(ord(c) < 32 or ord(c) == 127 or c in '"\\' for c in key):
         raise ProbeError("malformed_key")
-    req = request("groq", key, model)
+    req = request(provider, key, model)
+    auth = "Authorization: Bearer " if provider == "groq" else "x-goog-api-key: "
     with tempfile.TemporaryDirectory() as tmp:
         payload = Path(tmp) / "request.json"
         response = Path(tmp) / "response.json"
@@ -179,7 +203,7 @@ def groq_curl(key, model):
              "--data-binary", "@" + str(payload),
              "--output", str(response), "--write-out", "%{http_code}",
              req.full_url],
-            input='header = "Authorization: Bearer ' + key + '"\n',
+            input='header = "' + auth + key + '"\n',
             text=True, capture_output=True, timeout=50, check=False)
         if proc.returncode != 0 or len(proc.stdout) != 3 or not proc.stdout.isdigit():
             raise OSError("transport_unknown_outcome")
@@ -197,6 +221,9 @@ def groq_curl(key, model):
             return status, diagnostic
         return status, json.loads(raw)
 
+def groq_curl(key, model):
+    return curl_request("groq", key, model)
+
 def run(provider):
     env, model = MODELS[provider]
     record = {"provider": provider, "requested_model": model, "at": datetime.now(timezone.utc).isoformat()}
@@ -204,8 +231,8 @@ def run(provider):
     if not key:
         return record | {"status": "missing_key"}
     try:
-        if provider == "groq":
-            status, body = groq_curl(key, model)
+        if provider in ("groq", "gemini"):
+            status, body = curl_request(provider, key, model)
             if status != 200:
                 return record | {"status": "http_error", "http_status": status} | body
         else:
@@ -217,7 +244,7 @@ def run(provider):
             raise ProbeError("invalid_envelope")
         if body.get("error"):
             return record | {"status": "provider_error_in_response"} | safe_error(body)
-        actual = body.get("model")
+        actual = body.get("modelVersion") if provider == "gemini" else body.get("model")
         if actual != model:
             return record | {"status": "model_identity_unconfirmed", "model_matches": False}
         record["model_matches"] = True
@@ -257,12 +284,16 @@ def main():
         p.error("Duplicate providers are not allowed.")
     if args.self_test:
         obj = '{"relation":"equivalent","evidence_ids":["A","B"]}'
-        assert parse("gemini", {"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":obj}]}]})["relation"] == "equivalent"
+        assert parse("gemini", {"candidates":[{"finishReason":"STOP","content":{"parts":[{"thought":True,"text":"ignored"},{"text":obj}]}}]})["relation"] == "equivalent"
         for provider in ("groq", "openrouter"):
             assert parse(provider, {"choices":[{"finish_reason":"stop","message":{"content":obj}}]})["evidence_ids"] == ["A","B"]
         for provider, (_, model) in MODELS.items():
             req = request(provider, "dummy", model)
-            assert json.loads(req.data)["model"] == model
+            if provider == "gemini":
+                assert req.full_url == "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
+                assert json.loads(req.data)["generationConfig"]["responseJsonSchema"] == SCHEMA
+            else:
+                assert json.loads(req.data)["model"] == model
         # No raw errors or model output in diagnostic records.
         assert safe_error({"error": {"code": "model_permission_blocked_project", "message": "private"}}) == {"error_category": "model_permission_blocked_project"}
         assert safe_error({"error": {"code": "secret-shaped-unknown"}}) == {"error_category": "unclassified"}
@@ -297,6 +328,17 @@ def main():
             return subprocess.CompletedProcess(args, 0, stdout="403", stderr="")
         with patch("subprocess.run", side_effect=fake_curl) as transport:
             assert groq_curl("fixture-key", MODELS["groq"][1]) == (403, {"error_category": "edge_client_signature_1010"})
+            assert transport.call_count == 1
+        def fake_gemini_curl(args, **kwargs):
+            assert "--retry" not in args and "--location" not in args
+            assert "fixture-key" not in " ".join(args)
+            assert kwargs["input"] == 'header = "x-goog-api-key: fixture-key"\n'
+            assert args[-1] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent"
+            Path(args[args.index("--output") + 1]).write_text(json.dumps({"modelVersion": MODELS["gemini"][1], "candidates":[{"finishReason":"STOP","content":{"parts":[{"text":obj}]}}]}))
+            return subprocess.CompletedProcess(args, 0, stdout="200", stderr="")
+        with patch("subprocess.run", side_effect=fake_gemini_curl) as transport:
+            status, body = curl_request("gemini", "fixture-key", MODELS["gemini"][1])
+            assert status == 200 and parse("gemini", body)["relation"] == "equivalent"
             assert transport.call_count == 1
         print("Offline fixture checks passed; no live requests.")
         return 0

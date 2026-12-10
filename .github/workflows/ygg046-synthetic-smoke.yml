@@ -3,7 +3,7 @@ name: YGG-046 synthetic API smoke test
 on:
   workflow_call:
     secrets:
-      GROQ_API_KEY:
+      GEMINI_API_KEY:
         required: true
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   smoke:
     name: YGG-046 synthetic API smoke test
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == '1e14f306ab669919c1d9e1053a6a28cbeb0599bd4d658a22a0180241dc1f6962' && github.event.head_commit.message == 'YGG-046 activate authorized single Groq synthetic probe 2026-12-10' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == 'b619f0a849feecb6dfd2e30c6afc3a1975e2c9453890d03bf9fe802fe89bf9fc' && github.event.head_commit.message == 'YGG-046 activate authorized single Gemini synthetic probe 2026-12-10' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: ai-auditor-pilot
@@ -35,5 +35,5 @@ jobs:
         run: python pipeline/tools/ygg046_smoke.py --self-test
       - name: Run bounded synthetic test
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: python pipeline/tools/ygg046_smoke.py --confirm-free --providers groq
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python pipeline/tools/ygg046_smoke.py --confirm-free --providers gemini
