@@ -1,0 +1,242 @@
+{
+  "schema": "yggdrasil-ygg046-pilot-comparison-v1",
+  "date": "2026-12-10",
+  "mode": "provisional_comparison_only",
+  "source": {
+    "release": "Learning Commons v1.17.0",
+    "nodes_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+    "tasks_sha256": "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": [
+      "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+      "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000."
+    ],
+    "modifications": "Model-generated provisional comparisons and reviewer notes; no source standard text modified."
+  },
+  "historical": {
+    "path": "data/reviews/wa-va-math/ai/wa_va_groq_pilot_v1.json",
+    "blob": "4d1b72d650ce34c5ec5d8bff677242f17d4bff0acd42e7113b95cb6075c60def",
+    "results": 4,
+    "reported_tokens": 5883
+  },
+  "live": {
+    "run_id": 48576252805,
+    "job_id": 149257437165,
+    "result_commit": "798190c180532c722000e3ddfa244551ee55569a4be832625193aa3c08c7d958",
+    "bundle_sha256": "29c5ae81d3e1a907ab4ad7453b98344991ece68a9b0b326f6d2666f8ac3a937a",
+    "results": 8,
+    "reported_tokens": 13172,
+    "reserved_tokens": 43362,
+    "overruns": 0,
+    "minimum_completion_spacing_seconds": 61.001,
+    "elapsed_seconds": 442.199
+  },
+  "comparison": {
+    "tasks": 4,
+    "results": 12,
+    "relation_unanimous": 0,
+    "grade_unanimous": 1,
+    "relation_disagreement_tasks": 4,
+    "grade_disagreement_tasks": 3,
+    "missing": 0,
+    "scientific_review_pending": 4,
+    "majority_acceptance": false,
+    "canonical_changes": 0
+  },
+  "tasks": [
+    {
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+      "wa": {
+        "code": "A1.M.HS.SMP.1",
+        "grades": "9;10;11;12",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/edb8d03e-4485-4e4b-b515-44a57b6b8206"
+      },
+      "va": {
+        "code": "7.MG.2",
+        "grades": "7",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/8f82c343-7177-4eea-9000-27c12d2359bc"
+      },
+      "validators": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "request_sha256": "a2caba3dc9c17a9a2569e617a2fb8362290bd100cc1d3848f192a226d958261f",
+          "relation": "related_not_overlapping",
+          "grade_comparison": "different",
+          "tokens": 1280,
+          "origin": "historical_frozen"
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "request_sha256": "9b533e415f99d54dfd77a802df36356d8da67b63a81d4516b9d1462f0211217b",
+          "relation": "related_not_overlapping",
+          "grade_comparison": "not_comparable",
+          "tokens": 1694,
+          "origin": "live_48576252805"
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "request_sha256": "0fbb49af38b3e1b5c08288fc58641ba27db7578893320e71e4fa21284644a7a6",
+          "relation": "unrelated",
+          "grade_comparison": "different",
+          "tokens": 1174,
+          "origin": "live_48576252805"
+        }
+      ],
+      "relation_unanimous": false,
+      "grade_unanimous": false,
+      "review_status": "pending_scientific_review",
+      "review_note": "Distinguish general mathematical practice from a specific similarity/proportional-reasoning skill; related versus unrelated requires a consistent protocol threshold. Grade metadata differs (WA 9–12, VA 7); distinguish noncomparable practice/content from disjoint grades."
+    },
+    {
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+      "wa": {
+        "code": "M.8.R.F.1",
+        "grades": "8",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/c262b73d-3b14-411a-9886-9d721084fc79"
+      },
+      "va": {
+        "code": "AFDA.AF.2g",
+        "grades": "9;10;11;12",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/e19c9364-c5db-477d-a6a9-11aab7315e0c"
+      },
+      "validators": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "request_sha256": "7617809cd339d5b8ea840e64746ec16f3d09b0d2757f0e7dd112f828c465ab0c",
+          "relation": "unrelated",
+          "grade_comparison": "different",
+          "tokens": 1395,
+          "origin": "historical_frozen"
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "request_sha256": "6f2e0650ec8a928fa91b114b607092f3ece2e40034404329e59a497080687268",
+          "relation": "related_not_overlapping",
+          "grade_comparison": "unknown",
+          "tokens": 1850,
+          "origin": "live_48576252805"
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "request_sha256": "c1f0f0e3a6bae7ee11022443292099773c3e6406334d0abbfd6435e68c82e989",
+          "relation": "unrelated",
+          "grade_comparison": "different",
+          "tokens": 1329,
+          "origin": "live_48576252805"
+        }
+      ],
+      "relation_unanimous": false,
+      "grade_unanimous": false,
+      "review_status": "pending_scientific_review",
+      "review_note": "Definition of function versus recognizing asymptotes: shared domain and potential prerequisite, but no automatic equivalence or prerequisite edge. WA 8 and VA 9–12 are disjoint grade metadata; investigate unknown label."
+    },
+    {
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+      "wa": {
+        "code": "M.2.DA.MD.10",
+        "grades": "2",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d98e3478-e731-46cc-88d8-98d0b681b2f0"
+      },
+      "va": {
+        "code": "2.PS.1d",
+        "grades": "2",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/3aa16fbc-9a8e-4494-a359-c5ba78ea0712"
+      },
+      "validators": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "request_sha256": "5e15d0cd623add4c70090edbdf8790f4ecdba423aa3cd5413c7ec3a97483c03f",
+          "relation": "wa_broader",
+          "grade_comparison": "same_or_overlapping",
+          "tokens": 1636,
+          "origin": "historical_frozen"
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "request_sha256": "43be99cfa299a4a9cca8dbbeda773e69ea50bba2ba90931501cf8e704df25aff",
+          "relation": "partial_overlap",
+          "grade_comparison": "same_or_overlapping",
+          "tokens": 2007,
+          "origin": "live_48576252805"
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "request_sha256": "47b43e294e2439ccfec01fe576dedfb3fa4f51a858f9fc5c13deaf5b793e7c57",
+          "relation": "partial_overlap",
+          "grade_comparison": "different",
+          "tokens": 1470,
+          "origin": "live_48576252805"
+        }
+      ],
+      "relation_unanimous": false,
+      "grade_unanimous": false,
+      "review_status": "pending_scientific_review",
+      "review_note": "Both involve bar graphs; WA also requires picture graphs and solving problems, VA specifies axes, title, scale/categories and data limits. Historical rationale contradicts wa_broader label; inspect independent constraints rather than majority voting. Both grade metadata are 2; GPT-OSS-20B different label conflicts with metadata."
+    },
+    {
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+      "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+      "wa": {
+        "code": "M.K.DA.MD.2",
+        "grades": "K",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/31756fe6-8454-471d-98a7-11de8e4c417a"
+      },
+      "va": {
+        "code": "K.MG.1a.ii",
+        "grades": "K",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/df5ea5f2-a9ef-487c-aded-ac589cace66a"
+      },
+      "validators": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "request_sha256": "3a64a91e11bdb5487a243d642ba987f12749bb12fbbcb8f4b7ceef2bc644f903",
+          "relation": "equivalent",
+          "grade_comparison": "same_or_overlapping",
+          "tokens": 1572,
+          "origin": "historical_frozen"
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "request_sha256": "6d629d5abb82203973890d33e5e779476bd60ae888d474634c45b545989dc342",
+          "relation": "wa_broader",
+          "grade_comparison": "same_or_overlapping",
+          "tokens": 2114,
+          "origin": "live_48576252805"
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "request_sha256": "df0dbb3fbaadf909503a96143f7de4344db4998d49ece6ff17ea967be89f09bd",
+          "relation": "equivalent",
+          "grade_comparison": "same_or_overlapping",
+          "tokens": 1534,
+          "origin": "live_48576252805"
+        }
+      ],
+      "relation_unanimous": false,
+      "grade_unanimous": true,
+      "review_status": "pending_scientific_review",
+      "review_note": "Height-specific VA versus general measurable attribute WA, with differences in explicit justification and language. Assess entailment of all performance requirements, not only shared example; equivalent votes do not establish equivalence."
+    }
+  ],
+  "limitations": [
+    "All three validators use Groq; two model families, correlated errors possible.",
+    "Agreement is not accuracy. No gold labels or scientific adjudication yet.",
+    "Provider-reported tokens are not independently verified billing; owner confirmed free plan and available quota.",
+    "Receipt digest binds independently retrieved GitHub logs, not a provider signature."
+  ]
+}
