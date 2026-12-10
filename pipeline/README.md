@@ -628,3 +628,31 @@ execution. Find two alternative free, strict-ZDR endpoints with compatible
 structured outputs and reviewed output rights (including other providers
 if necessary); do not silently weaken requirements or use paid fallback.
 No new academic calls or production journal writes.
+
+
+### Revised public-source privacy policy (2026-12-10)
+
+The owner clarified that provider retention/training is acceptable for
+the verified public academic source subset, and supplied a screenshot
+showing free-endpoint training enabled, paid-endpoint training disabled,
+prompt publication disabled and workspace data discount disabled.
+The current ZDR switch is not visible in that screenshot; the owner's
+statement that settings were changed is not independent verification of
+ZDR being off. Strict ZDR catalog evidence remains historical and valid.
+
+Keep strict request routing as the default. Explicit
+`prepare_review(..., public_training=True)` is an offline-only opt-in
+for the two named free OpenRouter validators and the four frozen
+Learning Commons v1.17.0 pairs, checking every descriptor for CC BY 4.0
+and attribution. Only the routing parameters change; the scientific
+payload, schema, exact models, zero price and no fallback stay fixed.
+Prior evidence and default request hashes remain intact. Relaxed-route
+hashes must be regenerated before any approved pilot. This opt-in does
+not authorize sending source data, public disclosure of prompts, new
+provider terms, or use of private/personal/restricted sources.
+Model-specific input/output terms, source attribution in permitted
+processing/sharing, actual account and endpoint availability and
+production execution/receipt authorization still require verification.
+References: https://creativecommons.org/licenses/by/4.0/legalcode.en,
+https://openrouter.ai/terms, https://openrouter.ai/blog/insights/model-routing/.
+No live transport or workflow is enabled by this change.

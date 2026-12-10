@@ -3,7 +3,7 @@
 Preparation and normalization are offline. No live academic executor, retries,
 fallback, source fetches or canonical writes are implemented here.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 import hashlib
 import json
@@ -129,13 +129,41 @@ def prepare(validator_id, task_id, payload, primary, evidence, scope):
                     TASK_SHA if scope == "frozen_wa_va" else "", protocol_sha,
                     digest(encode(payload)), primary, evidence, raw)
 
-def prepare_review(validator_id, task_id, descriptions):
-    """Offline only: a frozen first-four task and complete digest-verified context."""
+def prepare_review(validator_id, task_id, descriptions, *, public_training=False):
+    """Offline preparation; strict privacy remains default.
+
+    Explicit public_training opt-in applies only to the pinned four-task
+    CC BY subset and the two OpenRouter validators. It is not approval
+    to send data: route terms, attribution and production authorization
+    still require separate review. No caller-supplied policy for other data.
+    """
+    if type(public_training) is not bool:
+        raise ValidationError("public_training_policy")
     task = next((t for t in frozen_tasks() if t["task_id"] == task_id), None)
     if task is None:
         raise ValidationError("task_outside_pilot")
+    if public_training:
+        if validator_id not in ("openrouter_nemotron", "openrouter_muse"):
+            raise ValidationError("public_training_provider")
+        for side in ("washington", "virginia"):
+            ctx = task[side]
+            for node in [ctx["node"]] + [n for group in ctx["ancestors_by_distance"] for n in group]:
+                if (node.get("license") != "https://creativecommons.org/licenses/by/4.0/"
+                        or not isinstance(node.get("attribution"), str)
+                        or not node["attribution"].strip()
+                        or node.get("source_version") != "v1.17.0"):
+                    raise ValidationError("public_training_source_rights")
     payload, primary, evidence = render_payload(task, descriptions)
-    return prepare(validator_id, task_id, payload, primary, evidence, "frozen_wa_va")
+    p = prepare(validator_id, task_id, payload, primary, evidence, "frozen_wa_va")
+    if not public_training:
+        return p
+    body = json.loads(p.body)
+    body["provider"]["data_collection"] = "allow"
+    body["provider"].pop("zdr")
+    raw = encode(body)
+    if len(raw) > REQUEST_LIMIT:
+        raise ValidationError("request_size_limit")
+    return replace(p, body=raw)
 
 def prepare_synthetic(validator_id):
     payload = {
