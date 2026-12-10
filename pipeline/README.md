@@ -272,6 +272,15 @@ adapters. This is the organization of auditor, not a mandatory layout for
 other pipeline domains. The completed WA/VA pilot remains a versioned method,
 not a generic execution engine.
 
+Internal architectural subsystems use implicit namespace packages (PEP 420).
+Create `__init__.py` only for a justified functional or technical need, such
+as a public package interface, packaging compatibility or test discovery.
+Keep `auditor/__init__.py` as the public domain boundary and
+`auditor/tests/__init__.py` for Python 3.12 unittest discovery. Test support
+contains importable fixtures, not discoverable test modules, so it also uses
+an implicit namespace package. Do not add docstring-only package markers or
+replacement placeholder modules. Existing absolute imports remain unchanged.
+
 ```text
 pipeline/src/auditor/
   config/       providers.json, models.json, storage.json, historical_wa_va_v1.json

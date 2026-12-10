@@ -1,1 +1,0 @@
-"""Auditor protocols subsystem."""
