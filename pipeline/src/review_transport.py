@@ -1,8 +1,9 @@
-"""Bounded curl transport primitive; not wired into any executable workflow.
+"""Bounded curl transport for synthetic tests and the gated academic pilot.
 
-Only regenerated synthetic requests are supported. Tests inject a fake
-subprocess runner. Production authorization, rights, verified account
-limits and credential provisioning must be connected before live use.
+The synthetic entry point regenerates its fixture request. The private
+wire primitive is also used by review_academic_runner only after exact
+plan, owner approval and durable claim verification. This module itself
+neither grants execution authority nor verifies actual provider quotas.
 """
 from datetime import datetime, timezone
 import os
