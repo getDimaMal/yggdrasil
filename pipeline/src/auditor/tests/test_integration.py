@@ -9,12 +9,12 @@ from auditor.storages.store import GitReservationStore
 from auditor.tests.support.deployment import pilot_store
 from auditor.services.planning import make_plan
 from auditor.tests.support.integration import simulate_full_batch
-import auditor.tests.test_git_store as fixture
+
+from auditor.tests.support.journal import JournalFixture
 
 class FullIntegrationTests(unittest.TestCase):
-    setUp=fixture.GitStoreTests.setUp
-    git=fixture.GitStoreTests.git
-    commit=fixture.GitStoreTests.commit
+    def setUp(self):
+        self.fixture = JournalFixture(self.addCleanup)
 
     def args(self):
         ps=[prepare_synthetic(n) for n in legacy_validators()]
@@ -26,13 +26,13 @@ class FullIntegrationTests(unittest.TestCase):
             prepared=ps,reservations={p.identity["request_sha256"]:
                 8000 if p.validator.provider.id=="groq" else 10000 for p in ps},
             provider_budgets=caps)
-        r=self.store.reserve(plan,ps,expected_head=self.genesis,publication_approved=True)
+        r=self.fixture.store.reserve(plan,ps,expected_head=self.fixture.genesis,publication_approved=True)
         head=r["reservation_commit"]
         event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
             run_attempt=1,before=plan["revision"],after="b"*64,run_id="123",
             message=activation_message(plan,head))
-        return dict(store=self.store,plan=plan,prepared=ps,reservation_commit=head,
-            activation_sha="b"*64,event=event,ledger_path=Path(self.tmp.name)/"full.sqlite3",
+        return dict(store=self.fixture.store,plan=plan,prepared=ps,reservation_commit=head,
+            activation_sha="b"*64,event=event,ledger_path=Path(self.fixture.tmp.name)/"full.sqlite3",
             minute_limits=caps)
 
     def test_three_models_complete_and_replay_rejected(self):
@@ -43,7 +43,7 @@ class FullIntegrationTests(unittest.TestCase):
         self.assertEqual(r["receipt"]["totals"]["provisional"],3)
         self.assertEqual(r["receipt"]["totals"]["reported_tokens"],90)
         with self.assertRaises(ValidationError):
-            simulate_full_batch(**{**a,"ledger_path":Path(self.tmp.name)/"replay.sqlite3"})
+            simulate_full_batch(**{**a,"ledger_path":Path(self.fixture.tmp.name)/"replay.sqlite3"})
 
     def test_http_failure_stops_and_is_persisted(self):
         r=simulate_full_batch(**self.args(),fault="unavailable")

@@ -7,12 +7,12 @@ import unittest
 from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode
-from auditor.services.planning import make_plan
+from auditor.services.planning import make_plan, candidate_plan
 from auditor.models.reservation import initial
 from auditor.services.planning import reserve_batch
 from auditor.tests.support.deployment import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
 from auditor.tests.support.execution import simulate_batch
-from auditor.tests.test_adapters import envelope
+from auditor.tests.support.responses import envelope
 
 class ExecutionGateTests(unittest.TestCase):
     def setUp(self):
@@ -104,3 +104,15 @@ class ExecutionGateTests(unittest.TestCase):
         self.assertEqual([x["status"] for x in r["records"]],
                          ["provisional","not_run","not_run"])
         self.assertTrue(any(x["receipt"] and x["receipt"]["reservation_exceeded"] for x in r["ledger"]))
+
+
+class AcademicPlanTests(unittest.TestCase):
+    def test_missing_or_synthetic_requests_rejected(self):
+        p = prepare_synthetic("groq_qwen")
+        kwargs = dict(activation_id="offline-fixture", approval_ref="fixture",
+                      rights_ref="fixture", revision="a"*64,
+                      expires_at="2099-01-01T00:00:00+00:00")
+        with self.assertRaisesRegex(ValidationError, "academic_request_set"):
+            candidate_plan([p], **kwargs)
+        with self.assertRaisesRegex(ValidationError, "academic_request_binding"):
+            candidate_plan([p]*8, **kwargs)

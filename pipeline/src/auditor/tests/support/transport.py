@@ -1,6 +1,7 @@
 """Synthetic transport and deterministic fake-curl rehearsals."""
 from datetime import datetime, timezone
 import json
+import subprocess
 from pathlib import Path
 from threading import Lock
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ from auditor.services.planning import make_plan
 from auditor.models.integrity import require, utc, positive
 from auditor.services.execution import exact_plan, _run_batch
 from auditor.adapters.transport import _bounded_post
+from auditor.tests.support.responses import envelope
 
 def _curl_once(prepared, key, *, run):
     """One bounded POST; never returns raw error text or logs the key.
@@ -125,3 +127,26 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
         clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
                    "provider_calls":0,"execution_authorized":False}
+
+
+class CurlFixture:
+    def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):
+        self.p=p
+        self.status=status
+        self.returncode=returncode
+        self.body=encode(envelope(p)) if body is None else body
+        self.version=version
+        self.timeout=timeout
+        self.calls=[]
+    def __call__(self,args,**kw):
+        if "--version" in args:
+            return SimpleNamespace(returncode=0,stdout=self.version)
+        self.calls.append((args,kw))
+        if self.timeout:
+            raise subprocess.TimeoutExpired(args,1)
+        request=Path(args[args.index("--data-binary")+1][1:])
+        self.request=request.read_bytes()
+        self.request_mode=request.stat().st_mode & 0o777
+        self.response=Path(args[args.index("--output")+1])
+        self.response.write_bytes(self.body)
+        return SimpleNamespace(returncode=self.returncode,stdout=self.status)

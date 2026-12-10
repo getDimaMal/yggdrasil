@@ -7,8 +7,8 @@ from auditor.models.contracts import ValidationError
 from auditor.services.planning import validate_identity
 from auditor.services.planning import make_plan
 from auditor.tests.support.transport import _curl_once, TransportSession
-from auditor.tests.test_adapters import envelope
-from auditor.tests.test_transport import CurlFixture
+from auditor.tests.support.responses import envelope
+from auditor.tests.support.transport import CurlFixture
 
 class GroqPilotTests(unittest.TestCase):
     def test_new_cohort(self):

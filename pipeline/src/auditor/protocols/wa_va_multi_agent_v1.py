@@ -9,7 +9,7 @@ from pathlib import Path
 from types import MappingProxyType
 from auditor.models.contracts import PreparedRequest, Validator, ValidationError, REQUEST_LIMIT, FAILURES
 from auditor.models.integrity import encode, digest, HEX, require
-from auditor.config.reading import _read_config
+from auditor.config.loaders import _read_config
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.wire import build_request, normalize as normalize_response, public_training_body
 

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
 from auditor.protocols.wa_va_multi_agent_v1 import (legacy_validators, prepare_synthetic,
     frozen_receipt_views, RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS)
-from auditor.models.context import WorkflowIdentity
+from auditor.models.context import ExecutionContext, WorkflowIdentity
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
 from auditor.adapters.github import validate_observation, verify_context
 
@@ -190,3 +190,9 @@ def verify_claim_readback(*, before, after, binding, nonce, now=None, observed_r
             "academic_claim_expired")
     return {**binding,"claim_commit":head,"state_sha256":digest(encode(state)),
             "execution_authorized":False}
+
+
+def require_execution_context(context, store):
+    require(type(context) is ExecutionContext, "execution_context_missing")
+    require(store.configuration == context.storage, "execution_storage_binding")
+    return context

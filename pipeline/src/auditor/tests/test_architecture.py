@@ -28,22 +28,43 @@ class ArchitectureTests(unittest.TestCase):
             "services": {"models", "config", "adapters", "protocols", "storages", "services"},
             "controllers": {"adapters", "services", "controllers"},
         }
+        # Include the public package boundary in the test-import prohibition,
+        # without treating its intentional service export as a subsystem edge.
+        boundary = ROOT / "__init__.py"
+        for node in ast.walk(ast.parse(boundary.read_text(), filename=str(boundary))):
+            if isinstance(node, ast.ImportFrom):
+                self.assertNotIn("tests", (node.module or "").split("."))
+                self.assertTrue(all("tests" not in a.name.split(".") for a in node.names))
+            elif isinstance(node, ast.Import):
+                self.assertTrue(all("tests" not in a.name.split(".") for a in node.names))
         for name, path in modules.items():
             deps = set()
             for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
                 if isinstance(node, ast.ImportFrom):
                     self.assertEqual(node.level, 0, "Use explicit absolute subsystem dependencies")
                     base = node.module or ""
+                    if base == "auditor" or base.startswith("auditor."):
+                        self.assertNotIn("tests", base.split("."), (name, base))
+                        for alias in node.names:
+                            self.assertNotIn("tests", alias.name.split("."), (name, base, alias.name))
+                    if name.startswith("auditor.protocols.") and base.startswith("auditor.config"):
+                        self.assertEqual(base, "auditor.config.loaders")
+                        self.assertEqual({a.name for a in node.names}, {"_read_config"})
                     if base.startswith("auditor."):
                         deps.update(base + "." + alias.name if base + "." + alias.name in modules
                                     else base for alias in node.names)
                 elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name.startswith("auditor."):
+                            self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
+                            if name.startswith("auditor.protocols."):
+                                self.assertFalse(alias.name.startswith("auditor.config"), (name, alias.name))
                     deps.update(a.name for a in node.names if a.name.startswith("auditor."))
             owner = name.split(".")[1]
             for dep in deps:
                 self.assertIn(dep.split(".")[1], allowed[owner], (name, dep))
                 if owner == "protocols" and dep.startswith("auditor.config."):
-                    self.assertEqual(dep, "auditor.config.reading")
+                    self.assertEqual(dep, "auditor.config.loaders")
             graph[name] = deps
         visiting, visited = set(), set()
 

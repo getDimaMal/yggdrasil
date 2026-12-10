@@ -13,7 +13,7 @@ from auditor.protocols.wa_va_multi_agent_v1 import (HISTORICAL_CONFIG,
     HISTORICAL_CONFIG_BLOB, historical_validators, legacy_validators, pilot_validators,
     PROTOCOL, prepare_synthetic, frozen_receipt_views, load_frozen_preparation)
 from auditor.tests.support.deployment import pilot_store
-from auditor.tests import test_academic_live as live_fixture
+from auditor.tests.support.academic_live import AcademicLiveFixture
 
 
 class CatalogTests(unittest.TestCase):
@@ -89,8 +89,7 @@ class CatalogTests(unittest.TestCase):
     def test_history_and_receipts_ignore_missing_or_corrupt_active_catalog(self):
         before = frozen_receipt_views()
         manifest = load_frozen_preparation()
-        fixture = live_fixture.AcademicLiveTests("test_authenticated_delivery_format_and_pointer")
-        fixture.setUp()
+        fixture = AcademicLiveFixture()
         bundle = fixture.observed()
         expected = pilot_store()._validate_result(bundle, fixture.batch, fixture.head)
         with tempfile.TemporaryDirectory() as d:

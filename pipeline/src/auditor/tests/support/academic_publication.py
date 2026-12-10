@@ -16,7 +16,7 @@ from auditor.tests.support.transport import rehearse_transport
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.storages.store import GitReservationStore
-from auditor.models.storage import StoreConfiguration
+from auditor.models.context import StoreConfiguration
 from auditor.tests.support.deployment import REF
 from auditor.services.owner import PILOT_STORE_CHECKS
 from auditor.models.integrity import HEX, require, utc

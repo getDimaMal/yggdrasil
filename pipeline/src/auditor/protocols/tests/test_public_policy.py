@@ -3,7 +3,7 @@ import copy
 import json
 import unittest
 from unittest.mock import patch
-from auditor.protocols.wa_va_multi_agent_v1 import frozen_tasks, prepare_review
+from auditor.protocols.wa_va_multi_agent_v1 import frozen_tasks, prepare_review, prepare
 from auditor.models.contracts import ValidationError
 
 class PublicTrainingPolicyTests(unittest.TestCase):
@@ -48,3 +48,14 @@ class PublicTrainingPolicyTests(unittest.TestCase):
             with patch("auditor.protocols.wa_va_multi_agent_v1.frozen_tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_source_rights"):
                     prepare_review("openrouter_muse",self.tid,{},public_training=True)
+
+
+class AcademicRoutingPrivacyTests(unittest.TestCase):
+    def test_academic_routing_privacy(self):
+        for name in ("openrouter_nemotron","openrouter_muse"):
+            p = prepare(name,"fixture",{"fixture":True},("A","B"),("A","B"),"frozen_wa_va")
+            r = json.loads(p.body)["provider"]
+            self.assertEqual(r["data_collection"],"deny")
+            self.assertIs(r["zdr"],True)
+            self.assertIs(r["allow_fallbacks"],False)
+            self.assertEqual(r["max_price"],{"prompt":0,"completion":0,"request":0})

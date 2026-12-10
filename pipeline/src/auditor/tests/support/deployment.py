@@ -4,10 +4,10 @@ from functools import partial
 from auditor.services import authorization, publication
 from auditor.adapters import github
 from auditor.services.authorization import SCHEMA, activation_config, activation_message, candidate_claim
-from auditor.config.historical import load_historical_identity
+from auditor.config.loaders import load_historical_identity
 from auditor.services.owner import PILOT_STORE_CHECKS, pilot_store as configured_store
-from auditor.models.storage import StoreConfiguration
-from auditor.config.storage import load_storage_configuration
+from auditor.models.context import StoreConfiguration
+from auditor.config.loaders import load_storage_configuration
 from auditor.storages.store import GitReservationStore, FILE
 
 IDENTITY = load_historical_identity()

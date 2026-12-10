@@ -18,7 +18,7 @@ from auditor.models.integrity import encode, digest, require, HEX, utc
 from auditor.models.receipts import MAX_RESULT_BYTES
 from auditor.models.reservation import initial, index, verify_extension, claim_batch, close_batch, terminal
 
-from auditor.models.storage import StoreConfiguration
+from auditor.models.context import StoreConfiguration
 FILE = "reservations.json"
 MAX_STATE_BYTES = 1_000_000
 

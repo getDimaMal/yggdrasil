@@ -7,31 +7,29 @@ from auditor.models.integrity import encode
 from auditor.tests.support.deployment import GitReservationStore, REF
 from auditor.tests.support.deployment import pilot_store
 from auditor.tests.support.controller import run_local_mock
-from auditor.tests.test_adapters import envelope
-import auditor.tests.test_claim as fixture
+from auditor.tests.support.responses import envelope
+
+from auditor.tests.support.journal import JournalFixture
 
 class ResultStoreTests(unittest.TestCase):
-    setUp=fixture.ClaimTests.setUp
-    git=fixture.ClaimTests.git
-    commit=fixture.ClaimTests.commit
-    plan=fixture.ClaimTests.plan
-    setup_reservation=fixture.ClaimTests.setup_reservation
+    def setUp(self):
+        self.fixture = JournalFixture(self.addCleanup)
 
     def execute(self,callback=None):
-        a=self.setup_reservation()
+        a=self.fixture.setup_reservation()
         del a["publication_approved"]
-        r=run_local_mock(**a,store=self.store,
-            ledger_path=Path(self.tmp.name)/"result.sqlite3",
+        r=run_local_mock(**a,store=self.fixture.store,
+            ledger_path=Path(self.fixture.tmp.name)/"result.sqlite3",
             mock_transport=callback or (lambda p:encode(envelope(p))))
         return r
 
     def finalize(self,r):
-        return self.store.finalize_mock(r,expected_head=r["binding"]["claim_commit"])
+        return self.fixture.store.finalize_mock(r,expected_head=r["binding"]["claim_commit"])
 
     def test_atomic_bundle_and_receipt_persist(self):
         r=self.execute()
         receipt=self.finalize(r)
-        other=pilot_store(remote=self.remote,genesis=self.genesis)
+        other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
         head,state=other.read()
         self.assertEqual(head,receipt["result_commit"])
         self.assertEqual(state["batches"][-1]["result"]["totals"]["reported_tokens"],30)
@@ -67,30 +65,30 @@ class ResultStoreTests(unittest.TestCase):
             mutate(b)
             with self.assertRaises(ValidationError):
                 self.finalize(b)
-            self.assertEqual(self.store.read()[0],head)
+            self.assertEqual(self.fixture.store.read()[0],head)
 
     def test_missing_bundle_in_history_rejected(self):
         r=self.execute()
         receipt=self.finalize(r)
-        head,state=self.store.read()
-        tampered=self.commit(state,head)
-        self.git("update-ref",REF,tampered,head)
+        head,state=self.fixture.store.read()
+        tampered=self.fixture.commit(state,head)
+        self.fixture.git("update-ref",REF,tampered,head)
         with self.assertRaisesRegex(ValidationError,"store_result_missing"):
-            self.store.read()
+            self.fixture.store.read()
 
     def test_changed_bundle_rejected(self):
         r=self.execute()
         receipt=self.finalize(r)
         head=receipt["result_commit"]
-        entries=self.git("ls-tree",head).splitlines()
-        blob=self.git("hash-object","-w","--stdin",data=b"{}")
+        entries=self.fixture.git("ls-tree",head).splitlines()
+        blob=self.fixture.git("hash-object","-w","--stdin",data=b"{}")
         entries=[line if line.endswith("\treservations.json") else
             "100644 blob "+blob+"\t"+line.split("\t")[1] for line in entries]
-        tree=self.git("mktree",data=("\n".join(entries)+"\n").encode())
-        bad=self.git("commit-tree",tree,"-p",head,"-m","tampered")
-        self.git("update-ref",REF,bad,head)
+        tree=self.fixture.git("mktree",data=("\n".join(entries)+"\n").encode())
+        bad=self.fixture.git("commit-tree",tree,"-p",head,"-m","tampered")
+        self.fixture.git("update-ref",REF,bad,head)
         with self.assertRaisesRegex(ValidationError,"store_result_digest"):
-            self.store.read()
+            self.fixture.store.read()
 
     def test_overrun_kept_in_receipt(self):
         def overrun(p):

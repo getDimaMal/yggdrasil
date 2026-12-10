@@ -12,7 +12,7 @@ import time
 from auditor.services.authorization import validate_approval, plan_from_approval
 from auditor.services.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
 from auditor.models.context import ExecutionContext
-from auditor.services.context import require_execution_context
+from auditor.services.authorization import require_execution_context
 from auditor.services.publication import LIVE_SCHEMA as SCHEMA, receipt_lines
 from auditor.protocols.wa_va_multi_agent_v1 import verify_reconstruction
 from auditor.services.execution import _run_batch, MAX_BATCH_SECONDS, exact_plan

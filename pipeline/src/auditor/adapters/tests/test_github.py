@@ -4,7 +4,8 @@ import unittest
 
 from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR
-from auditor.tests.support.deployment import verify_context, IDENTITY
+from auditor.tests.support.deployment import verify_context, IDENTITY, observe_workflow
+from auditor.tests.support.academic_live import AcademicLiveFixture
 
 # Fabricated launch metadata; no historical preflight command is required.
 MESSAGE = "test: activate reviewed batch"
@@ -52,3 +53,23 @@ class RuntimeTests(unittest.TestCase):
         for key in ("GROQ_API_KEY","OPENROUTER_API_KEY","GH_TOKEN","GITHUB_TOKEN"):
             with self.assertRaisesRegex(ValidationError,"runtime_credential_environment"):
                 self.check(env=dict(self.env,**{key:"fixture"}))
+
+
+class WorkflowObservationTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = AcademicLiveFixture()
+
+    def test_observed_metadata_must_match_workflow_and_job(self):
+        for target,key,value in (
+            ("run","workflow_id",1),("run","run_attempt",2),
+            ("run","head_sha","f"*64),("run","event","pull_request"),
+            ("run","head_repository",{"full_name":"other/repo"}),
+            ("job","name","verify"),("job","run_id",124),
+            ("job","url","https://invalid.example/jobs/456"),
+            ("job","status","completed")):
+            run,job=deepcopy(self.fixture.run),deepcopy(self.fixture.job)
+            (run if target=="run" else job)[key]=value
+            with self.subTest(target=target,key=key),self.assertRaises(ValidationError):
+                observe_workflow(run,job,run_id=self.fixture.binding["run_id"],
+                    activation_sha=self.fixture.binding["activation_sha"],phase="claim")
+

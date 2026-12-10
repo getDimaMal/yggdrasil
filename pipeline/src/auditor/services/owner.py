@@ -18,9 +18,9 @@ from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
 from auditor.models.integrity import require
 from auditor.storages.store import GitReservationStore, StoreChecks
 from auditor.models.context import ExecutionContext, WorkflowIdentity
-from auditor.services.context import require_execution_context
-from auditor.config.storage import load_storage_configuration
-from auditor.config.historical import load_historical_identity
+from auditor.services.authorization import require_execution_context
+from auditor.config.loaders import load_storage_configuration
+from auditor.config.loaders import load_historical_identity
 
 
 @dataclass(frozen=True)

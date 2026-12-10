@@ -4,9 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.services.planning import candidate_plan
 from auditor.protocols.wa_va_multi_agent_v1 import load_frozen_preparation, verify_reconstruction, EVIDENCE, RESERVED_TOKENS
-from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
+from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
 from auditor.models.contracts import ValidationError
 
 class AcademicPlanTests(unittest.TestCase):
@@ -33,12 +32,14 @@ class AcademicPlanTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValidationError, "academic_reconstruction_mismatch"):
                     verify_reconstruction(report)
 
-    def test_missing_or_synthetic_requests_rejected(self):
-        p = prepare_synthetic("groq_qwen")
-        kwargs = dict(activation_id="offline-fixture", approval_ref="fixture",
-                      rights_ref="fixture", revision="a"*64,
-                      expires_at="2099-01-01T00:00:00+00:00")
-        with self.assertRaisesRegex(ValidationError, "academic_request_set"):
-            candidate_plan([p], **kwargs)
-        with self.assertRaisesRegex(ValidationError, "academic_request_binding"):
-            candidate_plan([p]*8, **kwargs)
+
+class AcademicReceiptTests(unittest.TestCase):
+    def test_exact_frozen_metadata(self):
+        views,attempts=frozen_receipt_views()
+        self.assertEqual(len(views),8)
+        self.assertEqual(sum(a["reserved_tokens"] for a in attempts),RESERVED_TOKENS)
+        for a in attempts:
+            p=views[a["identity"]["request_sha256"]]
+            self.assertEqual(p.identity,a["identity"])
+            self.assertTrue(set(p.primary_ids)<=set(p.evidence_ids))
+            self.assertFalse(hasattr(p,"body"))

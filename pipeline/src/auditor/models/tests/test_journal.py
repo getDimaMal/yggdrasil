@@ -89,11 +89,3 @@ class CrossRunJournalTests(unittest.TestCase):
             self.reserve(closed,self.plan("b",self.p[:1]),self.p[:1])
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
             verify_extension(closed,s,previous_commit="a"*64)
-    def test_academic_routing_privacy(self):
-        for name in ("openrouter_nemotron","openrouter_muse"):
-            p = prepare(name,"fixture",{"fixture":True},("A","B"),("A","B"),"frozen_wa_va")
-            r = json.loads(p.body)["provider"]
-            self.assertEqual(r["data_collection"],"deny")
-            self.assertIs(r["zdr"],True)
-            self.assertIs(r["allow_fallbacks"],False)
-            self.assertEqual(r["max_price"],{"prompt":0,"completion":0,"request":0})

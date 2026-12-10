@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 from auditor.tests.support.academic_reservation import reserve_frozen_local, _fixture_store
 from auditor.models.contracts import ValidationError
-from auditor.tests.support.deployment import GitReservationStore, GENESIS
+from auditor.tests.support.deployment import GitReservationStore, GENESIS, REMOTE
+from auditor.tests.support.academic_publication import AcademicFixtureStore
 from auditor.tests.support.deployment import pilot_store
 from auditor.models.reservation import initial
 
@@ -35,3 +36,9 @@ class AcademicReservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError,"academic_claim_local_only"):
                 claim_frozen_local(store,plan={},prepared=[],config=b"",env={},
                     raw_event={},head="a"*64,parents=[],message="",changes=[])
+
+
+class AcademicReceiptTests(unittest.TestCase):
+    def test_production_remote_rejected(self):
+        with self.assertRaisesRegex(ValidationError,"academic_publication_local_only"):
+            AcademicFixtureStore(remote=REMOTE,genesis=GENESIS)

@@ -9,31 +9,9 @@ from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_sy
 from auditor.models.contracts import ValidationError, RESPONSE_LIMIT
 from auditor.models.integrity import encode
 from auditor.services.planning import make_plan
-from auditor.adapters.transport import _bounded_post
-from auditor.tests.support.transport import TransportSession, _curl_once
-from auditor.tests.test_adapters import envelope
-
-class CurlFixture:
-    def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):
-        self.p=p
-        self.status=status
-        self.returncode=returncode
-        self.body=encode(envelope(p)) if body is None else body
-        self.version=version
-        self.timeout=timeout
-        self.calls=[]
-    def __call__(self,args,**kw):
-        if "--version" in args:
-            return SimpleNamespace(returncode=0,stdout=self.version)
-        self.calls.append((args,kw))
-        if self.timeout:
-            raise subprocess.TimeoutExpired(args,1)
-        request=Path(args[args.index("--data-binary")+1][1:])
-        self.request=request.read_bytes()
-        self.request_mode=request.stat().st_mode & 0o777
-        self.response=Path(args[args.index("--output")+1])
-        self.response.write_bytes(self.body)
-        return SimpleNamespace(returncode=self.returncode,stdout=self.status)
+from auditor.adapters.transport import _bounded_post, TransportHTTPError
+from auditor.tests.support.transport import TransportSession, _curl_once, CurlFixture
+from auditor.tests.support.responses import envelope
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
@@ -136,3 +114,22 @@ class TransportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError,"transport_minute_budget"):
             s.send(p,self.key)
         self.assertEqual(f.calls,[])
+
+
+class SafeHttpDiagnosticTests(unittest.TestCase):
+    def test_numeric_status_only_no_error_body(self):
+        p=prepare_synthetic("openrouter_nemotron")
+        for status,reason in ((400,"http_error"),(401,"http_error"),
+                (403,"http_error"),(404,"http_error"),(429,"unavailable"),
+                (503,"unavailable"),(302,"http_error")):
+            fixture=CurlFixture(p,status=str(status).encode(),body=b"private error text")
+            with self.assertRaises(TransportHTTPError) as caught:
+                _curl_once(p,"fixture-only",run=fixture)
+            self.assertEqual(str(caught.exception),reason)
+            self.assertEqual(caught.exception.http_status,status)
+            self.assertNotIn("private error text",repr(caught.exception))
+            self.assertEqual(len(fixture.calls),1)
+    def test_invalid_status_rejected(self):
+        for status in (200,0,600,True,"400"):
+            with self.assertRaisesRegex(ValidationError,"transport_http_status"):
+                TransportHTTPError(status)

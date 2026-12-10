@@ -267,33 +267,33 @@ generic plan or new workflow requires separate review.
 ### Auditor architecture
 
 Auditor is a functional domain of the Yggdrasil modular monolith. Its internal
-architecture is domain-oriented MVC with application services, storages and
-adapters. This is the organization of auditor, not a mandatory layout for
-other pipeline domains. The completed WA/VA pilot remains a versioned method,
+architecture is domain-oriented MVC with application services, storages,
+adapters and co-located tests. This is the organization of auditor, not a
+mandatory layout for other pipeline domains. The completed WA/VA pilot remains a versioned method,
 not a generic execution engine.
 
 Internal architectural subsystems use implicit namespace packages (PEP 420).
 Create `__init__.py` only for a justified functional or technical need, such
 as a public package interface, packaging compatibility or test discovery.
-Keep `auditor/__init__.py` as the public domain boundary and
-`auditor/tests/__init__.py` for Python 3.12 unittest discovery. Test support
-contains importable fixtures, not discoverable test modules, so it also uses
-an implicit namespace package. Do not add docstring-only package markers or
-replacement placeholder modules. Existing absolute imports remain unchanged.
+Keep `auditor/__init__.py` as the public domain boundary. The central and
+local test directories are implicit namespace packages, too: the pipeline
+loader imports test modules by qualified name, not namespace recursion.
+Do not add docstring-only package markers or replacement placeholder modules.
+Imports remain absolute.
 
 ```text
 pipeline/src/auditor/
   config/       providers.json, models.json, storage.json, historical_wa_va_v1.json
-                reading.py, storage.py, historical.py
-  models/       contracts.py, integrity.py, context.py, storage.py, catalog.py,
-                reservation.py, receipts.py, wire.py
-  controllers/  owner.py, runner.py
-  services/     context.py, planning.py, authorization.py, owner.py,
-                execution.py, runner.py, publication.py, research.py
-  storages/     store.py, ledger.py
-  adapters/     catalog.py, transport.py, github.py, sources.py
-  protocols/    wa_va_multi_agent_v1.py
-  tests/        colocated tests and isolated support
+                loaders.py, tests/
+  models/       contracts.py, integrity.py, context.py, catalog.py,
+                reservation.py, receipts.py, wire.py, tests/
+  controllers/  owner.py, runner.py, tests/
+  services/     planning.py, authorization.py, owner.py,
+                execution.py, runner.py, publication.py, research.py, tests/
+  storages/     store.py, ledger.py, tests/
+  adapters/     catalog.py, transport.py, github.py, sources.py, tests/
+  protocols/    wa_va_multi_agent_v1.py, tests/
+  tests/        cross-component tests and shared support
 ```
 
 Dependency direction (arrows are imports):
@@ -380,11 +380,17 @@ and receipt validation. The 35 pinned public descriptors are reconstructed
 only when explicitly requested through the existing read-only source path;
 ordinary CI does not acquire source text for the pilot.
 
-The top-level pipeline/tests/test_auditor.py loader preserves existing CI test
-discovery. To run only the auditor from the repository root:
+The top-level pipeline/tests/test_auditor.py loader deterministically imports
+all central and co-located test modules by qualified name. Import failures,
+empty test modules and duplicate IDs fail verification. Local tests live next
+to their subsystem; cross-component rehearsals and shared fixtures live under
+`auditor/tests/`. To run only the auditor from the repository root:
 
 ```sh
-PYTHONPATH=pipeline/src python -m unittest discover -s pipeline/src/auditor/tests -t pipeline/src -p 'test_*.py' -v
+PYTHONPATH=pipeline/src:pipeline/tests python -m unittest test_auditor -v
+# Individual subsystem test modules (standard unittest):
+PYTHONPATH=pipeline/src python -m unittest auditor.models.tests.test_journal -v
+PYTHONPATH=pipeline/src python -m unittest auditor.adapters.tests.test_github -v
 ```
 
 The historical source reconstruction diagnostic remains

@@ -3,7 +3,7 @@ from pathlib import Path
 from types import MappingProxyType
 from auditor.models.contracts import ValidationError
 from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.config.reading import _read_config
+from auditor.config.loaders import _read_config
 
 CONFIG = Path(__file__).parents[1] / "config"
 

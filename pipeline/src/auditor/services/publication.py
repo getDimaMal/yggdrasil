@@ -10,7 +10,7 @@ from auditor.models.wire import receipt_usage_counts
 from auditor.models.receipts import validate_receipt, MAX_RESULT_BYTES, BINDING
 from auditor.services.planning import verify_extension
 from auditor.adapters.github import verify_observation_continuity
-from auditor.config.historical import load_historical_identity
+from auditor.config.loaders import load_historical_identity
 
 SCHEMA = "yggdrasil-mock-results-v1"
 
