@@ -119,15 +119,16 @@ class AcademicLiveTests(unittest.TestCase):
         bundle["origin"]["run_id"]="124"
         with self.assertRaises(ValidationError):
             validate_live_bundle(bundle,self.batch,self.head)
-    def test_dedicated_workflow_boundary(self):
+    def test_retired_pilot_workflow_boundary(self):
+        # The completed pilot is historical; the active tree must not
+        # reinstall its one-shot launch configuration or activation file.
         root=Path(__file__).resolve().parents[2]
-        raw=(root/".github/workflows/ygg046-academic-pilot.yml").read_text()
-        self.assertIn("pipeline/.academic-activation.json",raw)
-        self.assertIn("github.run_attempt == 1",raw)
-        self.assertIn("environment: ai-auditor",raw)
-        self.assertIn("contents: read",raw)
-        self.assertIn("env -u GROQ_API_KEY python3 -m review_academic_runner",raw)
-        self.assertNotIn("workflow_dispatch:",raw)
-        self.assertNotIn("pull_request:",raw)
-        self.assertNotIn("secrets: inherit",raw)
-        self.assertNotIn("contents: write",raw)
+        self.assertFalse((root/".github/workflows/ygg046-academic-pilot.yml").exists())
+        self.assertFalse((root/"pipeline/.academic-activation.json").exists())
+        # Preserve the exact historical workflow identity: old receipts
+        # must remain verifiable even after the executable YAML is removed.
+        from review_academic_gate import WORKFLOW, JOB
+        self.assertEqual(WORKFLOW,
+            "getDimaMal/yggdrasil/.github/workflows/ygg046-academic-pilot.yml"
+            "@refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation")
+        self.assertEqual(JOB,"academic_pilot")

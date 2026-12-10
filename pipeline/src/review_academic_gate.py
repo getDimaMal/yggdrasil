@@ -16,6 +16,8 @@ from review_ledger import require, HEX, utc
 from review_runtime import verify_context
 
 FILE = "pipeline/.academic-activation.json"
+# Historical provenance of completed YGG-046 receipts. The YAML is retired;
+# keep this identity stable when introducing a different execution workflow.
 WORKFLOW = REPOSITORY + "/.github/workflows/ygg046-academic-pilot.yml@" + BRANCH
 JOB = "academic_pilot"
 MAX_CONFIG_BYTES = 32_768

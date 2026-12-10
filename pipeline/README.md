@@ -187,8 +187,12 @@ Branch cleanup and migration are separately tracked in YGG-060.
 ### Execution boundary
 
 Ordinary CI and local verification run without model calls or auditor secrets.
-Use mocks for execution tests. The one-shot academic workflow is dormant:
-the consumed activation file is absent. Never rerun it or reuse the approval.
+Use mocks for execution tests. The completed one-shot academic workflow has
+been removed from the active tree; the consumed activation file is absent.
+Its exact configuration is retained in [the archived workflow](https://github.com/getDimaMal/yggdrasil/blob/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2/.github/workflows/ygg046-academic-pilot.yml).
+The historical workflow identity remains part of receipt validation; it is
+not an active execution entry point. Never rerun the pilot or reuse its
+approval. A future executor must be separately reviewed and authorized.
 The production journal is
 `refs/heads/feature/ai-auditor/reservation-journal`; keep its complete history
 and do not merge it into dev or initialize a replacement journal.
@@ -203,8 +207,9 @@ and do not merge it into dev or initialize a replacement journal.
   inspectable. Stop if protection is weakened. The agreed namespace migration
   to `system/ai-auditor/*` is future work, not the current configuration.
 - Only `GROQ_API_KEY` is needed for this cohort. Keep secrets outside code,
-  logs and command arguments; dedicated live job has read-only GitHub token,
-  passes the key through stdin after gating; no inherited secrets.
+  logs and command arguments. Any future live job must have read-only GitHub
+  token permissions, gate credential use, and never inherit secrets. The
+  archived pilot passed its key through stdin after gating.
 - Any future live work needs separate reviewed authorization, exact revision,
   rights/attribution, account and free quota verification, exclusive API
   window, exact model/task/request set, call/token/size limits and expiry.
