@@ -14,7 +14,7 @@ WORKFLOW = REPOSITORY + "/.github/workflows/knowledge-release-v01.yml@" + BRANCH
 SECRET_NAMES = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "GH_TOKEN", "GITHUB_TOKEN")
 MAX_EVENT_BYTES = 2_000_000
 
-def verify_context(env, event, *, head, parents, message):
+def verify_context(env, event, *, head, parents, message, expected_message=MESSAGE):
     """Cross-check Actions context and checked-out Git objects.
 
     This is a consistency check inside a reviewed workflow, not independent
@@ -46,7 +46,7 @@ def verify_context(env, event, *, head, parents, message):
             and parents == [before], "runtime_revision")
     commit = event.get("head_commit")
     require(isinstance(commit,dict) and commit.get("id") == head
-            and commit.get("message") == message == MESSAGE, "runtime_message")
+            and commit.get("message") == message == expected_message, "runtime_message")
     return {"run_id":run,"revision":head,"parent_revision":before,
             "event":"push","first_attempt":True,"credentials_in_named_env":False}
 
