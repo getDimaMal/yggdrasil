@@ -187,22 +187,20 @@ rights, durable execution and the four-task comparison.
 ### ai-auditor-pilot — operating checklist (YGG-046 / 03a)
 
 - GitHub Settings → Environments → ai-auditor-pilot. Selected branches and
-  tags: only dev permanently; an exact feature branch may be temporarily
-  allowed by the owner for an approved pilot. No main, wildcard or tags.
-  Disable administrator bypass. Remove the temporary rule after the last
-  approved live test, before closing the PR. Branch deletion does not remove
-  the rule. Branch restrictions are not a substitute for reviewing trusted
-  code and authorizing the actual request.
-  Proposed reusable alternative: allow the dedicated Branch pattern
-  feature/ai-auditor/* instead of individual temporary rules, but only after
-  restricting creation and updates of matching branches to trusted operators
-  via repository rules, reviewing workflow changes, and confirming owner
-  approval. Never allow all feature branches or pull-request merge refs.
-  The pattern matches one branch-name segment after feature/ai-auditor/.
-  Keep exact temporary rules until those protections are verified. A
-  matching name is not authorization to execute or access real source data.
-  When the dedicated pattern is approved, delete the old exact rule after
-  YGG-046 and use the namespace only for authorized auditor work.
+  tags: dev and feature/ai-auditor/* permanently. The latter matches one
+  branch-name segment; name branches feature/ai-auditor/ygg-NNN-description.
+  No main, general feature wildcard, tags or PR merge refs. Disable
+  environment administrator bypass. AI Auditor protection Ruleset
+  [29188133](https://github.com/getDimaMal/yggdrasil/rules/29188133)
+  is active for refs/heads/feature/ai-auditor/*: restrict creation, updates,
+  deletion and non-fast-forward changes. The sole bypass is Repository
+  admin (Always), which applies to this Ruleset, not the Environment.
+  Review changes by trusted operators: the branch name and bypass role
+  do not authorize inference. No additional integration bypass without
+  explicit review. If protection is weakened, stop live work until restored.
+  Keep the permanent namespace rule; remove obsolete individual exceptions.
+  The owner reports the Environment configuration; exact rule verification
+  through the connector is unavailable.
 - Keep GROQ_API_KEY and OPENROUTER_API_KEY as environment secrets. Gemini
   is inactive reserve; do not pass its key. Do not duplicate secrets or
   print values; revoke unused credentials when retired. Use only the
@@ -227,8 +225,9 @@ rights, durable execution and the four-task comparison.
   stay held. No refund or automatic retry. Independent review is required;
   agreement never changes the graph.
 - Before completion: verify CI still uses zero inference, remove temporary
-  activation files and branch allowlist, record confirmation of dev-only
-  environment and disabled admin bypass in YGG-046.
+  activation files and obsolete exact branch exceptions; retain dev and the
+  protected auditor namespace, and record the ruleset and environment
+  administrator-bypass setting in YGG-046.
 
 `review_ledger.py` implements a local SQLite reservation primitive for a
 single reviewed batch of up to twelve requests. It pins the plan, expiry,
