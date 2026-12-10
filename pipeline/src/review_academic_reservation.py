@@ -5,11 +5,14 @@ The local rehearsal proves persistence and replay rejection for the real
 eight-request identity set without persisting source text or model prompts.
 """
 from datetime import datetime, timedelta, timezone
-import json
+import secrets
 from pathlib import Path
 import tempfile
 
 from review_academic_plan import candidate_plan, RESERVED_TOKENS
+from review_academic_gate import (FILE as ACTIVATION_FILE, WORKFLOW, JOB, activation_config,
+                                  verify_activation, candidate_claim, verify_claim_readback)
+from review_execution import REPOSITORY, BRANCH, ACTOR, activation_message
 from review_adapters import ValidationError, digest, encode
 from review_git_store import GitReservationStore, REF, FILE
 from review_journal import initial
@@ -81,3 +84,80 @@ def verify_local_reservation(prepared, *, revision):
                 "cross_activation_replay_rejected":True, "claim_created":False,
                 "provider_calls":0, "production_journal_writes":0,
                 "canonical_changes":0, "execution_authorized":False}
+
+def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
+                       head, parents, message, changes):
+    """Exercise the exact claim CAS on a local fixture only."""
+    require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
+            and Path(store.remote).is_dir() and not store.read_only,
+            "academic_claim_local_only")
+    with tempfile.TemporaryDirectory() as directory:
+        before=store._load(directory)
+        binding=verify_activation(plan=plan, prepared=prepared, snapshot=before,
+            config=config, env=env, raw_event=raw_event, head=head, parents=parents,
+            message=message, changes=changes)
+        nonce=secrets.token_hex(32)
+        candidate=candidate_claim(before[1],binding=binding,nonce=nonce)
+        sha,state_hash=store._publish(directory,before[0],before[1],candidate,
+                                     "Consume local academic rehearsal claim")
+    result=verify_claim_readback(before=before,after=store.read(),binding=binding,nonce=nonce)
+    require(result["claim_commit"]==sha and result["state_sha256"]==state_hash,
+            "academic_claim_readback")
+    return result
+
+def verify_local_claim(prepared, *, revision):
+    """Use real frozen request identities with explicitly fabricated runner facts."""
+    prepared=tuple(prepared)
+    plan=candidate_plan(prepared,activation_id="academic-local-claim-rehearsal",
+        approval_ref="offline-rehearsal-not-authorized", revision=revision,
+        expires_at=(datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat(),
+        rights_ref="offline-rehearsal-not-authorized")
+    with tempfile.TemporaryDirectory(prefix="ygg-academic-claim-") as directory:
+        root=Path(directory)/"journal.git"
+        root.mkdir()
+        store=_fixture_store(root)
+        reservation=reserve_frozen_local(store,plan,prepared,expected_head=store.genesis)["reservation_commit"]
+        activation="b"*64
+        message=activation_message(plan,reservation)
+        env=dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
+            GITHUB_REPOSITORY=REPOSITORY,GITHUB_REF=BRANCH,GITHUB_EVENT_NAME="push",
+            GITHUB_ACTOR=ACTOR,GITHUB_TRIGGERING_ACTOR=ACTOR,GITHUB_RUN_ATTEMPT="1",
+            GITHUB_WORKFLOW_REF=WORKFLOW,GITHUB_WORKFLOW_SHA=activation,
+            GITHUB_SHA=activation,GITHUB_RUN_ID="123",GITHUB_JOB=JOB)
+        event=dict(ref=BRANCH,repository={"full_name":REPOSITORY},sender={"login":ACTOR},
+            created=False,deleted=False,forced=False,before=revision,after=activation,
+            head_commit={"id":activation,"message":message})
+        args=dict(plan=plan,prepared=prepared,config=activation_config(plan,reservation),
+            env=env,raw_event=event,head=activation,parents=[revision],message=message,
+            changes=["A\t"+ACTIVATION_FILE])
+        before=store.read()
+        rejected=0
+        for mutation in (
+            dict(env=dict(env,GITHUB_RUN_ATTEMPT="2")),
+            dict(env=dict(env,GITHUB_JOB="verify")),
+            dict(env=dict(env,GITHUB_WORKFLOW_REF="other")),
+            dict(changes=["A\t"+ACTIVATION_FILE,"M\tpipeline/src/review_transport.py"]),
+            dict(config=args["config"]+b" ")):
+            try:
+                claim_frozen_local(store,**{**args,**mutation})
+            except ValidationError:
+                rejected+=1
+            else:
+                raise ValidationError("academic_invalid_activation_accepted")
+            require(store.read()==before,"academic_rejection_mutated_state")
+        receipt=claim_frozen_local(store,**args)
+        reopened=GitReservationStore(remote=root,genesis=store.genesis)
+        after=reopened.read()
+        require(receipt["claim_commit"]==after[0]
+                and receipt["execution_authorized"] is False,"academic_claim_readback")
+        try:
+            claim_frozen_local(reopened,**args)
+        except ValidationError:
+            require(reopened.read()==after,"academic_replay_mutated_state")
+        else:
+            raise ValidationError("academic_claim_replay")
+        return {"mode":"isolated_local_claim_rehearsal","attempts":8,
+            "claim_readback_verified":True,"invalid_activations_rejected":rejected,
+            "claim_replay_rejected":True,"runner_metadata":"fabricated_fixture",
+            "provider_calls":0,"production_journal_writes":0,
+            "canonical_changes":0,"execution_authorized":False}
