@@ -347,3 +347,25 @@ context. A copied receipt, local mock entry point, or arbitrary runner
 must not authorize live requests. Controller-to-runner delivery, actual
 runner authentication, production writes and live transport remain
 disabled/unverified; no cross-runner exactly-once execution is claimed.
+
+
+### Integrated controller (local mock only)
+
+`review_controller.run_local_mock` combines a fresh Git snapshot, gate,
+durable claim, full readback and the local fixture executor in one trusted
+process. It does not accept a pre-existing claim receipt as permission.
+Concurrent controllers with separate SQLite files compete on the same
+Git ref; only the successful claimant reaches the fixture. If claim
+acknowledgment is lost or execution fails, the batch stays consumed.
+The entrypoint rejects the production remote before performing Git
+operations. No actual GitHub runtime authentication, external transport,
+remote-runner handoff or durable result publication is implemented by
+this harness. The legacy `simulate_batch` remains a local fixture helper,
+not an authorization boundary. Do not attach live transport to either
+mock path.
+
+The next production increment must verify a specific authenticated runner
+and reviewed activation commit, keep the Git-write identity out of the
+inference job, and bind a fresh claim to exactly one execution context.
+A public claim hash or nonce cannot act as a credential. Do not enable
+academic requests until rights, route availability and quota checks pass.

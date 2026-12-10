@@ -77,6 +77,10 @@ def simulate_batch(*, plan, prepared, journal_snapshot, reservation_commit,
     """
     binding = validate_gate(plan, prepared, journal_snapshot, reservation_commit,
                             activation_sha, event)
+    return _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport)
+
+def _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport):
+    """Internal offline fixture executor; no public claim receipt entry point."""
     ledger = Ledger(ledger_path, plan, initialize=True)
     records = []
     for p in prepared:
