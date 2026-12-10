@@ -13,7 +13,7 @@ from auditor.tests.support.transport import rehearse_transport
 from auditor.contracts import ValidationError
 from auditor.integrity import digest, encode
 from auditor.integrity import require
-from auditor.runtime.receipts import _validate_bundle
+from auditor.runtime.publication import _validate_bundle
 from auditor.storage.receipts import BINDING
 
 SCHEMA="yggdrasil-academic-offline-results-v1"

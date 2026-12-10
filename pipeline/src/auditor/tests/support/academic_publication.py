@@ -10,7 +10,7 @@ from pathlib import Path
 import tempfile
 from copy import deepcopy
 
-from auditor.runtime.receipts import validate_frozen_offline_bundle
+from auditor.runtime.publication import validate_frozen_offline_bundle
 from auditor.tests.support.academic_results import SCHEMA, validate_rehearsal
 from auditor.tests.support.transport import rehearse_transport
 from auditor.contracts import ValidationError

@@ -5,7 +5,7 @@ import unittest
 
 from auditor.runtime.authorization import SCHEMA as APPROVAL_SCHEMA, plan_from_approval
 from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
-from auditor.runtime.receipts import LIVE_SCHEMA as SCHEMA, receipt_lines, attach_observed_receipt, validate_live_bundle, candidate_publication
+from auditor.runtime.publication import LIVE_SCHEMA as SCHEMA, receipt_lines, attach_observed_receipt, validate_live_bundle, candidate_publication
 from auditor.contracts import ValidationError
 from auditor.integrity import digest, encode
 from auditor.storage.journal import initial

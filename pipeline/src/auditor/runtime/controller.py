@@ -8,8 +8,9 @@ No CLI accepts an arbitrary log file as an execution authorization.
 from pathlib import Path
 import tempfile
 import secrets
-from auditor.runtime.authorization import plan_from_approval, validate_reservation_binding, validate_gate
-from auditor.runtime.receipts import (candidate_publication, attach_observed_receipt, JOB_NAME,
+from auditor.runtime.authorization import (plan_from_approval, validate_reservation_binding,
+    validate_gate, observe_workflow, verify_observation_continuity)
+from auditor.runtime.publication import (candidate_publication, attach_observed_receipt,
     LIVE_SCHEMA, validate_live_bundle, validate_bundle, build_bundle, result_pointer)
 from auditor.runtime.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
 from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
@@ -36,27 +37,30 @@ def reservation_candidate(previous,approval):
     plan=plan_from_approval(approval)
     return plan,append_validated_plan(previous,plan)
 
-def observed_claim_candidate(snapshot,plan,*,event,activation_sha,job,nonce):
-    require(isinstance(job,dict) and job.get("name")==JOB_NAME
-        and str(job.get("run_id"))==event["run_id"]
-        and job.get("status")=="in_progress","controller_observed_job")
+def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce):
     binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event)
-    candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce)
+    observation=observe_workflow(run,job,run_id=binding["run_id"],
+                                activation_sha=binding["activation_sha"],phase="claim")
+    candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation)
     verify_extension(snapshot[1],candidate,previous_commit=snapshot[0])
     return binding,candidate
 
-def observed_result_candidate(snapshot,*,job,logs):
+def observed_result_candidate(snapshot,*,run,job,read_job_logs):
     head,previous=snapshot
     require(bool(previous["batches"]),"result_claim")
     batch=previous["batches"][-1]
     require("claim" in batch and "result" not in batch and "closure" not in batch,
             "result_already_finalized")
-    require(isinstance(job,dict) and job.get("name")==JOB_NAME
-        and str(job.get("run_id"))==batch["claim"]["run_id"]
-        and job.get("status")=="completed" and job.get("conclusion")=="success",
-        "controller_observed_job")
+    claim=batch["claim"]
+    observation=observe_workflow(run,job,run_id=claim["run_id"],
+                                activation_sha=claim["activation_sha"],phase="finalize")
+    verify_observation_continuity(claim,observation)
+    # The trusted owner reader must fetch the logs endpoint for this exact
+    # repository/job ID. Never accept an unbound log string as publication input.
+    require(callable(read_job_logs),"controller_job_log_reader")
+    logs=read_job_logs(observation["repository"],observation["job_id"])
     bundle=attach_observed_receipt(logs,batch=batch,claim_commit=head,
-        run_id=str(job["run_id"]),job_id=str(job["id"]))
+        observation=observation)
     candidate,pointer=candidate_publication(previous,head,bundle)
     return candidate,bundle,pointer
 
@@ -80,13 +84,13 @@ class OwnerController:
             sha,state_hash=self.store._publish(directory,head,previous,candidate,
                                                 "Reserve approved academic pilot")
             return plan,{"reservation_commit":sha,"state_sha256":state_hash}
-    def claim(self,plan,*,expected_head,event,activation_sha,job,publication_approved=False):
+    def claim(self,plan,*,expected_head,event,activation_sha,run,job,publication_approved=False):
         require(publication_approved is True,"publication_approval")
         with tempfile.TemporaryDirectory() as directory:
             head,previous=self.store._load(directory)
             require(head==expected_head,"store_stale_head")
             binding,candidate=observed_claim_candidate((head,previous),plan,event=event,
-                activation_sha=activation_sha,job=job,nonce=secrets.token_hex(32))
+                activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32))
             sha,state_hash=self.store._publish(directory,head,previous,candidate,
                                                 "Claim approved academic pilot")
             return {**binding,"claim_commit":sha,"state_sha256":state_hash}
@@ -95,12 +99,13 @@ class OwnerController:
         return self.store.close(expected_head=expected_head, reason=reason,
                                 publication_approved=publication_approved)
 
-    def finalize(self,*,expected_head,job,logs,publication_approved=False):
+    def finalize(self,*,expected_head,run,job,read_job_logs,publication_approved=False):
         require(publication_approved is True,"publication_approval")
         with tempfile.TemporaryDirectory() as directory:
             head,previous=self.store._load(directory)
             require(head==expected_head,"store_stale_head")
-            candidate,bundle,pointer=observed_result_candidate((head,previous),job=job,logs=logs)
+            candidate,bundle,pointer=observed_result_candidate((head,previous),
+                run=run,job=job,read_job_logs=read_job_logs)
             sha,state_hash=self.store._publish(directory,head,previous,candidate,
                 "Publish authenticated academic receipt",bundle=bundle)
             return {**pointer,"result_commit":sha,"state_sha256":state_hash}

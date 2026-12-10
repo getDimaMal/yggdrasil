@@ -10,6 +10,88 @@ from auditor.protocols.wa_va_multi_agent_v1 import (legacy_validators, prepare_s
     frozen_receipt_views, RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS,
     REPOSITORY, BRANCH, ACTOR, WORKFLOW, JOB)
 from auditor.runtime.planning import candidate_plan, index, claim_batch, verify_extension
+from auditor.storage.journal import OBSERVATION_FIELDS
+
+# The retired pilot workflow's observed GitHub identity. A replacement workflow
+# requires a separate review; matching a display name alone is insufficient.
+WORKFLOW_ID = 448506226
+WORKFLOW_NAME = "YGG-046 academic pilot"
+JOB_NAME = "YGG-046 authorized academic pilot"
+_WORKFLOW_PATH = WORKFLOW.split("/", 2)[2].split("@", 1)[0]
+_STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
+
+
+def _observed_id(value):
+    require(type(value) is int and 0 < value < 10**24, "controller_observed_id")
+    return str(value)
+
+
+def validate_observation(observation, *, run_id, activation_sha, phase):
+    """Check persisted or freshly observed metadata, not cryptographic attestation."""
+    require(phase in ("claim", "finalize"), "controller_phase")
+    require(isinstance(observation, dict) and set(observation) == OBSERVATION_FIELDS,
+            "controller_observation")
+    o = observation
+    require(o["repository"] == REPOSITORY and o["workflow"] == WORKFLOW
+            and type(o["workflow_id"]) is int and o["workflow_id"] == WORKFLOW_ID
+            and o["workflow_name"] == WORKFLOW_NAME and o["job"] == JOB_NAME
+            and o["run_id"] == run_id and o["event"] == "push" and o["branch"] == BRANCH
+            and o["head_sha"] == o["activation_sha"] == activation_sha
+            and isinstance(activation_sha, str) and HEX.fullmatch(activation_sha)
+            and type(o["run_attempt"]) is int and o["run_attempt"] == 1,
+            "controller_observed_identity")
+    for k in ("run_id", "job_id"):
+        ident = o[k]
+        require(isinstance(ident, str) and ident.isascii() and ident.isdigit()
+                and 0 < len(ident) <= 24 and ident[0] != "0", "controller_observed_id")
+    status, conclusion = ("in_progress", None) if phase == "claim" else ("completed", "success")
+    require(o["workflow_status"] == o["job_status"] == status
+            and o["workflow_conclusion"] == o["job_conclusion"] == conclusion,
+            "controller_observed_status")
+    return o
+
+
+def observe_workflow(run, job, *, run_id, activation_sha, phase):
+    """Bind trusted GitHub run and job API records to the actual activation."""
+    require(isinstance(run, dict) and isinstance(job, dict), "controller_observation")
+    repository, head_repository = run.get("repository"), run.get("head_repository")
+    require(isinstance(repository, dict) and isinstance(head_repository, dict)
+            and repository.get("full_name") == head_repository.get("full_name") == REPOSITORY,
+            "controller_observed_repository")
+    observed_run, observed_job = _observed_id(run.get("id")), _observed_id(job.get("id"))
+    api = "https://api.github.com/repos/" + repository["full_name"] + "/actions/"
+    require(_observed_id(job.get("run_id")) == observed_run
+            and job.get("run_url") == api + "runs/" + observed_run
+            and job.get("url") == api + "jobs/" + observed_job
+            and run.get("path") == _WORKFLOW_PATH
+            and job.get("workflow_name") == run.get("name")
+            and job.get("head_branch") == run.get("head_branch")
+            and job.get("head_sha") == run.get("head_sha")
+            and type(job.get("run_attempt")) is int
+            and job["run_attempt"] == run.get("run_attempt"),
+            "controller_observed_job")
+    require(isinstance(run.get("head_branch"), str), "controller_observed_branch")
+    branch = "refs/heads/" + run["head_branch"]
+    observed = {"repository": repository["full_name"],
+        "workflow": repository["full_name"] + "/" + run["path"] + "@" + branch,
+        "workflow_id": run.get("workflow_id"), "workflow_name": run.get("name"),
+        "run_id": observed_run, "job_id": observed_job, "job": job.get("name"),
+        "run_attempt": run.get("run_attempt"), "event": run.get("event"), "branch": branch,
+        "head_sha": run.get("head_sha"), "activation_sha": job.get("head_sha"),
+        "workflow_status": run.get("status"), "job_status": job.get("status"),
+        "workflow_conclusion": run.get("conclusion"), "job_conclusion": job.get("conclusion")}
+    return validate_observation(observed, run_id=run_id, activation_sha=activation_sha, phase=phase)
+
+
+def verify_observation_continuity(claim, final):
+    """A successful receipt must come from the exact job that consumed the claim."""
+    initial = validate_observation(claim.get("observation"), run_id=claim["run_id"],
+                                   activation_sha=claim["activation_sha"], phase="claim")
+    validate_observation(final, run_id=claim["run_id"],
+                         activation_sha=claim["activation_sha"], phase="finalize")
+    require(all(initial[k] == final[k] for k in OBSERVATION_FIELDS - _STATUS_FIELDS),
+            "controller_observed_job_changed")
+    return final
 
 EVENT_FIELDS = {"repository", "ref", "actor", "event_name", "run_attempt",
                 "before", "after", "message", "run_id"}
@@ -203,7 +285,7 @@ def candidate_claim(previous, *, binding, nonce, now=None):
     verify_extension(previous,candidate,previous_commit=binding["reservation_commit"])
     return candidate
 
-def verify_claim_readback(*, before, after, binding, nonce, now=None):
+def verify_claim_readback(*, before, after, binding, nonce, now=None, observed_required=False):
     """Validate the exact claim transition and binding, not authorize inference."""
     old_head,previous=before
     head,state=after
@@ -221,6 +303,9 @@ def verify_claim_readback(*, before, after, binding, nonce, now=None):
             and claim["activation_sha"]==binding["activation_sha"]
             and claim["reservation_commit"]==old_head and claim["nonce"]==nonce,
             "academic_claim_binding")
+    if observed_required or "observation" in claim:
+        validate_observation(claim.get("observation"), run_id=binding["run_id"],
+                             activation_sha=binding["activation_sha"], phase="claim")
     current=datetime.now(timezone.utc) if now is None else utc(now)
     require(utc(claim["claimed_at"])<=current<utc(batch["expires_at"]),
             "academic_claim_expired")

@@ -15,7 +15,7 @@ import time
 
 from auditor.runtime.authorization import validate_approval, plan_from_approval
 from auditor.runtime.authorization import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
-from auditor.runtime.receipts import LIVE_SCHEMA as SCHEMA, receipt_lines
+from auditor.runtime.publication import LIVE_SCHEMA as SCHEMA, receipt_lines
 from auditor.protocols.wa_va_multi_agent_v1 import verify_reconstruction
 from auditor.runtime.execution import _run_batch, MAX_BATCH_SECONDS, exact_plan
 from auditor.contracts import ValidationError
@@ -46,7 +46,8 @@ def wait_for_claim(store,before,binding,*,clock=time.monotonic,sleep=time.sleep)
         require(bool(after[1]["batches"]),"academic_claim_missing")
         c=after[1]["batches"][-1].get("claim")
         require(isinstance(c,dict),"academic_claim_missing")
-        receipt=verify_claim_readback(before=before,after=after,binding=binding,nonce=c["nonce"])
+        receipt=verify_claim_readback(before=before,after=after,binding=binding,nonce=c["nonce"],
+                                      observed_required=True)
         require(clock()<deadline,"academic_claim_timeout")
         return after,receipt
     raise ValidationError("academic_claim_timeout")
@@ -67,7 +68,8 @@ def reservation_snapshot(store,expected):
                 ==[head,expected],"gate_journal_head")
         before=store._state(directory,expected)
         require(bool(state["batches"]) and "claim" in state["batches"][-1]
-                and "result" not in state["batches"][-1],"academic_claim_missing")
+                and "result" not in state["batches"][-1]
+                and "closure" not in state["batches"][-1],"academic_claim_missing")
         return expected,before
 
 def preflight(plan, prepared):

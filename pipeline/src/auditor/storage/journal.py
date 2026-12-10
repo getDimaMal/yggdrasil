@@ -14,6 +14,11 @@ IDENTITY = {"protocol", "baseline_protocol_sha256", "scope", "task_id",
             "source_sha256", "tasks_sha256", "payload_sha256", "validator_id",
             "provider", "model", "request_sha256"}
 
+OBSERVATION_FIELDS = {"repository", "workflow", "workflow_id", "workflow_name",
+    "run_id", "job_id", "job", "run_attempt", "event", "branch", "head_sha",
+    "activation_sha", "workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
+
+
 def initial():
     """Only for explicit first-time initialization, never missing-state recovery."""
     return {"schema": SCHEMA, "batches": []}
@@ -42,7 +47,7 @@ def index(state, *, identity_check):
             and state["schema"] == SCHEMA and isinstance(state["batches"], list),
             "journal_schema")
     activations, requests, semantic = set(), set(), set()
-    run_ids, nonces = set(), set()
+    run_ids, nonces, job_ids = set(), set(), set()
     for batch in state["batches"]:
         require(isinstance(batch, dict) and set(batch) in ({"plan_hash", "activation_id",
             "revision", "reserved_at", "expires_at", "attempts"},
@@ -59,8 +64,9 @@ def index(state, *, identity_check):
         require(utc(batch["reserved_at"]) < utc(batch["expires_at"]), "journal_expiry")
         if "claim" in batch:
             c = batch["claim"]
-            require(isinstance(c, dict) and set(c) == {"reservation_commit", "activation_sha",
-                    "run_id", "nonce", "claimed_at"}, "claim_schema")
+            fields = {"reservation_commit", "activation_sha", "run_id", "nonce", "claimed_at"}
+            require(isinstance(c, dict) and set(c) in (fields, fields | {"observation"}),
+                    "claim_schema")
             for k in ("reservation_commit", "activation_sha", "nonce"):
                 require(isinstance(c[k], str) and HEX.fullmatch(c[k]), "claim_digest")
             run = c["run_id"]
@@ -73,6 +79,20 @@ def index(state, *, identity_check):
                     "claim_expiry")
             run_ids.add(run)
             nonces.add(c["nonce"])
+            if "observation" in c:
+                o = c["observation"]
+                require(isinstance(o, dict) and set(o) == OBSERVATION_FIELDS
+                        and o["run_id"] == run and o["head_sha"] == o["activation_sha"] == c["activation_sha"]
+                        and all(isinstance(o[k], str) and bool(o[k]) for k in OBSERVATION_FIELDS
+                                - {"workflow_id", "run_attempt", "workflow_conclusion", "job_conclusion"})
+                        and positive(o["workflow_id"]) and type(o["run_attempt"]) is int
+                        and o["run_attempt"] == 1 and o["workflow_status"] == o["job_status"] == "in_progress"
+                        and o["workflow_conclusion"] is None and o["job_conclusion"] is None,
+                        "claim_observation")
+                job = o["job_id"]
+                require(job.isascii() and job.isdigit() and 0 < len(job) <= 24
+                        and job[0] != "0" and job not in job_ids, "claim_job_id")
+                job_ids.add(job)
         require(isinstance(batch["attempts"], list) and 0 < len(batch["attempts"]) <= 12,
                 "journal_attempts")
         for attempt in batch["attempts"]:
@@ -144,7 +164,7 @@ def append_validated_plan(previous,plan,*,identity_check,now=None):
     index(result, identity_check=identity_check)
     return result
 
-def claim_batch(previous, *, binding, nonce, identity_check, now=None):
+def claim_batch(previous, *, binding, nonce, identity_check, now=None, observation=None):
     """Consume the latest reservation exactly once, without refund or reset."""
     index(previous, identity_check=identity_check)
     require(bool(previous["batches"]), "claim_unreserved")
@@ -159,6 +179,8 @@ def claim_batch(previous, *, binding, nonce, identity_check, now=None):
         "run_id": binding["run_id"], "activation_sha": binding["activation_sha"],
         "reservation_commit": binding["reservation_commit"], "nonce": nonce,
         "claimed_at": now.isoformat()}
+    if observation is not None:
+        result["batches"][-1]["claim"]["observation"] = json.loads(encode(observation))
     index(result, identity_check=identity_check)
     return result
 

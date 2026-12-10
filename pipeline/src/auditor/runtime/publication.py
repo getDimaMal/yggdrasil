@@ -9,6 +9,7 @@ from auditor.protocols.wa_va_multi_agent_v1 import (prepare_synthetic, validate_
 from auditor.providers.adapters import receipt_usage_counts
 from auditor.storage.receipts import validate_receipt, MAX_RESULT_BYTES, BINDING
 from auditor.runtime.planning import verify_extension
+from auditor.runtime.authorization import JOB_NAME, verify_observation_continuity
 
 SCHEMA = "yggdrasil-mock-results-v1"
 
@@ -57,7 +58,6 @@ def validate_frozen_offline_bundle(bundle,batch,claim_commit):
 LIVE_SCHEMA="yggdrasil-academic-live-results-v1"
 MARKER="YGG046-LIVE-RECEIPT"
 CHUNK=1800
-JOB_NAME="YGG-046 authorized academic pilot"
 
 def validate_runner_bundle(bundle,batch,claim_commit):
     views,expected=frozen_receipt_views()
@@ -72,12 +72,10 @@ def receipt_lines(bundle,batch,claim_commit):
     parts=[b64[i:i+CHUNK] for i in range(0,len(b64),CHUNK)]
     return [f"{MARKER} {i+1}/{len(parts)} {digest(raw)} {p}" for i,p in enumerate(parts)]
 
-def attach_observed_receipt(logs,*,batch,claim_commit,run_id,job_id):
-    """Input must be the independently fetched successful job logs."""
+def attach_observed_receipt(logs,*,batch,claim_commit,observation):
+    """Attach the verified job metadata to logs fetched by the trusted controller."""
+    verify_observation_continuity(batch["claim"],observation)
     require(isinstance(logs,str) and len(logs)<=4_000_000,"live_log_size")
-    require(run_id==batch["claim"]["run_id"] and isinstance(job_id,str)
-        and job_id.isascii() and job_id.isdigit() and 0<len(job_id)<=24 and job_id[0]!="0",
-        "live_log_binding")
     rows=[line[line.index(MARKER):] for line in logs.splitlines() if MARKER in line]
     require(0<len(rows)<=80,"live_log_chunks")
     parts=[]
@@ -94,20 +92,26 @@ def attach_observed_receipt(logs,*,batch,claim_commit,run_id,job_id):
     runner=json.loads(raw)
     require(raw==encode(runner),"live_log_encoding")
     validate_runner_bundle(runner,batch,claim_commit)
-    return {**runner,"origin":{"run_id":run_id,"job_id":job_id,"workflow":WORKFLOW,
-        "job":JOB,"run_attempt":1,"receipt_sha256":sha}}
+    return {**runner,"origin":{**observation,"receipt_sha256":sha}}
 
 def validate_live_bundle(bundle,batch,claim_commit):
     require(isinstance(bundle,dict) and "origin" in bundle,"live_result_origin")
     o=bundle["origin"]
     runner={k:v for k,v in bundle.items() if k!="origin"}
-    require(isinstance(o,dict) and set(o)=={"run_id","job_id","workflow","job",
-        "run_attempt","receipt_sha256"} and o["run_id"]==batch["claim"]["run_id"]
-        and o["workflow"]==WORKFLOW and o["job"]==JOB
-        and type(o["run_attempt"]) is int and o["run_attempt"]==1
-        and isinstance(o["job_id"],str) and o["job_id"].isascii() and o["job_id"].isdigit()
-        and 0<len(o["job_id"])<=24 and o["job_id"][0]!="0"
-        and o["receipt_sha256"]==digest(encode(runner)),"live_result_origin")
+    require(isinstance(o,dict) and o.get("receipt_sha256")==digest(encode(runner)),
+            "live_result_origin")
+    if "observation" in batch["claim"]:
+        verify_observation_continuity(batch["claim"],
+                                      {k:v for k,v in o.items() if k!="receipt_sha256"})
+    else:
+        # Legacy receipts retain their exact shape and historical values.
+        # This is a read/verification contract, not permission to publish.
+        require(set(o)=={"run_id","job_id","workflow","job","run_attempt","receipt_sha256"}
+            and o["run_id"]==batch["claim"]["run_id"]
+            and o["workflow"]==WORKFLOW and o["job"]==JOB
+            and type(o["run_attempt"]) is int and o["run_attempt"]==1
+            and isinstance(o["job_id"],str) and o["job_id"].isascii() and o["job_id"].isdigit()
+            and 0<len(o["job_id"])<=24 and o["job_id"][0]!="0","live_result_origin")
     require(len(encode(bundle))<=MAX_RESULT_BYTES,"result_size")
     return validate_runner_bundle(runner,batch,claim_commit)
 
@@ -116,6 +120,7 @@ def candidate_publication(previous,head,bundle,*,now=None):
     batch=previous["batches"][-1]
     require("claim" in batch and "result" not in batch and "closure" not in batch,
             "result_already_finalized")
+    require("observation" in batch["claim"],"controller_observation")
     totals=validate_live_bundle(bundle,batch,head)
     current=datetime.now(timezone.utc) if now is None else utc(now)
     require(current>=utc(batch["claim"]["claimed_at"]) and
