@@ -29,7 +29,7 @@ def _historical_validators():
             or snapshot["schema"] != "yggdrasil-validator-config-snapshot-v1"
             or snapshot["protocol_id"] != PROTOCOL):
         raise ValidationError("historical_config_schema")
-    providers, models = load_catalog(snapshot["providers"], snapshot["models"])
+    providers, models = load_catalog(snapshot["providers"], snapshot["models"], historical=True)
     validators = {ident: resolve_validator(providers, models, validator_id=ident,
                     protocol_id=snapshot["protocol_id"], **row)
                   for ident, row in snapshot["validators"].items()}
