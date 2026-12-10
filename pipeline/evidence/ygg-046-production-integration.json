@@ -1,0 +1,30 @@
+{
+  "schema": "yggdrasil-ygg046-production-integration-evidence-v1",
+  "date": "2026-12-10",
+  "revision": "ebc652553d2f531173627baf99b7165033c265b68e7dc88da519d11abb8beaef",
+  "run_id": 48574100872,
+  "job_id": 149249795164,
+  "tests": 124,
+  "mode": "production_code_installed_dormant",
+  "activation_file_absent": true,
+  "production_journal_empty": true,
+  "production_journal_blob": "f03a4954ebbd2f0bd841ead0dce890dc14dfed902ebb72d79432a31893d99288",
+  "provider_calls": 0,
+  "production_journal_writes": 0,
+  "canonical_changes": 0,
+  "execution_authorized": false,
+  "verified": [
+    "approval binding and budget rejection",
+    "live receipt schema, pacing and provenance fields",
+    "missing, reordered or duplicate log chunks rejected",
+    "offline fixture mode and marker rejected",
+    "dedicated workflow boundary"
+  ],
+  "pending": [
+    "independent current account, source rights/attribution and Environment checks",
+    "explicit revision-bound owner approval",
+    "authenticated external controller reserve/claim and receipt publication",
+    "first real academic run; no recovery or retry of unknown outcome",
+    "scientific review and merge"
+  ]
+}
