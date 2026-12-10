@@ -373,7 +373,7 @@ academic requests until rights, route availability and quota checks pass.
 
 ### GitHub Actions read-only runtime preflight
 
-The existing Knowledge Pipeline verification workflow has a narrowly gated
+The existing Knowledge Pipeline verification workflow temporarily contained a narrowly gated
 read-only preflight for the exact YGG-046 feature branch, owner, first push
 attempt and explicit commit message `YGG-046 verify read-only auditor runtime`.
 No Environment binding, provider secrets, Git write token, claim or inference
@@ -388,5 +388,8 @@ not cryptographic runtime attestation or authorization to send data.
 The Git store only performs read operations in this probe. It deliberately
 fails if the journal no longer has its initial empty state; the probe is
 not a recovery mechanism. The actual single-use claim/runner handoff and
-live transport remain disabled. Ordinary CI and reruns cannot activate
-the special preflight without satisfying its exact gate.
+live transport remain disabled. The one-shot workflow step was removed after successful run
+[48542490830](https://github.com/getDimaMal/yggdrasil/actions/runs/48542490830).
+The log confirms actual push context, pinned empty journal readback,
+75/75 tests, zero inference calls and zero journal writes. The module and
+fixtures remain; ordinary CI is restored to its previous workflow bytes.
