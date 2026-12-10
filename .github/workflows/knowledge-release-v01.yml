@@ -53,6 +53,12 @@ jobs:
           python pipeline/src/validate_manifest.py
           python pipeline/src/validate_data.py
           python pipeline/tests/test_scientific_review.py
+      - name: Verify frozen academic transport and receipts offline
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation' && github.actor == 'getDimaMal' && github.run_attempt == 1 && github.event.before == '6299901ab8db0ccf1817a5e55f51273a14cc1655081407e9eceebc9fa4bd3b1c' && github.event.head_commit.message == 'YGG-046 verify offline academic transport and receipts'
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          PYTHONPATH="$PWD/pipeline/src" python -m review_readiness --verify-frozen-transport
       - name: Rebuild seven datasets from pinned external sources
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Verify standalone v0.1 source reconstruction')
         run: |
