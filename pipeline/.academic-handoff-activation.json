@@ -1,0 +1,7 @@
+{
+  "schema": "yggdrasil-academic-runner-handoff-v1",
+  "mode": "read_only_probe",
+  "reviewed_revision": "8ff13cfb20cd358371409f497097ea0323cbc62505a44481a4b5bec00cbb79c5",
+  "evidence_blob": "84aff04317c6644adde32292d3fa9d4b6bc63b9bb53ab0e001867089c6eb5cb5",
+  "execution_authorized": false
+}
