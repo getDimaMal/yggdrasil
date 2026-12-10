@@ -1,0 +1,47 @@
+import copy
+import unittest
+
+from review_adapters import ValidationError
+from review_execution import REPOSITORY, BRANCH, ACTOR
+from review_runtime import MESSAGE, WORKFLOW, verify_context
+
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.before,self.after="a"*64,"b"*64
+        self.env=dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
+            GITHUB_REPOSITORY=REPOSITORY,GITHUB_REF=BRANCH,GITHUB_EVENT_NAME="push",
+            GITHUB_ACTOR=ACTOR,GITHUB_TRIGGERING_ACTOR=ACTOR,GITHUB_RUN_ATTEMPT="1",
+            GITHUB_WORKFLOW_REF=WORKFLOW,GITHUB_WORKFLOW_SHA=self.after,
+            GITHUB_SHA=self.after,GITHUB_RUN_ID="123")
+        self.event=dict(ref=BRANCH,repository={"full_name":REPOSITORY},sender={"login":ACTOR},
+            created=False,deleted=False,forced=False,before=self.before,after=self.after,
+            head_commit={"id":self.after,"message":MESSAGE})
+    def check(self,env=None,event=None,**changes):
+        return verify_context(self.env if env is None else env,
+            self.event if event is None else event,
+            **{**dict(head=self.after,parents=[self.before],message=MESSAGE),**changes})
+    def test_valid_context(self):
+        self.assertEqual(self.check()["run_id"],"123")
+    def test_reject_untrusted_run_context(self):
+        for key,value in [("GITHUB_ACTOR","other"),("GITHUB_TRIGGERING_ACTOR","other"),
+            ("GITHUB_EVENT_NAME","pull_request"),("GITHUB_RUN_ATTEMPT","2"),
+            ("GITHUB_REF","refs/heads/dev"),("GITHUB_WORKFLOW_REF","other"),
+            ("RUNNER_ENVIRONMENT","self-hosted"),("GITHUB_RUN_ID","0")]:
+            with self.assertRaises(ValidationError):
+                self.check(env=dict(self.env,**{key:value}))
+    def test_reject_event_changes(self):
+        for key,value in [("forced",True),("created",True),("deleted",True),
+            ("sender",{"login":"other"}),("after","c"*64),("before","c"*64),
+            ("head_commit",{"id":self.after,"message":"other"})]:
+            with self.assertRaises(ValidationError):
+                self.check(event=dict(self.event,**{key:value}))
+    def test_reject_commit_and_workflow_mismatch(self):
+        for changes in [dict(head="c"*64),dict(parents=[]),
+                        dict(parents=[self.before,"c"*64]),dict(message="other"),
+                        dict(env=dict(self.env,GITHUB_WORKFLOW_SHA="c"*64))]:
+            with self.assertRaises(ValidationError):
+                self.check(**changes)
+    def test_named_credentials_rejected(self):
+        for key in ("GROQ_API_KEY","OPENROUTER_API_KEY","GH_TOKEN","GITHUB_TOKEN"):
+            with self.assertRaisesRegex(ValidationError,"runtime_credential_environment"):
+                self.check(env=dict(self.env,**{key:"fixture"}))

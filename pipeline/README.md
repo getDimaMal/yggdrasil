@@ -369,3 +369,24 @@ and reviewed activation commit, keep the Git-write identity out of the
 inference job, and bind a fresh claim to exactly one execution context.
 A public claim hash or nonce cannot act as a credential. Do not enable
 academic requests until rights, route availability and quota checks pass.
+
+
+### GitHub Actions read-only runtime preflight
+
+The existing Knowledge Pipeline verification workflow has a narrowly gated
+read-only preflight for the exact YGG-046 feature branch, owner, first push
+attempt and explicit commit message `YGG-046 verify read-only auditor runtime`.
+No Environment binding, provider secrets, Git write token, claim or inference
+entrypoint is added. It checks real Actions environment/event metadata against
+the checked-out commit and single parent, workflow revision, actor and
+triggering actor, and confirms the protected journal is readable at its
+empty pinned genesis. It only emits bounded metadata, never the event body
+or credential values. The workflow retains contents: read permissions.
+
+`review_runtime.py` is a consistency check inside the reviewed workflow,
+not cryptographic runtime attestation or authorization to send data.
+The Git store only performs read operations in this probe. It deliberately
+fails if the journal no longer has its initial empty state; the probe is
+not a recovery mechanism. The actual single-use claim/runner handoff and
+live transport remain disabled. Ordinary CI and reruns cannot activate
+the special preflight without satisfying its exact gate.
