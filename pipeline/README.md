@@ -88,5 +88,55 @@ Agreement is not accuracy, and exact model replay is not promised. No new
 inference or graph modification is supported by v0.1. The original source
 descriptions and complete rendered requests are not included.
 
-Next: independent adjudication, configurable source/analysis strategies and
-bounded inference only after review. See [roadmap](../ROADMAP.md).
+## Development boundaries
+
+The project backlog is the single source of truth for planned work and status.
+Keep source ingestion, normalization, matching, review and execution
+independent of particular jurisdictions, disciplines and AI providers.
+Extend through configuration and small adapters as needed; do not claim
+support for sources not implemented and tested. Preserve source codes,
+editions, context, attribution, uncertainty and the distinction between
+retrieval candidates, provisional judgments and validated knowledge.
+No automatic approval, deletion or merging of canonical topics. Integration
+is deferred until completion and review of the independent academic audit.
+
+No additional paid API budget, paid fallback, quota bypass or unrestricted
+inference in CI. Check current provider terms, free quotas, account settings
+and each source's access, processing and publication rights before new
+inference. Keep secrets outside commits and logs. Use explicit authorization
+and bounded execution, with durable attempt provenance and unknown-outcome
+holds when live execution is introduced. Do not publish raw prompts or
+responses. A durable independent source archive remains a separate future
+deliverable where rights permit.
+
+## Historical verification record (v0.1)
+
+[PR #2](https://github.com/getDimaMal/yggdrasil/pull/2) was integrated into dev on
+2026-12-09; this is not confirmation of a release on main.
+The completed preparation checklist, exact historical run and commit IDs,
+earlier synthetic experiments, source/provider references and original
+release constraints are retained in the
+[immutable pre-cleanup roadmap](https://github.com/getDimaMal/yggdrasil/blob/deff42c86fe7a963f1e82e6d7ccbc08034def5a7fbeb6e6cac6febd789523fce/ROADMAP.md).
+It is a historical record, not an active work plan.
+
+| Evidence | Historical run |
+|---|---|
+| Independent restore of seven permitted generated datasets | [48366772095](https://github.com/getDimaMal/yggdrasil/actions/runs/48366772095) |
+| Four unresolved comparison report and read-only checks | [48367708368](https://github.com/getDimaMal/yggdrasil/actions/runs/48367708368) |
+| Standalone export verification, without .git or inference | [48374963299](https://github.com/getDimaMal/yggdrasil/actions/runs/48374963299) |
+| Seven byte-identical rebuilt datasets from two pinned exports | [48378884549](https://github.com/getDimaMal/yggdrasil/actions/runs/48378884549) |
+| Historical review ID quarantine and provenance diagnostic | [48380530602](https://github.com/getDimaMal/yggdrasil/actions/runs/48380530602) |
+| Final v0.1 verification: 26 tests, seven datasets, six evidence files, six modules | [48380723051](https://github.com/getDimaMal/yggdrasil/actions/runs/48380723051) |
+
+The historical results are not fresh runs or independent scientific
+adjudication. The 31 linked prior judgments and one quarantined record are
+preserved; the four pilot comparisons remain unresolved. See
+[manifest](../data/manifest.json) and the
+[scientific review](../data/reviews/wa-va-math/scientific_review.json)
+for machine-readable evidence. Hash checks demonstrate reproducibility and
+integrity relative to the recorded manifest, not semantic correctness.
+
+Provider references (check before use):
+[Groq rate limits](https://console.groq.com/docs/rate-limits),
+[Groq data settings](https://console.groq.com/docs/your-data),
+[GitHub Actions limits](https://docs.github.com/en/actions/reference/limits).
