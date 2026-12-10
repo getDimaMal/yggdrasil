@@ -53,6 +53,12 @@ jobs:
           python pipeline/src/validate_manifest.py
           python pipeline/src/validate_data.py
           python pipeline/tests/test_scientific_review.py
+      - name: Verify frozen academic atomic publication offline
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation' && github.actor == 'getDimaMal' && github.run_attempt == 1 && github.event.before == '79cd56f950b6aac0e53fdad63284c7ee4540bad61b6301e3f19589dd0ef604ca' && github.event.head_commit.message == 'YGG-046 verify isolated atomic academic publication'
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          PYTHONPATH="$PWD/pipeline/src" python -m review_readiness --verify-frozen-publication
       - name: Rebuild seven datasets from pinned external sources
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Verify standalone v0.1 source reconstruction')
         run: |
