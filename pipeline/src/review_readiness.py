@@ -39,7 +39,8 @@ def verify_node(node,props):
             "source_description_digest")
     return text
 
-def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, verify_claim=False):
+def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, verify_claim=False, verify_transport=False):
+    require(not verify_transport or verify_claim, "arguments")
     require(not verify_claim or verify_frozen, "arguments")
     require(not verify_reservation or verify_frozen, "arguments")
     require(not verify_frozen or groq_pilot, "arguments")
@@ -111,15 +112,17 @@ def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, ver
         report["reservation_rehearsal"] = verify_local_reservation(new_prepared, revision=candidate["revision"])
     if verify_claim:
         from review_academic_reservation import verify_local_claim
-        report["claim_rehearsal"] = verify_local_claim(new_prepared, revision=candidate["revision"])
+        report["transport_rehearsal" if verify_transport else "claim_rehearsal"] = verify_local_claim(
+            new_prepared, revision=candidate["revision"], transport=verify_transport)
     print(json.dumps(report,sort_keys=True))
 
 if __name__=="__main__":
     try:
         import sys
-        require(sys.argv[1:] in ([],["--groq-pilot"],["--verify-frozen-groq"],["--verify-frozen-reservation"],["--verify-frozen-claim"]),"arguments")
-        main(groq_pilot=bool(sys.argv[1:]), verify_frozen=sys.argv[1:] in (["--verify-frozen-groq"],["--verify-frozen-reservation"],["--verify-frozen-claim"]),
+        require(sys.argv[1:] in ([],["--groq-pilot"],["--verify-frozen-groq"],["--verify-frozen-reservation"],["--verify-frozen-claim"],["--verify-frozen-transport"]),"arguments")
+        main(groq_pilot=bool(sys.argv[1:]), verify_frozen=sys.argv[1:] in (["--verify-frozen-groq"],["--verify-frozen-reservation"],["--verify-frozen-claim"],["--verify-frozen-transport"]),
              verify_reservation=sys.argv[1:]==["--verify-frozen-reservation"],
-             verify_claim=sys.argv[1:]==["--verify-frozen-claim"])
+             verify_claim=sys.argv[1:] in (["--verify-frozen-claim"],["--verify-frozen-transport"]),
+             verify_transport=sys.argv[1:]==["--verify-frozen-transport"])
     except Exception:
         raise SystemExit("historical_reconstruction_failed") from None
