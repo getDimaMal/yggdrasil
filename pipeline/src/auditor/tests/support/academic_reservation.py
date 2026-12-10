@@ -11,12 +11,12 @@ import tempfile
 
 from auditor.runtime.planning import candidate_plan
 from auditor.protocols.wa_va_multi_agent_v1 import RESERVED_TOKENS
-from auditor.runtime.authorization import FILE as ACTIVATION_FILE, WORKFLOW, JOB, activation_config, verify_activation, candidate_claim, verify_claim_readback
-from auditor.runtime.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
+from auditor.tests.support.deployment import FILE_ACTIVATION as ACTIVATION_FILE, WORKFLOW, JOB, activation_config, verify_activation, candidate_claim, verify_claim_readback
+from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.contracts import ValidationError
 from auditor.integrity import digest, encode
-from auditor.storage.store import GitReservationStore, REF, FILE
-from auditor.runtime.controller import pilot_store
+from auditor.tests.support.deployment import GitReservationStore, REF, FILE
+from auditor.tests.support.deployment import pilot_store
 from auditor.storage.journal import initial
 from auditor.integrity import require
 

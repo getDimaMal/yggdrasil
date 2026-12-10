@@ -2,7 +2,7 @@
 from auditor.contracts import FAILURES, ValidationError
 from auditor.providers.adapters import failure
 from auditor.protocols.wa_va_multi_agent_v1 import normalize
-from auditor.runtime.authorization import validate_gate
+from auditor.tests.support.deployment import validate_gate
 from auditor.storage.ledger import Ledger
 
 def simulate_batch(*, plan, prepared, journal_snapshot, reservation_commit,

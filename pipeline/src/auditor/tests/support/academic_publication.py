@@ -16,6 +16,8 @@ from auditor.tests.support.transport import rehearse_transport
 from auditor.contracts import ValidationError
 from auditor.integrity import digest, encode
 from auditor.storage.store import GitReservationStore
+from auditor.storage.configuration import StoreConfiguration
+from auditor.tests.support.deployment import REF
 from auditor.runtime.controller import PILOT_STORE_CHECKS
 from auditor.integrity import HEX, require, utc
 from auditor.storage.receipts import BINDING
@@ -24,7 +26,8 @@ class AcademicFixtureStore(GitReservationStore):
     def __init__(self, *, remote, genesis):
         require(isinstance(remote,Path) and remote.is_absolute() and remote.is_dir(),
                 "academic_publication_local_only")
-        super().__init__(checks=PILOT_STORE_CHECKS, remote=remote,genesis=genesis)
+        super().__init__(checks=PILOT_STORE_CHECKS,
+            configuration=StoreConfiguration(remote,REF,genesis))
 
     def _validate_result(self,bundle,batch,claim_commit):
         require(Path(self.remote).is_absolute() and Path(self.remote).is_dir(),

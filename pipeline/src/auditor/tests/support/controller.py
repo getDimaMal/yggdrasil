@@ -8,10 +8,10 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from auditor.integrity import digest, encode
-from auditor.runtime.authorization import validate_gate
+from auditor.tests.support.deployment import validate_gate
 from auditor.tests.support.execution import _simulate_claimed
 from auditor.storage.store import GitReservationStore
-from auditor.runtime.controller import pilot_store
+from auditor.tests.support.deployment import pilot_store
 from auditor.integrity import require, utc
 
 def run_local_mock(*, store, plan, prepared, reservation_commit,

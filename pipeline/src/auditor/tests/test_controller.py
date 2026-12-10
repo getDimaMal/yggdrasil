@@ -7,7 +7,7 @@ from auditor.contracts import ValidationError
 from auditor.integrity import encode
 from auditor.tests.support.controller import run_local_mock
 from auditor.storage.store import GitReservationStore
-from auditor.runtime.controller import pilot_store
+from auditor.tests.support.deployment import pilot_store
 import auditor.tests.test_claim as fixture
 from auditor.tests.test_adapters import envelope
 

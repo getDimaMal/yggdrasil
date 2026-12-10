@@ -10,7 +10,7 @@ from auditor.integrity import encode
 from auditor.runtime.planning import make_plan
 from auditor.storage.journal import initial
 from auditor.runtime.planning import reserve_batch
-from auditor.runtime.authorization import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
+from auditor.tests.support.deployment import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
 from auditor.tests.support.execution import simulate_batch
 from auditor.tests.test_adapters import envelope
 

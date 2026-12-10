@@ -9,8 +9,8 @@ from auditor.contracts import ValidationError
 from auditor.integrity import encode
 from auditor.runtime.planning import make_plan
 from auditor.storage.journal import initial
-from auditor.storage.store import GitReservationStore, REF
-from auditor.runtime.controller import pilot_store
+from auditor.tests.support.deployment import GitReservationStore, REF
+from auditor.tests.support.deployment import pilot_store
 
 class GitStoreTests(unittest.TestCase):
     def setUp(self):

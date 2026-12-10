@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 from auditor.tests.support.academic_reservation import reserve_frozen_local, _fixture_store
 from auditor.contracts import ValidationError
-from auditor.storage.store import GitReservationStore, GENESIS
-from auditor.runtime.controller import pilot_store
+from auditor.tests.support.deployment import GitReservationStore, GENESIS
+from auditor.tests.support.deployment import pilot_store
 from auditor.storage.journal import initial
 
 class AcademicReservationTests(unittest.TestCase):

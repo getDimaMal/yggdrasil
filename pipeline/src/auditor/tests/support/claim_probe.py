@@ -2,7 +2,7 @@
 import copy
 from datetime import datetime, timezone
 
-from auditor.runtime.authorization import validate_gate
+from auditor.tests.support.deployment import validate_gate
 from auditor.integrity import require, utc
 
 def verify_claim(plan, prepared, reservation, context, event, snapshot):

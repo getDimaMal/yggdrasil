@@ -3,18 +3,21 @@ from dataclasses import replace
 from pathlib import Path
 import unittest
 
-from auditor.runtime.authorization import (SCHEMA as APPROVAL_SCHEMA, plan_from_approval,
+from auditor.tests.support.deployment import (SCHEMA as APPROVAL_SCHEMA, plan_from_approval,
     REPOSITORY, BRANCH, WORKFLOW, WORKFLOW_ID, WORKFLOW_NAME, JOB, JOB_NAME,
     observe_workflow)
 from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
-from auditor.runtime.publication import LIVE_SCHEMA as SCHEMA, receipt_lines, attach_observed_receipt, validate_live_bundle, candidate_publication
+from auditor.runtime.publication import LIVE_SCHEMA as SCHEMA, receipt_lines, validate_live_bundle
+from auditor.tests.support.deployment import attach_observed_receipt, candidate_publication, IDENTITY, STORAGE
+from auditor.runtime.context import ExecutionContext
 from auditor.contracts import ValidationError
 from auditor.integrity import digest, encode
 from auditor.storage.journal import initial
 from auditor.runtime.planning import append_validated_plan, claim_batch
 from auditor.runtime.authorization import activation_message
 from auditor.storage.store import GitReservationStore
-from auditor.runtime.controller import pilot_store, OwnerController, PILOT_STORE_CHECKS
+from auditor.runtime.controller import OwnerController, PILOT_STORE_CHECKS
+from auditor.tests.support.deployment import pilot_store
 
 class AcademicLiveTests(unittest.TestCase):
     def setUp(self):
@@ -147,7 +150,7 @@ class AcademicLiveTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate_live_bundle(bundle,self.batch,self.head)
     def check_claim_readback(self, **changes):
-        from auditor.runtime.authorization import verify_claim_readback
+        from auditor.tests.support.deployment import verify_claim_readback
         args=dict(before=(self.binding["reservation_commit"],self.reserved),
                   after=(self.head,self.claimed),binding=self.binding,
                   nonce="d"*64,now="2026-01-01T00:02:01+00:00",observed_required=True)
@@ -236,10 +239,11 @@ class AcademicLiveTests(unittest.TestCase):
 
     def test_owner_controller_requires_reviewed_store_policy(self):
         store = pilot_store()
-        self.assertIs(OwnerController(store).store, store)
+        context=ExecutionContext(IDENTITY,STORAGE,"a"*64)
+        self.assertIs(OwnerController(store,context=context).store, store)
         modified = replace(PILOT_STORE_CHECKS, gate=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
-            OwnerController(GitReservationStore(checks=modified))
+            OwnerController(GitReservationStore(checks=modified,configuration=STORAGE),context=context)
 
     def test_controller_and_runner_import_without_io(self):
         # Both trust-boundary modules must remain importable after refactoring.
@@ -259,7 +263,7 @@ class AcademicLiveTests(unittest.TestCase):
         self.assertFalse((root/"pipeline/.academic-activation.json").exists())
         # Preserve the exact historical workflow identity: old receipts
         # must remain verifiable even after the executable YAML is removed.
-        from auditor.runtime.authorization import WORKFLOW, JOB
+        from auditor.tests.support.deployment import WORKFLOW, JOB
         self.assertEqual(WORKFLOW,
             "getDimaMal/yggdrasil/.github/workflows/ygg046-academic-pilot.yml"
             "@refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation")

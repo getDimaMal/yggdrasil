@@ -6,9 +6,9 @@ from threading import Barrier
 import unittest
 
 from auditor.contracts import ValidationError
-from auditor.runtime.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
-from auditor.storage.store import GitReservationStore, REF
-from auditor.runtime.controller import pilot_store
+from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR, activation_message
+from auditor.tests.support.deployment import GitReservationStore, REF
+from auditor.tests.support.deployment import pilot_store
 from auditor.runtime.planning import claim_batch, verify_extension
 import auditor.tests.test_git_store as fixtures
 

@@ -12,7 +12,7 @@ from auditor.providers.catalog import (CONFIG, configured_validator, load_catalo
 from auditor.protocols.wa_va_multi_agent_v1 import (HISTORICAL_CONFIG,
     HISTORICAL_CONFIG_BLOB, historical_validators, legacy_validators, pilot_validators,
     PROTOCOL, prepare_synthetic, frozen_receipt_views, load_frozen_preparation)
-from auditor.runtime.controller import pilot_store
+from auditor.tests.support.deployment import pilot_store
 from auditor.tests import test_academic_live as live_fixture
 
 
