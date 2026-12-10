@@ -51,7 +51,10 @@ class GitReservationStore:
         return p.stdout
 
     def _validate_result(self,bundle,batch,claim_commit):
-        # Academic fixtures are never readable as production evidence.
+        # Only the distinct live schema is admitted; offline academic fixtures remain blocked.
+        if bundle.get("schema")=="yggdrasil-academic-live-results-v1":
+            from review_academic_live_receipt import validate_live_bundle
+            return validate_live_bundle(bundle,batch,claim_commit)
         return validate_bundle(bundle,batch,claim_commit)
 
     def _state(self, directory, sha):
