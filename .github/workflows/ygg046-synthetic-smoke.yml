@@ -2,6 +2,13 @@ name: YGG-046 synthetic API smoke test
 
 on:
   workflow_call:
+    secrets:
+      GROQ_API_KEY:
+        required: true
+      GEMINI_API_KEY:
+        required: true
+      OPENROUTER_API_KEY:
+        required: true
 
 permissions:
   contents: read
