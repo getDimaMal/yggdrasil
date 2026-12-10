@@ -1,0 +1,90 @@
+"""Read-only reconstruction of four historical Groq requests.
+
+No provider calls, secrets, raw text output, or canonical modifications.
+Only source-digest verified descriptions exist in process memory.
+"""
+import json
+from review_adapters import (BASE, PROVIDERS, SOURCE_SHA, TASK_SHA, frozen_tasks,
+                             prepare_review, validate_decision, digest)
+from review_ledger import require
+from sources import stream, rights, grades, strval
+from common import URL, RELEASE
+
+HISTORY_BLOB = "4d1b72d650ce34c5ec5d8bff677242f17d4bff0acd42e7113b95cb6075c60def"
+
+def descriptors(tasks):
+    nodes={}
+    per_task={}
+    for task in tasks:
+        group={}
+        for side in ("washington","virginia"):
+            ctx=task[side]
+            for node in [ctx["node"]]+[n for level in ctx["ancestors_by_distance"] for n in level]:
+                ident=node["id"]
+                require(ident not in nodes or nodes[ident]==node,"descriptor_conflict")
+                nodes[ident]=group[ident]=node
+        per_task[task["task_id"]]=group
+    return nodes,per_task
+
+def verify_node(node,props):
+    require(rights(props) and node["license"]==props["license"]
+        and node["attribution"]==props["attributionStatement"]
+        and node["source_version"]==RELEASE
+        and node["statement_code"]==strval(props,"statementCode")
+        and node["grades"]==grades(props)
+        and node["case_uuid"]==strval(props,"caseIdentifierUUID")
+        and node["case_uri"]==strval(props,"caseIdentifierURI"),"source_metadata")
+    text=strval(props,"description").strip()
+    require((digest(text.encode()) if text else "")==node["description_sha256"],
+            "source_description_digest")
+    return text
+
+def main():
+    tasks=frozen_tasks()
+    nodes,groups=descriptors(tasks)
+    found={}
+    def consume(row):
+        ident=row["identifier"]
+        if ident in nodes:
+            require(ident not in found,"source_duplicate")
+            found[ident]=verify_node(nodes[ident],row["properties"])
+    stream(URL,consume,512*1024*1024,SOURCE_SHA)
+    require(set(found)==set(nodes),"source_missing")
+    raw=(BASE/"ai/wa_va_groq_pilot_v1.json").read_bytes()
+    require(digest(b"blob "+str(len(raw)).encode()+b"\0"+raw)==HISTORY_BLOB,"history_digest")
+    old=json.loads(raw)
+    require(old["source"]["nodes_sha256"]==SOURCE_SHA
+        and old["source"]["primary_tasks_sha256"]==TASK_SHA,"history_source")
+    attempts={a["task_id"]:a for a in old["attempts"]}
+    require(len(old["attempts"])==len(attempts)==4 and set(attempts)==set(groups),"history_coverage")
+    reports=[]
+    for task in tasks:
+        tid=task["task_id"]
+        previous=attempts[tid]
+        require(previous["state"]=="provisional" and previous["provider"]=="groq"
+            and previous["identity"]["model"]==PROVIDERS["groq"].model,"history_model")
+        result=previous["result"]
+        require(result["source_sha256"]==SOURCE_SHA and result["primary_tasks_sha256"]==TASK_SHA,
+                "history_source")
+        descriptions={k:found[k] for k in groups[tid]}
+        prepared=[prepare_review(n,tid,descriptions) for n in PROVIDERS]
+        g=prepared[0]
+        validate_decision(g,result["decision"])
+        require(all(p.payload_sha256==g.payload_sha256 for p in prepared),"payload_mismatch")
+        matches=g.identity["request_sha256"]==previous["request_sha256"]
+        reports.append({"task_id":tid,"historical_request_matches":matches,
+            "historical_actual_tokens":previous["actual_tokens"],
+            "historical_reserved_tokens":previous["token_reservation"],
+            "payload_sha256":g.payload_sha256,
+            "requests":[{"validator":p.provider.validator_id,"request_bytes":len(p.body),
+                "reservation_floor":len(p.body)+p.provider.max_output,
+                "request_sha256":p.identity["request_sha256"]} for p in prepared]})
+    print(json.dumps({"mode":"source_reconstruction_only","verified_descriptors":len(nodes),
+        "source_sha256":SOURCE_SHA,"historical_matches":sum(r["historical_request_matches"] for r in reports),
+        "tasks":reports,"provider_calls":0,"canonical_changes":0},sort_keys=True))
+
+if __name__=="__main__":
+    try:
+        main()
+    except Exception:
+        raise SystemExit("historical_reconstruction_failed") from None
