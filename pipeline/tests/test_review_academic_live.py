@@ -88,6 +88,27 @@ class AcademicLiveTests(unittest.TestCase):
         altered["records"][0]["decision"]["rationale"]="OFFLINE FIXTURE ONLY"
         with self.assertRaisesRegex(ValidationError,"result_fixture_marker"):
             self.observed(altered)
+    def test_live_completion_must_precede_approval_expiry(self):
+        # The final attempted request may start within the window but finish
+        # at or after its expiry. Neither case may be published as live.
+        for finished_at in ("2026-01-01T01:00:00+00:00",
+                            "2026-01-01T01:00:00.000001+00:00"):
+            with self.subTest(finished_at=finished_at):
+                altered=deepcopy(self.runner)
+                altered["ledger"][1]["finished_at"]=finished_at
+                with self.assertRaisesRegex(ValidationError,"result_live_expiry"):
+                    self.observed(altered)
+                # Unknown outcomes must not bypass the deadline either.
+                altered["records"][1]={"identity":altered["records"][1]["identity"],
+                    "status":"transport_unknown_outcome"}
+                altered["ledger"][1].update(status="unknown",receipt={
+                    "status":"transport_unknown_outcome","usage":None,
+                    "response_sha256":None,"reservation_exceeded":False})
+                with self.assertRaisesRegex(ValidationError,"result_live_expiry"):
+                    self.observed(altered)
+        valid=deepcopy(self.runner)
+        valid["ledger"][1]["finished_at"]="2026-01-01T00:59:59.999999+00:00"
+        self.assertEqual(validate_live_bundle(self.observed(valid),self.batch,self.head)["provisional"],2)
     def test_reject_missing_or_duplicate_log_chunks(self):
         lines=receipt_lines(self.runner,self.batch,self.head)
         for rows in (lines[:-1],lines+lines,lines[::-1]):
