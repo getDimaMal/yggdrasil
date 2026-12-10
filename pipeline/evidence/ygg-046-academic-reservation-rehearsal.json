@@ -1,0 +1,36 @@
+{
+  "schema": "yggdrasil-academic-reservation-rehearsal-v1",
+  "date": "2026-12-10",
+  "candidate_verification": {
+    "run_id": 48565803105,
+    "job_id": 149220086142,
+    "revision": "0ae0614965a92d3a0b623aeee733c54b18ff2826552999bf36965893714824a4",
+    "candidate_plan_sha256": "31f77e4b8de7dfb1e7c92886673b482742d77ce0c9ba0577ef8b0a8199e8737a",
+    "frozen_match": true,
+    "tests": 111,
+    "verified_descriptors": 35,
+    "historical_matches": 4
+  },
+  "reservation_rehearsal": {
+    "run_id": 48566148232,
+    "job_id": 149221331403,
+    "revision": "0ee94d3071e72526538cb20239d252d1449e38e0c09b0f1671884c08b6ded2a1",
+    "tests": 113,
+    "mode": "isolated_local_git_rehearsal",
+    "attempts": 8,
+    "reserved_tokens": 43362,
+    "readback_verified": true,
+    "cross_activation_replay_rejected": true,
+    "claim_created": false,
+    "provider_calls": 0,
+    "production_journal_writes": 0,
+    "canonical_changes": 0,
+    "execution_authorized": false
+  },
+  "ordinary_workflow_restored_blob": "22b6aaac562c1cc6795a09aa8fe960af2f39689afbb6bcc8869552fedd7ffda8",
+  "limitations": [
+    "Local fixture only; no actual production reservation or claim.",
+    "Token reservation is a local estimate, not provider usage or quota guarantee.",
+    "Authenticated production runner, receipts, account quota and final rights gates remain open."
+  ]
+}
