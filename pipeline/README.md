@@ -305,9 +305,14 @@ PYTHONPATH=pipeline/src python -m unittest discover -s pipeline/src/auditor/test
 ```
 
 The historical source reconstruction diagnostic remains
-`python -m auditor.tests.support.readiness_cli --groq-pilot` (with the same
+`python -m auditor.tests.support.readiness_cli --verify-frozen-groq` (with the same
 PYTHONPATH). It is not a live execution entrypoint. No diagnostic CLI is
-invoked by ordinary CI. The previous workflow identifier, receipt markers,
+invoked by ordinary CI. A temporary [read-only verification run 48617590984](https://github.com/getDimaMal/yggdrasil/actions/runs/48617590984)
+reconstructed all 35 pinned descriptors and all 12 request hashes, matched the
+exact original plan hash, and validated the actual eight live receipts and
+complete production journal with missing/corrupt active catalogs. No inference
+or journal writes; the temporary verification step was removed. The previous
+workflow identifier, receipt markers,
 serialization, request hashes, approved-plan binding and journal format
 remain stable. A new real run requires a separately reviewed workflow,
 authorization, policy and versioned research plan.

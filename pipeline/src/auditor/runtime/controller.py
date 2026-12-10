@@ -67,8 +67,8 @@ class OwnerController:
     writes. A claim belongs only to the observed run, not to a later runner.
     """
     def __init__(self,store):
-        require(type(store) is GitReservationStore and not store.read_only,
-                "controller_store")
+        require(type(store) is GitReservationStore and not store.read_only
+                and store.checks is PILOT_STORE_CHECKS, "controller_store")
         self.store=store
     def reserve(self,approval,*,expected_head,publication_approved=False):
         require(publication_approved is True,"publication_approval")

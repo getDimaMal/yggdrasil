@@ -23,6 +23,18 @@ def build_request(validator, instructions, response_format, payload, *, strict_p
         raise ValidationError("request_size_limit")
     return raw
 
+def public_training_body(prepared):
+    """Frame an explicitly reviewed public-data option; no execution grant."""
+    require(prepared.validator.provider.id == "openrouter", "public_training_provider")
+    body = json.loads(prepared.body)
+    body["provider"]["data_collection"] = "allow"
+    body["provider"].pop("zdr")
+    raw = encode(body)
+    if len(raw) > REQUEST_LIMIT:
+        raise ValidationError("request_size_limit")
+    return raw
+
+
 def normalize(prepared, raw, *, validate_decision):
     """Return validated structured output, not the raw envelope or reasoning."""
     if not isinstance(raw, bytes) or len(raw) > RESPONSE_LIMIT:

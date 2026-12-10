@@ -10,7 +10,7 @@ from types import MappingProxyType
 from auditor.contracts import PreparedRequest, Validator, ValidationError, REQUEST_LIMIT, FAILURES
 from auditor.integrity import encode, digest, HEX, require
 from auditor.providers.catalog import _read_config, load_catalog, resolve_validator
-from auditor.providers.adapters import build_request, normalize as normalize_response
+from auditor.providers.adapters import build_request, normalize as normalize_response, public_training_body
 
 ROOT = Path(__file__).parents[4]
 PROTOCOL = "wa-va-multi-agent-v1"
@@ -132,13 +132,7 @@ def prepare_review(validator_id, task_id, descriptions, *, public_training=False
     p = prepare(validator_id, task_id, payload, primary, evidence, "frozen_wa_va")
     if not public_training:
         return p
-    body = json.loads(p.body)
-    body["provider"]["data_collection"] = "allow"
-    body["provider"].pop("zdr")
-    raw = encode(body)
-    if len(raw) > REQUEST_LIMIT:
-        raise ValidationError("request_size_limit")
-    return replace(p, body=raw)
+    return replace(p, body=public_training_body(p))
 
 def prepare_synthetic(validator_id):
     payload = {

@@ -9,6 +9,7 @@ from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_sy
 from auditor.contracts import ValidationError, RESPONSE_LIMIT
 from auditor.integrity import encode
 from auditor.runtime.planning import make_plan
+from auditor.providers.transport import _bounded_post
 from auditor.tests.support.transport import TransportSession, _curl_once
 from auditor.tests.test_adapters import envelope
 
@@ -100,6 +101,20 @@ class TransportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError,"transport_synthetic_only"):
                 _curl_once(changed,self.key,run=f)
         self.assertEqual(f.calls,[])
+    def test_wire_primitive_rejects_unapproved_model_or_destination(self):
+        p = self.ps[0]
+        f = CurlFixture(p)
+        changed = replace(p, validator=replace(p.validator,
+            model=replace(p.validator.model, name="unreviewed/model")))
+        with self.assertRaisesRegex(ValidationError, "transport_provider"):
+            _bounded_post(changed, self.key, run=f, approved_validator=p.validator)
+        for field, value in (("endpoint", "https://invalid.example"),
+                             ("key_name", "OTHER_API_KEY")):
+            v = replace(p.validator, provider=replace(p.validator.provider, **{field:value}))
+            with self.assertRaisesRegex(ValidationError, "transport_provider"):
+                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=v)
+        self.assertEqual(f.calls, [])
+
     def test_shared_provider_minute_budget_and_replay(self):
         a,b=self.ps[1:]
         f=CurlFixture(a)

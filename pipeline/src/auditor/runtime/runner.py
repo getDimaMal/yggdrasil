@@ -106,17 +106,19 @@ def main():
     # The historical reviewed request must also match the active catalog.
     # Catalog membership alone never authorizes execution.
     catalog = load_active_catalog()
+    approved = {}
     for p in prepared:
         v = p.validator
-        require(v == configured_validator(validator_id=v.id, model_id=v.model.id,
-                    protocol_id=v.protocol_id, max_output=v.max_output, catalog=catalog),
-                "active_validator_configuration")
+        configured = configured_validator(validator_id=v.id, model_id=v.model.id,
+                    protocol_id=v.protocol_id, max_output=v.max_output, catalog=catalog)
+        require(v == configured, "active_validator_configuration")
+        approved[p.identity["request_sha256"]] = configured
     # Shell passes the one named secret through stdin, not argv or env.
     raw=sys.stdin.buffer.read(513)
     key=raw.decode("ascii")
     require(KEY_PATTERN.fullmatch(key),"transport_key")
     result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
-        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=subprocess.run,approved_validator=next(v.validator for v in prepared if v.identity == p.identity)),
+        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=subprocess.run,approved_validator=approved[p.identity["request_sha256"]]),
         clock=time.monotonic,sleep=time.sleep,mode="academic_live")
     bundle={"schema":SCHEMA,**result}
     for line in receipt_lines(bundle,after[1]["batches"][-1],after[0]):

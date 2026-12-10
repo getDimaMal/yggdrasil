@@ -1,4 +1,5 @@
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 import unittest
 
@@ -11,7 +12,7 @@ from auditor.storage.journal import initial
 from auditor.runtime.planning import append_validated_plan, claim_batch
 from auditor.runtime.authorization import activation_message
 from auditor.storage.store import GitReservationStore
-from auditor.runtime.controller import pilot_store
+from auditor.runtime.controller import pilot_store, OwnerController, PILOT_STORE_CHECKS
 
 class AcademicLiveTests(unittest.TestCase):
     def setUp(self):
@@ -173,6 +174,13 @@ class AcademicLiveTests(unittest.TestCase):
             bundle["origin"][key]=value
             with self.subTest(field=key,value=value),self.assertRaises(ValidationError):
                 validate_live_bundle(bundle,self.batch,self.head)
+
+    def test_owner_controller_requires_reviewed_store_policy(self):
+        store = pilot_store()
+        self.assertIs(OwnerController(store).store, store)
+        modified = replace(PILOT_STORE_CHECKS, gate=lambda *args, **kwargs: {})
+        with self.assertRaisesRegex(ValidationError, "controller_store"):
+            OwnerController(GitReservationStore(checks=modified))
 
     def test_controller_and_runner_import_without_io(self):
         # Both trust-boundary modules must remain importable after refactoring.
