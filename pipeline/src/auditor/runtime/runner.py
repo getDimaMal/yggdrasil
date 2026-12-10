@@ -17,14 +17,14 @@ from auditor.runtime.authorization import validate_approval, plan_from_approval
 from auditor.runtime.authorization import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
 from auditor.runtime.receipts import LIVE_SCHEMA as SCHEMA, receipt_lines
 from auditor.protocols.wa_va_multi_agent_v1 import verify_reconstruction
-from auditor.runtime.execution import _run_batch, MAX_BATCH_SECONDS
+from auditor.runtime.execution import _run_batch, MAX_BATCH_SECONDS, exact_plan
 from auditor.contracts import ValidationError
 from auditor.integrity import encode, require, utc, HEX
-from auditor.providers.catalog import configured_validator, load_active_catalog
+from auditor.providers.catalog import configured_validator, load_active_catalog, check_destination
 from auditor.runtime.controller import pilot_store
 from auditor.runtime.planning import reconstruct
 from auditor.runtime.authorization import MAX_EVENT_BYTES
-from auditor.providers.transport import _bounded_post, KEY_PATTERN
+from auditor.providers.transport import _bounded_post, KEY_PATTERN, _curl_version
 
 def git(*args):
     try:
@@ -70,6 +70,25 @@ def reservation_snapshot(store,expected):
                 and "result" not in state["batches"][-1],"academic_claim_missing")
         return expected,before
 
+def preflight(plan, prepared):
+    """Check deterministic and mutable execution prerequisites without credentials."""
+    exact_plan(plan, prepared)
+    require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=MAX_BATCH_SECONDS,
+            "academic_execution_window")
+    catalog = load_active_catalog()
+    approved = {}
+    for p in prepared:
+        v = p.validator
+        configured = configured_validator(validator_id=v.id, model_id=v.model.id,
+                    protocol_id=v.protocol_id, max_output=v.max_output, catalog=catalog)
+        require(v == configured, "active_validator_configuration")
+        check_destination(configured.provider)
+        approved[p.identity["request_sha256"]] = configured
+    _curl_version(subprocess.run)
+    require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=MAX_BATCH_SECONDS,
+            "academic_execution_window")
+    return approved
+
 def main():
     # Runtime consistency is verified using actual Git objects, not inputs.
     # A separate protected owner controller supplies the durable authorization.
@@ -94,6 +113,7 @@ def main():
     binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
         env=os.environ,raw_event=event,head=lineage[0],parents=lineage[1:],
         message=message,changes=changes,approval=approval)
+    preflight(plan, prepared)
     # Exclusive marker for this job; never recover/re-enter even if the
     # process dies before creating the SQLite ledger.
     work=Path(os.environ["RUNNER_TEMP"])/("ygg046-live-"+binding["run_id"])
@@ -103,16 +123,10 @@ def main():
     require(store.read()==after,"academic_claim_changed")
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=MAX_BATCH_SECONDS,
             "academic_execution_window")
-    # The historical reviewed request must also match the active catalog.
-    # Catalog membership alone never authorizes execution.
-    catalog = load_active_catalog()
-    approved = {}
-    for p in prepared:
-        v = p.validator
-        configured = configured_validator(validator_id=v.id, model_id=v.model.id,
-                    protocol_id=v.protocol_id, max_output=v.max_output, catalog=catalog)
-        require(v == configured, "active_validator_configuration")
-        approved[p.identity["request_sha256"]] = configured
+    approved = preflight(plan, prepared)
+    require(store.read()==after,"academic_claim_changed")
+    require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=MAX_BATCH_SECONDS,
+            "academic_execution_window")
     # Shell passes the one named secret through stdin, not argv or env.
     raw=sys.stdin.buffer.read(513)
     key=raw.decode("ascii")
