@@ -16,7 +16,7 @@ from typing import Callable
 from auditor.contracts import ValidationError
 from auditor.integrity import encode, digest, require, HEX, utc
 from auditor.storage.receipts import MAX_RESULT_BYTES
-from auditor.storage.journal import initial, index, verify_extension, claim_batch
+from auditor.storage.journal import initial, index, verify_extension, claim_batch, close_batch, terminal
 
 REMOTE = "https://github.com/getDimaMal/yggdrasil.git"
 REF = "refs/heads/feature/ai-auditor/reservation-journal"
@@ -180,6 +180,20 @@ class GitReservationStore:
             return {**binding, "claim_commit": sha, "claim_nonce": nonce,
                     "state_sha256": state_hash}
 
+    def close(self, *, expected_head, reason, publication_approved=False):
+        """Explicit abandonment; never release budget or permit a replay."""
+        require(not self.read_only, "store_probe_read_only")
+        require(publication_approved is True, "publication_approval")
+        require(isinstance(expected_head, str) and HEX.fullmatch(expected_head),
+                "store_expected_head")
+        with tempfile.TemporaryDirectory() as directory:
+            head, previous = self._load(directory)
+            require(head == expected_head, "store_stale_head")
+            candidate = close_batch(previous, reason=reason, identity_check=self.checks.identity)
+            sha, state_hash = self._publish(directory, head, previous, candidate,
+                                            "Close abandoned auditor batch")
+            return {"closure_commit": sha, "state_sha256": state_hash}
+
     def finalize_mock(self, result, *, expected_head):
         """Persist normalized mock data and receipt in one local Git commit.
 
@@ -195,7 +209,7 @@ class GitReservationStore:
             require(head==expected_head,"store_stale_head")
             require(bool(previous["batches"]),"result_claim")
             batch=previous["batches"][-1]
-            require("claim" in batch and "result" not in batch,"result_already_finalized")
+            require("claim" in batch and not terminal(batch),"result_already_finalized")
             bundle=self.checks.build_mock(result,batch,head)
             pointer=self.checks.mock_pointer(bundle,batch,head)
             candidate=json.loads(encode(previous))
