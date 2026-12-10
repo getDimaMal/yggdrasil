@@ -841,3 +841,21 @@ result finalizer still intentionally reject live academic scope. The
 next change must bind the frozen requests to an authenticated durable
 reservation/claim and validated result receipt without bypassing these
 gates. Confirm model terms and source attribution before activation.
+
+
+### Frozen academic candidate and local reservation rehearsal (2026-12-10)
+
+Run 48565803105 verified 111 tests and the complete reconstructed candidate
+against the eight pinned request hashes, 35 descriptors and four historical
+requests. Run 48566148232 verified 113 tests plus durable reservation of
+all eight exact requests (43,362 estimated tokens) in an isolated temporary
+SHA-256 bare Git repository. A fresh controller re-read and validated the
+journal; a second activation was rejected without changing the state.
+Reproduce with `PYTHONPATH=pipeline/src python -m review_readiness --verify-frozen-reservation`.
+Evidence: `evidence/ygg-046-academic-reservation-rehearsal.json`.
+The local-only wrapper rejects real remote stores. The temporary CI steps
+were removed and the original ordinary workflow restored byte-for-byte.
+No claim, live provider calls, production journal writes, canonical changes
+or execution authorization. Next: authenticate the production reservation
+and runner claim path, bind validated result publication, and confirm
+current quota, account settings, source attribution and applicable rights.
