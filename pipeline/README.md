@@ -932,3 +932,46 @@ No real API calls, production writes, or canonical changes. Production live
 receipt admission remains disabled; a trusted run-specific claim, actual
 transport, authenticated receipt delivery, current rights and quota approval
 are still required. Temporary CI step removed.
+
+
+### Dormant production pilot integration (2026-12-10)
+
+Run 48574100872/job 149249795164 passed 124 tests, including explicit
+approval/budget validation, live receipt schema and real-time pacing checks,
+missing/reordered/duplicate chunk rejection, fixture rejection and the
+dedicated workflow boundary. See evidence/ygg-046-production-integration.json.
+No activation file exists and the production journal remains empty.
+
+Owner-side sequence (not yet authorized):
+1. Verify the protected namespace and exact Environment rules, current Groq
+   Free settings and conservative remaining shared limits across project/models,
+   and CC BY attribution/data handling. No simultaneous other API traffic.
+2. Explicitly approve the reviewed commit, eight exact requests, 43,362 local
+   reserved tokens, zero paid budget, and publication of only normalized
+   public-source receipts. Record the account, rights and Environment checks
+   in the owner approval record; expiry at most one hour.
+3. Construct the canonical plan and reservation via review_academic_approval
+   and review_academic_controller; an authenticated external owner Git client
+   must atomically publish and verify readback against the expected journal head.
+   The protected owner publishes only pipeline/.academic-activation.json as a
+   single child of the reviewed revision, with the exact activation_message.
+4. Independently observe the exact GitHub push run and academic_pilot job.
+   Publish the one-use claim as an immediate child of the reserved journal
+   head, with CAS and readback. The runner validates actual GitHub context,
+   exact plan and source reconstruction, approval and the claimed journal
+   transition. No GitHub write credential enters the job. The Groq key is
+   passed through stdin and read only after the gate. The runner sends once,
+   with real 61-second completion spacing and the previously reviewed bounds.
+5. Independently retrieve the exact successful job logs. The bounded base64
+   chunks contain only normalized receipts; decode and validate provenance,
+   exact attempt coverage, timing, usage and digest. Atomically publish the
+   result pointer and live bundle to the journal through the trusted owner
+   controller; verify a fresh readback. The log delivery is not a signature
+   from Groq: trust rests on the reviewed runner and independent GitHub read.
+6. No automatic rerun, retry, fallback, recovery of unknown outcomes or
+   canonical changes. Compare with the four historical results and adjudicate.
+
+The workflow is dormant without the exact owner activation. Its actual
+production execution and external authenticated controller publication remain
+unverified. The source, account and Environment approvals must be current;
+metadata assertion alone is not proof of provider quotas or legal rights.
