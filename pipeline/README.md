@@ -1010,3 +1010,29 @@ small-sample descriptive observations, not model accuracy or human-certified
 gold labels. Four Qwen rationales have 496 characters and abrupt endings;
 format conformance alone is insufficient for scientific quality. No additional
 model calls or canonical changes.
+
+
+### Final review corrections (2026-12-10)
+
+The completed pilot's exact pre-fix history is retained at
+`archive/ygg-046-pilot-history` (head
+`1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2`),
+including the reviewed revision
+`480c2398fa34c4086ac12ebe74cb995720757e67c2b11041d1650edfc31b0544`
+and consumed activation
+`b0298aa8ede1b834fe469cb44ea92b8fd3ca7956c7eab374f35770962ede5202`.
+The archive is a retention ref, not an execution branch; it must not be deleted
+until an independently verified archive tag or equivalent retention ref exists.
+The activation file remains absent from the current tree. The protected journal
+and its result bundle are unchanged. Git history and hashes establish consistency,
+not provider attestation. The connector does not expose tag creation or tag
+protection, so this interim archive branch is retained for YGG-060.
+
+The public PR description no longer contains the internal tracker URL. This
+is not a purge of prior public edit history or a claim that the URL was never
+visible. Live receipt validation now rejects an attempted request finishing at
+or after approval expiry, including unknown outcomes. Earlier completion is
+accepted; an invalid bundle cannot release the durable reservation. The original
+production receipts all finish before expiry. Updated transport and result
+module docstrings describe the actual gated production path, not just fixtures.
+No inference or journal mutation is required for these corrections.
