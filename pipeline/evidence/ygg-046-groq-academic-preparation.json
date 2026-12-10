@@ -1,0 +1,205 @@
+{
+  "schema": "yggdrasil-groq-academic-preparation-v1",
+  "date": "2026-12-10",
+  "run_id": 48563951299,
+  "job_id": 149213471855,
+  "revision": "d6adace5243ed16cec6f4369b919749ca0a88a036ea01b2b55e05ea6ce0d1860",
+  "allocated_requests": 8,
+  "allocated_tokens": 43362,
+  "canonical_changes": 0,
+  "cohort": "groq_only",
+  "execution_authorized": false,
+  "historical_matches": 4,
+  "local_daily_tokens": 200000,
+  "local_minute_tokens": 8000,
+  "mode": "source_reconstruction_only",
+  "new_requests": [
+    {
+      "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+      "request_bytes": 3449,
+      "request_sha256": "9b533e415f99d54dfd77a802df36356d8da67b63a81d4516b9d1462f0211217b",
+      "reservation_floor": 4649,
+      "reserved_tokens": 4905,
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "validator": "groq_qwen"
+    },
+    {
+      "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+      "request_bytes": 3451,
+      "request_sha256": "0fbb49af38b3e1b5c08288fc58641ba27db7578893320e71e4fa21284644a7a6",
+      "reservation_floor": 4651,
+      "reserved_tokens": 4907,
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "validator": "groq_oss20"
+    },
+    {
+      "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+      "request_bytes": 4035,
+      "request_sha256": "6f2e0650ec8a928fa91b114b607092f3ece2e40034404329e59a497080687268",
+      "reservation_floor": 5235,
+      "reserved_tokens": 5491,
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "validator": "groq_qwen"
+    },
+    {
+      "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+      "request_bytes": 4037,
+      "request_sha256": "c1f0f0e3a6bae7ee11022443292099773c3e6406334d0abbfd6435e68c82e989",
+      "reservation_floor": 5237,
+      "reserved_tokens": 5493,
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "validator": "groq_oss20"
+    },
+    {
+      "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+      "request_bytes": 4116,
+      "request_sha256": "43be99cfa299a4a9cca8dbbeda773e69ea50bba2ba90931501cf8e704df25aff",
+      "reservation_floor": 5316,
+      "reserved_tokens": 5572,
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "validator": "groq_qwen"
+    },
+    {
+      "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+      "request_bytes": 4118,
+      "request_sha256": "47b43e294e2439ccfec01fe576dedfb3fa4f51a858f9fc5c13deaf5b793e7c57",
+      "reservation_floor": 5318,
+      "reserved_tokens": 5574,
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "validator": "groq_oss20"
+    },
+    {
+      "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+      "request_bytes": 4253,
+      "request_sha256": "6d629d5abb82203973890d33e5e779476bd60ae888d474634c45b545989dc342",
+      "reservation_floor": 5453,
+      "reserved_tokens": 5709,
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+      "validator": "groq_qwen"
+    },
+    {
+      "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+      "request_bytes": 4255,
+      "request_sha256": "df0dbb3fbaadf909503a96143f7de4344db4998d49ece6ff17ea967be89f09bd",
+      "reservation_floor": 5455,
+      "reserved_tokens": 5711,
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+      "validator": "groq_oss20"
+    }
+  ],
+  "paid_budget": 0,
+  "provider_calls": 0,
+  "reservation_note": "byte count plus output cap plus 256; local estimate, not provider token guarantee",
+  "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+  "tasks": [
+    {
+      "historical_actual_tokens": 1280,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 4652,
+      "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+      "requests": [
+        {
+          "request_bytes": 3452,
+          "request_sha256": "a2caba3dc9c17a9a2569e617a2fb8362290bd100cc1d3848f192a226d958261f",
+          "reservation_floor": 4652,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 3449,
+          "request_sha256": "9b533e415f99d54dfd77a802df36356d8da67b63a81d4516b9d1462f0211217b",
+          "reservation_floor": 4649,
+          "validator": "groq_qwen"
+        },
+        {
+          "request_bytes": 3451,
+          "request_sha256": "0fbb49af38b3e1b5c08288fc58641ba27db7578893320e71e4fa21284644a7a6",
+          "reservation_floor": 4651,
+          "validator": "groq_oss20"
+        }
+      ],
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c"
+    },
+    {
+      "historical_actual_tokens": 1395,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 5238,
+      "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+      "requests": [
+        {
+          "request_bytes": 4038,
+          "request_sha256": "7617809cd339d5b8ea840e64746ec16f3d09b0d2757f0e7dd112f828c465ab0c",
+          "reservation_floor": 5238,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 4035,
+          "request_sha256": "6f2e0650ec8a928fa91b114b607092f3ece2e40034404329e59a497080687268",
+          "reservation_floor": 5235,
+          "validator": "groq_qwen"
+        },
+        {
+          "request_bytes": 4037,
+          "request_sha256": "c1f0f0e3a6bae7ee11022443292099773c3e6406334d0abbfd6435e68c82e989",
+          "reservation_floor": 5237,
+          "validator": "groq_oss20"
+        }
+      ],
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76"
+    },
+    {
+      "historical_actual_tokens": 1636,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 5319,
+      "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+      "requests": [
+        {
+          "request_bytes": 4119,
+          "request_sha256": "5e15d0cd623add4c70090edbdf8790f4ecdba423aa3cd5413c7ec3a97483c03f",
+          "reservation_floor": 5319,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 4116,
+          "request_sha256": "43be99cfa299a4a9cca8dbbeda773e69ea50bba2ba90931501cf8e704df25aff",
+          "reservation_floor": 5316,
+          "validator": "groq_qwen"
+        },
+        {
+          "request_bytes": 4118,
+          "request_sha256": "47b43e294e2439ccfec01fe576dedfb3fa4f51a858f9fc5c13deaf5b793e7c57",
+          "reservation_floor": 5318,
+          "validator": "groq_oss20"
+        }
+      ],
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466"
+    },
+    {
+      "historical_actual_tokens": 1572,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 5456,
+      "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+      "requests": [
+        {
+          "request_bytes": 4256,
+          "request_sha256": "3a64a91e11bdb5487a243d642ba987f12749bb12fbbcb8f4b7ceef2bc644f903",
+          "reservation_floor": 5456,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 4253,
+          "request_sha256": "6d629d5abb82203973890d33e5e779476bd60ae888d474634c45b545989dc342",
+          "reservation_floor": 5453,
+          "validator": "groq_qwen"
+        },
+        {
+          "request_bytes": 4255,
+          "request_sha256": "df0dbb3fbaadf909503a96143f7de4344db4998d49ece6ff17ea967be89f09bd",
+          "reservation_floor": 5455,
+          "validator": "groq_oss20"
+        }
+      ],
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827"
+    }
+  ],
+  "verified_descriptors": 35
+}

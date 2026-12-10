@@ -817,3 +817,27 @@ production journal writes. Temporary workflow removed; evidence:
 Next: verify rights and frozen eight-request plan with actual Groq-only
 cohort, authorize production execution and durable receipts; retain four
 historical GPT-OSS-120B results. No live academic executor enabled here.
+
+
+### Frozen Groq academic cohort preparation (2026-12-10)
+
+Run 48563951299 verified 107 offline tests, reconstructed all 35 pinned
+source descriptors and matched four historical GPT-OSS-120B request
+hashes. Eight new requests (four per Qwen and GPT-OSS-20B) share each
+task's scientific payload digest with GPT-OSS-120B. Request hashes,
+byte lengths and local reservations are frozen in
+`evidence/ygg-046-groq-academic-preparation.json`. Regenerate with
+`PYTHONPATH=pipeline/src python -m review_readiness --groq-pilot`.
+The local reservation is 43,362 tokens (4,905–5,711 per request),
+including 256 framing allowance per request. This is an estimate,
+not measured use or guaranteed provider tokenizer bound. Conservative
+shared allocation: eight requests, 8,000 tokens/minute, 200,000/day;
+serialize and space requests so no two reservations occupy one rolling
+minute. Actual remaining provider quota must be checked at execution.
+No provider calls, credentials, canonical changes or production journal
+writes. The temporary preparation step was removed. The report is not
+an authorization manifest or a claim. The transport, execution gate and
+result finalizer still intentionally reject live academic scope. The
+next change must bind the frozen requests to an authenticated durable
+reservation/claim and validated result receipt without bypassing these
+gates. Confirm model terms and source attribution before activation.
