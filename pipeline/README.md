@@ -505,3 +505,44 @@ provider produced the result. Production authenticated receipt collection,
 durable remote publication, data rights and crash recovery for an
 unreported result remain open. If a runner dies before finalization, the
 claim stays consumed and usage is unknown; never recreate or rerun it.
+
+
+### Full local synthetic pipeline and pilot readiness (2026-12-10)
+
+`review_integration.simulate_full_batch` connects the controller, durable
+claim, local ledger, bounded curl argument construction, normalization,
+atomic result finalization and readback. Its subprocess implementation is
+a hardcoded fixture, not a user-supplied network runner. It never reads API
+keys or calls curl. Both actual GitHub journals are blocked for this
+entrypoint. The fixture tests cover all three validators, HTTP 429,
+malformed response, accounting overrun and replay rejection.
+Provider transport error codes are preserved where recognized; all other
+exceptions are treated as unknown outcomes. No automatic retries.
+
+**Live pilot remains blocked.** Do not extend the mock gate by merely
+renaming its mode. Before a separately approved activation, verify:
+
+- Exact Environment branch policy and credential isolation in GitHub;
+  trusted controller/runner binding with no replayable live permission.
+- Current account-specific limits and zero paid budget. Public Groq free
+  table still lists GPT-OSS-120B 30 RPM / 1000 RPD / 8000 TPM / 200000 TPD
+  ([rate limits](https://console.groq.com/docs/rate-limits)). Fixture
+  reserves are not verified tokenizer upper bounds or live allocations.
+- Groq [data controls](https://console.groq.com/docs/your-data) and
+  [services terms](https://console.groq.com/docs/legal/services-agreement):
+  actual account retention setting and eligibility, permitted output use.
+- OpenRouter [terms](https://openrouter.ai/terms) and
+  [privacy](https://openrouter.ai/privacy): model-specific terms govern
+  output rights and provider handling; select verified free endpoints with
+  explicit allowlist, data_collection=deny, zdr=true, no fallback, zero price.
+  See [routing](https://learn.openrouter.ai/courses/control-routing/provider-selection).
+  Public documentation does not establish actual account settings, eligible
+  free routes or remaining quotas. No academic request is authorized.
+- Preserve the prior four Groq attempts as historical evidence. Explicitly
+  decide whether reuse is scientifically comparable or an independently
+  approved new call is necessary; no silent duplicate or overwrite.
+- Authenticated remote receipt collection, publication rights and reviewed
+  source attribution, exact frozen inputs and output comparison. No
+  canonical changes or majority acceptance. Do not retry on missing receipt.
+
+These are blocking checks, not a claim of production readiness.

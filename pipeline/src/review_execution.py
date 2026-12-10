@@ -87,6 +87,9 @@ def _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport):
         h = ledger.reserve(p)
         try:
             raw = mock_transport(p)
+        except ValidationError as exc:
+            code = str(exc)
+            r = failure(p, code if code in FAILURES - {"not_run"} else "transport_unknown_outcome")
         except Exception:
             r = failure(p, "transport_unknown_outcome")
         else:
