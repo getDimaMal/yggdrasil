@@ -10,9 +10,8 @@ from pathlib import Path
 import tempfile
 
 from auditor.planning import candidate_plan, RESERVED_TOKENS
-from auditor.academic_gate import (FILE as ACTIVATION_FILE, WORKFLOW, JOB, activation_config,
-                                  verify_activation, candidate_claim, verify_claim_readback)
-from auditor.execution import REPOSITORY, BRANCH, ACTOR, activation_message
+from auditor.authorization import (FILE as ACTIVATION_FILE, WORKFLOW, JOB, activation_config, verify_activation, candidate_claim, verify_claim_readback)
+from auditor.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.adapters import ValidationError, digest, encode
 from auditor.store import GitReservationStore, REF, FILE
 from auditor.journal import initial

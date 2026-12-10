@@ -1,5 +1,5 @@
 import unittest
-from auditor.academic_receipts import frozen_receipt_views
+from auditor.planning import frozen_receipt_views
 from auditor.tests.support.academic_publication import AcademicFixtureStore
 from auditor.planning import RESERVED_TOKENS
 from auditor.adapters import ValidationError

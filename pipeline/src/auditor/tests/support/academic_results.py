@@ -8,7 +8,8 @@ import os
 from pathlib import Path
 from copy import deepcopy
 
-from auditor.academic_transport import exact_plan, rehearse_transport, SPACING_SECONDS
+from auditor.execution import exact_plan, SPACING_SECONDS
+from auditor.tests.support.transport import rehearse_transport
 from auditor.adapters import ValidationError, digest, encode
 from auditor.ledger import require
 from auditor.results import _validate_bundle, BINDING

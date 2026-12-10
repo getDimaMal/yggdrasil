@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from auditor.adapters import GROQ_PILOT, PROVIDERS, baseline, compare, encode, normalize, prepare_synthetic, ValidationError
 from auditor.journal import validate_identity
 from auditor.ledger import make_plan
-from auditor.transport import _curl_once, TransportSession
+from auditor.tests.support.transport import _curl_once, TransportSession
 from auditor.tests.test_adapters import envelope
 from auditor.tests.test_transport import CurlFixture
 

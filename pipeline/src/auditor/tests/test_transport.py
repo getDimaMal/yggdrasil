@@ -7,7 +7,7 @@ import unittest
 
 from auditor.adapters import PROVIDERS, ValidationError, encode, prepare_synthetic, RESPONSE_LIMIT
 from auditor.ledger import make_plan
-from auditor.transport import TransportSession, _curl_once
+from auditor.tests.support.transport import TransportSession, _curl_once
 from auditor.tests.test_adapters import envelope
 
 class CurlFixture:

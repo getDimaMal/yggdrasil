@@ -8,7 +8,8 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from auditor.adapters import digest, encode
-from auditor.execution import validate_gate, _simulate_claimed
+from auditor.authorization import validate_gate
+from auditor.tests.support.execution import _simulate_claimed
 from auditor.store import GitReservationStore
 from auditor.ledger import require, utc
 

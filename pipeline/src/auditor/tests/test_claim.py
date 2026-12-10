@@ -6,7 +6,7 @@ from threading import Barrier
 import unittest
 
 from auditor.adapters import ValidationError
-from auditor.execution import REPOSITORY, BRANCH, ACTOR, activation_message
+from auditor.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.store import GitReservationStore, REF
 from auditor.journal import claim_batch, verify_extension
 import auditor.tests.test_git_store as fixtures

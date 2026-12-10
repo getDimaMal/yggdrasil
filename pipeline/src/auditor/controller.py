@@ -9,9 +9,9 @@ from pathlib import Path
 import tempfile
 import secrets
 from auditor.authorization import plan_from_approval
-from auditor.academic_live_receipt import candidate_publication,attach_observed_receipt,JOB_NAME
+from auditor.results import candidate_publication,attach_observed_receipt,JOB_NAME
 from auditor.adapters import digest,encode
-from auditor.execution import validate_reservation_binding
+from auditor.authorization import validate_reservation_binding
 from auditor.journal import append_validated_plan,verify_extension,claim_batch
 from auditor.store import GitReservationStore
 from auditor.ledger import require,HEX

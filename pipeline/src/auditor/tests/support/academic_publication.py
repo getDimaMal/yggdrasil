@@ -10,9 +10,9 @@ from pathlib import Path
 import tempfile
 from copy import deepcopy
 
-from auditor.academic_receipts import validate_frozen_offline_bundle
+from auditor.results import validate_frozen_offline_bundle
 from auditor.tests.support.academic_results import SCHEMA, validate_rehearsal
-from auditor.academic_transport import rehearse_transport
+from auditor.tests.support.transport import rehearse_transport
 from auditor.adapters import ValidationError, digest, encode
 from auditor.store import GitReservationStore
 from auditor.ledger import HEX, require, utc

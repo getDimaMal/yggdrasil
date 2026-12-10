@@ -14,16 +14,24 @@ import tempfile
 import time
 
 from auditor.authorization import validate_approval, plan_from_approval
-from auditor.academic_gate import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
-from auditor.academic_live_receipt import SCHEMA, receipt_lines
+from auditor.authorization import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
+from auditor.results import LIVE_SCHEMA as SCHEMA, receipt_lines
 from auditor.planning import verify_reconstruction
-from auditor.academic_transport import _run_batch, MAX_BATCH_SECONDS
+from auditor.execution import _run_batch, MAX_BATCH_SECONDS
 from auditor.adapters import ValidationError, encode
 from auditor.store import GitReservationStore
 from auditor.ledger import require, utc, HEX
-from auditor.readiness import reconstruct
-from auditor.runtime import git, MAX_EVENT_BYTES
+from auditor.planning import reconstruct
+from auditor.authorization import MAX_EVENT_BYTES
 from auditor.transport import _bounded_post, KEY_PATTERN
+
+def git(*args):
+    try:
+        p = subprocess.run(["git",*args], capture_output=True, check=False, timeout=30)
+    except (OSError,subprocess.TimeoutExpired):
+        raise ValidationError("runtime_git_error") from None
+    require(p.returncode == 0, "runtime_git_error")
+    return p.stdout.decode().strip()
 
 CLAIM_WAIT_SECONDS=150
 

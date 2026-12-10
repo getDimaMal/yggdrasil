@@ -1,7 +1,8 @@
 import unittest
 
 from auditor.adapters import ValidationError, prepare_synthetic
-from auditor.transport import TransportHTTPError, _curl_once
+from auditor.transport import TransportHTTPError
+from auditor.tests.support.transport import _curl_once
 from auditor.tests.test_transport import CurlFixture
 
 class SafeHttpDiagnosticTests(unittest.TestCase):

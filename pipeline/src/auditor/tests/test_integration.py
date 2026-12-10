@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 from auditor.adapters import PROVIDERS, ValidationError, prepare_synthetic
-from auditor.execution import ACTOR, BRANCH, REPOSITORY, activation_message
+from auditor.authorization import ACTOR, BRANCH, REPOSITORY, activation_message
 from auditor.store import GitReservationStore
 from auditor.ledger import make_plan
 from auditor.tests.support.integration import simulate_full_batch

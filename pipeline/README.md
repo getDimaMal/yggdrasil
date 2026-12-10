@@ -230,10 +230,25 @@ and do not merge it into dev or initialize a replacement journal.
 - No automatic acceptance of relations, prerequisites or canonical graph
   changes. New work requires new reviewed scope and authorization.
 
-Relevant modules: `auditor.adapters` (protocol/normalization), `auditor.planning`
-(frozen manifest), `auditor.ledger`, `auditor.journal`, `auditor.store`
-(reservation/claim/results), `auditor.academic_gate`, `auditor.academic_runner`
-(exact live gate), `auditor.academic_live_receipt` (receipt validation).
+The auditor has one module per responsibility:
+
+| Module | Responsibility |
+|---|---|
+| adapters | Model adapters, request normalization and decision comparison |
+| planning | Frozen inputs, source reconstruction and candidate plans |
+| authorization | Owner approval, runtime context and durable claim checks |
+| execution | Sequential batch execution, limits and stop conditions |
+| transport | Bounded HTTP transport |
+| results | Normalized results and historical receipt validation |
+| ledger | Local attempt and resource accounting |
+| journal | Durable reservation and claim state transitions |
+| store | Git persistence and history validation |
+| controller | Trusted owner-side publication |
+| runner | Reviewed runner-side execution, without write credentials |
+
+The historical pilot is not a reusable launch mechanism. Its exact identifiers,
+schema values, source hashes and safety gates are retained. The mock executor,
+synthetic transport session and fake-curl rehearsals are test helpers only.
 Auditor implementation is located in `pipeline/src/auditor/`; its unit and
 integration tests are colocated under `auditor/tests/`. Local rehearsal helpers live under `auditor/tests/support/`, not in the
 production package's execution path. The retired remote handoff probes,

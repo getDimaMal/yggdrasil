@@ -1,120 +1,89 @@
-"""Offline execution gate and mock batch executor (YGG-046).
+"""Sequential execution of the exact reviewed batch.
 
-This module deliberately has no HTTP client, credentials, workflow entry
-point or live execution mode. The controller and event reader must later
-authenticate actual GitHub metadata; caller-supplied values are not proof.
+The caller must validate authorization and consume a fresh durable claim
+before invoking the internal executor. No CLI, credentials or retry logic.
 """
 from datetime import datetime, timezone
+import math
 
-from auditor.adapters import (FAILURES, PROVIDERS, ValidationError, digest, encode,
-                             failure, normalize, prepare_synthetic)
-from auditor.journal import index
-from auditor.ledger import Ledger, HEX, require, utc
+from auditor.planning import candidate_plan, MINUTE_TOKENS, DAILY_TOKENS, RESERVED_TOKENS
+from auditor.adapters import ValidationError, encode, normalize, failure, FAILURES, digest
+from auditor.ledger import Ledger, require, utc
+from auditor.transport import TOTAL_SECONDS
 
-REPOSITORY = "getDimaMal/yggdrasil"
-BRANCH = "refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation"
-ACTOR = "getDimaMal"
-EVENT_FIELDS = {"repository", "ref", "actor", "event_name", "run_attempt",
-                "before", "after", "message", "run_id"}
+# Conservative spacing from completion, not start, avoids overlapping
+# provider rolling windows even when the prior request takes time.
+SPACING_SECONDS = 61
+MAX_BATCH_SECONDS = 1100
+MAX_REQUESTS = 8
 
-def activation_message(plan, reservation_commit):
-    return "Authorize auditor batch " + plan["activation_id"] + " " + \
-           digest(encode(plan)) + " " + reservation_commit
+def exact_plan(plan, prepared):
+    expected=candidate_plan(prepared,activation_id=plan["activation_id"],
+        approval_ref=plan["approval_ref"],revision=plan["revision"],
+        expires_at=plan["expires_at"],rights_ref=plan["rights_ref"])
+    require(encode(expected)==encode(plan),"academic_plan_binding")
+    require(plan["provider_budgets"]=={"groq":{"requests":MAX_REQUESTS,"tokens":RESERVED_TOKENS}}
+        and RESERVED_TOKENS<=DAILY_TOKENS
+        and all(a["reserved_tokens"]<=MINUTE_TOKENS for a in plan["attempts"]),
+        "academic_transport_budget")
 
-def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                 activation_sha, event, *, now=None):
-    """Validate metadata binding only; never an execution authorization.
+def _run_batch(plan, prepared, binding, ledger_path, *, post, clock, sleep, mode="academic_offline_rehearsal"):
+    """Internal sequential executor; caller must first consume a fresh claim.
 
-    Inputs representing the event and snapshot must originate from trusted
-    runtime/controller readers in production, not editable workflow inputs.
+    The cross-run reservation holds the entire batch even if this process
+    disappears. The local ledger is exclusive and never resumed for sends.
+    The post callback is supplied only by the trusted entrypoint.
     """
-    require(isinstance(event, dict) and set(event) == EVENT_FIELDS, "gate_event")
-    require(all(isinstance(s, str) and HEX.fullmatch(s) for s in
-                (reservation_commit, activation_sha, plan["revision"])), "gate_sha")
-    require(isinstance(event["run_id"], str) and event["run_id"].isascii()
-            and event["run_id"].isdigit() and 0 < len(event["run_id"]) <= 24
-            and event["run_id"][0] != "0", "gate_run_id")
-    require(event["repository"] == REPOSITORY and event["ref"] == BRANCH
-            and event["actor"] == ACTOR and event["event_name"] == "push"
-            and type(event["run_attempt"]) is int and event["run_attempt"] == 1,
-            "gate_event")
-    require(event["before"] == plan["revision"] and event["after"] == activation_sha
-            and activation_sha != plan["revision"], "gate_revision")
-    require(event["message"] == activation_message(plan, reservation_commit),
-            "gate_message")
-    head, state = journal_snapshot
-    require(head == reservation_commit, "gate_journal_head")
-    index(state)
-    require(bool(state["batches"]), "gate_unreserved")
-    b = state["batches"][-1]
-    require("claim" not in b, "claim_already_consumed")
-    require(b["plan_hash"] == digest(encode(plan))
-            and b["activation_id"] == plan["activation_id"]
-            and b["revision"] == plan["revision"]
-            and b["expires_at"] == plan["expires_at"]
-            and encode(b["attempts"]) == encode(plan["attempts"]),
-            "gate_reservation_binding")
-    now = datetime.now(timezone.utc) if now is None else utc(now)
-    require(utc(b["reserved_at"]) <= now < utc(plan["expires_at"]), "gate_expiry")
-    return {"run_id":event["run_id"], "activation_sha":activation_sha,
-            "reservation_commit":reservation_commit, "plan_sha256":digest(encode(plan))}
-
-def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
-                  activation_sha, event, *, now=None):
-    """Synthetic execution boundary; academic calls remain disabled."""
-    binding = validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                           activation_sha, event, now=now)
-    # The only executable scope at present is a regenerated synthetic mock.
-    require(plan["scope"] == "synthetic", "live_execution_disabled")
-    require(0 < len(prepared) <= len(PROVIDERS), "gate_batch_size")
-    for p in prepared:
-        require(p == prepare_synthetic(p.provider.validator_id), "gate_prepared")
-    expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])
-    require(encode(expected) == encode([a["identity"] for a in plan["attempts"]]),
-            "gate_request_set")
-    return binding
-
-def simulate_batch(*, plan, prepared, journal_snapshot, reservation_commit,
-                   activation_sha, event, ledger_path, mock_transport):
-    """Run synthetic fixtures only; never retry or continue after uncertainty.
-
-    The injected callback must be an offline fixture. No live adapter is
-    supplied. The exclusive local ledger prevents re-entry on this path;
-    production cross-run exactly-once launch is NOT established here.
-    """
-    binding = validate_gate(plan, prepared, journal_snapshot, reservation_commit,
-                            activation_sha, event)
-    return _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport)
-
-def _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport):
-    """Internal offline fixture executor; no public claim receipt entry point."""
-    ledger = Ledger(ledger_path, plan, initialize=True)
-    records = []
-    for p in prepared:
-        h = ledger.reserve(p)
-        try:
-            raw = mock_transport(p)
-        except ValidationError as exc:
-            code = str(exc)
-            r = failure(p, code if code in FAILURES - {"not_run"} else "transport_unknown_outcome")
-        except Exception:
-            r = failure(p, "transport_unknown_outcome")
-        else:
-            try:
-                r = normalize(p, raw)
-            except ValidationError as exc:
-                code = str(exc)
-                r = failure(p, code if code in FAILURES else "invalid_response")
-        usage = r.get("usage")
-        counts = {k:usage[k] for k in ("prompt_tokens","completion_tokens","total_tokens")} if usage else None
-        ledger.finish(h, status=r["status"], usage=counts,
-                      response_sha256=r.get("response_sha256"))
-        records.append(r)
-        receipt = next(x["receipt"] for x in ledger.snapshot() if x["request_sha256"] == h)
-        if r["status"] != "provisional" or receipt["reservation_exceeded"]:
+    require(mode in ("academic_offline_rehearsal","academic_live"),"academic_execution_mode")
+    prepared=tuple(prepared)
+    exact_plan(plan,prepared)
+    require(binding["plan_sha256"]==digest(encode(plan)),"academic_transport_binding")
+    by_hash={p.identity["request_sha256"]:p for p in prepared}
+    ordered=[by_hash[a["identity"]["request_sha256"]] for a in plan["attempts"]]
+    ledger=Ledger(ledger_path,plan,initialize=True)
+    start=clock()
+    require(math.isfinite(start),"academic_clock")
+    last=start
+    deadline=start+MAX_BATCH_SECONDS
+    records=[]
+    stopped=False
+    for i,p in enumerate(ordered):
+        # No call if its worst-case transport duration would cross a deadline.
+        # A skipped tail is held in the durable cross-run reservation.
+        now=clock()
+        if not math.isfinite(now) or now<last:
+            stopped=True
             break
-    attempted = {r["identity"]["request_sha256"] for r in records}
-    records.extend(failure(p,"not_run") for p in prepared
-                   if p.identity["request_sha256"] not in attempted)
-    return {"mode":"offline_mock", "binding":binding, "records":records,
-            "ledger":ledger.snapshot(), "canonical_changes":0}
+        if i:
+            sleep(SPACING_SECONDS)
+            after=clock()
+            if not math.isfinite(after) or after<now+SPACING_SECONDS:
+                stopped=True
+                break
+            now=after
+        if now+TOTAL_SECONDS+10>deadline or (
+            utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()<TOTAL_SECONDS+10:
+            stopped=True
+            break
+        h=ledger.reserve(p)
+        try:
+            raw=post(p)
+            r=normalize(p,raw)
+        except ValidationError as exc:
+            code=str(exc)
+            r=failure(p,code if code in FAILURES-{"not_run"} else "transport_unknown_outcome")
+        except Exception:
+            r=failure(p,"transport_unknown_outcome")
+        usage=r.get("usage")
+        ledger.finish(h,status=r["status"],usage=usage,response_sha256=r.get("response_sha256"))
+        records.append(r)
+        receipt=next(x["receipt"] for x in ledger.snapshot() if x["request_sha256"]==h)
+        last=clock()
+        if r["status"]!="provisional" or receipt["reservation_exceeded"]:
+            stopped=True
+            break
+    if stopped:
+        records.extend(failure(p,"not_run") for p in ordered[len(records):])
+    require(len(records)==MAX_REQUESTS,"academic_result_coverage")
+    return {"mode":mode,"binding":binding,"records":records,
+            "ledger":ledger.snapshot(),"canonical_changes":0}

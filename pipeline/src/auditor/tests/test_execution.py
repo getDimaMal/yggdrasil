@@ -7,8 +7,8 @@ import unittest
 from auditor.adapters import PROVIDERS, ValidationError, prepare_synthetic, encode
 from auditor.ledger import make_plan
 from auditor.journal import initial, reserve_batch
-from auditor.execution import (activation_message, validate_gate, simulate_batch,
-                              REPOSITORY, BRANCH, ACTOR)
+from auditor.authorization import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
+from auditor.tests.support.execution import simulate_batch
 from auditor.tests.test_adapters import envelope
 
 class ExecutionGateTests(unittest.TestCase):

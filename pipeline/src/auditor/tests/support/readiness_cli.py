@@ -1,6 +1,6 @@
 """Historical read-only reconstruction and local rehearsal CLI."""
 import json
-from auditor.readiness import reconstruct
+from auditor.planning import reconstruct
 from auditor.adapters import digest, encode
 from auditor.ledger import require
 

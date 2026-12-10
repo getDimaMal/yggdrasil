@@ -12,7 +12,7 @@ from auditor.adapters import encode, prepare_synthetic
 from auditor.tests.support.controller import run_local_mock
 from auditor.store import GitReservationStore
 from auditor.ledger import require
-from auditor.transport import TransportSession
+from auditor.tests.support.transport import TransportSession
 
 def simulate_full_batch(*, store, plan, prepared, reservation_commit,
                         activation_sha, event, ledger_path, minute_limits,

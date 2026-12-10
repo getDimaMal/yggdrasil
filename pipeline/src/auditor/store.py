@@ -53,7 +53,7 @@ class GitReservationStore:
     def _validate_result(self,bundle,batch,claim_commit):
         # Only the distinct live schema is admitted; offline academic fixtures remain blocked.
         if bundle.get("schema")=="yggdrasil-academic-live-results-v1":
-            from auditor.academic_live_receipt import validate_live_bundle
+            from auditor.results import validate_live_bundle
             return validate_live_bundle(bundle,batch,claim_commit)
         return validate_bundle(bundle,batch,claim_commit)
 
@@ -155,7 +155,7 @@ class GitReservationStore:
         or a lost response burns the claim; never recover it for execution.
         Event authentication and controller-to-runner delivery are external.
         """
-        from auditor.execution import validate_gate
+        from auditor.authorization import validate_gate
         require(not self.read_only, "store_probe_read_only")
         require(publication_approved is True, "publication_approval")
         require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),

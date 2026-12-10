@@ -3,12 +3,11 @@ from pathlib import Path
 import unittest
 
 from auditor.authorization import SCHEMA as APPROVAL_SCHEMA,plan_from_approval
-from auditor.academic_receipts import frozen_receipt_views
-from auditor.academic_live_receipt import (SCHEMA,receipt_lines,attach_observed_receipt,
-    validate_live_bundle,candidate_publication)
+from auditor.planning import frozen_receipt_views
+from auditor.results import (LIVE_SCHEMA as SCHEMA, receipt_lines, attach_observed_receipt, validate_live_bundle, candidate_publication)
 from auditor.adapters import ValidationError,digest,encode
 from auditor.journal import initial,append_validated_plan,claim_batch
-from auditor.execution import activation_message
+from auditor.authorization import activation_message
 from auditor.store import GitReservationStore
 
 class AcademicLiveTests(unittest.TestCase):
@@ -120,7 +119,7 @@ class AcademicLiveTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate_live_bundle(bundle,self.batch,self.head)
     def check_claim_readback(self, **changes):
-        from auditor.academic_gate import verify_claim_readback
+        from auditor.authorization import verify_claim_readback
         args=dict(before=(self.binding["reservation_commit"],self.reserved),
                   after=(self.head,self.claimed),binding=self.binding,
                   nonce="d"*64,now="2026-01-01T00:02:01+00:00")
@@ -158,7 +157,7 @@ class AcademicLiveTests(unittest.TestCase):
                 self.check_claim_readback(now=now)
 
     def test_claim_cannot_be_consumed_twice(self):
-        from auditor.academic_gate import candidate_claim
+        from auditor.authorization import candidate_claim
         with self.assertRaises(ValidationError):
             candidate_claim(self.claimed,binding=self.binding,nonce="f"*64,
                             now="2026-01-01T00:02:01+00:00")
@@ -172,6 +171,16 @@ class AcademicLiveTests(unittest.TestCase):
             with self.subTest(field=key,value=value),self.assertRaises(ValidationError):
                 validate_live_bundle(bundle,self.batch,self.head)
 
+    def test_controller_and_runner_import_without_io(self):
+        # Both trust-boundary modules must remain importable after refactoring.
+        import importlib
+        from unittest.mock import patch
+        with patch("subprocess.run", side_effect=AssertionError("unexpected subprocess")):
+            controller=importlib.import_module("auditor.controller")
+            runner=importlib.import_module("auditor.runner")
+        self.assertTrue(callable(controller.OwnerController))
+        self.assertTrue(callable(runner.wait_for_claim))
+
     def test_retired_pilot_workflow_boundary(self):
         # The completed pilot is historical; the active tree must not
         # reinstall its one-shot launch configuration or activation file.
@@ -180,7 +189,7 @@ class AcademicLiveTests(unittest.TestCase):
         self.assertFalse((root/"pipeline/.academic-activation.json").exists())
         # Preserve the exact historical workflow identity: old receipts
         # must remain verifiable even after the executable YAML is removed.
-        from auditor.academic_gate import WORKFLOW, JOB
+        from auditor.authorization import WORKFLOW, JOB
         self.assertEqual(WORKFLOW,
             "getDimaMal/yggdrasil/.github/workflows/ygg046-academic-pilot.yml"
             "@refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation")
