@@ -323,3 +323,27 @@ verify the real reservation ref and activation commit, prove single-use
 launch/claim across runners, validate exact reviewed code and source rights,
 apply provider pacing/account limits and persist approved receipts. Do not
 activate any workflow or reuse historical calls to test this harness.
+
+
+### Execution Claim (controller primitive, synthetic fixtures)
+
+The durable journal accepts a second transition: a reservation can receive
+one immutable claim bound to its parent reservation commit, plan digest,
+activation SHA, run ID and fresh controller nonce. The same protected ref
+and expected-head Git lease serialize competing claims. No claim is
+returned until readback succeeds. If the push succeeds but its response is
+lost, the claim remains consumed; it cannot be recovered to run again.
+Claim publication requires explicit metadata publication approval. The
+original genesis and reservation format remain valid.
+
+`GitReservationStore.claim` validates the existing synthetic-only gate
+before consuming a reservation. No real claim has been written to GitHub.
+Integration tests exercise two concurrent controllers on a local bare Git
+remote, invalid event, lost acknowledgment and history tampering.
+The claim receipt is not a bearer token or a cryptographic authorization.
+A trusted controller must authenticate actual GitHub run metadata and
+deliver a fresh successful claim directly to exactly one execution
+context. A copied receipt, local mock entry point, or arbitrary runner
+must not authorize live requests. Controller-to-runner delivery, actual
+runner authentication, production writes and live transport remain
+disabled/unverified; no cross-runner exactly-once execution is claimed.

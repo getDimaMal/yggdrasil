@@ -46,9 +46,11 @@ def index(state):
             and state["schema"] == SCHEMA and isinstance(state["batches"], list),
             "journal_schema")
     activations, requests, semantic = set(), set(), set()
+    run_ids, nonces = set(), set()
     for batch in state["batches"]:
-        require(isinstance(batch, dict) and set(batch) == {"plan_hash", "activation_id",
-            "revision", "reserved_at", "expires_at", "attempts"}, "journal_batch")
+        require(isinstance(batch, dict) and set(batch) in ({"plan_hash", "activation_id",
+            "revision", "reserved_at", "expires_at", "attempts"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim"}), "journal_batch")
         for k in ("plan_hash", "revision"):
             require(isinstance(batch[k], str) and HEX.fullmatch(batch[k]), "journal_digest")
         aid = batch["activation_id"]
@@ -56,6 +58,22 @@ def index(state):
                 "activation_reused")
         activations.add(aid)
         require(utc(batch["reserved_at"]) < utc(batch["expires_at"]), "journal_expiry")
+        if "claim" in batch:
+            c = batch["claim"]
+            require(isinstance(c, dict) and set(c) == {"reservation_commit", "activation_sha",
+                    "run_id", "nonce", "claimed_at"}, "claim_schema")
+            for k in ("reservation_commit", "activation_sha", "nonce"):
+                require(isinstance(c[k], str) and HEX.fullmatch(c[k]), "claim_digest")
+            run = c["run_id"]
+            require(isinstance(run, str) and run.isascii() and run.isdigit()
+                    and 0 < len(run) <= 24 and run[0] != "0" and run not in run_ids,
+                    "claim_run_id")
+            require(c["nonce"] not in nonces and c["activation_sha"] != batch["revision"],
+                    "claim_reused")
+            require(utc(batch["reserved_at"]) <= utc(c["claimed_at"]) < utc(batch["expires_at"]),
+                    "claim_expiry")
+            run_ids.add(run)
+            nonces.add(c["nonce"])
         require(isinstance(batch["attempts"], list) and 0 < len(batch["attempts"]) <= 12,
                 "journal_attempts")
         for attempt in batch["attempts"]:
@@ -103,10 +121,38 @@ def reserve_batch(previous, approved_plan, prepared, *, now=None):
     index(result)
     return result
 
-def verify_extension(previous, candidate):
+def claim_batch(previous, *, binding, nonce, now=None):
+    """Consume the latest reservation exactly once, without refund or reset."""
+    index(previous)
+    require(bool(previous["batches"]), "claim_unreserved")
+    require(isinstance(binding, dict) and set(binding) == {"run_id", "activation_sha",
+            "reservation_commit", "plan_sha256"}, "claim_binding")
+    batch = previous["batches"][-1]
+    require("claim" not in batch, "claim_already_consumed")
+    require(binding["plan_sha256"] == batch["plan_hash"], "claim_plan")
+    now = datetime.now(timezone.utc) if now is None else utc(now)
+    result = json.loads(encode(previous))
+    result["batches"][-1]["claim"] = {
+        "run_id": binding["run_id"], "activation_sha": binding["activation_sha"],
+        "reservation_commit": binding["reservation_commit"], "nonce": nonce,
+        "claimed_at": now.isoformat()}
+    index(result)
+    return result
+
+def verify_extension(previous, candidate, *, previous_commit=None):
     index(previous)
     index(candidate)
-    require(len(candidate["batches"]) == len(previous["batches"]) + 1
-            and encode(candidate["batches"][:-1]) == encode(previous["batches"]),
-            "journal_not_append_only")
+    a, b = previous["batches"], candidate["batches"]
+    if len(b) == len(a) + 1:
+        require(encode(b[:-1]) == encode(a) and "claim" not in b[-1],
+                "journal_not_append_only")
+    else:
+        require(bool(a) and len(b) == len(a)
+                and encode(b[:-1]) == encode(a[:-1]) and "claim" not in a[-1]
+                and "claim" in b[-1], "journal_not_append_only")
+        require(encode({k:v for k,v in b[-1].items() if k != "claim"}) == encode(a[-1]),
+                "journal_not_append_only")
+        require(previous_commit is not None
+                and b[-1]["claim"]["reservation_commit"] == previous_commit,
+                "claim_parent_binding")
     return digest(encode(candidate))

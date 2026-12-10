@@ -32,7 +32,8 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
     require(all(isinstance(s, str) and HEX.fullmatch(s) for s in
                 (reservation_commit, activation_sha, plan["revision"])), "gate_sha")
     require(isinstance(event["run_id"], str) and event["run_id"].isascii()
-            and event["run_id"].isdigit() and int(event["run_id"]) > 0, "gate_run_id")
+            and event["run_id"].isdigit() and 0 < len(event["run_id"]) <= 24
+            and event["run_id"][0] != "0", "gate_run_id")
     require(event["repository"] == REPOSITORY and event["ref"] == BRANCH
             and event["actor"] == ACTOR and event["event_name"] == "push"
             and type(event["run_attempt"]) is int and event["run_attempt"] == 1,
@@ -46,6 +47,7 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
     index(state)
     require(bool(state["batches"]), "gate_unreserved")
     b = state["batches"][-1]
+    require("claim" not in b, "claim_already_consumed")
     require(b["plan_hash"] == digest(encode(plan))
             and b["activation_id"] == plan["activation_id"]
             and b["revision"] == plan["revision"]

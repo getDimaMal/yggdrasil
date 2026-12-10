@@ -6,12 +6,13 @@ arguments, no checkout, no automatic retries and no missing-state bootstrap.
 Only metadata that has separately been approved for publication may be sent.
 """
 import json
+import secrets
 import subprocess
 import tempfile
 from pathlib import Path
 
 from review_adapters import ValidationError, encode
-from review_journal import initial, index, reserve_batch, verify_extension
+from review_journal import initial, index, reserve_batch, verify_extension, claim_batch
 from review_ledger import require, HEX
 
 REMOTE = "https://github.com/getDimaMal/yggdrasil.git"
@@ -85,7 +86,7 @@ class GitReservationStore:
             lineage = self._git(directory, "rev-list", "--parents", "-n", "1", sha).decode().split()
             require(lineage == [sha, current], "store_history")
             next_state = self._state(directory, sha)
-            verify_extension(state, next_state)
+            verify_extension(state, next_state, previous_commit=current)
             current, state = sha, next_state
         require(current == head, "store_history")
         return head, state
@@ -110,24 +111,53 @@ class GitReservationStore:
             head, previous = self._load(directory)
             require(head == expected_head, "store_stale_head")
             candidate = reserve_batch(previous, approved_plan, prepared)
-            state_hash = verify_extension(previous, candidate)
-            raw = encode(candidate)
-            require(len(raw) <= MAX_STATE_BYTES, "store_size")
-            blob = self._git(directory, "hash-object", "-w", "--stdin",
-                             input_bytes=raw).decode().strip()
-            tree = self._git(directory, "mktree", input_bytes=(
-                "100644 blob "+blob+"\t"+FILE+"\n").encode()).decode().strip()
-            sha = self._git(directory, "commit-tree", tree, "-p", head,
-                            "-m", "Append reserved auditor batch").decode().strip()
-            # The commit has exactly one parent, the reviewed expected head.
-            # Lease rejects a changed or deleted ref, including rollback.
-            # No unconditional force push or alternate ref is permitted.
-            require(self._git(directory,"rev-list","--parents","-n","1",sha).decode().split()
-                    == [sha, head], "store_history")
-            self._git(directory, "push", "--force-with-lease="+REF+":"+head,
-                      self.remote, sha+":"+REF)
-            require(self._head(directory) == sha, "store_readback_changed")
-            require(self._state(directory, sha) == candidate, "store_readback_state")
+            sha, state_hash = self._publish(directory, head, previous, candidate,
+                                            "Append reserved auditor batch")
             return {"reservation_commit": sha, "previous_commit": head,
                     "state_sha256": state_hash,
                     "plan_sha256": candidate["batches"][-1]["plan_hash"]}
+
+    def claim(self, *, plan, prepared, reservation_commit, activation_sha, event,
+              publication_approved=False):
+        """Consume one synthetic reservation before returning a fresh claim.
+
+        This controller-side path has no API transport. An ambiguous write
+        or a lost response burns the claim; never recover it for execution.
+        Event authentication and controller-to-runner delivery are external.
+        """
+        from review_execution import validate_gate
+        require(publication_approved is True, "publication_approval")
+        require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
+                "store_expected_head")
+        with tempfile.TemporaryDirectory() as directory:
+            head, previous = self._load(directory)
+            require(head == reservation_commit, "store_stale_head")
+            binding = validate_gate(plan, prepared, (head, previous), reservation_commit,
+                                    activation_sha, event)
+            nonce = secrets.token_hex(32)
+            candidate = claim_batch(previous, binding=binding, nonce=nonce)
+            sha, state_hash = self._publish(directory, head, previous, candidate,
+                                            "Consume auditor execution claim")
+            return {**binding, "claim_commit": sha, "claim_nonce": nonce,
+                    "state_sha256": state_hash}
+
+    def _publish(self, directory, head, previous, candidate, message):
+        state_hash = verify_extension(previous, candidate, previous_commit=head)
+        raw = encode(candidate)
+        require(len(raw) <= MAX_STATE_BYTES, "store_size")
+        blob = self._git(directory, "hash-object", "-w", "--stdin",
+                         input_bytes=raw).decode().strip()
+        tree = self._git(directory, "mktree", input_bytes=(
+            "100644 blob "+blob+"\t"+FILE+"\n").encode()).decode().strip()
+        sha = self._git(directory, "commit-tree", tree, "-p", head,
+                        "-m", message).decode().strip()
+        # The commit has exactly one parent, the reviewed expected head.
+        # Lease rejects a changed or deleted ref, including rollback.
+        # No unconditional force push or alternate ref is permitted.
+        require(self._git(directory,"rev-list","--parents","-n","1",sha).decode().split()
+                == [sha, head], "store_history")
+        self._git(directory, "push", "--force-with-lease="+REF+":"+head,
+                  self.remote, sha+":"+REF)
+        require(self._head(directory) == sha, "store_readback_changed")
+        require(self._state(directory, sha) == candidate, "store_readback_state")
+        return sha, state_hash
