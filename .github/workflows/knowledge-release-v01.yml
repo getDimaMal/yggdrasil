@@ -53,6 +53,85 @@ jobs:
           python pipeline/src/validate_manifest.py
           python pipeline/src/validate_data.py
           python pipeline/tests/test_scientific_review.py
+      - name: Read-only verification of completed auditor history
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Verify refactored auditor historical compatibility (YGG-046)'
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          snapshot="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$snapshot"
+          cd "$snapshot"
+          test ! -e .git
+          export PYTHONPATH="$PWD/pipeline/src"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from unittest.mock import patch
+          from auditor.integrity import encode, digest
+          from auditor.runtime.planning import reconstruct, candidate_plan
+          from auditor.runtime.controller import pilot_store
+          from auditor.runtime.receipts import validate_live_bundle
+          from auditor.runtime.authorization import plan_from_approval
+          from auditor.protocols.wa_va_multi_agent_v1 import verify_reconstruction, frozen_receipt_views
+          from auditor.providers.catalog import load_active_catalog
+          from auditor.contracts import ValidationError
+
+          approval = json.loads("{\"account_ref\":\"owner-confirmed-free-quota-exclusive-20261210\",\"activation_id\":\"ygg046-academic-20261210-150500\",\"approved_at\":\"2026-12-10T15:05:00+00:00\",\"daily_requests_available\":8,\"daily_tokens_available\":43362,\"environment_ref\":\"owner-confirmed-ai-auditor-20261210\",\"exclusive_account_window\":true,\"expires_at\":\"2026-12-10T16:05:00+00:00\",\"minute_tokens\":8000,\"owner\":\"getDimaMal\",\"paid_budget\":0,\"public_subset_only\":true,\"publish_normalized_results\":true,\"requests\":8,\"reserved_tokens\":43362,\"revision\":\"480c2398fa34c4086ac12ebe74cb995720757e67c2b11041d1650edfc31b0544\",\"rights_ref\":\"cc-by-35-descriptors-owner-approved-20261210\",\"schema\":\"yggdrasil-ygg046-owner-approval-v1\"}")
+          expected_head = "798190c180532c722000e3ddfa244551ee55569a4be832625193aa3c08c7d958"
+          expected_bundle = "29c5ae81d3e1a907ab4ad7453b98344991ece68a9b0b326f6d2666f8ac3a937a"
+          with TemporaryDirectory() as tmp, patch("auditor.providers.catalog.CONFIG", Path(tmp)):
+              try:
+                  load_active_catalog()
+              except ValidationError:
+                  pass
+              else:
+                  raise AssertionError("missing catalog accepted")
+              report, prepared = reconstruct(groq_pilot=True)
+              frozen = verify_reconstruction(report)
+              assert report["verified_descriptors"] == 35
+              assert report["historical_matches"] == 4
+              assert sum(len(t["requests"]) for t in report["tasks"]) == 12
+              assert len(prepared) == 8
+              store = pilot_store()
+              with TemporaryDirectory() as gitdir:
+                  head, state = store._load(gitdir)
+                  assert head == expected_head
+                  assert len(state["batches"]) == 1
+                  batch = state["batches"][0]
+                  pointer = batch["result"]
+                  assert pointer["bundle_sha256"] == expected_bundle
+                  raw = store._git(gitdir, "show", head + ":result-" + expected_bundle + ".json")
+                  assert digest(raw) == expected_bundle
+                  bundle = json.loads(raw)
+                  assert encode(bundle) == raw
+              plan = plan_from_approval(approval, now="2026-12-10T15:06:00+00:00")
+              rebuilt = candidate_plan(prepared, activation_id=approval["activation_id"],
+                  approval_ref=plan["approval_ref"], revision=approval["revision"],
+                  expires_at=approval["expires_at"], rights_ref=approval["rights_ref"])
+              assert rebuilt == plan
+              assert digest(encode(rebuilt)) == batch["plan_hash"]
+              assert plan["attempts"] == batch["attempts"]
+              views = frozen_receipt_views()
+              totals = validate_live_bundle(bundle, batch, pointer["claim_commit"])
+              assert totals == pointer["totals"]
+              (Path(tmp) / "providers.json").write_text("{bad json")
+              (Path(tmp) / "models.json").write_text("[]")
+              try:
+                  load_active_catalog()
+              except ValidationError:
+                  pass
+              else:
+                  raise AssertionError("corrupt catalog accepted")
+              assert frozen_receipt_views() == views
+              assert validate_live_bundle(bundle, batch, pointer["claim_commit"]) == totals
+              assert store.read()[0] == expected_head
+          print(json.dumps({"verified_descriptors": 35, "historical_request_hash_matches": 12,
+              "exact_plan_hash": batch["plan_hash"], "journal_head": head,
+              "receipt_sha256": expected_bundle, "verified_live_receipts": totals["provisional"],
+              "reported_tokens": totals["reported_tokens"], "missing_and_corrupt_catalog_verified": True,
+              "model_api_calls": 0, "production_journal_writes": 0}, sort_keys=True))
+          PY
       - name: Rebuild seven datasets from pinned external sources
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Verify standalone v0.1 source reconstruction')
         run: |
