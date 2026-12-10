@@ -765,3 +765,20 @@ confirmed. Obtain confirmation of Free tier and current project limits
 before separately bounded synthetic requests; no automatic retry or paid
 fallback. Temporary GET-only workflow removed. Evidence:
 `evidence/ygg-046-groq-access.json`.
+
+
+### Groq synthetic preflight outcome (2026-12-10)
+
+Owner screenshots confirm Free $0 Current Plan, Default Project allowed
+models and no custom project limits (organization defaults inherited).
+Public docs list 30 RPM/1000 RPD/8000 TPM/200000 TPD for each model.
+Authorized [run 48561092510](https://github.com/getDimaMal/yggdrasil/actions/runs/48561092510)
+passed offline verification. Combined local reservation floor including
+256 framing allowance per request was 7452 tokens (not an authoritative
+provider token bound). First exact full six-field Qwen synthetic POST
+returned HTTP 403, matching earlier catalog denial. Stop on first error;
+GPT-OSS-20B was not called. No validated response or quota headers, no
+actual usage confirmed, no retry or academic calls. No production journal
+writes. Reason for denial not established: inspect provider account/key
+permissions or support; do not bypass access restrictions. Temporary
+workflow removed; evidence: evidence/ygg-046-groq-synthetic-probe.json.
