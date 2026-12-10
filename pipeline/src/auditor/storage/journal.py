@@ -32,6 +32,10 @@ def validate_identity_shape(i):
         require(isinstance(i[k], str) and HEX.fullmatch(i[k]), "journal_digest")
 
 
+def terminal(batch):
+    return "result" in batch or "closure" in batch
+
+
 def index(state, *, identity_check):
     """Validate metadata-only snapshots; reject duplicate and malformed history."""
     require(isinstance(state, dict) and set(state) == {"schema", "batches"}
@@ -43,7 +47,9 @@ def index(state, *, identity_check):
         require(isinstance(batch, dict) and set(batch) in ({"plan_hash", "activation_id",
             "revision", "reserved_at", "expires_at", "attempts"},
             {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim"},
-            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "result"}), "journal_batch")
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "result"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "closure"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "closure"}), "journal_batch")
         for k in ("plan_hash", "revision"):
             require(isinstance(batch[k], str) and HEX.fullmatch(batch[k]), "journal_digest")
         aid = batch["activation_id"]
@@ -80,6 +86,22 @@ def index(state, *, identity_check):
                     "cross_activation_duplicate")
             requests.add(i["request_sha256"])
             semantic.add(key)
+        if "closure" in batch:
+            c = batch["closure"]
+            require(isinstance(c, dict) and set(c) == {"reason", "closed_at"}
+                    and c["reason"] in ("expired", "interrupted", "unknown_outcome"),
+                    "journal_closure")
+            closed = utc(c["closed_at"])
+            require(closed >= utc(batch["reserved_at"]), "journal_closure_time")
+            if "claim" in batch:
+                # Do not permit another batch while a claimed runner could
+                # still be executing within its authorized window.
+                require(c["reason"] in ("interrupted", "unknown_outcome")
+                        and closed >= utc(batch["expires_at"]), "journal_closure_claim")
+            else:
+                require(c["reason"] != "unknown_outcome", "journal_closure_unclaimed")
+                if c["reason"] == "expired":
+                    require(closed >= utc(batch["expires_at"]), "journal_closure_expiry")
         if "result" in batch:
             r=batch["result"]
             require(isinstance(r,dict) and set(r)=={"claim_commit","bundle_sha256",
@@ -103,6 +125,8 @@ def index(state, *, identity_check):
 def append_validated_plan(previous,plan,*,identity_check,now=None):
     """Metadata transition only; caller must independently validate exact plan."""
     activations, requests, semantic = index(previous, identity_check=identity_check)
+    require(not previous["batches"] or terminal(previous["batches"][-1]),
+            "journal_batch_unfinished")
     now = datetime.now(timezone.utc) if now is None else utc(now)
     require(now < utc(plan["expires_at"]), "approval_expired")
     require(plan["activation_id"] not in activations, "activation_reused")
@@ -127,7 +151,7 @@ def claim_batch(previous, *, binding, nonce, identity_check, now=None):
     require(isinstance(binding, dict) and set(binding) == {"run_id", "activation_sha",
             "reservation_commit", "plan_sha256"}, "claim_binding")
     batch = previous["batches"][-1]
-    require("claim" not in batch, "claim_already_consumed")
+    require(not terminal(batch) and "claim" not in batch, "claim_already_consumed")
     require(binding["plan_sha256"] == batch["plan_hash"], "claim_plan")
     now = datetime.now(timezone.utc) if now is None else utc(now)
     result = json.loads(encode(previous))
@@ -138,14 +162,33 @@ def claim_batch(previous, *, binding, nonce, identity_check, now=None):
     index(result, identity_check=identity_check)
     return result
 
+def close_batch(previous, *, reason, identity_check, now=None):
+    """Explicit terminal metadata; every reserved identity and token stays held."""
+    index(previous, identity_check=identity_check)
+    require(bool(previous["batches"]) and not terminal(previous["batches"][-1]),
+            "journal_batch_terminal")
+    now = datetime.now(timezone.utc) if now is None else utc(now)
+    candidate = json.loads(encode(previous))
+    candidate["batches"][-1]["closure"] = {"reason": reason, "closed_at": now.isoformat()}
+    index(candidate, identity_check=identity_check)
+    return candidate
+
+
 def verify_extension(previous, candidate, *, identity_check, previous_commit=None):
     index(previous, identity_check=identity_check)
     index(candidate, identity_check=identity_check)
     a, b = previous["batches"], candidate["batches"]
     if len(b) == len(a) + 1:
-        require(encode(b[:-1]) == encode(a) and "claim" not in b[-1] and "result" not in b[-1],
+        require((not a or terminal(a[-1])) and encode(b[:-1]) == encode(a)
+                and "claim" not in b[-1] and not terminal(b[-1]),
                 "journal_not_append_only")
-    elif a and len(b)==len(a) and "claim" in a[-1] and "result" not in a[-1] and "result" in b[-1]:
+    elif a and len(b) == len(a) and not terminal(a[-1]) and "closure" in b[-1]:
+        require(encode(b[:-1]) == encode(a[:-1])
+                and encode({k:v for k,v in b[-1].items() if k != "closure"}) == encode(a[-1]),
+                "journal_not_append_only")
+        require(previous_commit is not None and HEX.fullmatch(previous_commit),
+                "closure_parent_binding")
+    elif a and len(b)==len(a) and "claim" in a[-1] and not terminal(a[-1]) and "result" in b[-1]:
         require(encode(b[:-1])==encode(a[:-1])
                 and encode({k:v for k,v in b[-1].items() if k!="result"})==encode(a[-1]),
                 "journal_not_append_only")
@@ -154,7 +197,8 @@ def verify_extension(previous, candidate, *, identity_check, previous_commit=Non
     else:
         require(bool(a) and len(b) == len(a)
                 and encode(b[:-1]) == encode(a[:-1]) and "claim" not in a[-1]
-                and "claim" in b[-1] and "result" not in b[-1], "journal_not_append_only")
+                and not terminal(a[-1]) and "claim" in b[-1] and not terminal(b[-1]),
+                "journal_not_append_only")
         require(encode({k:v for k,v in b[-1].items() if k != "claim"}) == encode(a[-1]),
                 "journal_not_append_only")
         require(previous_commit is not None
