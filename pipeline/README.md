@@ -782,3 +782,17 @@ actual usage confirmed, no retry or academic calls. No production journal
 writes. Reason for denial not established: inspect provider account/key
 permissions or support; do not bypass access restrictions. Temporary
 workflow removed; evidence: evidence/ygg-046-groq-synthetic-probe.json.
+
+
+### Owner-authorized fresh Groq permission diagnostic (2026-12-10)
+
+[Run 48562296759](https://github.com/getDimaMal/yggdrasil/actions/runs/48562296759)
+passed offline verification; one fresh exact Qwen synthetic POST again
+returned HTTP 403. Bounded error parsing did not obtain an allowlisted
+error code; no raw body or credential logged. GPT-OSS-20B not run after
+first error. Actual usage unknown; no automatic retry, academic prompts
+or production journal writes. Temporary workflow removed. Evidence:
+`evidence/ygg-046-groq-permission-diagnostic.json`.
+Check project-level model permissions and Model Terms in the provider
+console; if no block is visible, use Groq support to resolve the refusal.
+Do not repeatedly issue the same request or bypass access restrictions.
