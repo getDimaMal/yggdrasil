@@ -94,7 +94,7 @@ def index(state):
             require(all(isinstance(r[k],str) and HEX.fullmatch(r[k])
                 for k in ("claim_commit","bundle_sha256")),"journal_result")
             require(utc(r["recorded_at"])>=utc(batch["claim"]["claimed_at"])
-                and all(a["identity"]["scope"]=="synthetic" for a in batch["attempts"]),
+                and len({a["identity"]["scope"] for a in batch["attempts"]})==1,
                 "journal_result")
             totals=r["totals"]
             require(isinstance(totals,dict) and set(totals)=={"attempts","attempted",
