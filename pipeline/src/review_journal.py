@@ -113,7 +113,6 @@ def reserve_batch(previous, approved_plan, prepared, *, now=None):
     All attempts are held before launch, even if the job crashes or never
     starts. No implicit refund, reset, expiry-based release or retry.
     """
-    activations, requests, semantic = index(previous)
     plan = approved_plan
     # Rebuild rather than trusting externally supplied costs or identities.
     expected = make_plan(activation_id=plan["activation_id"],
@@ -124,6 +123,11 @@ def reserve_batch(previous, approved_plan, prepared, *, now=None):
         provider_budgets=plan["provider_budgets"], rights_ref=plan["rights_ref"],
         paid_budget=plan["paid_budget"])
     require(encode(expected) == encode(plan), "plan_binding")
+    return append_validated_plan(previous,plan,now=now)
+
+def append_validated_plan(previous,plan,*,now=None):
+    """Metadata transition only; caller must independently validate exact plan."""
+    activations, requests, semantic = index(previous)
     now = datetime.now(timezone.utc) if now is None else utc(now)
     require(now < utc(plan["expires_at"]), "approval_expired")
     require(plan["activation_id"] not in activations, "activation_reused")
