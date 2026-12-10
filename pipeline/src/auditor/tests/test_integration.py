@@ -2,10 +2,12 @@ from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import unittest
 
-from auditor.adapters import LEGACY_VALIDATORS, ValidationError, prepare_synthetic
-from auditor.authorization import ACTOR, BRANCH, REPOSITORY, activation_message
-from auditor.store import GitReservationStore
-from auditor.ledger import make_plan
+from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
+from auditor.contracts import ValidationError
+from auditor.runtime.authorization import ACTOR, BRANCH, REPOSITORY, activation_message
+from auditor.storage.store import GitReservationStore
+from auditor.runtime.controller import pilot_store
+from auditor.runtime.planning import make_plan
 from auditor.tests.support.integration import simulate_full_batch
 import auditor.tests.test_git_store as fixture
 
@@ -15,7 +17,7 @@ class FullIntegrationTests(unittest.TestCase):
     commit=fixture.GitStoreTests.commit
 
     def args(self):
-        ps=[prepare_synthetic(n) for n in LEGACY_VALIDATORS]
+        ps=[prepare_synthetic(n) for n in legacy_validators()]
         caps={"groq":{"requests":1,"tokens":8000},
               "openrouter":{"requests":2,"tokens":20000}}
         plan=make_plan(activation_id="full-fixture",approval_ref="fixture",
@@ -36,7 +38,7 @@ class FullIntegrationTests(unittest.TestCase):
     def test_three_models_complete_and_replay_rejected(self):
         a=self.args()
         r=simulate_full_batch(**a)
-        self.assertEqual(r["fixture_calls"],list(LEGACY_VALIDATORS))
+        self.assertEqual(r["fixture_calls"],list(legacy_validators()))
         self.assertEqual(r["inference_calls"],0)
         self.assertEqual(r["receipt"]["totals"]["provisional"],3)
         self.assertEqual(r["receipt"]["totals"]["reported_tokens"],90)
@@ -65,4 +67,4 @@ class FullIntegrationTests(unittest.TestCase):
     def test_production_remote_rejected_before_execution(self):
         a=self.args()
         with self.assertRaisesRegex(ValidationError,"local_mock_only"):
-            simulate_full_batch(**{**a,"store":GitReservationStore()})
+            simulate_full_batch(**{**a,"store":pilot_store()})

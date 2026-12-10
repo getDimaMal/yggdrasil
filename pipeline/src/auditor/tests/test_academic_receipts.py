@@ -1,9 +1,9 @@
 import unittest
-from auditor.planning import frozen_receipt_views
+from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
 from auditor.tests.support.academic_publication import AcademicFixtureStore
-from auditor.planning import RESERVED_TOKENS
-from auditor.adapters import ValidationError
-from auditor.store import GENESIS, REMOTE
+from auditor.protocols.wa_va_multi_agent_v1 import RESERVED_TOKENS
+from auditor.contracts import ValidationError
+from auditor.storage.store import GENESIS, REMOTE
 
 class AcademicReceiptTests(unittest.TestCase):
     def test_exact_frozen_metadata(self):

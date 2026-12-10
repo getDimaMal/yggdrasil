@@ -5,15 +5,12 @@ Metadata checks are not independent attestation or execution authority.
 """
 from datetime import datetime, timezone
 
-from auditor.adapters import LEGACY_VALIDATORS, digest, encode, prepare_synthetic
-from auditor.planning import (RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS,
-    candidate_plan, frozen_receipt_views)
-from auditor.journal import index, claim_batch, verify_extension
-from auditor.ledger import HEX, ID, require, utc
+from auditor.integrity import digest, encode, HEX, ID, require, utc
+from auditor.protocols.wa_va_multi_agent_v1 import (legacy_validators, prepare_synthetic,
+    frozen_receipt_views, RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS,
+    REPOSITORY, BRANCH, ACTOR, WORKFLOW, JOB)
+from auditor.runtime.planning import candidate_plan, index, claim_batch, verify_extension
 
-REPOSITORY = "getDimaMal/yggdrasil"
-BRANCH = "refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation"
-ACTOR = "getDimaMal"
 EVENT_FIELDS = {"repository", "ref", "actor", "event_name", "run_attempt",
                 "before", "after", "message", "run_id"}
 
@@ -66,7 +63,7 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
                                            activation_sha, event, now=now)
     # The only executable scope at present is a regenerated synthetic mock.
     require(plan["scope"] == "synthetic", "live_execution_disabled")
-    require(0 < len(prepared) <= len(LEGACY_VALIDATORS), "gate_batch_size")
+    require(0 < len(prepared) <= len(legacy_validators()), "gate_batch_size")
     for p in prepared:
         require(p == prepare_synthetic(p.validator.id), "gate_prepared")
     expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])
@@ -162,8 +159,6 @@ def verify_context(env, event, *, head, parents, message, expected_message, expe
 FILE = "pipeline/.academic-activation.json"
 # Historical provenance of completed YGG-046 receipts. The YAML is retired;
 # keep this identity stable when introducing a different execution workflow.
-WORKFLOW = REPOSITORY + "/.github/workflows/ygg046-academic-pilot.yml@" + BRANCH
-JOB = "academic_pilot"
 MAX_CONFIG_BYTES = 32_768
 
 def activation_config(plan, reservation_commit):

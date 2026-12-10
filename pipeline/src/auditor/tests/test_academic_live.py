@@ -2,13 +2,16 @@ from copy import deepcopy
 from pathlib import Path
 import unittest
 
-from auditor.authorization import SCHEMA as APPROVAL_SCHEMA,plan_from_approval
-from auditor.planning import frozen_receipt_views
-from auditor.results import (LIVE_SCHEMA as SCHEMA, receipt_lines, attach_observed_receipt, validate_live_bundle, candidate_publication)
-from auditor.adapters import ValidationError,digest,encode
-from auditor.journal import initial,append_validated_plan,claim_batch
-from auditor.authorization import activation_message
-from auditor.store import GitReservationStore
+from auditor.runtime.authorization import SCHEMA as APPROVAL_SCHEMA, plan_from_approval
+from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
+from auditor.runtime.receipts import LIVE_SCHEMA as SCHEMA, receipt_lines, attach_observed_receipt, validate_live_bundle, candidate_publication
+from auditor.contracts import ValidationError
+from auditor.integrity import digest, encode
+from auditor.storage.journal import initial
+from auditor.runtime.planning import append_validated_plan, claim_batch
+from auditor.runtime.authorization import activation_message
+from auditor.storage.store import GitReservationStore
+from auditor.runtime.controller import pilot_store
 
 class AcademicLiveTests(unittest.TestCase):
     def setUp(self):
@@ -74,7 +77,7 @@ class AcademicLiveTests(unittest.TestCase):
             now="2026-01-01T00:10:00+00:00")
         self.assertEqual(state["batches"][-1]["result"],pointer)
         self.assertEqual(pointer["bundle_sha256"],digest(encode(bundle)))
-        self.assertEqual(GitReservationStore()._validate_result(bundle,self.batch,self.head),totals)
+        self.assertEqual(pilot_store()._validate_result(bundle,self.batch,self.head),totals)
     def test_reject_untrusted_receipt_modes_and_spacing(self):
         for mode in ("academic_offline_rehearsal","offline_mock"):
             with self.assertRaises(ValidationError):
@@ -119,7 +122,7 @@ class AcademicLiveTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate_live_bundle(bundle,self.batch,self.head)
     def check_claim_readback(self, **changes):
-        from auditor.authorization import verify_claim_readback
+        from auditor.runtime.authorization import verify_claim_readback
         args=dict(before=(self.binding["reservation_commit"],self.reserved),
                   after=(self.head,self.claimed),binding=self.binding,
                   nonce="d"*64,now="2026-01-01T00:02:01+00:00")
@@ -157,7 +160,7 @@ class AcademicLiveTests(unittest.TestCase):
                 self.check_claim_readback(now=now)
 
     def test_claim_cannot_be_consumed_twice(self):
-        from auditor.authorization import candidate_claim
+        from auditor.runtime.authorization import candidate_claim
         with self.assertRaises(ValidationError):
             candidate_claim(self.claimed,binding=self.binding,nonce="f"*64,
                             now="2026-01-01T00:02:01+00:00")
@@ -189,7 +192,7 @@ class AcademicLiveTests(unittest.TestCase):
         self.assertFalse((root/"pipeline/.academic-activation.json").exists())
         # Preserve the exact historical workflow identity: old receipts
         # must remain verifiable even after the executable YAML is removed.
-        from auditor.authorization import WORKFLOW, JOB
+        from auditor.runtime.authorization import WORKFLOW, JOB
         self.assertEqual(WORKFLOW,
             "getDimaMal/yggdrasil/.github/workflows/ygg046-academic-pilot.yml"
             "@refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation")

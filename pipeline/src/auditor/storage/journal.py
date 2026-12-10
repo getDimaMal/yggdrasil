@@ -7,8 +7,7 @@ No network, GitHub secrets, live execution or automatic retries here.
 from datetime import datetime, timezone
 import json
 
-from auditor.adapters import HISTORICAL_VALIDATORS, PROTOCOL, ValidationError, digest, encode
-from auditor.ledger import make_plan, require, utc, HEX, ID, positive
+from auditor.integrity import HEX, ID, require, utc, positive, digest, encode
 
 SCHEMA = "yggdrasil-cross-run-reservations-v1"
 IDENTITY = {"protocol", "baseline_protocol_sha256", "scope", "task_id",
@@ -26,21 +25,14 @@ def semantic_key(i):
         "protocol", "baseline_protocol_sha256", "scope", "task_id",
         "source_sha256", "tasks_sha256", "payload_sha256", "validator_id", "model")}))
 
-def validate_identity(i):
+def validate_identity_shape(i):
     require(isinstance(i, dict) and set(i) == IDENTITY, "journal_identity")
-    require(i["protocol"] == PROTOCOL and i["scope"] in ("synthetic", "frozen_wa_va"),
-            "journal_scope")
     require(isinstance(i["task_id"], str) and ID.fullmatch(i["task_id"]), "journal_task")
-    p = HISTORICAL_VALIDATORS.get(i["validator_id"])
-    require(p is not None and (i["provider"], i["model"]) == (p.provider.id, p.model.name),
-            "journal_model")
     for k in ("baseline_protocol_sha256", "payload_sha256", "request_sha256"):
         require(isinstance(i[k], str) and HEX.fullmatch(i[k]), "journal_digest")
-    for k in ("source_sha256", "tasks_sha256"):
-        require(isinstance(i[k], str) and (bool(HEX.fullmatch(i[k]))
-                if i["scope"] == "frozen_wa_va" else i[k] == ""), "journal_digest")
 
-def index(state):
+
+def index(state, *, identity_check):
     """Validate metadata-only snapshots; reject duplicate and malformed history."""
     require(isinstance(state, dict) and set(state) == {"schema", "batches"}
             and state["schema"] == SCHEMA and isinstance(state["batches"], list),
@@ -81,7 +73,8 @@ def index(state):
             require(isinstance(attempt, dict) and set(attempt) == {"identity", "reserved_tokens"}
                     and positive(attempt["reserved_tokens"]), "journal_attempt")
             i = attempt["identity"]
-            validate_identity(i)
+            validate_identity_shape(i)
+            identity_check(i)
             key = semantic_key(i)
             require(i["request_sha256"] not in requests and key not in semantic,
                     "cross_activation_duplicate")
@@ -107,33 +100,16 @@ def index(state):
                 and totals["overruns"]<=totals["provisional"],"journal_result_totals")
     return activations, requests, semantic
 
-def reserve_batch(previous, approved_plan, prepared, *, now=None):
-    """Construct an append-only replacement; caller MUST atomically publish it.
-
-    All attempts are held before launch, even if the job crashes or never
-    starts. No implicit refund, reset, expiry-based release or retry.
-    """
-    plan = approved_plan
-    # Rebuild rather than trusting externally supplied costs or identities.
-    expected = make_plan(activation_id=plan["activation_id"],
-        approval_ref=plan["approval_ref"], revision=plan["revision"],
-        expires_at=plan["expires_at"], prepared=prepared,
-        reservations={a["identity"]["request_sha256"]: a["reserved_tokens"]
-                      for a in plan["attempts"]},
-        provider_budgets=plan["provider_budgets"], rights_ref=plan["rights_ref"],
-        paid_budget=plan["paid_budget"])
-    require(encode(expected) == encode(plan), "plan_binding")
-    return append_validated_plan(previous,plan,now=now)
-
-def append_validated_plan(previous,plan,*,now=None):
+def append_validated_plan(previous,plan,*,identity_check,now=None):
     """Metadata transition only; caller must independently validate exact plan."""
-    activations, requests, semantic = index(previous)
+    activations, requests, semantic = index(previous, identity_check=identity_check)
     now = datetime.now(timezone.utc) if now is None else utc(now)
     require(now < utc(plan["expires_at"]), "approval_expired")
     require(plan["activation_id"] not in activations, "activation_reused")
     for a in plan["attempts"]:
         i = a["identity"]
-        validate_identity(i)
+        validate_identity_shape(i)
+        identity_check(i)
         require(i["request_sha256"] not in requests and semantic_key(i) not in semantic,
                 "cross_activation_duplicate")
     record = {"plan_hash": digest(encode(plan)), "activation_id": plan["activation_id"],
@@ -141,12 +117,12 @@ def append_validated_plan(previous,plan,*,now=None):
               "expires_at": plan["expires_at"], "attempts": plan["attempts"]}
     # Return detached, canonical JSON; no raw prompts, source text or credentials.
     result = json.loads(encode({"schema": SCHEMA, "batches": previous["batches"] + [record]}))
-    index(result)
+    index(result, identity_check=identity_check)
     return result
 
-def claim_batch(previous, *, binding, nonce, now=None):
+def claim_batch(previous, *, binding, nonce, identity_check, now=None):
     """Consume the latest reservation exactly once, without refund or reset."""
-    index(previous)
+    index(previous, identity_check=identity_check)
     require(bool(previous["batches"]), "claim_unreserved")
     require(isinstance(binding, dict) and set(binding) == {"run_id", "activation_sha",
             "reservation_commit", "plan_sha256"}, "claim_binding")
@@ -159,12 +135,12 @@ def claim_batch(previous, *, binding, nonce, now=None):
         "run_id": binding["run_id"], "activation_sha": binding["activation_sha"],
         "reservation_commit": binding["reservation_commit"], "nonce": nonce,
         "claimed_at": now.isoformat()}
-    index(result)
+    index(result, identity_check=identity_check)
     return result
 
-def verify_extension(previous, candidate, *, previous_commit=None):
-    index(previous)
-    index(candidate)
+def verify_extension(previous, candidate, *, identity_check, previous_commit=None):
+    index(previous, identity_check=identity_check)
+    index(candidate, identity_check=identity_check)
     a, b = previous["batches"], candidate["batches"]
     if len(b) == len(a) + 1:
         require(encode(b[:-1]) == encode(a) and "claim" not in b[-1] and "result" not in b[-1],

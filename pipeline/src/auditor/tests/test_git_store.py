@@ -4,10 +4,13 @@ import subprocess
 import tempfile
 import unittest
 
-from auditor.adapters import prepare_synthetic, ValidationError, encode
-from auditor.ledger import make_plan
-from auditor.journal import initial
-from auditor.store import GitReservationStore, REF
+from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
+from auditor.contracts import ValidationError
+from auditor.integrity import encode
+from auditor.runtime.planning import make_plan
+from auditor.storage.journal import initial
+from auditor.storage.store import GitReservationStore, REF
+from auditor.runtime.controller import pilot_store
 
 class GitStoreTests(unittest.TestCase):
     def setUp(self):
@@ -18,7 +21,7 @@ class GitStoreTests(unittest.TestCase):
         self.git("init","--bare","--object-format=sha256")
         self.genesis = self.commit(initial())
         self.git("update-ref",REF,self.genesis)
-        self.store = GitReservationStore(remote=self.remote,genesis=self.genesis)
+        self.store = pilot_store(remote=self.remote,genesis=self.genesis)
         self.p = prepare_synthetic("groq")
     def git(self,*args,data=None):
         return subprocess.run(["git","-C",str(self.remote),"-c","user.name=fixture",
@@ -40,7 +43,7 @@ class GitStoreTests(unittest.TestCase):
         h,s=self.store.read()
         self.assertEqual((h,s),(self.genesis,initial()))
         receipt=self.reserve(h)
-        other=GitReservationStore(remote=self.remote,genesis=self.genesis)
+        other=pilot_store(remote=self.remote,genesis=self.genesis)
         new,state=other.read()
         self.assertEqual(new,receipt["reservation_commit"])
         self.assertEqual(len(state["batches"]),1)

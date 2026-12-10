@@ -3,9 +3,11 @@ from pathlib import Path
 from threading import Barrier, Lock
 import unittest
 
-from auditor.adapters import ValidationError, encode
+from auditor.contracts import ValidationError
+from auditor.integrity import encode
 from auditor.tests.support.controller import run_local_mock
-from auditor.store import GitReservationStore
+from auditor.storage.store import GitReservationStore
+from auditor.runtime.controller import pilot_store
 import auditor.tests.test_claim as fixture
 from auditor.tests.test_adapters import envelope
 
@@ -38,7 +40,7 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(r["canonical_changes"],0)
         self.assertEqual(r["binding"]["claim_commit"],self.store.read()[0])
         self.assertEqual(calls,["groq"])
-        other=GitReservationStore(remote=self.remote,genesis=self.genesis)
+        other=pilot_store(remote=self.remote,genesis=self.genesis)
         with self.assertRaises(ValidationError):
             self.invoke(a,"second",other,mock)
         self.assertEqual(calls,["groq"])
@@ -50,7 +52,7 @@ class ControllerTests(unittest.TestCase):
         lock=Lock()
         calls=[]
         def worker(i):
-            other=GitReservationStore(remote=self.remote,genesis=self.genesis)
+            other=pilot_store(remote=self.remote,genesis=self.genesis)
             original=other._git
             def sync(directory,*args,**kwargs):
                 if args[0]=="push":
@@ -83,7 +85,7 @@ class ControllerTests(unittest.TestCase):
             self.fail("unexpected callback")
         with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):
             self.invoke(a,callback=forbidden)
-        other=GitReservationStore(remote=self.remote,genesis=self.genesis)
+        other=pilot_store(remote=self.remote,genesis=self.genesis)
         self.assertIn("claim",other.read()[1]["batches"][-1])
         with self.assertRaises(ValidationError):
             self.invoke(a,"second",other,forbidden)
@@ -109,5 +111,5 @@ class ControllerTests(unittest.TestCase):
     def test_production_remote_disabled(self):
         a=self.args()
         with self.assertRaisesRegex(ValidationError,"local_mock_only"):
-            self.invoke(a,store=GitReservationStore())
+            self.invoke(a,store=pilot_store())
         self.assertEqual(self.store.read()[0],a["reservation_commit"])

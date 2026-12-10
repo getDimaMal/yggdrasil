@@ -8,13 +8,29 @@ No CLI accepts an arbitrary log file as an execution authorization.
 from pathlib import Path
 import tempfile
 import secrets
-from auditor.authorization import plan_from_approval
-from auditor.results import candidate_publication,attach_observed_receipt,JOB_NAME
-from auditor.adapters import digest,encode
-from auditor.authorization import validate_reservation_binding
-from auditor.journal import append_validated_plan,verify_extension,claim_batch
-from auditor.store import GitReservationStore
-from auditor.ledger import require,HEX
+from auditor.runtime.authorization import plan_from_approval, validate_reservation_binding, validate_gate
+from auditor.runtime.receipts import (candidate_publication, attach_observed_receipt, JOB_NAME,
+    LIVE_SCHEMA, validate_live_bundle, validate_bundle, build_bundle, result_pointer)
+from auditor.runtime.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
+from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
+from auditor.integrity import digest, encode, require, HEX
+from auditor.storage.store import GitReservationStore, StoreChecks
+
+
+def _validate_result(bundle,batch,claim_commit):
+    if bundle.get("schema")==LIVE_SCHEMA:
+        return validate_live_bundle(bundle,batch,claim_commit)
+    return validate_bundle(bundle,batch,claim_commit)
+
+
+# Explicit composition of the historical contract; no I/O at import.
+PILOT_STORE_CHECKS = StoreChecks(validate_identity, reserve_batch, validate_gate,
+                                _validate_result, build_bundle, result_pointer)
+
+
+def pilot_store(**kwargs):
+    return GitReservationStore(checks=PILOT_STORE_CHECKS, **kwargs)
+
 
 def reservation_candidate(previous,approval):
     plan=plan_from_approval(approval)

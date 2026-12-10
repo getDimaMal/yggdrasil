@@ -4,10 +4,13 @@ import copy
 import tempfile
 import unittest
 
-from auditor.adapters import LEGACY_VALIDATORS, ValidationError, prepare_synthetic, encode
-from auditor.ledger import make_plan
-from auditor.journal import initial, reserve_batch
-from auditor.authorization import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
+from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
+from auditor.contracts import ValidationError
+from auditor.integrity import encode
+from auditor.runtime.planning import make_plan
+from auditor.storage.journal import initial
+from auditor.runtime.planning import reserve_batch
+from auditor.runtime.authorization import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
 from auditor.tests.support.execution import simulate_batch
 from auditor.tests.test_adapters import envelope
 
@@ -15,7 +18,7 @@ class ExecutionGateTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.p=[prepare_synthetic(n) for n in LEGACY_VALIDATORS]
+        self.p=[prepare_synthetic(n) for n in legacy_validators()]
         self.plan=make_plan(activation_id="fixture",approval_ref="mock",
             revision="a"*64,expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.p,reservations={p.identity["request_sha256"]:10000 for p in self.p},
@@ -38,7 +41,7 @@ class ExecutionGateTests(unittest.TestCase):
             calls.append(p.validator.id)
             return encode(envelope(p))
         r=self.simulate(mock)
-        self.assertEqual(calls,list(LEGACY_VALIDATORS))
+        self.assertEqual(calls,list(legacy_validators()))
         self.assertEqual(r["mode"],"offline_mock")
         self.assertEqual(r["canonical_changes"],0)
         self.assertEqual(r["binding"]["reservation_commit"],self.reservation)

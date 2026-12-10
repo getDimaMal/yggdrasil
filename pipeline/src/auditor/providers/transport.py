@@ -8,8 +8,9 @@ import re
 import subprocess
 import tempfile
 
-from auditor.adapters import HISTORICAL_VALIDATORS, REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
-from auditor.ledger import require
+from auditor.contracts import REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
+from auditor.integrity import require
+from auditor.providers.catalog import check_destination
 
 CURL = "/usr/bin/curl"
 CONNECT_SECONDS = 10
@@ -45,9 +46,11 @@ def _curl_version(run):
             and tuple(map(int,m.groups())) >= (8,4,0), "curl_version")
     # 8.4+ limits unknown-length downloads too. No automatic decompression.
 
-def _bounded_post(prepared,key,*,run):
+def _bounded_post(prepared,key,*,run,approved_validator):
     """Internal wire primitive; caller must validate scope and authorization."""
-    require(prepared.validator == HISTORICAL_VALIDATORS.get(prepared.validator.id),
+    require(prepared.validator == approved_validator, "transport_provider")
+    check_destination(prepared.validator.provider)
+    require(prepared.validator.model.provider_id == prepared.validator.provider.id,
             "transport_provider")
     require(isinstance(key,str) and KEY_PATTERN.fullmatch(key), "transport_key")
     require(0 < len(prepared.body) <= REQUEST_LIMIT,"request_size")

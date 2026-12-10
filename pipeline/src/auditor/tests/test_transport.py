@@ -5,8 +5,10 @@ import subprocess
 from types import SimpleNamespace
 import unittest
 
-from auditor.adapters import LEGACY_VALIDATORS, ValidationError, encode, prepare_synthetic, RESPONSE_LIMIT
-from auditor.ledger import make_plan
+from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
+from auditor.contracts import ValidationError, RESPONSE_LIMIT
+from auditor.integrity import encode
+from auditor.runtime.planning import make_plan
 from auditor.tests.support.transport import TransportSession, _curl_once
 from auditor.tests.test_adapters import envelope
 
@@ -34,7 +36,7 @@ class CurlFixture:
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
-        self.ps=[prepare_synthetic(n) for n in LEGACY_VALIDATORS]
+        self.ps=[prepare_synthetic(n) for n in legacy_validators()]
         self.key="fixture-not-a-real-key"
     def session(self,ps,run,limits=None,clock=lambda:0):
         caps={}

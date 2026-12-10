@@ -1,9 +1,10 @@
 import copy
 import unittest
 
-from auditor.adapters import ValidationError
+from auditor.contracts import ValidationError
 from auditor.tests.support.claim_probe import verify_claim
-from auditor.store import GitReservationStore
+from auditor.storage.store import GitReservationStore
+from auditor.runtime.controller import pilot_store
 import auditor.tests.test_claim as fixture
 
 class DurableProbeTests(unittest.TestCase):
@@ -38,7 +39,7 @@ class DurableProbeTests(unittest.TestCase):
             verify_claim(**{**a,"snapshot":(head,invalid)})
 
     def test_probe_store_cannot_write(self):
-        p=GitReservationStore(probe=True)
+        p=pilot_store(probe=True)
         with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):
             p.reserve({},[],expected_head="a"*64,publication_approved=True)
         with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):

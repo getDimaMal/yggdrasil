@@ -5,10 +5,11 @@ from pathlib import Path
 from threading import Barrier
 import unittest
 
-from auditor.adapters import ValidationError
-from auditor.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
-from auditor.store import GitReservationStore, REF
-from auditor.journal import claim_batch, verify_extension
+from auditor.contracts import ValidationError
+from auditor.runtime.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
+from auditor.storage.store import GitReservationStore, REF
+from auditor.runtime.controller import pilot_store
+from auditor.runtime.planning import claim_batch, verify_extension
 import auditor.tests.test_git_store as fixtures
 
 class ClaimTests(unittest.TestCase):
@@ -32,7 +33,7 @@ class ClaimTests(unittest.TestCase):
     def test_claim_is_permanent_across_controllers(self):
         a = self.setup_reservation()
         r = self.store.claim(**a)
-        other = GitReservationStore(remote=self.remote,genesis=self.genesis)
+        other = pilot_store(remote=self.remote,genesis=self.genesis)
         head,state = other.read()
         self.assertEqual(head,r["claim_commit"])
         self.assertEqual(state["batches"][-1]["claim"]["nonce"],r["claim_nonce"])
@@ -46,7 +47,7 @@ class ClaimTests(unittest.TestCase):
         a = self.setup_reservation()
         barrier = Barrier(2, timeout=10)
         def worker():
-            store = GitReservationStore(remote=self.remote,genesis=self.genesis)
+            store = pilot_store(remote=self.remote,genesis=self.genesis)
             original = store._git
             def sync(directory,*args,**kwargs):
                 if args[0] == "push":
@@ -80,7 +81,7 @@ class ClaimTests(unittest.TestCase):
         self.store._git = lost
         with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):
             self.store.claim(**a)
-        other = GitReservationStore(remote=self.remote,genesis=self.genesis)
+        other = pilot_store(remote=self.remote,genesis=self.genesis)
         self.assertIn("claim",other.read()[1]["batches"][-1])
         with self.assertRaisesRegex(ValidationError,"store_stale_head"):
             other.claim(**a)

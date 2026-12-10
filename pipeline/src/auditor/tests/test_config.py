@@ -6,54 +6,56 @@ from dataclasses import FrozenInstanceError
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.adapters import (
-    CONFIG, HISTORICAL_CONFIG, HISTORICAL_CONFIG_BLOB, HISTORICAL_VALIDATORS,
-    LEGACY_VALIDATORS, PILOT_VALIDATORS, MODELS, PROVIDERS, PROTOCOL,
-    ValidationError, configured_validator, load_catalog, resolve_validator,
-    prepare_synthetic, _read_config,
-)
+from auditor.contracts import ValidationError
+from auditor.providers.catalog import (CONFIG, configured_validator, load_catalog,
+    resolve_validator, _read_config, load_active_catalog)
+from auditor.protocols.wa_va_multi_agent_v1 import (HISTORICAL_CONFIG,
+    HISTORICAL_CONFIG_BLOB, historical_validators, legacy_validators, pilot_validators,
+    PROTOCOL, prepare_synthetic, frozen_receipt_views, load_frozen_preparation)
+from auditor.runtime.controller import pilot_store
+from auditor.tests import test_academic_live as live_fixture
 
 
 class CatalogTests(unittest.TestCase):
     def setUp(self):
         self.providers = json.loads((CONFIG / "providers.json").read_bytes())
         self.models = json.loads((CONFIG / "models.json").read_bytes())
+        self.catalog = load_active_catalog()
 
     def test_current_catalog_and_historical_cohorts_are_distinct(self):
-        self.assertEqual(set(PROVIDERS), {"groq"})
-        self.assertNotIn("openrouter", PROVIDERS)
-        self.assertEqual(tuple(LEGACY_VALIDATORS),
+        self.assertEqual(set(self.catalog[0]), {"groq"})
+        self.assertNotIn("openrouter", self.catalog[0])
+        self.assertEqual(tuple(legacy_validators()),
                          ("groq", "openrouter_nemotron", "openrouter_muse"))
-        self.assertEqual(tuple(PILOT_VALIDATORS),
+        self.assertEqual(tuple(pilot_validators()),
                          ("groq", "groq_qwen", "groq_oss20"))
-        self.assertEqual(len(HISTORICAL_VALIDATORS), 5)
-        for v in PILOT_VALIDATORS.values():
+        self.assertEqual(len(historical_validators()), 5)
+        for v in pilot_validators().values():
             self.assertEqual(v, configured_validator(validator_id=v.id,
-                model_id=v.model.id, protocol_id=v.protocol_id, max_output=v.max_output))
+                model_id=v.model.id, protocol_id=v.protocol_id, max_output=v.max_output, catalog=self.catalog))
         with self.assertRaises(ValidationError):
             configured_validator(validator_id="old", model_id="nemotron",
-                                 protocol_id=PROTOCOL, max_output=2048)
+                                 protocol_id=PROTOCOL, max_output=2048, catalog=self.catalog)
 
     def test_model_addition_is_data_only_and_does_not_change_old_requests(self):
-        before = {n: prepare_synthetic(n).identity for n in HISTORICAL_VALIDATORS}
+        before = {n: prepare_synthetic(n).identity for n in historical_validators()}
         self.models["fixture-new"] = {"provider_id": "groq", "model_name": "test/model"}
         providers, models = load_catalog(self.providers, self.models)
-        with patch("auditor.adapters.PROVIDERS", providers), patch("auditor.adapters.MODELS", models):
-            v = configured_validator(validator_id="new", model_id="fixture-new",
-                                     protocol_id="new-protocol", max_output=500)
-            self.assertEqual(v.model.name, "test/model")
-            self.assertIs(v.provider, providers["groq"])
-            self.assertEqual(v.protocol_id, "new-protocol")
-            self.assertEqual(v.max_output, 500)
-            self.assertEqual(before, {n: prepare_synthetic(n).identity
-                                     for n in HISTORICAL_VALIDATORS})
-            # A catalog entry alone cannot execute the frozen pilot.
-            with self.assertRaises(ValidationError):
-                prepare_synthetic("new")
+        v = configured_validator(validator_id="new", model_id="fixture-new",
+                                 protocol_id="new-protocol", max_output=500, catalog=(providers, models))
+        self.assertEqual(v.model.name, "test/model")
+        self.assertIs(v.provider, providers["groq"])
+        self.assertEqual(v.protocol_id, "new-protocol")
+        self.assertEqual(v.max_output, 500)
+        self.assertEqual(before, {n: prepare_synthetic(n).identity
+                                 for n in historical_validators()})
+        # A catalog entry alone cannot execute the frozen pilot.
+        with self.assertRaises(ValidationError):
+            prepare_synthetic("new")
         with self.assertRaises(FrozenInstanceError):
             v.provider.endpoint = "https://invalid.example"
         with self.assertRaises(TypeError):
-            MODELS["new"] = v.model
+            self.catalog[1]["new"] = v.model
 
     def test_reject_invalid_provider_destination_and_secret_name(self):
         for field, value in (("endpoint", "https://invalid.example"),
@@ -71,7 +73,7 @@ class CatalogTests(unittest.TestCase):
             load_catalog(self.providers, {**self.models, "duplicate": self.models["gpt-oss-120b"]})
         for cap in (0, -1, True, 32769):
             with self.assertRaisesRegex(ValidationError, "config_validator"):
-                resolve_validator(PROVIDERS, MODELS, validator_id="v", model_id="gpt-oss-120b",
+                resolve_validator(*self.catalog, validator_id="v", model_id="gpt-oss-120b",
                                   protocol_id=PROTOCOL, max_output=cap)
 
     def test_frozen_snapshot_digest_and_duplicate_json_keys(self):
@@ -83,3 +85,24 @@ class CatalogTests(unittest.TestCase):
             path.write_text('{"groq": {}, "groq": {}}')
             with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
                 _read_config(path)
+
+    def test_history_and_receipts_ignore_missing_or_corrupt_active_catalog(self):
+        before = frozen_receipt_views()
+        manifest = load_frozen_preparation()
+        fixture = live_fixture.AcademicLiveTests("test_authenticated_delivery_format_and_pointer")
+        fixture.setUp()
+        bundle = fixture.observed()
+        expected = pilot_store()._validate_result(bundle, fixture.batch, fixture.head)
+        with tempfile.TemporaryDirectory() as d:
+            catalog = Path(d)
+            with patch("auditor.providers.catalog.CONFIG", catalog):
+                for corrupt in (False, True):
+                    if corrupt:
+                        (catalog / "providers.json").write_text("{bad json")
+                        (catalog / "models.json").write_text("[]")
+                    with self.assertRaises(ValidationError):
+                        load_active_catalog()
+                    self.assertEqual(frozen_receipt_views(), before)
+                    self.assertEqual(load_frozen_preparation(), manifest)
+                    self.assertEqual(pilot_store()._validate_result(
+                        bundle, fixture.batch, fixture.head), expected)

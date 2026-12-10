@@ -3,14 +3,15 @@ import copy
 import json
 import unittest
 from unittest.mock import patch
-from auditor.adapters import frozen_tasks, prepare_review, ValidationError
+from auditor.protocols.wa_va_multi_agent_v1 import frozen_tasks, prepare_review
+from auditor.contracts import ValidationError
 
 class PublicTrainingPolicyTests(unittest.TestCase):
     def setUp(self):
         self.tasks=frozen_tasks()
         self.tid=self.tasks[0]["task_id"]
         # The source manifest is real; text rendering is mocked here.
-        self.render=patch("auditor.adapters.render_payload",
+        self.render=patch("auditor.protocols.wa_va_multi_agent_v1.render_payload",
             return_value=({"fixture":True},("A","B"),("A","B")))
         self.render.start()
         self.addCleanup(self.render.stop)
@@ -44,6 +45,6 @@ class PublicTrainingPolicyTests(unittest.TestCase):
         for key,value in (("license","unknown"),("attribution",""),("source_version","other")):
             tasks=copy.deepcopy(self.tasks)
             tasks[0]["washington"]["ancestors_by_distance"][0][0][key]=value
-            with patch("auditor.adapters.frozen_tasks",return_value=tasks):
+            with patch("auditor.protocols.wa_va_multi_agent_v1.frozen_tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_source_rights"):
                     prepare_review("openrouter_muse",self.tid,{},public_training=True)

@@ -4,13 +4,15 @@ import copy
 import json
 import unittest
 
-from auditor.adapters import LEGACY_VALIDATORS, ValidationError, prepare_synthetic, prepare
-from auditor.ledger import make_plan
-from auditor.journal import initial, reserve_batch, verify_extension
+from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic, prepare
+from auditor.contracts import ValidationError
+from auditor.runtime.planning import make_plan
+from auditor.storage.journal import initial
+from auditor.runtime.planning import reserve_batch, verify_extension
 
 class CrossRunJournalTests(unittest.TestCase):
     def setUp(self):
-        self.p = [prepare_synthetic(n) for n in LEGACY_VALIDATORS]
+        self.p = [prepare_synthetic(n) for n in legacy_validators()]
         self.now = datetime.now(timezone.utc)
     def plan(self, activation="a", prepared=None):
         ps = self.p if prepared is None else prepared

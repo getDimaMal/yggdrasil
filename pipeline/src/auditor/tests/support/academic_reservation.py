@@ -9,13 +9,16 @@ import secrets
 from pathlib import Path
 import tempfile
 
-from auditor.planning import candidate_plan, RESERVED_TOKENS
-from auditor.authorization import (FILE as ACTIVATION_FILE, WORKFLOW, JOB, activation_config, verify_activation, candidate_claim, verify_claim_readback)
-from auditor.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
-from auditor.adapters import ValidationError, digest, encode
-from auditor.store import GitReservationStore, REF, FILE
-from auditor.journal import initial
-from auditor.ledger import require
+from auditor.runtime.planning import candidate_plan
+from auditor.protocols.wa_va_multi_agent_v1 import RESERVED_TOKENS
+from auditor.runtime.authorization import FILE as ACTIVATION_FILE, WORKFLOW, JOB, activation_config, verify_activation, candidate_claim, verify_claim_readback
+from auditor.runtime.authorization import REPOSITORY, BRANCH, ACTOR, activation_message
+from auditor.contracts import ValidationError
+from auditor.integrity import digest, encode
+from auditor.storage.store import GitReservationStore, REF, FILE
+from auditor.runtime.controller import pilot_store
+from auditor.storage.journal import initial
+from auditor.integrity import require
 
 def reserve_frozen_local(store, plan, prepared, *, expected_head):
     """Recompute the exact candidate plan before writing to a fixture only."""
@@ -33,7 +36,7 @@ def reserve_frozen_local(store, plan, prepared, *, expected_head):
 def _fixture_store(root):
     # Git commands use the existing bounded, silent store helper, never a
     # real remote, credentials, checkout, or hooks.
-    seed = GitReservationStore(remote=root, genesis="a"*64)
+    seed = pilot_store(remote=root, genesis="a"*64)
     seed._git(root, "init", "--bare", "--object-format=sha256")
     blob = seed._git(root, "hash-object", "-w", "--stdin",
                      input_bytes=encode(initial())).decode().strip()
@@ -41,7 +44,7 @@ def _fixture_store(root):
         input_bytes=("100644 blob "+blob+"\t"+FILE+"\n").encode()).decode().strip()
     genesis = seed._git(root, "commit-tree", tree, "-m", "Local academic rehearsal").decode().strip()
     seed._git(root, "update-ref", REF, genesis)
-    return GitReservationStore(remote=root, genesis=genesis)
+    return pilot_store(remote=root, genesis=genesis)
 
 def verify_local_reservation(prepared, *, revision):
     prepared = tuple(prepared)
@@ -59,7 +62,7 @@ def verify_local_reservation(prepared, *, revision):
         require(head == store.genesis and before == initial(), "academic_fixture_genesis")
         receipt = reserve_frozen_local(store, approved, prepared, expected_head=head)
         # New controller instance and full Git history validation.
-        reopened = GitReservationStore(remote=root, genesis=store.genesis)
+        reopened = pilot_store(remote=root, genesis=store.genesis)
         new_head, state = reopened.read()
         require(new_head == receipt["reservation_commit"]
                 and digest(encode(state)) == receipt["state_sha256"]
@@ -145,7 +148,7 @@ def verify_local_claim(prepared, *, revision, transport=False, publication=False
                 raise ValidationError("academic_invalid_activation_accepted")
             require(store.read()==before,"academic_rejection_mutated_state")
         receipt=claim_frozen_local(store,**args)
-        reopened=GitReservationStore(remote=root,genesis=store.genesis)
+        reopened=pilot_store(remote=root,genesis=store.genesis)
         after=reopened.read()
         require(receipt["claim_commit"]==after[0]
                 and receipt["execution_authorized"] is False,"academic_claim_readback")

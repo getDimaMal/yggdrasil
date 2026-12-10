@@ -11,10 +11,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from auditor.adapters import ValidationError, encode, digest
-from auditor.results import build_bundle, validate_bundle, result_pointer, MAX_RESULT_BYTES
-from auditor.journal import initial, index, reserve_batch, verify_extension, claim_batch
-from auditor.ledger import require, HEX, utc
+from dataclasses import dataclass
+from typing import Callable
+from auditor.contracts import ValidationError
+from auditor.integrity import encode, digest, require, HEX, utc
+from auditor.storage.receipts import MAX_RESULT_BYTES
+from auditor.storage.journal import initial, index, verify_extension, claim_batch
 
 REMOTE = "https://github.com/getDimaMal/yggdrasil.git"
 REF = "refs/heads/feature/ai-auditor/reservation-journal"
@@ -23,8 +25,19 @@ PROBE_REF = "refs/heads/feature/ai-auditor/reservation-journal-probe-ygg-046"
 FILE = "reservations.json"
 MAX_STATE_BYTES = 1_000_000
 
+@dataclass(frozen=True)
+class StoreChecks:
+    identity: Callable
+    reserve: Callable
+    gate: Callable
+    result: Callable
+    build_mock: Callable
+    mock_pointer: Callable
+
+
 class GitReservationStore:
-    def __init__(self, *, remote=REMOTE, genesis=GENESIS, probe=False):
+    def __init__(self, *, checks: StoreChecks, remote=REMOTE, genesis=GENESIS, probe=False):
+        self.checks = checks
         # Test injection is only a trusted controller configuration, never
         # a value from a model, unreviewed plan or workflow input.
         require(isinstance(genesis, str) and HEX.fullmatch(genesis), "store_genesis")
@@ -51,11 +64,7 @@ class GitReservationStore:
         return p.stdout
 
     def _validate_result(self,bundle,batch,claim_commit):
-        # Only the distinct live schema is admitted; offline academic fixtures remain blocked.
-        if bundle.get("schema")=="yggdrasil-academic-live-results-v1":
-            from auditor.results import validate_live_bundle
-            return validate_live_bundle(bundle,batch,claim_commit)
-        return validate_bundle(bundle,batch,claim_commit)
+        return self.checks.result(bundle,batch,claim_commit)
 
     def _state(self, directory, sha):
         require(isinstance(sha, str) and HEX.fullmatch(sha), "store_head")
@@ -69,7 +78,7 @@ class GitReservationStore:
             value = json.loads(raw)
         except (ValueError, UnicodeError):
             raise ValidationError("store_json") from None
-        index(value)
+        index(value, identity_check=self.checks.identity)
         require(raw == encode(value) or raw == encode(value)+b"\n"
                 or (sha == self.genesis and raw == b'{"batches":[],"schema":"yggdrasil-cross-run-reservations-v1"}\n'),
                 "store_encoding")
@@ -115,7 +124,7 @@ class GitReservationStore:
             lineage = self._git(directory, "rev-list", "--parents", "-n", "1", sha).decode().split()
             require(lineage == [sha, current], "store_history")
             next_state = self._state(directory, sha)
-            verify_extension(state, next_state, previous_commit=current)
+            verify_extension(state, next_state, previous_commit=current, identity_check=self.checks.identity)
             current, state = sha, next_state
         require(current == head, "store_history")
         return head, state
@@ -140,7 +149,7 @@ class GitReservationStore:
         with tempfile.TemporaryDirectory() as directory:
             head, previous = self._load(directory)
             require(head == expected_head, "store_stale_head")
-            candidate = reserve_batch(previous, approved_plan, prepared)
+            candidate = self.checks.reserve(previous, approved_plan, prepared)
             sha, state_hash = self._publish(directory, head, previous, candidate,
                                             "Append reserved auditor batch")
             return {"reservation_commit": sha, "previous_commit": head,
@@ -155,7 +164,6 @@ class GitReservationStore:
         or a lost response burns the claim; never recover it for execution.
         Event authentication and controller-to-runner delivery are external.
         """
-        from auditor.authorization import validate_gate
         require(not self.read_only, "store_probe_read_only")
         require(publication_approved is True, "publication_approval")
         require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
@@ -163,10 +171,10 @@ class GitReservationStore:
         with tempfile.TemporaryDirectory() as directory:
             head, previous = self._load(directory)
             require(head == reservation_commit, "store_stale_head")
-            binding = validate_gate(plan, prepared, (head, previous), reservation_commit,
+            binding = self.checks.gate(plan, prepared, (head, previous), reservation_commit,
                                     activation_sha, event)
             nonce = secrets.token_hex(32)
-            candidate = claim_batch(previous, binding=binding, nonce=nonce)
+            candidate = claim_batch(previous, binding=binding, nonce=nonce, identity_check=self.checks.identity)
             sha, state_hash = self._publish(directory, head, previous, candidate,
                                             "Consume auditor execution claim")
             return {**binding, "claim_commit": sha, "claim_nonce": nonce,
@@ -188,8 +196,8 @@ class GitReservationStore:
             require(bool(previous["batches"]),"result_claim")
             batch=previous["batches"][-1]
             require("claim" in batch and "result" not in batch,"result_already_finalized")
-            bundle=build_bundle(result,batch,head)
-            pointer=result_pointer(bundle,batch,head)
+            bundle=self.checks.build_mock(result,batch,head)
+            pointer=self.checks.mock_pointer(bundle,batch,head)
             candidate=json.loads(encode(previous))
             candidate["batches"][-1]["result"]=pointer
             sha,state_hash=self._publish(directory,head,previous,candidate,
@@ -205,7 +213,7 @@ class GitReservationStore:
             return json.loads(self._git(directory,"show",head+":result-"+bundle_sha256+".json"))
 
     def _publish(self, directory, head, previous, candidate, message, *, bundle=None):
-        state_hash = verify_extension(previous, candidate, previous_commit=head)
+        state_hash = verify_extension(previous, candidate, previous_commit=head, identity_check=self.checks.identity)
         raw = encode(candidate)
         require(len(raw) <= MAX_STATE_BYTES, "store_size")
         blob = self._git(directory, "hash-object", "-w", "--stdin",

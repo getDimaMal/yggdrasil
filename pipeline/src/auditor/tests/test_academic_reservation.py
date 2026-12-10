@@ -4,13 +4,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auditor.tests.support.academic_reservation import reserve_frozen_local, _fixture_store
-from auditor.adapters import ValidationError
-from auditor.store import GitReservationStore, GENESIS
-from auditor.journal import initial
+from auditor.contracts import ValidationError
+from auditor.storage.store import GitReservationStore, GENESIS
+from auditor.runtime.controller import pilot_store
+from auditor.storage.journal import initial
 
 class AcademicReservationTests(unittest.TestCase):
     def test_production_remote_rejected_before_plan_or_io(self):
-        store = GitReservationStore()
+        store = pilot_store()
         with patch.object(store, "reserve", side_effect=AssertionError("remote write")):
             with self.assertRaisesRegex(ValidationError, "academic_reservation_local_only"):
                 reserve_frozen_local(store, {}, [], expected_head=GENESIS)
@@ -29,7 +30,7 @@ class AcademicReservationTests(unittest.TestCase):
 
     def test_claim_rejects_production_before_io(self):
         from auditor.tests.support.academic_reservation import claim_frozen_local
-        store=GitReservationStore()
+        store=pilot_store()
         with patch.object(store,"_load",side_effect=AssertionError("remote read")):
             with self.assertRaisesRegex(ValidationError,"academic_claim_local_only"):
                 claim_frozen_local(store,plan={},prepared=[],config=b"",env={},

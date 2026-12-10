@@ -11,79 +11,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from auditor.adapters import HISTORICAL_VALIDATORS, REQUEST_LIMIT, FAILURES, ValidationError, encode, digest
-
-HEX = re.compile(r"[0-9a-f]{64}")
-ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
-
-def require(condition, code):
-    if not condition:
-        raise ValidationError(code)
-
-def utc(value):
-    try:
-        d = datetime.fromisoformat(value)
-        if d.tzinfo is None:
-            raise ValueError()
-        return d.astimezone(timezone.utc)
-    except (ValueError, TypeError, AttributeError):
-        raise ValidationError("invalid_expiry") from None
-
-def positive(n):
-    return type(n) is int and n > 0
-
-def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
-              reservations, provider_budgets, rights_ref, paid_budget=0):
-    """Build a manifest to be reviewed by the owner before any execution.
-
-    reservations maps request hashes to conservative reviewed token bounds.
-    provider_budgets are remaining ALLOCATED batch budgets, not provider quotas.
-    """
-    require(all(isinstance(v, str) and ID.fullmatch(v)
-                for v in (activation_id, approval_ref, rights_ref)), "approval_metadata")
-    require(isinstance(revision, str) and HEX.fullmatch(revision), "revision")
-    require(type(paid_budget) is int and paid_budget == 0, "paid_budget")
-    expiry = utc(expires_at).isoformat()
-    require(0 < len(prepared) <= 12, "batch_size")
-    attempts = []
-    seen = set()
-    totals = {}
-    scope = prepared[0].scope
-    for p in prepared:
-        require(p.scope == scope and scope in ("synthetic", "frozen_wa_va"), "mixed_scope")
-        require(p.validator == HISTORICAL_VALIDATORS.get(p.validator.id), "validator_configuration")
-        require(len(p.body) <= REQUEST_LIMIT, "request_size")
-        identity = p.identity
-        key = (p.task_id, p.validator.id)
-        require(key not in seen, "duplicate_task_validator")
-        seen.add(key)
-        request_hash = identity["request_sha256"]
-        token_bound = reservations.get(request_hash)
-        # Caller must review input token estimate incl. provider framing.
-        # Byte count + output cap is a deliberately conservative local floor,
-        # not a guarantee of provider tokenizer accounting.
-        require(positive(token_bound) and token_bound >= len(p.body) + p.validator.max_output,
-                "token_reservation")
-        attempts.append({"identity": identity, "reserved_tokens": token_bound})
-        counter = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
-        counter["requests"] += 1
-        counter["tokens"] += token_bound
-    require(set(reservations) == {a["identity"]["request_sha256"] for a in attempts},
-            "reservation_set")
-    require(set(provider_budgets) == set(totals), "provider_budget_set")
-    for name, total in totals.items():
-        cap = provider_budgets[name]
-        require(isinstance(cap, dict) and set(cap) == {"requests", "tokens"}
-                and all(positive(n) for n in cap.values()), "invalid_budget")
-        require(all(total[k] <= cap[k] for k in total), "provider_budget")
-    if scope == "synthetic":
-        require(len({a["identity"]["validator_id"] for a in attempts}) == len(attempts),
-                "synthetic_repeat")
-    return {"schema": "yggdrasil-batch-reservation-v1", "activation_id": activation_id,
-            "approval_ref": approval_ref, "rights_ref": rights_ref, "revision": revision,
-            "expires_at": expiry, "paid_budget": 0, "scope": scope,
-            "provider_budgets": provider_budgets,
-            "attempts": sorted(attempts, key=lambda a: a["identity"]["request_sha256"])}
+from auditor.contracts import FAILURES
+from auditor.integrity import HEX, require, utc, encode, digest
 
 class Ledger:
     """One batch, one private persistent file; never recreate on recovery."""

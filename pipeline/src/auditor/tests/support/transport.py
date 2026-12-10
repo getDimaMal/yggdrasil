@@ -6,10 +6,12 @@ from threading import Lock
 from types import SimpleNamespace
 import time
 
-from auditor.adapters import HISTORICAL_VALIDATORS, encode, prepare_synthetic
-from auditor.ledger import make_plan, require, utc, positive
-from auditor.execution import exact_plan, _run_batch
-from auditor.transport import _bounded_post
+from auditor.protocols.wa_va_multi_agent_v1 import historical_validators, prepare_synthetic
+from auditor.integrity import encode
+from auditor.runtime.planning import make_plan
+from auditor.integrity import require, utc, positive
+from auditor.runtime.execution import exact_plan, _run_batch
+from auditor.providers.transport import _bounded_post
 
 def _curl_once(prepared, key, *, run):
     """One bounded POST; never returns raw error text or logs the key.
@@ -18,10 +20,10 @@ def _curl_once(prepared, key, *, run):
     independently authorize the actual execution context; a test fixture
     callback is not that authority.
     """
-    require(prepared.validator == HISTORICAL_VALIDATORS.get(prepared.validator.id)
+    require(prepared.validator == historical_validators().get(prepared.validator.id)
             and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    return _bounded_post(prepared,key,run=run)
+    return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id])
 
 class TransportSession:
     """Per-process conservative rate gate, shared by model IDs on one API.
@@ -119,7 +121,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
             "usage":{"prompt_tokens":n,"completion_tokens":20,"total_tokens":n+20}}))
         return SimpleNamespace(returncode=0,stdout=b"200")
     result=_run_batch(plan,prepared,binding,ledger_path,
-        post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture),
+        post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=historical_validators()[p.validator.id]),
         clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
                    "provider_calls":0,"execution_authorized":False}

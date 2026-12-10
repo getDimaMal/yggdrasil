@@ -13,17 +13,18 @@ import sys
 import tempfile
 import time
 
-from auditor.authorization import validate_approval, plan_from_approval
-from auditor.authorization import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
-from auditor.results import LIVE_SCHEMA as SCHEMA, receipt_lines
-from auditor.planning import verify_reconstruction
-from auditor.execution import _run_batch, MAX_BATCH_SECONDS
-from auditor.adapters import ValidationError, encode, configured_validator
-from auditor.store import GitReservationStore
-from auditor.ledger import require, utc, HEX
-from auditor.planning import reconstruct
-from auditor.authorization import MAX_EVENT_BYTES
-from auditor.transport import _bounded_post, KEY_PATTERN
+from auditor.runtime.authorization import validate_approval, plan_from_approval
+from auditor.runtime.authorization import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
+from auditor.runtime.receipts import LIVE_SCHEMA as SCHEMA, receipt_lines
+from auditor.protocols.wa_va_multi_agent_v1 import verify_reconstruction
+from auditor.runtime.execution import _run_batch, MAX_BATCH_SECONDS
+from auditor.contracts import ValidationError
+from auditor.integrity import encode, require, utc, HEX
+from auditor.providers.catalog import configured_validator, load_active_catalog
+from auditor.runtime.controller import pilot_store
+from auditor.runtime.planning import reconstruct
+from auditor.runtime.authorization import MAX_EVENT_BYTES
+from auditor.providers.transport import _bounded_post, KEY_PATTERN
 
 def git(*args):
     try:
@@ -88,7 +89,7 @@ def main():
     message=git("show","-s","--format=%B","HEAD")
     report,prepared=reconstruct(groq_pilot=True)
     verify_reconstruction(report)
-    store=GitReservationStore()
+    store=pilot_store()
     before=reservation_snapshot(store,obj["reservation_commit"])
     binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
         env=os.environ,raw_event=event,head=lineage[0],parents=lineage[1:],
@@ -104,17 +105,18 @@ def main():
             "academic_execution_window")
     # The historical reviewed request must also match the active catalog.
     # Catalog membership alone never authorizes execution.
+    catalog = load_active_catalog()
     for p in prepared:
         v = p.validator
         require(v == configured_validator(validator_id=v.id, model_id=v.model.id,
-                    protocol_id=v.protocol_id, max_output=v.max_output),
+                    protocol_id=v.protocol_id, max_output=v.max_output, catalog=catalog),
                 "active_validator_configuration")
     # Shell passes the one named secret through stdin, not argv or env.
     raw=sys.stdin.buffer.read(513)
     key=raw.decode("ascii")
     require(KEY_PATTERN.fullmatch(key),"transport_key")
     result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
-        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=subprocess.run),
+        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=subprocess.run,approved_validator=next(v.validator for v in prepared if v.identity == p.identity)),
         clock=time.monotonic,sleep=time.sleep,mode="academic_live")
     bundle={"schema":SCHEMA,**result}
     for line in receipt_lines(bundle,after[1]["batches"][-1],after[0]):

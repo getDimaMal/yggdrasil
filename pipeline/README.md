@@ -241,48 +241,76 @@ fixtures and completed Groq cohort are reconstructed from the pinned
 not from the active catalog; historical IDs, request bodies and receipts
 retain their original format. The snapshot was reconstructed from the
 reviewed implementation during the refactor, not captured at execution time.
-The existing runner checks both the exact frozen plan and active catalog
+The historical runner explicitly loads the active catalog and checks both the exact frozen plan and active catalog
 before reading the key. Endpoints and credential names must match the
 reviewed transport allowlist; a new provider requires a separate security
 review. Future generic plans and new execution workflows are out of scope.
 
-The auditor has one module per responsibility:
+### Auditor architecture
 
-| Module | Responsibility |
-|---|---|
-| adapters | Provider/model catalogs, validator resolution, request normalization and decision comparison |
-| planning | Frozen inputs, source reconstruction and candidate plans |
-| authorization | Owner approval, runtime context and durable claim checks |
-| execution | Sequential batch execution, limits and stop conditions |
-| transport | Bounded HTTP transport |
-| results | Normalized results and historical receipt validation |
-| ledger | Local attempt and resource accounting |
-| journal | Durable reservation and claim state transitions |
-| store | Git persistence and history validation |
-| controller | Trusted owner-side publication |
-| runner | Reviewed runner-side execution, without write credentials |
+The completed WA/VA pilot is a versioned implementation, not a generic
+execution engine. The active auditor package is organized by responsibility:
 
-The historical pilot is not a reusable launch mechanism. Its exact identifiers,
-schema values, source hashes and safety gates are retained. The mock executor,
-synthetic transport session and fake-curl rehearsals are test helpers only.
-Auditor implementation is located in `pipeline/src/auditor/`; its unit and
-integration tests are colocated under `auditor/tests/`. Local rehearsal helpers live under `auditor/tests/support/`, not in the
-production package's execution path. The retired remote handoff probes,
-empty-journal runtime preflight and remote claim-probe CLI are preserved
-only in [the historical archive](https://github.com/getDimaMal/yggdrasil/tree/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2/pipeline/src).
-Current tests exercise actual context, durable claim and receipt validation
-using local fixtures; no remote probe or historical commit-message trigger
-is required. The historical workflow identity and receipt schema remain
-unchanged for validation of the completed pilot. The historical reconstruction/rehearsal
-CLI, if explicitly needed for offline diagnostics (source reconstruction
-requires the pinned public source downloads), is
-`python -m auditor.tests.support.readiness_cli`. No diagnostic CLI is invoked
-by ordinary CI. The top-level `pipeline/tests/` retains system-wide checks.
-The existing Knowledge Pipeline CI discovers both suites through the
-system-level `pipeline/tests/test_auditor.py` loader. To run only auditor
-tests, use `python -m unittest discover -s pipeline/src/auditor/tests -t pipeline/src -p 'test_*.py' -v`
-with the same PYTHONPATH.
-No live entry point is installed by this reorganization.
+```text
+pipeline/src/auditor/
+  config/       providers.json, models.json
+  contracts.py  immutable Provider, Model, Validator, PreparedRequest and request identity
+  integrity.py  canonical encoding, digests and validation primitives
+  providers/    catalog.py, adapters.py, transport.py
+  protocols/    wa_va_multi_agent_v1.py
+  runtime/      planning.py, authorization.py, controller.py,
+                execution.py, runner.py, receipts.py
+  storage/      ledger.py, journal.py, store.py, receipts.py
+  tests/        colocated tests and isolated support
+```
+
+Dependency direction (arrows are imports):
+
+- contracts has no auditor dependency; integrity depends only on contracts.
+- providers depends on contracts and integrity, never on protocols or storage.
+- protocols depends on contracts, integrity, provider request/response framing;
+  it receives an explicit source reader and cannot invoke HTTP model transport.
+- storage depends only on contracts, integrity and its own modules. Scientific
+  identity, decision and technical receipt checks are supplied explicitly.
+- runtime is the composition layer. The historical v1 store is constructed
+  with reviewed checks via `auditor.runtime.controller.pilot_store()`.
+  The historical receipt policy is in runtime/receipts.py; provider-neutral
+  receipt accounting and validation mechanics are in storage/receipts.py.
+
+The current catalog is read only by `load_active_catalog()`, not by imports
+or historical verification. The historical validator snapshot is read and
+hash-verified independently; absent, corrupt or changed active configuration
+does not affect historical identity and receipt verification. Provider-specific
+request options, usage and credential allowlist live in providers. Protocol
+source hashes, task preparation, scientific schema, comparison and exact
+pilot policy live in protocols/wa_va_multi_agent_v1.py. Runtime still explicitly
+assembles this bounded v1 protocol; v1 authorization, schema and resource
+limits are not a generic plan interface. No new execution paths, new storage
+backends or launch workflows are introduced.
+
+Local rehearsal helpers live in auditor/tests/support; the remote handoff
+and empty-journal diagnostic probes are retained only in the
+[historical archive](https://github.com/getDimaMal/yggdrasil/tree/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2/pipeline/src).
+Tests guard import-time I/O, dependency direction and cycles, catalog isolation,
+byte-identical historical request framing, frozen identities, durable claim
+and receipt validation. The 35 pinned public descriptors are reconstructed
+only when explicitly requested through the existing read-only source path;
+ordinary CI does not acquire source text for the pilot.
+
+The top-level pipeline/tests/test_auditor.py loader preserves existing CI test
+discovery. To run only the auditor from the repository root:
+
+```sh
+PYTHONPATH=pipeline/src python -m unittest discover -s pipeline/src/auditor/tests -t pipeline/src -p 'test_*.py' -v
+```
+
+The historical source reconstruction diagnostic remains
+`python -m auditor.tests.support.readiness_cli --groq-pilot` (with the same
+PYTHONPATH). It is not a live execution entrypoint. No diagnostic CLI is
+invoked by ordinary CI. The previous workflow identifier, receipt markers,
+serialization, request hashes, approved-plan binding and journal format
+remain stable. A new real run requires a separately reviewed workflow,
+authorization, policy and versioned research plan.
 
 Offline tests and the release manifest verify the exported snapshot without
 requiring Git history, archive refs or model APIs.

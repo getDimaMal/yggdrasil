@@ -3,10 +3,10 @@ import json
 import unittest
 from dataclasses import replace
 
-from auditor.adapters import (
-    LEGACY_VALIDATORS, ValidationError, baseline, compare, digest, encode, failure,
-    frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload,
-)
+from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, baseline, compare, frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload
+from auditor.contracts import ValidationError
+from auditor.integrity import digest, encode
+from auditor.providers.adapters import failure
 
 DECISION = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
             "rationale": "Both require integer addition.", "wa_components": ["addition"],
@@ -20,7 +20,7 @@ def envelope(p, decision=None):
 
 class MultiAgentTests(unittest.TestCase):
     def setUp(self):
-        self.g, self.o, self.m = [prepare_synthetic(n) for n in LEGACY_VALIDATORS]
+        self.g, self.o, self.m = [prepare_synthetic(n) for n in legacy_validators()]
         self.all = [self.g, self.o, self.m]
 
     def test_shared_prompt_schema_and_pins(self):

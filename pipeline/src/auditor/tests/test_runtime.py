@@ -1,9 +1,9 @@
 import copy
 import unittest
 
-from auditor.adapters import ValidationError
-from auditor.authorization import REPOSITORY, BRANCH, ACTOR
-from auditor.authorization import verify_context
+from auditor.contracts import ValidationError
+from auditor.runtime.authorization import REPOSITORY, BRANCH, ACTOR
+from auditor.runtime.authorization import verify_context
 
 # Fabricated launch metadata; no historical preflight command is required.
 MESSAGE = "test: activate reviewed batch"

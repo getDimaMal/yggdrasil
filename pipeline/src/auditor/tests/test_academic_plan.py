@@ -4,9 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.planning import (candidate_plan, load_frozen_preparation,
-                                  verify_reconstruction, EVIDENCE, RESERVED_TOKENS)
-from auditor.adapters import prepare_synthetic, ValidationError
+from auditor.runtime.planning import candidate_plan
+from auditor.protocols.wa_va_multi_agent_v1 import load_frozen_preparation, verify_reconstruction, EVIDENCE, RESERVED_TOKENS
+from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
+from auditor.contracts import ValidationError
 
 class AcademicPlanTests(unittest.TestCase):
     def test_pinned_manifest(self):
@@ -20,7 +21,7 @@ class AcademicPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "changed.json"
             path.write_bytes(EVIDENCE.read_bytes() + b" ")
-            with patch("auditor.planning.EVIDENCE", path):
+            with patch("auditor.protocols.wa_va_multi_agent_v1.EVIDENCE", path):
                 with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
                     load_frozen_preparation()
 

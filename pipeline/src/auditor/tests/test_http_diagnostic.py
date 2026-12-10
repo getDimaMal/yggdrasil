@@ -1,7 +1,8 @@
 import unittest
 
-from auditor.adapters import ValidationError, prepare_synthetic
-from auditor.transport import TransportHTTPError
+from auditor.contracts import ValidationError
+from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
+from auditor.providers.transport import TransportHTTPError
 from auditor.tests.support.transport import _curl_once
 from auditor.tests.test_transport import CurlFixture
 

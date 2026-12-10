@@ -2,8 +2,10 @@ import copy
 from pathlib import Path
 import unittest
 
-from auditor.adapters import ValidationError, encode
-from auditor.store import GitReservationStore, REF
+from auditor.contracts import ValidationError
+from auditor.integrity import encode
+from auditor.storage.store import GitReservationStore, REF
+from auditor.runtime.controller import pilot_store
 from auditor.tests.support.controller import run_local_mock
 from auditor.tests.test_adapters import envelope
 import auditor.tests.test_claim as fixture
@@ -29,7 +31,7 @@ class ResultStoreTests(unittest.TestCase):
     def test_atomic_bundle_and_receipt_persist(self):
         r=self.execute()
         receipt=self.finalize(r)
-        other=GitReservationStore(remote=self.remote,genesis=self.genesis)
+        other=pilot_store(remote=self.remote,genesis=self.genesis)
         head,state=other.read()
         self.assertEqual(head,receipt["result_commit"])
         self.assertEqual(state["batches"][-1]["result"]["totals"]["reported_tokens"],30)
@@ -102,6 +104,6 @@ class ResultStoreTests(unittest.TestCase):
         self.assertEqual(totals["reserved_tokens"],10000)
 
     def test_production_and_probe_writes_disabled(self):
-        for store in (GitReservationStore(),GitReservationStore(probe=True)):
+        for store in (pilot_store(),pilot_store(probe=True)):
             with self.assertRaisesRegex(ValidationError,"result_local_only"):
                 store.finalize_mock({},expected_head="a"*64)

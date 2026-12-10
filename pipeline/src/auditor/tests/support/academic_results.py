@@ -8,11 +8,13 @@ import os
 from pathlib import Path
 from copy import deepcopy
 
-from auditor.execution import exact_plan, SPACING_SECONDS
+from auditor.runtime.execution import exact_plan, SPACING_SECONDS
 from auditor.tests.support.transport import rehearse_transport
-from auditor.adapters import ValidationError, digest, encode
-from auditor.ledger import require
-from auditor.results import _validate_bundle, BINDING
+from auditor.contracts import ValidationError
+from auditor.integrity import digest, encode
+from auditor.integrity import require
+from auditor.runtime.receipts import _validate_bundle
+from auditor.storage.receipts import BINDING
 
 SCHEMA="yggdrasil-academic-offline-results-v1"
 

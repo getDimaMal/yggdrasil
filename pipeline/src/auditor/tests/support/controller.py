@@ -7,11 +7,12 @@ process receiving a fresh, successful claim continues to its mock callback.
 from pathlib import Path
 from datetime import datetime, timezone
 
-from auditor.adapters import digest, encode
-from auditor.authorization import validate_gate
+from auditor.integrity import digest, encode
+from auditor.runtime.authorization import validate_gate
 from auditor.tests.support.execution import _simulate_claimed
-from auditor.store import GitReservationStore
-from auditor.ledger import require, utc
+from auditor.storage.store import GitReservationStore
+from auditor.runtime.controller import pilot_store
+from auditor.integrity import require, utc
 
 def run_local_mock(*, store, plan, prepared, reservation_commit,
                    activation_sha, event, ledger_path, mock_transport):
