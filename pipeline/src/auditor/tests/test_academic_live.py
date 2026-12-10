@@ -1,0 +1,134 @@
+from copy import deepcopy
+from pathlib import Path
+import unittest
+
+from auditor.authorization import SCHEMA as APPROVAL_SCHEMA,plan_from_approval
+from auditor.academic_receipts import frozen_receipt_views
+from auditor.academic_live_receipt import (SCHEMA,receipt_lines,attach_observed_receipt,
+    validate_live_bundle,candidate_publication)
+from auditor.adapters import ValidationError,digest,encode
+from auditor.journal import initial,append_validated_plan,claim_batch
+from auditor.execution import activation_message
+from auditor.store import GitReservationStore
+
+class AcademicLiveTests(unittest.TestCase):
+    def setUp(self):
+        self.approval={"schema":APPROVAL_SCHEMA,"activation_id":"unit-test-only",
+            "revision":"a"*64,"approved_at":"2026-01-01T00:00:00+00:00",
+            "expires_at":"2026-01-01T01:00:00+00:00","owner":"getDimaMal",
+            "rights_ref":"test-rights","account_ref":"test-account","environment_ref":"test-env",
+            "paid_budget":0,"requests":8,"reserved_tokens":43362,"minute_tokens":8000,
+            "daily_tokens_available":43362,"daily_requests_available":8,
+            "exclusive_account_window":True,"public_subset_only":True,"publish_normalized_results":True}
+        self.now="2026-01-01T00:01:00+00:00"
+        self.plan=plan_from_approval(self.approval,now=self.now)
+        self.reserved=append_validated_plan(initial(),self.plan,now=self.now)
+        self.binding={"run_id":"123","activation_sha":"b"*64,"reservation_commit":"c"*64,
+                      "plan_sha256":digest(encode(self.plan))}
+        self.claimed=claim_batch(self.reserved,binding=self.binding,nonce="d"*64,
+            now="2026-01-01T00:02:00+00:00")
+        self.batch=self.claimed["batches"][-1]
+        self.head="e"*64
+        views,_=frozen_receipt_views()
+        records=[]
+        rows=[]
+        for n,a in enumerate(self.plan["attempts"]):
+            i=a["identity"]
+            rec={"identity":i,"status":"not_run"}
+            row={"request_sha256":i["request_sha256"],"provider":"groq",
+                 "reserved_tokens":a["reserved_tokens"],"status":"pending",
+                 "reserved_at":None,"finished_at":None,"receipt":None}
+            if n<2:
+                usage={"prompt_tokens":10,"completion_tokens":20,"total_tokens":30}
+                p=views[i["request_sha256"]]
+                rec.update(status="provisional",decision={"relation":"equivalent",
+                    "grade_comparison":"same_or_overlapping","rationale":"Unit test data only.",
+                    "wa_components":["test"],"va_components":["test"],"evidence_ids":list(p.primary_ids)},
+                    usage=usage,response_sha256="f"*64)
+                row.update(status="finished",reserved_at=["2026-01-01T00:03:00+00:00","2026-01-01T00:04:03+00:00"][n],
+                    finished_at=["2026-01-01T00:03:02+00:00","2026-01-01T00:04:05+00:00"][n],
+                    receipt={"status":"provisional","usage":usage,"response_sha256":"f"*64,
+                             "reservation_exceeded":False})
+            records.append(rec)
+            rows.append(row)
+        self.runner={"schema":SCHEMA,"mode":"academic_live","binding":{**self.binding,
+            "claim_commit":self.head},"records":records,"ledger":rows,"canonical_changes":0}
+    def test_approval_rejects_missing_rights_and_budget(self):
+        for k,v in (("rights_ref","not-authorized"),("paid_budget",1),("daily_tokens_available",43361),
+                    ("daily_requests_available",7),("exclusive_account_window",False),
+                    ("publish_normalized_results",False),("public_subset_only",False)):
+            with self.subTest(k=k),self.assertRaises(ValidationError):
+                plan_from_approval(dict(self.approval,**{k:v}),now=self.now)
+        with self.assertRaises(ValidationError):
+            plan_from_approval(self.approval,now="2026-01-01T01:00:00+00:00")
+        self.assertEqual(self.plan["approval_ref"],"owner-approval-"+digest(encode(self.approval)))
+    def observed(self,runner=None):
+        lines=receipt_lines(self.runner if runner is None else runner,self.batch,self.head)
+        logs="\n".join("2026-01-01T00:10:00.000Z "+line for line in lines)
+        return attach_observed_receipt(logs,batch=self.batch,claim_commit=self.head,
+            run_id="123",job_id="456")
+    def test_authenticated_delivery_format_and_pointer(self):
+        bundle=self.observed()
+        totals=validate_live_bundle(bundle,self.batch,self.head)
+        self.assertEqual((totals["provisional"],totals["not_run"]),(2,6))
+        state,pointer=candidate_publication(self.claimed,self.head,bundle,
+            now="2026-01-01T00:10:00+00:00")
+        self.assertEqual(state["batches"][-1]["result"],pointer)
+        self.assertEqual(pointer["bundle_sha256"],digest(encode(bundle)))
+        self.assertEqual(GitReservationStore()._validate_result(bundle,self.batch,self.head),totals)
+    def test_reject_untrusted_receipt_modes_and_spacing(self):
+        for mode in ("academic_offline_rehearsal","offline_mock"):
+            with self.assertRaises(ValidationError):
+                self.observed(dict(self.runner,mode=mode))
+        altered=deepcopy(self.runner)
+        altered["ledger"][1]["reserved_at"]="2026-01-01T00:04:02+00:00"
+        with self.assertRaisesRegex(ValidationError,"result_live_spacing"):
+            self.observed(altered)
+        altered=deepcopy(self.runner)
+        altered["records"][0]["decision"]["rationale"]="OFFLINE FIXTURE ONLY"
+        with self.assertRaisesRegex(ValidationError,"result_fixture_marker"):
+            self.observed(altered)
+    def test_live_completion_must_precede_approval_expiry(self):
+        # The final attempted request may start within the window but finish
+        # at or after its expiry. Neither case may be published as live.
+        for finished_at in ("2026-01-01T01:00:00+00:00",
+                            "2026-01-01T01:00:00.000001+00:00"):
+            with self.subTest(finished_at=finished_at):
+                altered=deepcopy(self.runner)
+                altered["ledger"][1]["finished_at"]=finished_at
+                with self.assertRaisesRegex(ValidationError,"result_live_expiry"):
+                    self.observed(altered)
+                # Unknown outcomes must not bypass the deadline either.
+                altered["records"][1]={"identity":altered["records"][1]["identity"],
+                    "status":"transport_unknown_outcome"}
+                altered["ledger"][1].update(status="unknown",receipt={
+                    "status":"transport_unknown_outcome","usage":None,
+                    "response_sha256":None,"reservation_exceeded":False})
+                with self.assertRaisesRegex(ValidationError,"result_live_expiry"):
+                    self.observed(altered)
+        valid=deepcopy(self.runner)
+        valid["ledger"][1]["finished_at"]="2026-01-01T00:59:59.999999+00:00"
+        self.assertEqual(validate_live_bundle(self.observed(valid),self.batch,self.head)["provisional"],2)
+    def test_reject_missing_or_duplicate_log_chunks(self):
+        lines=receipt_lines(self.runner,self.batch,self.head)
+        for rows in (lines[:-1],lines+lines,lines[::-1]):
+            with self.assertRaises(ValidationError):
+                attach_observed_receipt("\n".join(rows),batch=self.batch,claim_commit=self.head,
+                    run_id="123",job_id="456")
+        bundle=self.observed()
+        bundle["origin"]["run_id"]="124"
+        with self.assertRaises(ValidationError):
+            validate_live_bundle(bundle,self.batch,self.head)
+    def test_retired_pilot_workflow_boundary(self):
+        # The completed pilot is historical; the active tree must not
+        # reinstall its one-shot launch configuration or activation file.
+        root=Path(__file__).resolve().parents[4]
+        self.assertFalse((root/".github/workflows/ygg046-academic-pilot.yml").exists())
+        self.assertFalse((root/"pipeline/.academic-activation.json").exists())
+        # Preserve the exact historical workflow identity: old receipts
+        # must remain verifiable even after the executable YAML is removed.
+        from auditor.academic_gate import WORKFLOW, JOB
+        self.assertEqual(WORKFLOW,
+            "getDimaMal/yggdrasil/.github/workflows/ygg046-academic-pilot.yml"
+            "@refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation")
+        self.assertEqual(JOB,"academic_pilot")

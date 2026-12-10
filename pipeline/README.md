@@ -230,10 +230,24 @@ and do not merge it into dev or initialize a replacement journal.
 - No automatic acceptance of relations, prerequisites or canonical graph
   changes. New work requires new reviewed scope and authorization.
 
-Relevant modules: `review_adapters` (protocol/normalization), `review_academic_plan`
-(frozen manifest), `review_ledger`, `review_journal`, `review_git_store`
-(reservation/claim/results), `review_academic_gate`, `review_academic_runner`
-(exact live gate), `review_academic_live_receipt` (receipt validation).
+Relevant modules: `auditor.adapters` (protocol/normalization), `auditor.planning`
+(frozen manifest), `auditor.ledger`, `auditor.journal`, `auditor.store`
+(reservation/claim/results), `auditor.academic_gate`, `auditor.academic_runner`
+(exact live gate), `auditor.academic_live_receipt` (receipt validation).
+Auditor implementation is located in `pipeline/src/auditor/`; its unit and
+integration tests are colocated under `auditor/tests/`. Historical probes and
+local rehearsal helpers live under `auditor/tests/support/`, not in the
+production package's execution path. The historical reconstruction/rehearsal
+CLI, if explicitly needed for offline diagnostics (source reconstruction
+requires the pinned public source downloads), is
+`python -m auditor.tests.support.readiness_cli`. No diagnostic CLI is invoked
+by ordinary CI. The top-level `pipeline/tests/` retains system-wide checks.
+The existing Knowledge Pipeline CI discovers both suites through the
+system-level `pipeline/tests/test_auditor.py` loader. To run only auditor
+tests, use `python -m unittest discover -s pipeline/src/auditor/tests -t pipeline/src -p 'test_*.py' -v`
+with the same PYTHONPATH.
+No live entry point is installed by this reorganization.
+
 Offline tests and the release manifest verify the exported snapshot without
 requiring Git history, archive refs or model APIs.
 
