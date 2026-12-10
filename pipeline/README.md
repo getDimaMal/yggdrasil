@@ -252,17 +252,27 @@ A reservation never expires into permission to retry; failed, interrupted,
 or never-started jobs leave the reservation held. No raw source descriptions,
 request bodies, credentials or model outputs enter this journal.
 
-Proposed durable backing: one protected Git ref dedicated to reservations,
-updated by a trusted controller using an expected-head compare-and-swap
-and a fast-forward commit. Never initialize missing history on recovery.
-Before activation read the current ref, verify the append-only extension,
-publish, re-read the exact commit and bind the approved plan and reservation
-commit to the single authorized workflow event. A stale head or failed
-write stops execution. Runner tokens remain read-only; a runner must never
-create a replacement ledger or retry a previously held attempt. Public Git
-metadata must be separately approved for publication. The pure state
-transition is implemented and tested; remote CAS controller, durable ref,
-receipt persistence and live execution gate are not yet connected.
+Durable backing: the protected branch
+[`feature/ai-auditor/reservation-journal`](https://github.com/getDimaMal/yggdrasil/tree/feature/ai-auditor/reservation-journal)
+has been initialized at pinned genesis `890ae8466448735ea7ddebdeca3a4b5d092323fe4b8b31a8b4efaaae9b1a2548`.
+Its tip contains only an empty `reservations.json`, no workflows or source
+data. It is covered by Ruleset #29188133. Because the namespace also
+matches the Environment allowlist, never add workflows or use this branch
+as a runner ref; authorized admins can bypass its rules. Before live work,
+verify the remote state and separation of controller and inference runner.
+
+`review_git_store.py` implements the trusted-controller Git adapter:
+isolated bare SHA-256 fetch, genesis pin, single-parent append-only history,
+expected-head lease, and remote readback. It uses only a separately
+authenticated controller; runner tokens remain read-only. It never
+initializes missing state or retries an ambiguous push. Local Git integration
+tests cover persistence, stale and concurrent writers, deletion, tampering
+and duplicate attempts. No live reservation has been published. Public
+metadata requires explicit publication approval; the approval flag is
+not itself proof of authorization. Historical Groq attempts are not
+imported into this new journal and must be handled explicitly before
+authorizing a new pilot. The execution gate, verified receipt persistence,
+actual controller authentication and production write/readback remain open.
 
 Rights review (2026-12-10): the existing pinned source-rights record
 (`data/sources/learning-commons/wa-va-lc-v1.17.0.json`) documents 35 verified
