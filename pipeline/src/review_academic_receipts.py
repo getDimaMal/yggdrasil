@@ -2,7 +2,7 @@
 
 This is deliberately a metadata view, not a Prepared request or execution
 authority. It cannot reconstruct or send prompts. Offline receipts remain
-explicitly distinct from future authenticated live receipts.
+explicitly distinct from the live receipts checked by the production wrapper.
 """
 from dataclasses import dataclass
 from review_academic_plan import load_frozen_preparation
