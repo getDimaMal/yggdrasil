@@ -171,9 +171,6 @@ Connectivity evidence from separate synthetic probes (not WA/VA review results):
 - [Groq, 236 tokens, valid JSON and exact model](https://github.com/getDimaMal/yggdrasil/actions/runs/48525245242).
 - [OpenRouter, 446 tokens, reported zero cost, valid JSON and exact model](https://github.com/getDimaMal/yggdrasil/actions/runs/48523228940).
 - [Muse Ember 1.1, 823 tokens, reported zero cost, valid JSON and exact model](https://github.com/getDimaMal/yggdrasil/actions/runs/48531506478).
-- [Gemini Hydrogen 503](https://github.com/getDimaMal/yggdrasil/actions/runs/48525840292)
-  and [Gemini Flash 503](https://github.com/getDimaMal/yggdrasil/actions/runs/48526047557):
-  replaced by Muse Ember, not an enabled adapter.
 
 These probes used a smaller synthetic schema; the full review schema is
 covered by offline fixtures only. No live academic calls are authorized or
@@ -184,9 +181,9 @@ full-schema academic review. YGG-046 remains open pending source/provider
 rights, durable execution and the four-task comparison.
 
 
-### ai-auditor-pilot — operating checklist (YGG-046 / 03a)
+### ai-auditor — operating checklist (YGG-046 / 03a)
 
-- GitHub Settings → Environments → ai-auditor-pilot. Selected branches and
+- GitHub Settings → Environments → ai-auditor. Selected branches and
   tags: dev and feature/ai-auditor/* permanently. The latter matches one
   branch-name segment; name branches feature/ai-auditor/ygg-NNN-description.
   No main, general feature wildcard, tags or PR merge refs. Disable
@@ -201,8 +198,8 @@ rights, durable execution and the four-task comparison.
   Keep the permanent namespace rule; remove obsolete individual exceptions.
   The owner reports the Environment configuration; exact rule verification
   through the connector is unavailable.
-- Keep GROQ_API_KEY and OPENROUTER_API_KEY as environment secrets. Gemini
-  is inactive reserve; do not pass its key. Do not duplicate secrets or
+- Keep GROQ_API_KEY and OPENROUTER_API_KEY as the only required environment secrets.
+  Do not duplicate secrets or
   print values; revoke unused credentials when retired. Use only the
   explicitly needed secret in a separate job, read-only token permissions,
   no secrets: inherit and no credentials in command arguments.
