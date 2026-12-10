@@ -193,6 +193,16 @@ rights, durable execution and the four-task comparison.
   approved live test, before closing the PR. Branch deletion does not remove
   the rule. Branch restrictions are not a substitute for reviewing trusted
   code and authorizing the actual request.
+  Proposed reusable alternative: allow the dedicated Branch pattern
+  feature/ai-auditor/* instead of individual temporary rules, but only after
+  restricting creation and updates of matching branches to trusted operators
+  via repository rules, reviewing workflow changes, and confirming owner
+  approval. Never allow all feature branches or pull-request merge refs.
+  The pattern matches one branch-name segment after feature/ai-auditor/.
+  Keep exact temporary rules until those protections are verified. A
+  matching name is not authorization to execute or access real source data.
+  When the dedicated pattern is approved, delete the old exact rule after
+  YGG-046 and use the namespace only for authorized auditor work.
 - Keep GROQ_API_KEY and OPENROUTER_API_KEY as environment secrets. Gemini
   is inactive reserve; do not pass its key. Do not duplicate secrets or
   print values; revoke unused credentials when retired. Use only the
