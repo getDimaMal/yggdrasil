@@ -446,3 +446,35 @@ No additional service, token or Environment settings were added.
 Next: implement bounded transport and durable receipts, validate rights
 and quota/pacing, then review the production authorization path before
 any provider call.
+
+
+### Bounded API transport (not connected to any workflow)
+
+`review_transport.py` implements an isolated curl POST primitive for the
+three exact regenerated synthetic payloads. HTTPS only, fixed provider
+endpoint, no redirects, proxy, default curl config, automatic retries,
+or decompression; 10s connect, 60s transfer, 65s subprocess deadline,
+6000-byte request and 1 MB response cap. Require curl >= 8.4.0 for
+unknown-length response limits ([curl manual](https://curl.se/docs/manpage.html)).
+The key is supplied by a future trusted caller, validated and sent via
+stdin configuration; never argv, child environment or error logs. Request
+and response files are private and scoped to a temporary directory.
+No API key lookup, CLI, workflow integration or production caller exists.
+All transport tests use an injected subprocess fixture, never actual curl
+network calls. A timeout or uncertain transport outcome stops the session;
+HTTP errors/429/5xx do not retry. Normalization and cost validation remain
+the responsibility of the existing adapter/executor.
+
+TransportSession enforces approved request identities, expiry, one attempt
+per request and per-process rolling 60-second allocated request/token
+limits shared across validator IDs on each provider. It rejects over-limit
+requests instead of waiting or silently changing the budget. These are
+local limits only, not account-wide quota evidence. The current synthetic
+probe reservation of 10000 tokens would exceed the previously reported
+Groq 8000 TPM limit: a future live plan must use a reviewed compatible
+reservation or stop. Never lower token reserves merely to pass the gate.
+Existing Git reservation/claim rules still govern cross-run consumption.
+Before live use bind actual authenticated production claim/runner,
+verify current remaining account quotas and pacing, provider rights,
+approved endpoint routes and credential separation, integrate durable
+receipts and fail-closed normalization. No academic transport is enabled.
