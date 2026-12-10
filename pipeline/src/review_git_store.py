@@ -18,11 +18,12 @@ from review_ledger import require, HEX
 REMOTE = "https://github.com/getDimaMal/yggdrasil.git"
 REF = "refs/heads/feature/ai-auditor/reservation-journal"
 GENESIS = "890ae8466448735ea7ddebdeca3a4b5d092323fe4b8b31a8b4efaaae9b1a2548"
+PROBE_REF = "refs/heads/feature/ai-auditor/reservation-journal-probe-ygg-046"
 FILE = "reservations.json"
 MAX_STATE_BYTES = 1_000_000
 
 class GitReservationStore:
-    def __init__(self, *, remote=REMOTE, genesis=GENESIS):
+    def __init__(self, *, remote=REMOTE, genesis=GENESIS, probe=False):
         # Test injection is only a trusted controller configuration, never
         # a value from a model, unreviewed plan or workflow input.
         require(isinstance(genesis, str) and HEX.fullmatch(genesis), "store_genesis")
@@ -30,6 +31,9 @@ class GitReservationStore:
                 "store_remote")
         self.remote = str(remote)
         self.genesis = genesis
+        require(not probe or (remote == REMOTE and genesis == GENESIS), "store_probe_config")
+        self.ref = PROBE_REF if probe else REF
+        self.read_only = probe
 
     def _git(self, directory, *args, input_bytes=None):
         try:
@@ -64,16 +68,16 @@ class GitReservationStore:
 
     def _head(self, directory):
         out = self._git(directory, "ls-remote", "--exit-code", "--refs",
-                        self.remote, REF).decode().splitlines()
+                        self.remote, self.ref).decode().splitlines()
         require(len(out) == 1, "store_ref")
         parts = out[0].split("\t")
-        require(len(parts) == 2 and parts[1] == REF and HEX.fullmatch(parts[0]), "store_ref")
+        require(len(parts) == 2 and parts[1] == self.ref and HEX.fullmatch(parts[0]), "store_ref")
         return parts[0]
 
     def _load(self, directory):
         self._git(directory, "init", "--bare", "--object-format=sha256")
         self._git(directory, "fetch", "--no-tags", "--no-recurse-submodules",
-                  self.remote, REF)
+                  self.remote, self.ref)
         head = self._git(directory, "rev-parse", "FETCH_HEAD").decode().strip()
         require(HEX.fullmatch(head) and self._head(directory) == head, "store_head_changed")
         base = self._state(directory, self.genesis)
@@ -104,6 +108,7 @@ class GitReservationStore:
         outcome, stop; inspect existing history rather than retrying.
         Publication approval is a caller assertion, not an auth mechanism.
         """
+        require(not self.read_only, "store_probe_read_only")
         require(publication_approved is True, "publication_approval")
         require(isinstance(expected_head, str) and HEX.fullmatch(expected_head),
                 "store_expected_head")
@@ -126,6 +131,7 @@ class GitReservationStore:
         Event authentication and controller-to-runner delivery are external.
         """
         from review_execution import validate_gate
+        require(not self.read_only, "store_probe_read_only")
         require(publication_approved is True, "publication_approval")
         require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
                 "store_expected_head")
