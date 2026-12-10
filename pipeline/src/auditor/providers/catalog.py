@@ -45,17 +45,26 @@ def _identifier(value):
     return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", value)
 
 
-def load_catalog(provider_rows, model_rows):
-    """Build immutable catalogs from data; never read secrets or send requests."""
+def load_catalog(provider_rows, model_rows, *, historical=False):
+    """Validate structure; active catalogs also enforce current destinations.
+
+    Historical snapshots are data, never authority to execute a request.
+    """
     if not isinstance(provider_rows, dict) or not isinstance(model_rows, dict):
         raise ValidationError("config_schema")
     providers = {}
     for ident, row in provider_rows.items():
-        if (ident not in _ALLOWED_CONNECTIONS or not isinstance(row, dict)
+        if (not _identifier(ident) or not isinstance(row, dict)
                 or set(row) != {"endpoint", "key_name"}
-                or (row["endpoint"], row["key_name"]) != _ALLOWED_CONNECTIONS[ident]):
+                or not isinstance(row["endpoint"], str)
+                or not re.fullmatch(r"https://[^\s/?#@]+(?:/[^\s?#]*)?", row["endpoint"])
+                or not isinstance(row["key_name"], str)
+                or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,127}", row["key_name"])):
             raise ValidationError("config_provider")
-        providers[ident] = Provider(ident, row["endpoint"], row["key_name"])
+        provider = Provider(ident, row["endpoint"], row["key_name"])
+        if not historical and _ALLOWED_CONNECTIONS.get(ident) != (provider.endpoint, provider.key_name):
+            raise ValidationError("config_provider")
+        providers[ident] = provider
     models = {}
     seen = set()
     for ident, row in model_rows.items():
