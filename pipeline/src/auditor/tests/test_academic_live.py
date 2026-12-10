@@ -179,8 +179,8 @@ class AcademicLiveTests(unittest.TestCase):
         import importlib
         from unittest.mock import patch
         with patch("subprocess.run", side_effect=AssertionError("unexpected subprocess")):
-            controller=importlib.import_module("auditor.controller")
-            runner=importlib.import_module("auditor.runner")
+            controller=importlib.import_module("auditor.runtime.controller")
+            runner=importlib.import_module("auditor.runtime.runner")
         self.assertTrue(callable(controller.OwnerController))
         self.assertTrue(callable(runner.wait_for_claim))
 
