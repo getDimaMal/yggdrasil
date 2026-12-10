@@ -21,9 +21,9 @@ def activation_message(plan, reservation_commit):
     return "Authorize auditor batch " + plan["activation_id"] + " " + \
            digest(encode(plan)) + " " + reservation_commit
 
-def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
-                  activation_sha, event, *, now=None):
-    """Bind a mock event to the exact plan and last persisted reservation.
+def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
+                                 activation_sha, event, *, now=None):
+    """Validate metadata binding only; never an execution authorization.
 
     Inputs representing the event and snapshot must originate from trusted
     runtime/controller readers in production, not editable workflow inputs.
@@ -56,6 +56,14 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
             "gate_reservation_binding")
     now = datetime.now(timezone.utc) if now is None else utc(now)
     require(utc(b["reserved_at"]) <= now < utc(plan["expires_at"]), "gate_expiry")
+    return {"run_id":event["run_id"], "activation_sha":activation_sha,
+            "reservation_commit":reservation_commit, "plan_sha256":digest(encode(plan))}
+
+def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
+                  activation_sha, event, *, now=None):
+    """Synthetic execution boundary; academic calls remain disabled."""
+    binding = validate_reservation_binding(plan, journal_snapshot, reservation_commit,
+                                           activation_sha, event, now=now)
     # The only executable scope at present is a regenerated synthetic mock.
     require(plan["scope"] == "synthetic", "live_execution_disabled")
     require(0 < len(prepared) <= len(PROVIDERS), "gate_batch_size")
@@ -64,8 +72,7 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
     expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])
     require(encode(expected) == encode([a["identity"] for a in plan["attempts"]]),
             "gate_request_set")
-    return {"run_id":event["run_id"], "activation_sha":activation_sha,
-            "reservation_commit":reservation_commit, "plan_sha256":digest(encode(plan))}
+    return binding
 
 def simulate_batch(*, plan, prepared, journal_snapshot, reservation_commit,
                    activation_sha, event, ledger_path, mock_transport):
