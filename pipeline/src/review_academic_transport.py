@@ -1,9 +1,8 @@
 """Bounded exact-pilot transport and normalized accounting.
 
-Only the explicitly offline rehearsal entrypoint is currently exposed.
-The internal batch algorithm will be reused by the authorized production
-controller after real durable claim and quota approval. No credentials
-are read, and the rehearsal cannot invoke a real subprocess.
+The offline rehearsal cannot invoke a real subprocess. The separate
+production runner must verify owner approval and consume a durable claim
+before using the internal batch algorithm and real transport.
 """
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,7 +32,8 @@ def exact_plan(plan, prepared):
         and all(a["reserved_tokens"]<=MINUTE_TOKENS for a in plan["attempts"]),
         "academic_transport_budget")
 
-def _run_batch(plan, prepared, binding, ledger_path, *, post, clock, sleep):
+def _run_batch(plan, prepared, binding, ledger_path, *, post, clock, sleep, mode="academic_offline_rehearsal"):
+    require(mode in ("academic_offline_rehearsal","academic_live"),"academic_execution_mode")
     """Internal sequential executor; caller must first consume a fresh claim.
 
     The cross-run reservation holds the entire batch even if this process
@@ -90,7 +90,7 @@ def _run_batch(plan, prepared, binding, ledger_path, *, post, clock, sleep):
     if stopped:
         records.extend(failure(p,"not_run") for p in ordered[len(records):])
     require(len(records)==MAX_REQUESTS,"academic_result_coverage")
-    return {"mode":"academic_offline_rehearsal","binding":binding,"records":records,
+    return {"mode":mode,"binding":binding,"records":records,
             "ledger":ledger.snapshot(),"canonical_changes":0}
 
 def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
