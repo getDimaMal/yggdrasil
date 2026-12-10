@@ -1,8 +1,9 @@
-"""Synthetic-only immutable result bundle, separate from reservation metadata.
+"""Immutable normalized result validation, separate from reservation metadata.
 
-No raw request/response, credentials, or authorization. A hash proves
-integrity, not origin or scientific correctness. Production publication
-and receipt authentication are intentionally not enabled.
+The public validate_bundle entry point is synthetic-only; academic offline
+and live wrappers bind their own exact scope, schema and provenance. No raw
+request/response, credentials or execution authority. A hash proves integrity,
+not provider authenticity or scientific correctness.
 """
 from datetime import datetime, timezone
 import json
@@ -94,6 +95,8 @@ def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared,academic_live
                 "result_receipt")
         require(utc(claim["claimed_at"])<=utc(row["reserved_at"])<utc(batch["expires_at"])
             and utc(row["reserved_at"])<=utc(row["finished_at"]),"result_time")
+        if academic_live:
+            require(utc(row["finished_at"])<utc(batch["expires_at"]),"result_live_expiry")
         if academic_live and last_finished is not None:
             require((utc(row["reserved_at"])-last_finished).total_seconds()>=61,"result_live_spacing")
         last_finished=utc(row["finished_at"])
