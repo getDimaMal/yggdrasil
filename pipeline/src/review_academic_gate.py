@@ -26,7 +26,7 @@ def activation_config(plan, reservation_commit):
     return encode({"plan":plan,"reservation_commit":reservation_commit})
 
 def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
-                      head, parents, message, changes, now=None):
+                      head, parents, message, changes, now=None, approval=None):
     """Validate immutable activation metadata, not an attestation or grant.
 
     Activation must add only a canonical metadata file to a previously
@@ -39,8 +39,14 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
         expires_at=plan["expires_at"], rights_ref=plan["rights_ref"])
     require(encode(plan)==encode(expected),"academic_plan_binding")
     reservation=snapshot[0]
+    if approval is None:
+        expected_config=activation_config(plan,reservation)
+    else:
+        from review_academic_approval import live_config, plan_from_approval
+        require(encode(plan)==encode(plan_from_approval(approval,now=now)),"owner_approval_plan")
+        expected_config=live_config(approval,reservation,now=now)
     require(isinstance(config,bytes) and len(config)<=MAX_CONFIG_BYTES
-            and config==activation_config(plan,reservation),"academic_activation_config")
+            and config==expected_config,"academic_activation_config")
     require(changes==["A\t"+FILE] and env.get("GITHUB_JOB")==JOB,
             "academic_activation_tree")
     context=verify_context(env,raw_event,head=head,parents=parents,message=message,
