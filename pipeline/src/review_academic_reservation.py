@@ -105,7 +105,7 @@ def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
             "academic_claim_readback")
     return result
 
-def verify_local_claim(prepared, *, revision, transport=False):
+def verify_local_claim(prepared, *, revision, transport=False, publication=False):
     """Use real frozen request identities with explicitly fabricated runner facts."""
     prepared=tuple(prepared)
     plan=candidate_plan(prepared,activation_id="academic-local-claim-rehearsal",
@@ -156,6 +156,9 @@ def verify_local_claim(prepared, *, revision, transport=False):
             require(reopened.read()==after,"academic_replay_mutated_state")
         else:
             raise ValidationError("academic_claim_replay")
+        if publication:
+            from review_academic_publication import verify_atomic_publication
+            return verify_atomic_publication(store,plan,prepared,receipt,directory)
         if transport:
             from review_academic_results import verify_transport_rehearsal
             result=verify_transport_rehearsal(plan,prepared,after,receipt,directory)
