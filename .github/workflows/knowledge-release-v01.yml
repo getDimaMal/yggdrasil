@@ -53,6 +53,57 @@ jobs:
           python pipeline/src/validate_manifest.py
           python pipeline/src/validate_data.py
           python pipeline/tests/test_scientific_review.py
+      - name: Verify published academic journal and two public source descriptors
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation' && github.actor == 'getDimaMal' && github.run_attempt == 1 && github.event.before == '83acb987c25ca8e99d1e2ff7d2f5f2c30609ce84b7308e122df8296f8eed81de' && github.event.head_commit.message == 'YGG-046 verify published journal and review source descriptors'
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          python - <<'PY'
+          import json
+          from review_adapters import digest, encode
+          from review_readiness import reconstruct
+          from review_academic_plan import verify_reconstruction
+          from review_git_store import GitReservationStore
+          from review_academic_live_receipt import validate_live_bundle
+          from review_adapters import frozen_tasks
+          from review_ledger import require
+          store=GitReservationStore()
+          head,state=store.read()
+          require(head=="798190c180532c722000e3ddfa244551ee55569a4be832625193aa3c08c7d958","unexpected_journal_head")
+          require(len(state["batches"])==1,"unexpected_journal_batches")
+          b=state["batches"][0]
+          sha="29c5ae81d3e1a907ab4ad7453b98344991ece68a9b0b326f6d2666f8ac3a937a"
+          require(b["result"]["bundle_sha256"]==sha,"unexpected_bundle")
+          bundle=store.read_result(sha)
+          totals=validate_live_bundle(bundle,b,b["result"]["claim_commit"])
+          require(digest(encode(bundle))==sha and totals==b["result"]["totals"],"result_readback")
+          report,prepared=reconstruct(groq_pilot=True)
+          verify_reconstruction(report)
+          # Only two already-public CC BY primary statements are needed here.
+          # No complete payloads, ancestors, provider responses, or credentials.
+          selected={"7.MG.2","K.MG.1a.ii"}
+          items={}
+          for p in prepared:
+              payload=json.loads(json.loads(p.body)["messages"][1]["content"])
+              n=payload["virginia"]["requirement"]
+              if n["code"] not in selected: continue
+              t=next(t for t in frozen_tasks() if t["task_id"]==p.task_id)
+              d=t["virginia"]["node"]
+              require(d["license"]=="https://creativecommons.org/licenses/by/4.0/"
+                  and d["attribution"] and digest(n["description"].encode())==d["description_sha256"],
+                  "source_descriptor")
+              entry={"code":n["code"],"id":d["id"],"description_sha256":d["description_sha256"],
+                     "description":n["description"],"license":d["license"],"attribution":d["attribution"]}
+              require(n["code"] not in items or items[n["code"]]==entry,"source_conflict")
+              items[n["code"]]=entry
+          require(set(items)==selected,"source_coverage")
+          print(json.dumps({"mode":"read_only_academic_review_source","journal_head":head,
+              "bundle_sha256":sha,"totals":totals,"journal_history_verified":True,
+              "fresh_reader_verified":True,"frozen_sources_verified":report["verified_descriptors"],
+              "source_descriptors":list(items.values()),"provider_calls":0,"journal_writes":0,
+              "canonical_changes":0},ensure_ascii=False,sort_keys=True))
+          PY
       - name: Rebuild seven datasets from pinned external sources
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Verify standalone v0.1 source reconstruction')
         run: |
