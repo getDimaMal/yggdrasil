@@ -1,7 +1,7 @@
 """Trusted-controller Git reservation store; never runs inference.
 
 Use an isolated temporary bare SHA-256 repository per controller transaction.
-The production remote and genesis are pinned. No credentials in command
+The exact remote, ref and genesis come from reviewed composition. No credentials in command
 arguments, no checkout, no automatic retries and no missing-state bootstrap.
 Only metadata that has separately been approved for publication may be sent.
 """
@@ -18,10 +18,7 @@ from auditor.integrity import encode, digest, require, HEX, utc
 from auditor.storage.receipts import MAX_RESULT_BYTES
 from auditor.storage.journal import initial, index, verify_extension, claim_batch, close_batch, terminal
 
-REMOTE = "https://github.com/getDimaMal/yggdrasil.git"
-REF = "refs/heads/feature/ai-auditor/reservation-journal"
-GENESIS = "890ae8466448735ea7ddebdeca3a4b5d092323fe4b8b31a8b4efaaae9b1a2548"
-PROBE_REF = "refs/heads/feature/ai-auditor/reservation-journal-probe-ygg-046"
+from auditor.storage.configuration import StoreConfiguration
 FILE = "reservations.json"
 MAX_STATE_BYTES = 1_000_000
 
@@ -36,24 +33,36 @@ class StoreChecks:
 
 
 class GitReservationStore:
-    def __init__(self, *, checks: StoreChecks, remote=REMOTE, genesis=GENESIS, probe=False):
+    def __init__(self, *, checks: StoreChecks, configuration: StoreConfiguration):
+        require(type(configuration) is StoreConfiguration, "store_configuration")
         self.checks = checks
-        # Test injection is only a trusted controller configuration, never
-        # a value from a model, unreviewed plan or workflow input.
-        require(isinstance(genesis, str) and HEX.fullmatch(genesis), "store_genesis")
-        require(remote == REMOTE or (isinstance(remote, Path) and remote.is_absolute()),
-                "store_remote")
-        self.remote = str(remote)
-        self.genesis = genesis
-        require(not probe or (remote == REMOTE and genesis == GENESIS), "store_probe_config")
-        self.ref = PROBE_REF if probe else REF
-        self.read_only = probe
+        self._configuration = configuration
+
+    @property
+    def configuration(self):
+        return self._configuration
+
+    @property
+    def remote(self):
+        return str(self.configuration.remote)
+
+    @property
+    def genesis(self):
+        return self.configuration.genesis
+
+    @property
+    def ref(self):
+        return self.configuration.ref
+
+    @property
+    def read_only(self):
+        return self.configuration.read_only
 
     def _git(self, directory, *args, input_bytes=None):
         try:
             p = subprocess.run(
                 ["git", "-C", str(directory), "-c", "core.hooksPath=/dev/null",
-                 "-c", "user.name=Yggdrasil reservation controller",
+                 "-c", "user.name=Auditor reservation controller",
                  "-c", "user.email=reservation-controller@users.noreply.github.com",
                  *args], input=input_bytes, stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE, check=False, timeout=45)
@@ -227,6 +236,7 @@ class GitReservationStore:
             return json.loads(self._git(directory,"show",head+":result-"+bundle_sha256+".json"))
 
     def _publish(self, directory, head, previous, candidate, message, *, bundle=None):
+        require(not self.read_only, "store_probe_read_only")
         state_hash = verify_extension(previous, candidate, previous_commit=head, identity_check=self.checks.identity)
         raw = encode(candidate)
         require(len(raw) <= MAX_STATE_BYTES, "store_size")
@@ -247,8 +257,8 @@ class GitReservationStore:
         # No unconditional force push or alternate ref is permitted.
         require(self._git(directory,"rev-list","--parents","-n","1",sha).decode().split()
                 == [sha, head], "store_history")
-        self._git(directory, "push", "--force-with-lease="+REF+":"+head,
-                  self.remote, sha+":"+REF)
+        self._git(directory, "push", "--force-with-lease="+self.ref+":"+head,
+                  self.remote, sha+":"+self.ref)
         require(self._head(directory) == sha, "store_readback_changed")
         require(self._state(directory, sha) == candidate, "store_readback_state")
         return sha, state_hash

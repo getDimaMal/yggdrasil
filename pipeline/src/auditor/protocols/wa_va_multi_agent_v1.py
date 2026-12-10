@@ -425,12 +425,7 @@ def validate_identity(i):
         require(isinstance(i[k], str) and (bool(HEX.fullmatch(i[k]))
                 if i["scope"] == "frozen_wa_va" else i[k] == ""), "journal_digest")
 
-# Frozen workflow provenance and experiment-specific execution policy.
-REPOSITORY = "getDimaMal/yggdrasil"
-BRANCH = "refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation"
-ACTOR = "getDimaMal"
-WORKFLOW = REPOSITORY + "/.github/workflows/ygg046-academic-pilot.yml@" + BRANCH
-JOB = "academic_pilot"
+# Frozen experiment resource policy; not infrastructure or execution authority.
 SPACING_SECONDS = 61
 MAX_BATCH_SECONDS = 1100
 MAX_REQUESTS = 8
