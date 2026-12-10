@@ -915,3 +915,20 @@ usage and virtual timings are non-scientific test data. The existing
 synthetic entrypoints still reject academic scope. Production integration
 requires trusted live claim, approved account/rights/quota, actual transport
 and durable authenticated result publication. The temporary CI step was removed.
+
+
+### Atomic academic result publication rehearsal (2026-12-10)
+
+Run 48572055888/job 149242443584 passed 119 tests and a complete local
+reservation → claim → paced mock execution → atomic Git result publication.
+The pointer and content-addressed eight-result bundle share one Git commit.
+A fresh isolated reader verified the entire append-only history using pinned
+request metadata and evidence IDs, without reconstructing source descriptions.
+Tampered results and repeated publication were rejected; the ordinary store
+rejected the offline academic bundle rather than admitting fixture conclusions.
+Reproduce with `PYTHONPATH=pipeline/src python -m review_readiness --verify-frozen-publication`.
+Evidence: `evidence/ygg-046-academic-publication-rehearsal.json`.
+No real API calls, production writes, or canonical changes. Production live
+receipt admission remains disabled; a trusted run-specific claim, actual
+transport, authenticated receipt delivery, current rights and quota approval
+are still required. Temporary CI step removed.
