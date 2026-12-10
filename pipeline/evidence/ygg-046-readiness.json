@@ -1,0 +1,123 @@
+{
+  "schema": "yggdrasil-readiness-evidence-v1",
+  "run_id": 48547274709,
+  "job_id": 149154632391,
+  "revision": "aee83af18941a2ce55ce9884ebd98568ec1828b53b6ce0343fa359c5d6f14884",
+  "recorded_at": "2026-12-10",
+  "canonical_changes": 0,
+  "historical_matches": 4,
+  "mode": "source_reconstruction_only",
+  "provider_calls": 0,
+  "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+  "tasks": [
+    {
+      "historical_actual_tokens": 1280,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 4652,
+      "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+      "requests": [
+        {
+          "request_bytes": 3452,
+          "request_sha256": "a2caba3dc9c17a9a2569e617a2fb8362290bd100cc1d3848f192a226d958261f",
+          "reservation_floor": 4652,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 3595,
+          "request_sha256": "02f09281e8afd19eb0fd79923652529d1410a618aedfb95e8f4266b1c170a14a",
+          "reservation_floor": 5643,
+          "validator": "openrouter_nemotron"
+        },
+        {
+          "request_bytes": 3586,
+          "request_sha256": "f4c82d32817c8862089131819032905884573af8762b216bd05a72da2803e03e",
+          "reservation_floor": 5634,
+          "validator": "openrouter_muse"
+        }
+      ],
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c"
+    },
+    {
+      "historical_actual_tokens": 1395,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 5238,
+      "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+      "requests": [
+        {
+          "request_bytes": 4038,
+          "request_sha256": "7617809cd339d5b8ea840e64746ec16f3d09b0d2757f0e7dd112f828c465ab0c",
+          "reservation_floor": 5238,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 4181,
+          "request_sha256": "b07662d1ccbe437821625aca9566272ee7b51f20c10464e2b4b50d0e8a1750a4",
+          "reservation_floor": 6229,
+          "validator": "openrouter_nemotron"
+        },
+        {
+          "request_bytes": 4172,
+          "request_sha256": "706b554136b6d47e0890cc55224ac31bf7cdd134529e71ab12704938ef6bae71",
+          "reservation_floor": 6220,
+          "validator": "openrouter_muse"
+        }
+      ],
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76"
+    },
+    {
+      "historical_actual_tokens": 1636,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 5319,
+      "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+      "requests": [
+        {
+          "request_bytes": 4119,
+          "request_sha256": "5e15d0cd623add4c70090edbdf8790f4ecdba423aa3cd5413c7ec3a97483c03f",
+          "reservation_floor": 5319,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 4262,
+          "request_sha256": "8c8b790514c2628be3c064fb8a2a89b6a5595de95a7e59def6e54cb43782589d",
+          "reservation_floor": 6310,
+          "validator": "openrouter_nemotron"
+        },
+        {
+          "request_bytes": 4253,
+          "request_sha256": "6580b311cd590fa4973c9ff532baf310dafcc86f1159deb270f8b88955601310",
+          "reservation_floor": 6301,
+          "validator": "openrouter_muse"
+        }
+      ],
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466"
+    },
+    {
+      "historical_actual_tokens": 1572,
+      "historical_request_matches": true,
+      "historical_reserved_tokens": 5456,
+      "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+      "requests": [
+        {
+          "request_bytes": 4256,
+          "request_sha256": "3a64a91e11bdb5487a243d642ba987f12749bb12fbbcb8f4b7ceef2bc644f903",
+          "reservation_floor": 5456,
+          "validator": "groq"
+        },
+        {
+          "request_bytes": 4399,
+          "request_sha256": "5c20567e65a917a96b77a73476e18f9f95782a0a5dc5b9514092694ab4281203",
+          "reservation_floor": 6447,
+          "validator": "openrouter_nemotron"
+        },
+        {
+          "request_bytes": 4390,
+          "request_sha256": "0eaa892acd432736bee7fb44318ac46f10536d09b2c06fdc5a5fd7e5118faef8",
+          "reservation_floor": 6438,
+          "validator": "openrouter_muse"
+        }
+      ],
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827"
+    }
+  ],
+  "verified_descriptors": 35
+}

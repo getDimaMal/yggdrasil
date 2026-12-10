@@ -546,3 +546,56 @@ renaming its mode. Before a separately approved activation, verify:
   canonical changes or majority acceptance. Do not retry on missing receipt.
 
 These are blocking checks, not a claim of production readiness.
+
+
+### Production readiness review: historical request reconstruction (2026-12-10)
+
+[Run 48547274709](https://github.com/getDimaMal/yggdrasil/actions/runs/48547274709)
+reconstructed the four frozen tasks directly from the pinned Learning
+Commons v1.17.0 node export. All 35 distinct descriptors were checked
+against source hashes, metadata, licenses and attribution. All four
+regenerated Groq request SHA-256 hashes exactly match the immutable
+historical attempts (5,883 actual tokens). All twelve prepared requests
+fit the byte cap; the two OpenRouter variants share each task's payload
+digest with Groq. No provider call, raw source text publication or
+canonical modification. The temporary source-reconstruction step was
+removed after success; ordinary CI restored. The metadata-only report
+is `evidence/ygg-046-readiness.json`.
+
+Recommend reusing the four historical Groq decisions, with their original
+date, lineage, attribution, request hashes and limitations, and comparing
+with eight newly authorized OpenRouter requests. Do not fabricate a
+historical raw-response hash or relabel historical results as fresh
+executions. Original results remain untouched; scientific adjudication
+is still required, including the inconsistent relation/rationale in one
+historical bar-graph comparison. The computed token reservations are
+local byte-count-plus-output floors, not verified provider token bounds.
+OpenRouter routing allowlists, when added, will change the request hashes
+and require recalculation while retaining identical scientific payloads.
+
+Public provider checks on 2026-12-10: both selected free model IDs are
+listed; NVIDIA hosts Nemotron; Google Vertex and Meta are listed for
+Muse Ember. The public Nemotron endpoint catalog confirms structured
+outputs and zero prompt/completion price. The Muse endpoint API could
+not be retrieved in this review. Strict ZDR eligibility and model-specific
+output rights for actual routes are unverified. OpenRouter's Safety
+Retention update means `zdr: true` alone may permit abuse-related storage
+on self-serve accounts; require ZDR only in account privacy settings
+(or applicable guardrail) plus a reviewed exact provider allowlist.
+Sources: [Nemotron endpoints](https://openrouter.ai/api/v1/models/nvidia/nemotron-3.5-super-vl:free/endpoints),
+[Muse model](https://openrouter.ai/meta/muse-ember-1.1:free),
+[Safety Retention](https://openrouter.ai/blog/announcements/introducing-safety-retention/),
+[routing and ZDR](https://openrouter.ai/blog/insights/run-deepseek-us-eu-servers/),
+[model terms](https://openrouter.ai/terms),
+[free limits](https://openrouter.ai/collections/free-models).
+Eight calls fit the published 50/day and 20/minute ceiling only if
+sufficient account allowance remains; no actual quota verification.
+
+Ruleset 29188133 and empty protected production journal were independently
+verified. Environment settings API is not accessible to the connector;
+owner confirmation or screenshots of branch policies and secret names
+(no secret values) still required. Existing Groq ZDR and historical
+authorization apply to the old four attempts, not new inference. Next
+review actual OpenRouter privacy, account quota, exact eligible routes
+and terms, then prepare narrowly scoped authorization and authenticated
+result delivery for the eight-request pilot. No live workflow is enabled.
