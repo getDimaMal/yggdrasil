@@ -44,7 +44,7 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
     index(state)
     require(bool(state["batches"]), "gate_unreserved")
     b = state["batches"][-1]
-    require("claim" not in b, "claim_already_consumed")
+    require("claim" not in b and "closure" not in b, "claim_already_consumed")
     require(b["plan_hash"] == digest(encode(plan))
             and b["activation_id"] == plan["activation_id"]
             and b["revision"] == plan["revision"]
@@ -213,7 +213,8 @@ def verify_claim_readback(*, before, after, binding, nonce, now=None):
             "academic_claim_transition")
     require(len(previous["batches"])==len(state["batches"]),"academic_claim_transition")
     batch=state["batches"][-1]
-    require("claim" in batch and "result" not in batch,"academic_claim_missing")
+    require("claim" in batch and "result" not in batch and "closure" not in batch,
+            "academic_claim_missing")
     claim=batch["claim"]
     require(batch["plan_hash"]==binding["plan_sha256"]
             and claim["run_id"]==binding["run_id"]
