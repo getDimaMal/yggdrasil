@@ -1,0 +1,84 @@
+{
+  "schema": "yggdrasil-academic-transport-rehearsal-v1",
+  "date": "2026-12-10",
+  "run_id": 48571092614,
+  "job_id": 149239009550,
+  "revision": "94034844552cbe06f1b39a735d4123a7d9b48cdc9282ceab5ffdc506cdd26d9c",
+  "tests": 117,
+  "mode": "academic_offline_transport_rehearsal",
+  "scenarios": {
+    "success": {
+      "attempted": 8,
+      "provisional": 8,
+      "not_run": 0,
+      "usage_unknown": 0,
+      "reported_tokens": 240,
+      "reserved_tokens": 43362,
+      "receipt_readback": true,
+      "overruns": 0
+    },
+    "unavailable": {
+      "attempted": 1,
+      "provisional": 0,
+      "not_run": 7,
+      "usage_unknown": 1,
+      "reported_tokens": 0,
+      "reserved_tokens": 43362,
+      "receipt_readback": true,
+      "overruns": 0
+    },
+    "unknown": {
+      "attempted": 1,
+      "provisional": 0,
+      "not_run": 7,
+      "usage_unknown": 1,
+      "reported_tokens": 0,
+      "reserved_tokens": 43362,
+      "receipt_readback": true,
+      "overruns": 0
+    },
+    "invalid_response": {
+      "attempted": 1,
+      "provisional": 0,
+      "not_run": 7,
+      "usage_unknown": 1,
+      "reported_tokens": 0,
+      "reserved_tokens": 43362,
+      "receipt_readback": true,
+      "overruns": 0
+    },
+    "overrun": {
+      "attempted": 1,
+      "provisional": 1,
+      "not_run": 7,
+      "usage_unknown": 0,
+      "reported_tokens": 100020,
+      "reserved_tokens": 43362,
+      "receipt_readback": true,
+      "overruns": 1
+    },
+    "short_wait": {
+      "attempted": 1,
+      "provisional": 1,
+      "not_run": 7,
+      "usage_unknown": 0,
+      "reported_tokens": 30,
+      "reserved_tokens": 43362,
+      "receipt_readback": true,
+      "overruns": 0
+    }
+  },
+  "receipt_mutations_rejected": 5,
+  "spacing_seconds": 61,
+  "simulated_success_elapsed_seconds": 443,
+  "provider_calls": 0,
+  "production_journal_writes": 0,
+  "canonical_changes": 0,
+  "execution_authorized": false,
+  "ordinary_workflow_restored_blob": "22b6aaac562c1cc6795a09aa8fe960af2f39689afbb6bcc8869552fedd7ffda8",
+  "limitations": [
+    "All responses, usage and timings are fixtures; not scientific evidence.",
+    "Content-addressed receipt files were written and read back only inside temporary local fixture storage; production result publication remains disabled.",
+    "Actual account quotas, rights, production claim and live workflow remain pending."
+  ]
+}
