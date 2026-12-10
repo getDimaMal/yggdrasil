@@ -114,7 +114,8 @@ def validate_live_bundle(bundle,batch,claim_commit):
 def candidate_publication(previous,head,bundle,*,now=None):
     require(bool(previous["batches"]) and isinstance(head,str) and HEX.fullmatch(head),"result_claim")
     batch=previous["batches"][-1]
-    require("claim" in batch and "result" not in batch,"result_already_finalized")
+    require("claim" in batch and "result" not in batch and "closure" not in batch,
+            "result_already_finalized")
     totals=validate_live_bundle(bundle,batch,head)
     current=datetime.now(timezone.utc) if now is None else utc(now)
     require(current>=utc(batch["claim"]["claimed_at"]) and
