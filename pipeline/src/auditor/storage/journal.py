@@ -140,13 +140,16 @@ def index(state, *, identity_check):
                 and totals["provisional"]+totals["usage_unknown"]==totals["attempted"]
                 and totals["reserved_tokens"]==sum(a["reserved_tokens"] for a in batch["attempts"])
                 and totals["overruns"]<=totals["provisional"],"journal_result_totals")
+    for previous, following in zip(state["batches"], state["batches"][1:]):
+        require(terminal(previous), "journal_batch_unfinished")
+        ended = (previous["result"]["recorded_at"] if "result" in previous
+                 else previous["closure"]["closed_at"])
+        require(utc(following["reserved_at"]) >= utc(ended), "journal_batch_order")
     return activations, requests, semantic
 
 def append_validated_plan(previous,plan,*,identity_check,now=None):
     """Metadata transition only; caller must independently validate exact plan."""
     activations, requests, semantic = index(previous, identity_check=identity_check)
-    require(not previous["batches"] or terminal(previous["batches"][-1]),
-            "journal_batch_unfinished")
     now = datetime.now(timezone.utc) if now is None else utc(now)
     require(now < utc(plan["expires_at"]), "approval_expired")
     require(plan["activation_id"] not in activations, "activation_reused")
@@ -156,6 +159,10 @@ def append_validated_plan(previous,plan,*,identity_check,now=None):
         identity_check(i)
         require(i["request_sha256"] not in requests and semantic_key(i) not in semantic,
                 "cross_activation_duplicate")
+    # Replay diagnostics remain precise; a different request still cannot
+    # open a second batch until the first reaches a terminal state.
+    require(not previous["batches"] or terminal(previous["batches"][-1]),
+            "journal_batch_unfinished")
     record = {"plan_hash": digest(encode(plan)), "activation_id": plan["activation_id"],
               "revision": plan["revision"], "reserved_at": now.isoformat(),
               "expires_at": plan["expires_at"], "attempts": plan["attempts"]}
