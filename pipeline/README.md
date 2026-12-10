@@ -656,3 +656,25 @@ production execution/receipt authorization still require verification.
 References: https://creativecommons.org/licenses/by/4.0/legalcode.en,
 https://openrouter.ai/terms, https://openrouter.ai/blog/insights/model-routing/.
 No live transport or workflow is enabled by this change.
+
+
+### Full six-field synthetic probe after public-data privacy revision
+
+Owner's subsequent screenshot confirms All other models ZDR is off;
+previous screenshot confirms free-endpoint training enabled and prompt
+publication disabled. The authorized [run 48552163483](https://github.com/getDimaMal/yggdrasil/actions/runs/48552163483)
+used the pinned reviewed parent and the existing OpenRouter key for
+one independent synthetic POST per named model. Jobs were serialized,
+first attempt only, exact free IDs, require_parameters, max_price zero,
+no fallback or retry. Offline verification passed (103 tests).
+Both attempts returned the transport classification `http_error`;
+neither produced a validated six-field result. The old transport did
+not preserve the numeric HTTP status, so the precise reason, provider
+route, token usage and reported cost are unconfirmed. No academic data
+was submitted, no production journal changes, no automatic retry.
+The temporary workflow is removed; evidence is
+`evidence/ygg-046-full-schema-probe.json`.
+A bounded transport diagnostic now preserves only the numeric HTTP
+status in a ValidationError subclass without including error bodies.
+Review endpoint schema support and actual route eligibility before
+separately authorizing any new attempt. Do not retry these two probes.

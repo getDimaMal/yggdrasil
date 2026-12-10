@@ -1,0 +1,40 @@
+{
+  "schema": "yggdrasil-full-schema-probe-v1",
+  "date": "2026-12-10",
+  "run_id": 48552163483,
+  "activation_revision": "915d6f600d26ba1834d19cd4c3a115337f2e479e2f0b656709d42ebc21a5b501",
+  "reviewed_revision": "c214d36eff46c8c8b3115d79e85ff17c69c187d84129719d088a113801072c34",
+  "owner_settings": {
+    "zdr_all_other_models": "screenshot_disabled",
+    "free_training": "screenshot_enabled",
+    "prompt_publication": "screenshot_disabled"
+  },
+  "offline_tests": 103,
+  "attempts": 2,
+  "validated_results": 0,
+  "paid_budget": 0,
+  "reported_cost": null,
+  "academic_requests": 0,
+  "automatic_retries": 0,
+  "production_journal_writes": 0,
+  "records": [
+    {
+      "job_id": 149171918669,
+      "attempts": 1,
+      "mode": "full_schema_synthetic_probe",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "request_sha256": "c53c590ef250f8116ef99ef7ce732c9f5e872793fa8b45ac6ea7a17d89d185f7",
+      "status": "http_error",
+      "validator": "openrouter_nemotron"
+    },
+    {
+      "job_id": 149171919085,
+      "attempts": 1,
+      "mode": "full_schema_synthetic_probe",
+      "model": "meta/muse-ember-1.1:free",
+      "request_sha256": "95ef14ad48544934b13633c732ca3f43bc35329838989580621ec07e3b275ba0",
+      "status": "http_error",
+      "validator": "openrouter_muse"
+    }
+  ]
+}

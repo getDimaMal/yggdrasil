@@ -23,6 +23,14 @@ TOTAL_SECONDS = 60
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}
 KEY_PATTERN = re.compile(r"[A-Za-z0-9_.-]{1,512}")
 
+class TransportHTTPError(ValidationError):
+    """Fixed diagnostic plus numeric HTTP status; never stores response body."""
+    def __init__(self, status):
+        require(type(status) is int and 100 <= status <= 599 and status != 200,
+                "transport_http_status")
+        super().__init__("unavailable" if status == 429 or status >= 500 else "http_error")
+        self.http_status = status
+
 def _private_write(path, raw):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as f:
@@ -81,9 +89,8 @@ def _curl_once(prepared, key, *, run):
         require(isinstance(p.stdout,bytes) and re.fullmatch(rb"[1-5][0-9]{2}",p.stdout),
                 "transport_unknown_outcome")
         status=int(p.stdout)
-        if status==429 or status>=500:
-            raise ValidationError("unavailable")
-        require(status==200,"http_error")
+        if status!=200:
+            raise TransportHTTPError(status)
         require(response.is_file() and response.stat().st_size<=RESPONSE_LIMIT,
                 "response_size")
         raw=response.read_bytes()
