@@ -11,7 +11,7 @@ from review_adapters import (GROQ_PILOT, SOURCE_SHA, TASK_SHA, baseline, digest,
 from review_ledger import HEX, make_plan, require
 
 # Immutable research input, not a transient engineering report.
-EVIDENCE = Path(__file__).resolve().parents[2] / "data/reviews/wa-va-math/pilots/groq-multi-agent-v1/manifest.json"
+EVIDENCE = Path(__file__).resolve().parents[2] / "data/reviews/manifests/wa-va-math-multi-agent-v1.json"
 EVIDENCE_BLOB = "84aff04317c6644adde32292d3fa9d4b6bc63b9bb53ab0e001867089c6eb5cb5"
 VALIDATORS = ("groq_qwen", "groq_oss20")
 MINUTE_TOKENS = 8000

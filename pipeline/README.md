@@ -151,15 +151,19 @@ benchmark, or authorization for further inference.
 
 ### Research data and evidence
 
-All current pilot research records live together under
-[`data/reviews/wa-va-math/pilots/groq-multi-agent-v1/`](../data/reviews/wa-va-math/pilots/groq-multi-agent-v1/).
-They are pinned in [the data manifest](../data/manifest.json).
+New research records use a flat, functional layout under `data/reviews/`:
+`manifests/` for frozen inputs and execution metadata, `results/` for
+validator conclusions and comparisons, and `assessments/` for scientific review.
+The shared filename identifies the research cohort; source, model, protocol
+and provenance metadata remain in the records and the data manifest.
+Existing v0.1 review records retain their original paths.
+All three new records are pinned in [the data manifest](../data/manifest.json).
 
 | File | Purpose |
 |---|---|
-| [manifest.json](../data/reviews/wa-va-math/pilots/groq-multi-agent-v1/manifest.json) | Immutable prepared task/request metadata, source and payload hashes, reservations; required by the offline plan and receipt validators |
-| [comparison.json](../data/reviews/wa-va-math/pilots/groq-multi-agent-v1/comparison.json) | Twelve provisional judgments, provenance, usage and disagreements |
-| [scientific_review.json](../data/reviews/wa-va-math/pilots/groq-multi-agent-v1/scientific_review.json) | Separate source-based AI-assisted post-hoc review of four pairs |
+| [`manifests/wa-va-math-multi-agent-v1.json`](../data/reviews/manifests/wa-va-math-multi-agent-v1.json) | Immutable prepared task/request metadata, source and payload hashes, reservations; required by the offline plan and receipt validators |
+| [`results/wa-va-math-multi-agent-v1.json`](../data/reviews/results/wa-va-math-multi-agent-v1.json) | Twelve provisional judgments, provenance, usage and disagreements |
+| [`assessments/wa-va-math-multi-agent-v1.json`](../data/reviews/assessments/wa-va-math-multi-agent-v1.json) | Separate source-based AI-assisted post-hoc review of four pairs |
 
 The three records are moved byte-for-byte; their schemas, original blob IDs
 and historical links remain unchanged. The older v0.1 data, protocol, frozen
