@@ -1,0 +1,94 @@
+"""One-shot academic runner. Only the exact reviewed owner push may enter.
+
+A trusted external controller must reserve all attempts and atomically claim
+this actual run. No GitHub write credential enters the runner. The only
+provider key is read from stdin AFTER all checks. A lost run is never retried.
+"""
+from datetime import datetime,timezone
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from review_academic_approval import validate_approval, plan_from_approval
+from review_academic_gate import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
+from review_academic_live_receipt import SCHEMA, receipt_lines
+from review_academic_plan import verify_reconstruction
+from review_academic_transport import _run_batch, MAX_BATCH_SECONDS
+from review_adapters import ValidationError, encode
+from review_git_store import GitReservationStore
+from review_ledger import require, utc
+from review_readiness import reconstruct
+from review_runtime import git, MAX_EVENT_BYTES
+from review_transport import _bounded_post, KEY_PATTERN
+
+CLAIM_WAIT_SECONDS=150
+
+def wait_for_claim(store,before,binding,*,clock=time.monotonic,sleep=time.sleep):
+    deadline=clock()+CLAIM_WAIT_SECONDS
+    while clock()<deadline:
+        after=store.read()
+        if after==before:
+            sleep(3)
+            continue
+        require(bool(after[1]["batches"]),"academic_claim_missing")
+        c=after[1]["batches"][-1].get("claim")
+        require(isinstance(c,dict),"academic_claim_missing")
+        receipt=verify_claim_readback(before=before,after=after,binding=binding,nonce=c["nonce"])
+        require(clock()<deadline,"academic_claim_timeout")
+        return after,receipt
+    raise ValidationError("academic_claim_timeout")
+
+def main():
+    # Runtime consistency is verified using actual Git objects, not inputs.
+    # A separate protected owner controller supplies the durable authorization.
+    config=Path(FILE).read_bytes()
+    require(0<len(config)<=MAX_CONFIG_BYTES,"academic_activation_config")
+    obj=json.loads(config)
+    require(set(obj)=={"approval","plan","reservation_commit"},"academic_activation_config")
+    approval=validate_approval(obj["approval"])
+    plan=plan_from_approval(approval)
+    require(encode(plan)==encode(obj["plan"]),"owner_approval_plan")
+    path=Path(os.environ["GITHUB_EVENT_PATH"])
+    require(path.is_file() and path.stat().st_size<=MAX_EVENT_BYTES,"runtime_event_file")
+    event=json.loads(path.read_bytes())
+    lineage=git("rev-list","--parents","-n","1","HEAD").split()
+    require(len(lineage)==2 and not git("status","--porcelain"),"runtime_dirty_checkout")
+    changes=git("diff-tree","--no-commit-id","--name-status","-r",lineage[1],lineage[0]).splitlines()
+    message=git("show","-s","--format=%B","HEAD")
+    report,prepared=reconstruct(groq_pilot=True)
+    verify_reconstruction(report)
+    store=GitReservationStore()
+    before=store.read()
+    binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
+        env=os.environ,raw_event=event,head=lineage[0],parents=lineage[1:],
+        message=message,changes=changes,approval=approval)
+    # Exclusive marker for this job; never recover/re-enter even if the
+    # process dies before creating the SQLite ledger.
+    work=Path(os.environ["RUNNER_TEMP"])/("ygg046-live-"+binding["run_id"])
+    work.mkdir(mode=0o700,exist_ok=False)
+    print("YGG046-CLAIM-READY "+encode(binding).decode(),flush=True)
+    after,claim=wait_for_claim(store,before,binding)
+    require(store.read()==after,"academic_claim_changed")
+    require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=MAX_BATCH_SECONDS,
+            "academic_execution_window")
+    # Shell passes the one named secret through stdin, not argv or env.
+    raw=sys.stdin.buffer.read(513)
+    key=raw.decode("ascii")
+    require(KEY_PATTERN.fullmatch(key),"transport_key")
+    result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
+        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=subprocess.run),
+        clock=time.monotonic,sleep=time.sleep,mode="academic_live")
+    bundle={"schema":SCHEMA,**result}
+    for line in receipt_lines(bundle,after[1]["batches"][-1],after[0]):
+        print(line,flush=True)
+
+if __name__=="__main__":
+    try:
+        main()
+    except Exception:
+        # Never emit exceptions containing input, credentials, raw replies
+        # or provider diagnostics. The full batch remains reserved.
+        raise SystemExit("academic_live_runner_stopped") from None
