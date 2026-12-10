@@ -417,3 +417,32 @@ increment must bind the verified run to a freshly consumed durable claim
 and enforce a single execution context, explicit rights and quota
 approval, and safe receipt persistence. Do not treat the public record,
 run ID or commit as a credential or attach live transport to this probe.
+
+
+### Durable claim-to-runner synthetic integration
+
+Run [48544073351](https://github.com/getDimaMal/yggdrasil/actions/runs/48544073351)
+passed a full synthetic claim-to-runner probe. The trusted operator used
+the existing GitHub connector to create and verify two fast-forward
+metadata commits in the isolated protected branch
+[`feature/ai-auditor/reservation-journal-probe-ygg-046`](https://github.com/getDimaMal/yggdrasil/tree/feature/ai-auditor/reservation-journal-probe-ygg-046):
+reservation `87f9a6f5d2df02a306278f4a9b08a06b4011119ac489d83daa87b08eacb7d47b`
+and consumed claim `1bac2117f5cd6e2712efa3f101642acf1c820bdaee800341494dcb5893da3c3f`.
+The runner regenerated the synthetic plan, checked the actual event,
+validated the full journal history, matched the claim to the exact run
+and activation revision, and executed one hardcoded offline fixture.
+The probe store is read-only and rejects reserve/claim writes. The actual
+production journal remained unchanged at genesis. No API credentials,
+real inference, canonical changes or runner writes occurred.
+
+This proves real GitHub readback and connector-driven test journal
+transitions, not production controller authentication or at-most-once
+real inference. The test claim has public metadata and a deterministic
+test nonce, not a secret or credential. No new academic authorization.
+The temporary trigger and config were removed after the successful run.
+The isolated probe journal is retained as non-secret evidence, must
+never be used as a workflow ref, and must not be merged into dev/main.
+No additional service, token or Environment settings were added.
+Next: implement bounded transport and durable receipts, validate rights
+and quota/pacing, then review the production authorization path before
+any provider call.
