@@ -896,3 +896,22 @@ attestation or a consumed production claim. The controller connector does
 not expose all actor/attempt fields; actual runner context checks them.
 Next: bounded academic transport and normalized receipt validation, then
 explicitly authorized production reservation/claim and execution.
+
+
+### Frozen academic transport and receipt rehearsal (2026-12-10)
+
+Run 48571092614/job 149239009550 passed 117 tests and six exact eight-request
+academic transport scenarios with hardcoded fake curl and virtual pacing.
+The successful scenario processed eight fixtures with seven 61-second
+intervals after completion; failure scenarios (429, unknown outcome,
+invalid response, token overrun and insufficient wait) each stopped after
+one fixture. The entire 43,362-token local reservation remains held.
+Normalized receipts were validated and stored/read back in exclusive
+content-addressed local files; five receipt mutations were rejected.
+Reproduce via `PYTHONPATH=pipeline/src python -m review_readiness --verify-frozen-transport`.
+Evidence: `evidence/ygg-046-academic-transport-rehearsal.json`.
+No real provider calls or production journal writes. All fixture decisions,
+usage and virtual timings are non-scientific test data. The existing
+synthetic entrypoints still reject academic scope. Production integration
+requires trusted live claim, approved account/rights/quota, actual transport
+and durable authenticated result publication. The temporary CI step was removed.
