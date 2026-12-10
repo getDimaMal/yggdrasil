@@ -77,11 +77,3 @@ jobs:
               assert (out/r["stage"]/r["file"]).read_bytes()==Path(r["path"]).read_bytes(), r["id"]
           print(json.dumps({"byte_identical_rebuilt_files":len(m["generated"]),"git_history_required":False,"additional_provider_calls":0}))
           PY
-
-  synthetic-smoke:
-    name: YGG-046 authorized Gemini synthetic probe
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == 'dc5d9cee78699b14786cb6a1a2c50563e46e5eafad80e6d7d513d14ca18a98c3' && github.event.head_commit.message == 'YGG-046 activate single Gemini Flash alternate candidate probe 2026-12-10' }}
-    needs: verify
-    uses: ./.github/workflows/ygg046-synthetic-smoke.yml
-    secrets:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
