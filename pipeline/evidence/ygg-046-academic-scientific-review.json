@@ -1,0 +1,429 @@
+{
+  "schema": "yggdrasil-ygg046-scientific-review-v1",
+  "date": "2026-12-10",
+  "reviewer": {
+    "type": "AI_assisted_post_hoc_source_review",
+    "name": "ChatGPT GPT-6.2",
+    "blind": false,
+    "human_expert_review": false,
+    "gold_standard": false
+  },
+  "mode": "provisional_scientific_adjudication",
+  "protocol": {
+    "baseline_blob": "57f386462b17d9a568e3b361af921068e8d237ccb0fbde897c3c369be11a560e",
+    "relation_rule": "WA-relative entailment of explicit knowledge, performance and constraints. Ancestors supply context, not sibling obligations.",
+    "grade_rule": "For these known comparable grade labels, literal grade-set intersection yields same_or_overlapping; disjoint sets yield different. Grade metadata is not evidence of course or assessment equivalence. This is a review convention, not a change to the frozen protocol."
+  },
+  "source": {
+    "release": "Learning Commons v1.17.0",
+    "nodes_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+    "tasks_sha256": "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": [
+      "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+      "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000."
+    ],
+    "modifications": "Model-generated provisional comparisons and reviewer notes; no source standard text modified."
+  },
+  "verification": {
+    "run_id": 48580322191,
+    "job_id": 149271950652,
+    "revision": "7876de34c14387444b8a1df6761fce5f32aae75562996cdf4b6331dc9650a703",
+    "tests": 124,
+    "frozen_descriptors_verified": 35,
+    "primary_descriptions_verified": 8,
+    "relevant_parent_verified": 1,
+    "method": "Six primary descriptions and VA K.MG.1a parent independently matched pinned SHA-256; two remaining VA primary descriptions obtained directly from digest-verified Learning Commons source reconstruction and checked with descriptor hashes. Public official VA and secondary WA sources corroborate content. Direct original PDF and CASE endpoint access unavailable in web tool; alternative PDF text extracted, screenshot attempts failed. Only two licensed primary descriptions were printed in read-only CI log with attribution, not full prompts.",
+    "production_journal_history_verified": true,
+    "fresh_reader_verified": true,
+    "journal_head": "798190c180532c722000e3ddfa244551ee55569a4be832625193aa3c08c7d958",
+    "bundle_sha256": "29c5ae81d3e1a907ab4ad7453b98344991ece68a9b0b326f6d2666f8ac3a937a",
+    "comparison_blob": "41d91d76c18c1809d405a3d2ed067dfcc7633ce911a4dc5461f11fb893b4c47e",
+    "provider_calls": 0,
+    "journal_writes": 0,
+    "canonical_changes": 0
+  },
+  "tasks": [
+    {
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+      "wa": {
+        "code": "A1.M.HS.SMP.1",
+        "grades": "9;10;11;12",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/edb8d03e-4485-4e4b-b515-44a57b6b8206"
+      },
+      "va": {
+        "code": "7.MG.2",
+        "grades": "7",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/8f82c343-7177-4eea-9000-27c12d2359bc"
+      },
+      "source_descriptors": [
+        {
+          "id": "37a6289f-1415-59ea-a594-62e4c5fd342d",
+          "code": "A1.M.HS.SMP.1",
+          "description_sha256": "5c24e38633e6c7fab2f112a960932c9f3f6c820679d45e7189219c302ffb28a0",
+          "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/edb8d03e-4485-4e4b-b515-44a57b6b8206",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        },
+        {
+          "id": "3eb8ae64-b79b-574e-add6-4708c55deb5a",
+          "code": "7.MG.2",
+          "description_sha256": "13e105609871c40a14aee808a002765fc3bbaf3d2a4ddce85ade8db5e9aa2ff5",
+          "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/8f82c343-7177-4eea-9000-27c12d2359bc",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        }
+      ],
+      "reviewer_decision": {
+        "relation": "related_not_overlapping",
+        "grade_comparison": "different",
+        "rationale": "WA describes a cross-cutting problem-solving practice, while VA requires solving geometric similarity problems and justifying similarity via proportional reasoning. The practice can support the specific skill, but neither establishes the other's required content or performance. General applicability is a relationship, not substantive shared assessed content. The explicit grade bands are disjoint.",
+        "evidence_ids": [
+          "37a6289f-1415-59ea-a594-62e4c5fd342d",
+          "3eb8ae64-b79b-574e-add6-4708c55deb5a"
+        ],
+        "confidence": "moderate",
+        "counterexamples": [
+          "A learner can persevere in algebraic problems without understanding similar figures.",
+          "A learner can justify a particular similarity relationship without demonstrating sustained general problem-solving practice."
+        ],
+        "context": "Distinguish general mathematical practice from grade-specific mathematical content; the boundary between related and unrelated is judgment-dependent. Grade comparison reflects metadata, not comparability of assessment constructs.",
+        "corroborating_sources": [
+          "https://www.doe.virginia.gov/home/showpublisheddocument/65705/638935264770530000#page=1",
+          "https://ospi.k12.wa.us/sites/default/files/2026-08/wa-learning-standards-mathematics.pdf#page=121"
+        ]
+      },
+      "validator_comparison": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "relation": "related_not_overlapping",
+          "grade_comparison": "different",
+          "relation_matches_review": true,
+          "grade_matches_review": true
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "relation": "related_not_overlapping",
+          "grade_comparison": "not_comparable",
+          "relation_matches_review": true,
+          "grade_matches_review": false
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "relation": "unrelated",
+          "grade_comparison": "different",
+          "relation_matches_review": false,
+          "grade_matches_review": true
+        }
+      ],
+      "status": "ai_assisted_source_review_completed",
+      "canonical_relation": null
+    },
+    {
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+      "wa": {
+        "code": "M.8.R.F.1",
+        "grades": "8",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/c262b73d-3b14-411a-9886-9d721084fc79"
+      },
+      "va": {
+        "code": "AFDA.AF.2g",
+        "grades": "9;10;11;12",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/e19c9364-c5db-477d-a6a9-11aab7315e0c"
+      },
+      "source_descriptors": [
+        {
+          "id": "fafa06fa-7f19-543f-aa23-5da97caa52cc",
+          "code": "M.8.R.F.1",
+          "description_sha256": "226f651c0d8040d4782cad095355e0cca3a0a6c599d70de4c1b4fc75d3619865",
+          "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/c262b73d-3b14-411a-9886-9d721084fc79",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        },
+        {
+          "id": "57db57d6-3310-5524-8741-1c80ad9b9440",
+          "code": "AFDA.AF.2g",
+          "description_sha256": "75386947f544d327c8831a35822d03bc85aba5c750c5cc9ccd67395d70de558a",
+          "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/e19c9364-c5db-477d-a6a9-11aab7315e0c",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        }
+      ],
+      "reviewer_decision": {
+        "relation": "related_not_overlapping",
+        "grade_comparison": "different",
+        "rationale": "WA requires conceptual understanding of functions and their graphical representation. VA specifically requires locating horizontal or vertical asymptotes when present on a function graph. Both are about functions, but recognizing an asymptote is distinct from understanding the definition; neither requirement explicitly entails the other. Grade 8 and high-school grades 9–12 are disjoint.",
+        "evidence_ids": [
+          "fafa06fa-7f19-543f-aa23-5da97caa52cc",
+          "57db57d6-3310-5524-8741-1c80ad9b9440"
+        ],
+        "confidence": "high",
+        "counterexamples": [
+          "A learner who knows the function definition may not identify asymptotes.",
+          "A learner may locate an asymptote from a familiar graph without demonstrating the general function definition."
+        ],
+        "context": "The shared domain does not establish a formal cross-framework prerequisite edge. No sibling VA requirement is imported.",
+        "corroborating_sources": [
+          "https://www.prismlearn.org/wa-standards/math/grade-8",
+          "https://www.doe.virginia.gov/home/showpublisheddocument/53439/638556088903970000#page=3"
+        ]
+      },
+      "validator_comparison": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "relation": "unrelated",
+          "grade_comparison": "different",
+          "relation_matches_review": false,
+          "grade_matches_review": true
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "relation": "related_not_overlapping",
+          "grade_comparison": "unknown",
+          "relation_matches_review": true,
+          "grade_matches_review": false
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "relation": "unrelated",
+          "grade_comparison": "different",
+          "relation_matches_review": false,
+          "grade_matches_review": true
+        }
+      ],
+      "status": "ai_assisted_source_review_completed",
+      "canonical_relation": null
+    },
+    {
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+      "wa": {
+        "code": "M.2.DA.MD.10",
+        "grades": "2",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d98e3478-e731-46cc-88d8-98d0b681b2f0"
+      },
+      "va": {
+        "code": "2.PS.1d",
+        "grades": "2",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/3aa16fbc-9a8e-4494-a359-c5ba78ea0712"
+      },
+      "source_descriptors": [
+        {
+          "id": "f6cad38e-bf5d-554f-a2bb-c4234ee708c5",
+          "code": "M.2.DA.MD.10",
+          "description_sha256": "2a54c739070571c34736c90a4e5efbe644dfd5e4815bfd74e528410ee12a42f3",
+          "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d98e3478-e731-46cc-88d8-98d0b681b2f0",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        },
+        {
+          "id": "a37f4450-8972-5b4c-879b-39e423da4e75",
+          "code": "2.PS.1d",
+          "description_sha256": "502e9d713079e18d88d6a319884789bbd5c3fe856c4ec829a4d7c721ec026572",
+          "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/3aa16fbc-9a8e-4494-a359-c5ba78ea0712",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        }
+      ],
+      "reviewer_decision": {
+        "relation": "partial_overlap",
+        "grade_comparison": "same_or_overlapping",
+        "rationale": "Both standards require representing data with a bar graph. WA adds a picture graph, single-unit scale and solving elementary combination, separation and comparison problems, with at most four categories. VA adds a graph title, labeled axes, up to six categories, at most 25 observations and permitted scale increments of one or two. The shared skill is substantive, but each requirement contains conditions absent from the other. Both are grade 2.",
+        "evidence_ids": [
+          "f6cad38e-bf5d-554f-a2bb-c4234ee708c5",
+          "a37f4450-8972-5b4c-879b-39e423da4e75"
+        ],
+        "confidence": "high",
+        "counterexamples": [
+          "A WA task can use four categories and omit a title and labeled axes; WA alone does not establish the full VA formatting requirement.",
+          "A VA task may use six categories or a scale of two and does not by itself require a picture graph or problem-solving performance."
+        ],
+        "context": "Do not import VA sibling subitems c and e into subitem d. An allowed range is not proof of mastery of all another standard's obligations. Historical 120B rationale states the reverse of its own WA-broader label; even reversing the label would miss non-entailment.",
+        "corroborating_sources": [
+          "https://www.prismlearn.org/wa-standards/math/grade-2/map/M-2-DA-MD-10",
+          "https://www.doe.virginia.gov/home/showpublisheddocument/75231/639027636014470000#page=1"
+        ]
+      },
+      "validator_comparison": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "relation": "wa_broader",
+          "grade_comparison": "same_or_overlapping",
+          "relation_matches_review": false,
+          "grade_matches_review": true
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "relation": "partial_overlap",
+          "grade_comparison": "same_or_overlapping",
+          "relation_matches_review": true,
+          "grade_matches_review": true
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "relation": "partial_overlap",
+          "grade_comparison": "different",
+          "relation_matches_review": true,
+          "grade_matches_review": false
+        }
+      ],
+      "status": "ai_assisted_source_review_completed",
+      "canonical_relation": null
+    },
+    {
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+      "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+      "wa": {
+        "code": "M.K.DA.MD.2",
+        "grades": "K",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/31756fe6-8454-471d-98a7-11de8e4c417a"
+      },
+      "va": {
+        "code": "K.MG.1a.ii",
+        "grades": "K",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/df5ea5f2-a9ef-487c-aded-ac589cace66a"
+      },
+      "source_descriptors": [
+        {
+          "id": "763682c8-7083-542d-9b68-1833aabc3a46",
+          "code": "M.K.DA.MD.2",
+          "description_sha256": "06d31e68d01d9d9a9bb264bd1a4f9235828ee9db90990dd81ad92afbc6868ef1",
+          "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/31756fe6-8454-471d-98a7-11de8e4c417a",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        },
+        {
+          "id": "5e479747-8c52-58ef-9f5a-bc187880b10c",
+          "code": "K.MG.1a.ii",
+          "description_sha256": "cf0d62217d3e211b36867d42d5743dde1080dbc1740ec7f4ff2baa71fe2f1478",
+          "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/df5ea5f2-a9ef-487c-aded-ac589cace66a",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        },
+        {
+          "id": "6f1df4c9-7c17-5932-8683-e5b9df6ca1c6",
+          "code": "K.MG.1a",
+          "description_sha256": "3d6ddc70e68281c2306437b84e29eacb24818902176425abd9c1e9f1c883e44e",
+          "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/49e11cd0-690a-4e56-b8c1-a55a74060336",
+          "license": "https://creativecommons.org/licenses/by/4.0/",
+          "source_version": "v1.17.0"
+        }
+      ],
+      "reviewer_decision": {
+        "relation": "partial_overlap",
+        "grade_comparison": "same_or_overlapping",
+        "rationale": "WA calls for direct comparison on a common measurable attribute, identifying which object has more or less and describing the difference; height is an illustration, not the sole required domain. VA specifically demands comparing heights, describing the result with height-specific language, and justifying it. The frozen VA primary text includes the inherited justification requirement. Neither text guarantees all of the other's obligations under a strict explicit-performance criterion. Both are kindergarten.",
+        "evidence_ids": [
+          "763682c8-7083-542d-9b68-1833aabc3a46",
+          "5e479747-8c52-58ef-9f5a-bc187880b10c",
+          "6f1df4c9-7c17-5932-8683-e5b9df6ca1c6"
+        ],
+        "confidence": "moderate",
+        "counterexamples": [
+          "A learner can compare weights or heights and describe the difference without explaining the basis of the comparison; WA does not explicitly require justification.",
+          "A learner can compare and justify heights without demonstrating comparisons across other measurable attributes."
+        ],
+        "context": "A looser interpretation could regard justification as implicit in direct comparison, yielding wa_broader; the pilot protocol distinguishes required performance, so conservative partial_overlap is preferred. Do not equate example with full scope or import VA siblings.",
+        "corroborating_sources": [
+          "https://www.prismlearn.org/wa-standards/math/kindergarten/map/M-K-DA-MD-2",
+          "https://www.doe.virginia.gov/home/showpublisheddocument/49333/638325360744430000#page=8"
+        ]
+      },
+      "validator_comparison": [
+        {
+          "validator": "groq",
+          "model": "openai/gpt-oss-120b",
+          "relation": "equivalent",
+          "grade_comparison": "same_or_overlapping",
+          "relation_matches_review": false,
+          "grade_matches_review": true
+        },
+        {
+          "validator": "groq_qwen",
+          "model": "qwen/qwen3.8-27b",
+          "relation": "wa_broader",
+          "grade_comparison": "same_or_overlapping",
+          "relation_matches_review": false,
+          "grade_matches_review": true
+        },
+        {
+          "validator": "groq_oss20",
+          "model": "openai/gpt-oss-20b",
+          "relation": "equivalent",
+          "grade_comparison": "same_or_overlapping",
+          "relation_matches_review": false,
+          "grade_matches_review": true
+        }
+      ],
+      "status": "ai_assisted_source_review_completed",
+      "canonical_relation": null
+    }
+  ],
+  "summary": {
+    "reviewed": 4,
+    "canonical_accepted": 0,
+    "model_agreement_with_review": {
+      "groq": {
+        "relation_matches": 1,
+        "grade_matches": 4,
+        "both_match": 1,
+        "n": 4
+      },
+      "groq_qwen": {
+        "relation_matches": 3,
+        "grade_matches": 2,
+        "both_match": 1,
+        "n": 4
+      },
+      "groq_oss20": {
+        "relation_matches": 1,
+        "grade_matches": 3,
+        "both_match": 0,
+        "n": 4
+      }
+    },
+    "all_three_relation_unanimity": 0,
+    "relation_labels_with_no_model_match": 1,
+    "majority_relation_disagrees_with_review": 2,
+    "relation_and_grade_match_counts_are_descriptive_only": true
+  },
+  "quality_observations": {
+    "qwen_rationale_lengths": [
+      {
+        "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+        "length": 496
+      },
+      {
+        "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+        "length": 496
+      },
+      {
+        "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+        "length": 496
+      },
+      {
+        "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+        "length": 496
+      }
+    ],
+    "qwen_rationale_note": "Inspect abrupt sentence endings; schema validity does not guarantee complete explanatory prose. No cause inferred.",
+    "oss20_source_paraphrase_note": "Some components reproduce source wording rather than short original paraphrases; retain as received and flag for review; do not silently rewrite."
+  },
+  "limitations": [
+    "Four fixed nonrepresentative task pairs; no population accuracy estimate or model ranking.",
+    "Reviewer had access to prior model outputs; not blinded or human-certified. First and fourth relation labels are judgment-sensitive.",
+    "No canonical graph changes, automatic prerequisite edges, equivalence acceptance or new API calls.",
+    "Original pilot receipts and comparison remain immutable; this record is a separate provisional review."
+  ]
+}
