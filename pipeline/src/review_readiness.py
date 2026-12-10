@@ -5,7 +5,7 @@ Only source-digest verified descriptions exist in process memory.
 """
 import json
 from review_adapters import (BASE, PROVIDERS, GROQ_PILOT, SOURCE_SHA, TASK_SHA, frozen_tasks,
-                             prepare_review, validate_decision, digest)
+                             prepare_review, validate_decision, digest, encode)
 from review_ledger import require
 from sources import stream, rights, grades, strval
 from common import URL, RELEASE
@@ -39,7 +39,8 @@ def verify_node(node,props):
             "source_description_digest")
     return text
 
-def main(*, groq_pilot=False):
+def main(*, groq_pilot=False, verify_frozen=False):
+    require(not verify_frozen or groq_pilot, "arguments")
     tasks=frozen_tasks()
     nodes,groups=descriptors(tasks)
     found={}
@@ -58,6 +59,7 @@ def main(*, groq_pilot=False):
     attempts={a["task_id"]:a for a in old["attempts"]}
     require(len(old["attempts"])==len(attempts)==4 and set(attempts)==set(groups),"history_coverage")
     reports=[]
+    new_prepared=[]
     for task in tasks:
         tid=task["task_id"]
         previous=attempts[tid]
@@ -69,6 +71,8 @@ def main(*, groq_pilot=False):
         descriptions={k:found[k] for k in groups[tid]}
         prepared=[prepare_review(n,tid,descriptions) for n in (GROQ_PILOT if groq_pilot else PROVIDERS)]
         g=prepared[0]
+        if groq_pilot:
+            new_prepared.extend(prepared[1:])
         validate_decision(g,result["decision"])
         require(all(p.payload_sha256==g.payload_sha256 for p in prepared),"payload_mismatch")
         matches=g.identity["request_sha256"]==previous["request_sha256"]
@@ -93,12 +97,19 @@ def main(*, groq_pilot=False):
                       local_minute_tokens=8000,local_daily_tokens=200000,
                       paid_budget=0,execution_authorized=False,
                       reservation_note="byte count plus output cap plus 256; local estimate, not provider token guarantee")
+    if verify_frozen:
+        from review_academic_plan import verify_reconstruction, candidate_plan
+        verify_reconstruction(report)
+        candidate = candidate_plan(new_prepared, activation_id="offline-check", approval_ref="not-authorized",
+            revision="d6adace5243ed16cec6f4369b919749ca0a88a036ea01b2b55e05ea6ce0d1860",
+            expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")
+        report.update(frozen_match=True, candidate_plan_sha256=digest(encode(candidate)))
     print(json.dumps(report,sort_keys=True))
 
 if __name__=="__main__":
     try:
         import sys
-        require(sys.argv[1:] in ([],["--groq-pilot"]),"arguments")
-        main(groq_pilot=sys.argv[1:]==["--groq-pilot"])
+        require(sys.argv[1:] in ([],["--groq-pilot"],["--verify-frozen-groq"]),"arguments")
+        main(groq_pilot=bool(sys.argv[1:]), verify_frozen=sys.argv[1:]==["--verify-frozen-groq"])
     except Exception:
         raise SystemExit("historical_reconstruction_failed") from None
