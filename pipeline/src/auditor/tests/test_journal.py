@@ -7,7 +7,8 @@ import unittest
 from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic, prepare
 from auditor.contracts import ValidationError
 from auditor.runtime.planning import make_plan
-from auditor.storage.journal import initial
+from auditor.storage.journal import initial, close_batch
+from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
 from auditor.runtime.planning import reserve_batch, verify_extension
 
 class CrossRunJournalTests(unittest.TestCase):
@@ -63,9 +64,31 @@ class CrossRunJournalTests(unittest.TestCase):
             self.reserve(s,self.plan("b"))
     def test_independent_batches(self):
         s = self.reserve(initial(),self.plan("a",self.p[:1]),self.p[:1])
-        t = self.reserve(s,self.plan("b",self.p[1:]),self.p[1:])
+        with self.assertRaisesRegex(ValidationError,"journal_batch_unfinished"):
+            self.reserve(s,self.plan("b",self.p[1:]),self.p[1:])
+        closed = close_batch(s, reason="interrupted", identity_check=validate_identity,
+                             now=self.now.isoformat())
+        self.assertEqual(len(verify_extension(s,closed,previous_commit="a"*64)),64)
+        self.assertEqual(closed["batches"][0]["attempts"],s["batches"][0]["attempts"])
+        t = self.reserve(closed,self.plan("b",self.p[1:]),self.p[1:])
         self.assertEqual(len(t["batches"]),2)
-        self.assertEqual(len(verify_extension(s,t)),64)
+        self.assertEqual(t["batches"][0],closed["batches"][0])
+        self.assertEqual(len(verify_extension(closed,t)),64)
+
+    def test_closed_reservation_does_not_refund_or_reopen(self):
+        s = self.reserve(initial(),self.plan("a",self.p[:1]),self.p[:1])
+        with self.assertRaisesRegex(ValidationError,"journal_closure_expiry"):
+            close_batch(s,reason="expired",identity_check=validate_identity,
+                        now=self.now.isoformat())
+        closed = close_batch(s,reason="interrupted",identity_check=validate_identity,
+                             now=self.now.isoformat())
+        with self.assertRaisesRegex(ValidationError,"journal_batch_terminal"):
+            close_batch(closed,reason="interrupted",identity_check=validate_identity,
+                        now=self.now.isoformat())
+        with self.assertRaisesRegex(ValidationError,"cross_activation_duplicate"):
+            self.reserve(closed,self.plan("b",self.p[:1]),self.p[:1])
+        with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
+            verify_extension(closed,s,previous_commit="a"*64)
     def test_academic_routing_privacy(self):
         for name in ("openrouter_nemotron","openrouter_muse"):
             p = prepare(name,"fixture",{"fixture":True},("A","B"),("A","B"),"frozen_wa_va")

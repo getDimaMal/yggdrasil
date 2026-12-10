@@ -3,7 +3,9 @@ from dataclasses import replace
 from pathlib import Path
 import unittest
 
-from auditor.runtime.authorization import SCHEMA as APPROVAL_SCHEMA, plan_from_approval
+from auditor.runtime.authorization import (SCHEMA as APPROVAL_SCHEMA, plan_from_approval,
+    REPOSITORY, BRANCH, WORKFLOW, WORKFLOW_ID, WORKFLOW_NAME, JOB, JOB_NAME,
+    observe_workflow)
 from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
 from auditor.runtime.publication import LIVE_SCHEMA as SCHEMA, receipt_lines, attach_observed_receipt, validate_live_bundle, candidate_publication
 from auditor.contracts import ValidationError
@@ -28,8 +30,15 @@ class AcademicLiveTests(unittest.TestCase):
         self.reserved=append_validated_plan(initial(),self.plan,now=self.now)
         self.binding={"run_id":"123","activation_sha":"b"*64,"reservation_commit":"c"*64,
                       "plan_sha256":digest(encode(self.plan))}
+        self.run,self.job=self.workflow_records()
+        observation=observe_workflow(self.run,self.job,run_id=self.binding["run_id"],
+            activation_sha=self.binding["activation_sha"],phase="claim")
         self.claimed=claim_batch(self.reserved,binding=self.binding,nonce="d"*64,
-            now="2026-01-01T00:02:00+00:00")
+            now="2026-01-01T00:02:00+00:00",observation=observation)
+        self.final_run,self.final_job=self.workflow_records(completed=True)
+        self.final_observation=observe_workflow(self.final_run,self.final_job,
+            run_id=self.binding["run_id"],activation_sha=self.binding["activation_sha"],
+            phase="finalize")
         self.batch=self.claimed["batches"][-1]
         self.head="e"*64
         views,_=frozen_receipt_views()
@@ -56,6 +65,21 @@ class AcademicLiveTests(unittest.TestCase):
             rows.append(row)
         self.runner={"schema":SCHEMA,"mode":"academic_live","binding":{**self.binding,
             "claim_commit":self.head},"records":records,"ledger":rows,"canonical_changes":0}
+    def workflow_records(self, *, completed=False):
+        # Synthetic GitHub REST records only; no network or production job.
+        status,conclusion=("completed","success") if completed else ("in_progress",None)
+        api="https://api.github.com/repos/"+REPOSITORY+"/actions/"
+        common={"head_branch":BRANCH.removeprefix("refs/heads/"),
+            "head_sha":self.binding["activation_sha"],"run_attempt":1,
+            "status":status,"conclusion":conclusion}
+        run={**common,"id":123,"repository":{"full_name":REPOSITORY},
+            "head_repository":{"full_name":REPOSITORY},"event":"push",
+            "path":WORKFLOW.split("/",2)[2].split("@",1)[0],
+            "workflow_id":WORKFLOW_ID,"name":WORKFLOW_NAME}
+        job={**common,"id":456,"run_id":123,"run_url":api+"runs/123",
+            "url":api+"jobs/456","name":JOB_NAME,"workflow_name":WORKFLOW_NAME}
+        return run,job
+
     def test_approval_rejects_missing_rights_and_budget(self):
         for k,v in (("rights_ref","not-authorized"),("paid_budget",1),("daily_tokens_available",43361),
                     ("daily_requests_available",7),("exclusive_account_window",False),
@@ -69,7 +93,7 @@ class AcademicLiveTests(unittest.TestCase):
         lines=receipt_lines(self.runner if runner is None else runner,self.batch,self.head)
         logs="\n".join("2026-01-01T00:10:00.000Z "+line for line in lines)
         return attach_observed_receipt(logs,batch=self.batch,claim_commit=self.head,
-            run_id="123",job_id="456")
+            observation=self.final_observation)
     def test_authenticated_delivery_format_and_pointer(self):
         bundle=self.observed()
         totals=validate_live_bundle(bundle,self.batch,self.head)
@@ -117,7 +141,7 @@ class AcademicLiveTests(unittest.TestCase):
         for rows in (lines[:-1],lines+lines,lines[::-1]):
             with self.assertRaises(ValidationError):
                 attach_observed_receipt("\n".join(rows),batch=self.batch,claim_commit=self.head,
-                    run_id="123",job_id="456")
+                    observation=self.final_observation)
         bundle=self.observed()
         bundle["origin"]["run_id"]="124"
         with self.assertRaises(ValidationError):
@@ -126,7 +150,7 @@ class AcademicLiveTests(unittest.TestCase):
         from auditor.runtime.authorization import verify_claim_readback
         args=dict(before=(self.binding["reservation_commit"],self.reserved),
                   after=(self.head,self.claimed),binding=self.binding,
-                  nonce="d"*64,now="2026-01-01T00:02:01+00:00")
+                  nonce="d"*64,now="2026-01-01T00:02:01+00:00",observed_required=True)
         return verify_claim_readback(**{**args,**changes})
 
     def test_verified_claim_readback_is_not_execution_authority(self):
@@ -174,6 +198,41 @@ class AcademicLiveTests(unittest.TestCase):
             bundle["origin"][key]=value
             with self.subTest(field=key,value=value),self.assertRaises(ValidationError):
                 validate_live_bundle(bundle,self.batch,self.head)
+
+    def test_observed_metadata_must_match_workflow_and_job(self):
+        for target,key,value in (
+            ("run","workflow_id",1),("run","run_attempt",2),
+            ("run","head_sha","f"*64),("run","event","pull_request"),
+            ("run","head_repository",{"full_name":"other/repo"}),
+            ("job","name","verify"),("job","run_id",124),
+            ("job","url","https://invalid.example/jobs/456"),
+            ("job","status","completed")):
+            run,job=deepcopy(self.run),deepcopy(self.job)
+            (run if target=="run" else job)[key]=value
+            with self.subTest(target=target,key=key),self.assertRaises(ValidationError):
+                observe_workflow(run,job,run_id=self.binding["run_id"],
+                    activation_sha=self.binding["activation_sha"],phase="claim")
+
+    def test_receipt_cannot_switch_jobs_after_claim(self):
+        job=dict(self.final_job,id=457,url=self.final_job["url"].replace("/456","/457"))
+        other=observe_workflow(self.final_run,job,run_id=self.binding["run_id"],
+            activation_sha=self.binding["activation_sha"],phase="finalize")
+        with self.assertRaisesRegex(ValidationError,"controller_observed_job_changed"):
+            attach_observed_receipt("\n".join(receipt_lines(self.runner,self.batch,self.head)),
+                batch=self.batch,claim_commit=self.head,observation=other)
+
+    def test_legacy_receipt_is_verifiable_but_not_publishable(self):
+        state=deepcopy(self.claimed)
+        batch=state["batches"][-1]
+        del batch["claim"]["observation"]
+        bundle={**self.runner,"origin":{"run_id":"123","job_id":"456",
+            "workflow":WORKFLOW,"job":JOB,"run_attempt":1,
+            "receipt_sha256":digest(encode(self.runner))}}
+        self.assertEqual(validate_live_bundle(bundle,batch,self.head)["provisional"],2)
+        with self.assertRaisesRegex(ValidationError,"controller_observation"):
+            candidate_publication(state,self.head,bundle,now="2026-01-01T00:10:00+00:00")
+        with self.assertRaisesRegex(ValidationError,"controller_observation"):
+            self.check_claim_readback(after=(self.head,state))
 
     def test_owner_controller_requires_reviewed_store_policy(self):
         store = pilot_store()
