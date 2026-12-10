@@ -4,7 +4,7 @@ No provider calls, secrets, raw text output, or canonical modifications.
 Only source-digest verified descriptions exist in process memory.
 """
 import json
-from review_adapters import (BASE, PROVIDERS, SOURCE_SHA, TASK_SHA, frozen_tasks,
+from review_adapters import (BASE, PROVIDERS, GROQ_PILOT, SOURCE_SHA, TASK_SHA, frozen_tasks,
                              prepare_review, validate_decision, digest)
 from review_ledger import require
 from sources import stream, rights, grades, strval
@@ -39,7 +39,7 @@ def verify_node(node,props):
             "source_description_digest")
     return text
 
-def main():
+def main(*, groq_pilot=False):
     tasks=frozen_tasks()
     nodes,groups=descriptors(tasks)
     found={}
@@ -67,11 +67,12 @@ def main():
         require(result["source_sha256"]==SOURCE_SHA and result["primary_tasks_sha256"]==TASK_SHA,
                 "history_source")
         descriptions={k:found[k] for k in groups[tid]}
-        prepared=[prepare_review(n,tid,descriptions) for n in PROVIDERS]
+        prepared=[prepare_review(n,tid,descriptions) for n in (GROQ_PILOT if groq_pilot else PROVIDERS)]
         g=prepared[0]
         validate_decision(g,result["decision"])
         require(all(p.payload_sha256==g.payload_sha256 for p in prepared),"payload_mismatch")
         matches=g.identity["request_sha256"]==previous["request_sha256"]
+        require(matches,"history_request_mismatch")
         reports.append({"task_id":tid,"historical_request_matches":matches,
             "historical_actual_tokens":previous["actual_tokens"],
             "historical_reserved_tokens":previous["token_reservation"],
@@ -79,12 +80,25 @@ def main():
             "requests":[{"validator":p.provider.validator_id,"request_bytes":len(p.body),
                 "reservation_floor":len(p.body)+p.provider.max_output,
                 "request_sha256":p.identity["request_sha256"]} for p in prepared]})
-    print(json.dumps({"mode":"source_reconstruction_only","verified_descriptors":len(nodes),
+    report={"mode":"source_reconstruction_only","verified_descriptors":len(nodes),
         "source_sha256":SOURCE_SHA,"historical_matches":sum(r["historical_request_matches"] for r in reports),
-        "tasks":reports,"provider_calls":0,"canonical_changes":0},sort_keys=True))
+        "tasks":reports,"provider_calls":0,"canonical_changes":0}
+    if groq_pilot:
+        requests=[dict(r,task_id=t["task_id"],payload_sha256=t["payload_sha256"],reserved_tokens=r["reservation_floor"]+256) for t in reports for r in t["requests"] if r["validator"]!="groq"]
+        require(len(requests)==8 and len({r["request_sha256"] for r in requests})==8,"pilot_coverage")
+        require(all(r["reserved_tokens"]<=8000 for r in requests),"minute_budget")
+        require(sum(r["reserved_tokens"] for r in requests)<=200000,"daily_budget")
+        report.update(cohort="groq_only",new_requests=requests,allocated_requests=8,
+                      allocated_tokens=sum(r["reserved_tokens"] for r in requests),
+                      local_minute_tokens=8000,local_daily_tokens=200000,
+                      paid_budget=0,execution_authorized=False,
+                      reservation_note="byte count plus output cap plus 256; local estimate, not provider token guarantee")
+    print(json.dumps(report,sort_keys=True))
 
 if __name__=="__main__":
     try:
-        main()
+        import sys
+        require(sys.argv[1:] in ([],["--groq-pilot"]),"arguments")
+        main(groq_pilot=sys.argv[1:]==["--groq-pilot"])
     except Exception:
         raise SystemExit("historical_reconstruction_failed") from None
