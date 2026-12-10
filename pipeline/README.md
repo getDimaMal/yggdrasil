@@ -975,3 +975,38 @@ The workflow is dormant without the exact owner activation. Its actual
 production execution and external authenticated controller publication remain
 unverified. The source, account and Environment approvals must be current;
 metadata assertion alone is not proof of provider quotas or legal rights.
+
+
+### Production pilot and source-based scientific review (2026-12-10)
+
+Authorized run 48576252805 completed eight new requests (13,172 tokens
+reported by Groq against a 43,362-token reservation, no overrun or retry).
+The protected journal contains all eight normalized receipts in result commit
+`798190c180532c722000e3ddfa244551ee55569a4be832625193aa3c08c7d958`,
+bundle SHA-256 `29c5ae81d3e1a907ab4ad7453b98344991ece68a9b0b326f6d2666f8ac3a937a`.
+The consumed activation file was removed. Actual billing was not independently
+verified. The comparison retains the four historical conclusions and all eight
+new receipts by identity; four relation disagreements and three grade
+disagreements, no missing result. See
+`evidence/ygg-046-academic-pilot-comparison.json`.
+
+Read-only run 48580322191/job 149271950652 passed all 124 tests,
+verified the complete journal history and read the published live bundle using
+its production validator, and reconstructed 35 pinned CC BY descriptors.
+The eight primary descriptions and VA height-comparison parent were checked
+against their pinned hashes. Only two licensed public primary descriptions
+were printed with attribution to resolve exact wording; no full prompts,
+provider response envelopes, credentials, inference or journal writes.
+The temporary CI step was removed.
+
+`evidence/ygg-046-academic-scientific-review.json` records a separate
+AI-assisted, post-hoc source review of all four pairs, including counterexamples,
+grade metadata rule, uncertainty and provenance. Proposed relations in frozen
+order: related_not_overlapping, related_not_overlapping, partial_overlap,
+partial_overlap. None is automatically accepted into the canonical graph.
+The last pair has no model label matching the provisional review. Majority
+labels disagree with the provisional review in two of four cases. These are
+small-sample descriptive observations, not model accuracy or human-certified
+gold labels. Four Qwen rationales have 496 characters and abrupt endings;
+format conformance alone is insufficient for scientific quality. No additional
+model calls or canonical changes.
