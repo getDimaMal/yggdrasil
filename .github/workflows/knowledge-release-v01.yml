@@ -19,12 +19,6 @@ on:
       - 'data/**'
       - '.github/workflows/knowledge-release-v01.yml'
   workflow_dispatch:
-    inputs:
-      smoke_test:
-        description: 'Confirm free tiers: run one synthetic request per provider (YGG-046)'
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -84,32 +78,8 @@ jobs:
           print(json.dumps({"byte_identical_rebuilt_files":len(m["generated"]),"git_history_required":False,"additional_provider_calls":0}))
           PY
 
-  smoke:
-    name: YGG-046 synthetic API smoke test
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.smoke_test == true && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: ai-auditor-pilot
-    concurrency:
-      group: ygg-046-synthetic-smoke
-      cancel-in-progress: false
-    steps:
-      - name: Checkout exact revision
-        run: |
-          set -euo pipefail
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
-          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Offline fixture checks
-        run: python pipeline/tools/ygg046_smoke.py --self-test
-      - name: Run bounded synthetic test
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: python pipeline/tools/ygg046_smoke.py --confirm-free
+  synthetic-smoke:
+    name: YGG-046 manual synthetic API smoke test
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' }}
+    needs: verify
+    uses: ./.github/workflows/ygg046-synthetic-smoke.yml
