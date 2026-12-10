@@ -678,3 +678,27 @@ A bounded transport diagnostic now preserves only the numeric HTTP
 status in a ValidationError subclass without including error bodies.
 Review endpoint schema support and actual route eligibility before
 separately authorizing any new attempt. Do not retry these two probes.
+
+
+### Route diagnostics after full-schema failures (2026-12-10)
+
+Read-only [run 48553104837](https://github.com/getDimaMal/yggdrasil/actions/runs/48553104837)
+confirmed authenticated GET /key succeeds with both curl and urllib,
+free tier true. GET /models/{author}/{slug}/endpoints for each selected
+free ID returned HTTP 200, but the filtered endpoint lists were empty.
+The probe did not separately record the raw endpoint count or unexpected
+shape/name-field counts; this is not conclusive evidence of no routes.
+No new inference. Original successful two-field probes used urllib and
+a single user message, whereas the failed full-schema probe used curl,
+system+user messages and six fields. Exact model IDs, max_tokens=2048,
+strict JSON Schema, require_parameters, zero max_price and no fallback
+were unchanged. GET success does not prove POST compatibility.
+Official documentation states structured-output support is endpoint-specific:
+https://openrouter.ai/docs/api/api-reference/endpoints/list-all-endpoints-for-a-model
+and https://github.com/OpenRouterTeam/docs/blob/main/guides/features/structured-outputs.mdx.
+Next check authenticated user-filtered model catalog and distinguish
+raw endpoint count from normalization failure, then if eligible,
+authorize a single controlled synthetic diagnostic changing one variable
+at a time, retaining numeric HTTP status and allowlisted error type only.
+No automatic retries, schema weakening, paid fallback, or academic calls.
+Temporary workflow removed; evidence: evidence/ygg-046-route-diagnostics.json.
