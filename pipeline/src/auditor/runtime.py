@@ -1,20 +1,14 @@
-"""Read-only GitHub Actions runtime preflight; never an inference authority."""
-import json
-import os
-from pathlib import Path
+"""GitHub Actions context verification; never an inference authority."""
 import subprocess
 
 from auditor.execution import REPOSITORY, BRANCH, ACTOR
-from auditor.store import GitReservationStore, GENESIS
 from auditor.ledger import HEX, require
 from auditor.adapters import ValidationError
 
-MESSAGE = "YGG-046 verify read-only auditor runtime"
-WORKFLOW = REPOSITORY + "/.github/workflows/knowledge-release-v01.yml@" + BRANCH
 SECRET_NAMES = ("GROQ_API_KEY", "OPENROUTER_API_KEY", "GH_TOKEN", "GITHUB_TOKEN")
 MAX_EVENT_BYTES = 2_000_000
 
-def verify_context(env, event, *, head, parents, message, expected_message=MESSAGE, expected_workflow=WORKFLOW):
+def verify_context(env, event, *, head, parents, message, expected_message, expected_workflow):
     """Cross-check Actions context and checked-out Git objects.
 
     This is a consistency check inside a reviewed workflow, not independent
@@ -57,26 +51,3 @@ def git(*args):
         raise ValidationError("runtime_git_error") from None
     require(p.returncode == 0, "runtime_git_error")
     return p.stdout.decode().strip()
-
-def main():
-    # The workflow fetches exactly two generations of the triggering commit.
-    # No token is injected into the process; public Git reads only.
-    path = Path(os.environ["GITHUB_EVENT_PATH"])
-    require(path.is_file() and path.stat().st_size <= MAX_EVENT_BYTES, "runtime_event_file")
-    event = json.loads(path.read_bytes())
-    lineage = git("rev-list","--parents","-n","1","HEAD").split()
-    result = verify_context(os.environ,event,head=lineage[0],parents=lineage[1:],
-                            message=git("show","-s","--format=%B","HEAD"))
-    require(not git("status","--porcelain"), "runtime_dirty_checkout")
-    store = GitReservationStore()
-    head,state = store.read()
-    require(head == GENESIS and state["batches"] == [], "runtime_expected_empty_journal")
-    result.update(journal_head=head, journal_batches=0, mode="read_only_preflight",
-                  inference_calls=0, journal_writes=0, execution_authorized=False)
-    print(json.dumps(result, sort_keys=True))
-
-if __name__ == "__main__":
-    try:
-        main()
-    except (ValidationError,ValueError,KeyError,TypeError,AttributeError,OSError,IndexError):
-        raise SystemExit("auditor_runtime_preflight_failed") from None

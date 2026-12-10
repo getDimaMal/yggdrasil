@@ -235,9 +235,14 @@ Relevant modules: `auditor.adapters` (protocol/normalization), `auditor.planning
 (reservation/claim/results), `auditor.academic_gate`, `auditor.academic_runner`
 (exact live gate), `auditor.academic_live_receipt` (receipt validation).
 Auditor implementation is located in `pipeline/src/auditor/`; its unit and
-integration tests are colocated under `auditor/tests/`. Historical probes and
-local rehearsal helpers live under `auditor/tests/support/`, not in the
-production package's execution path. The historical reconstruction/rehearsal
+integration tests are colocated under `auditor/tests/`. Local rehearsal helpers live under `auditor/tests/support/`, not in the
+production package's execution path. The retired remote handoff probes,
+empty-journal runtime preflight and remote claim-probe CLI are preserved
+only in [the historical archive](https://github.com/getDimaMal/yggdrasil/tree/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2/pipeline/src).
+Current tests exercise actual context, durable claim and receipt validation
+using local fixtures; no remote probe or historical commit-message trigger
+is required. The historical workflow identity and receipt schema remain
+unchanged for validation of the completed pilot. The historical reconstruction/rehearsal
 CLI, if explicitly needed for offline diagnostics (source reconstruction
 requires the pinned public source downloads), is
 `python -m auditor.tests.support.readiness_cli`. No diagnostic CLI is invoked

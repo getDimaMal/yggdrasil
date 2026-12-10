@@ -119,6 +119,59 @@ class AcademicLiveTests(unittest.TestCase):
         bundle["origin"]["run_id"]="124"
         with self.assertRaises(ValidationError):
             validate_live_bundle(bundle,self.batch,self.head)
+    def check_claim_readback(self, **changes):
+        from auditor.academic_gate import verify_claim_readback
+        args=dict(before=(self.binding["reservation_commit"],self.reserved),
+                  after=(self.head,self.claimed),binding=self.binding,
+                  nonce="d"*64,now="2026-01-01T00:02:01+00:00")
+        return verify_claim_readback(**{**args,**changes})
+
+    def test_verified_claim_readback_is_not_execution_authority(self):
+        result=self.check_claim_readback()
+        self.assertIs(result["execution_authorized"],False)
+        self.assertEqual(result["claim_commit"],self.head)
+        self.assertEqual(result["state_sha256"],digest(encode(self.claimed)))
+
+    def test_claim_readback_rejects_mismatched_run_or_activation(self):
+        for key,value in (("run_id","124"),("activation_sha","f"*64),
+                          ("plan_sha256","f"*64),("reservation_commit","f"*64)):
+            with self.subTest(field=key),self.assertRaises(ValidationError):
+                self.check_claim_readback(binding=dict(self.binding,**{key:value}))
+
+    def test_claim_readback_rejects_wrong_nonce_and_head(self):
+        with self.assertRaises(ValidationError):
+            self.check_claim_readback(nonce="f"*64)
+        with self.assertRaises(ValidationError):
+            self.check_claim_readback(after=(self.binding["reservation_commit"],self.claimed))
+
+    def test_claim_readback_rejects_changed_transition(self):
+        altered=deepcopy(self.claimed)
+        altered["batches"][0]["rights_ref"]="forged-rights"
+        with self.assertRaises(ValidationError):
+            self.check_claim_readback(after=(self.head,altered))
+        with self.assertRaises(ValidationError):
+            self.check_claim_readback(after=(self.head,self.reserved))
+
+    def test_claim_readback_rejects_expired_or_future_claim(self):
+        for now in ("2026-01-01T01:00:00+00:00","2026-01-01T00:01:59+00:00"):
+            with self.subTest(now=now),self.assertRaises(ValidationError):
+                self.check_claim_readback(now=now)
+
+    def test_claim_cannot_be_consumed_twice(self):
+        from auditor.academic_gate import candidate_claim
+        with self.assertRaises(ValidationError):
+            candidate_claim(self.claimed,binding=self.binding,nonce="f"*64,
+                            now="2026-01-01T00:02:01+00:00")
+
+    def test_live_receipt_rejects_untrusted_origin_fields(self):
+        for key,value in (("workflow","other"),("job","verify"),
+                          ("run_attempt",2),("run_attempt",True),("job_id","0"),
+                          ("receipt_sha256","f"*64),("execution_authorized",True)):
+            bundle=self.observed()
+            bundle["origin"][key]=value
+            with self.subTest(field=key,value=value),self.assertRaises(ValidationError):
+                validate_live_bundle(bundle,self.batch,self.head)
+
     def test_retired_pilot_workflow_boundary(self):
         # The completed pilot is historical; the active tree must not
         # reinstall its one-shot launch configuration or activation file.

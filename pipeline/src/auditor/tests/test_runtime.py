@@ -3,7 +3,11 @@ import unittest
 
 from auditor.adapters import ValidationError
 from auditor.execution import REPOSITORY, BRANCH, ACTOR
-from auditor.runtime import MESSAGE, WORKFLOW, verify_context
+from auditor.runtime import verify_context
+
+# Fabricated launch metadata; no historical preflight command is required.
+MESSAGE = "test: activate reviewed batch"
+WORKFLOW = REPOSITORY + "/.github/workflows/test-fixture.yml@" + BRANCH
 
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
@@ -19,7 +23,8 @@ class RuntimeTests(unittest.TestCase):
     def check(self,env=None,event=None,**changes):
         return verify_context(self.env if env is None else env,
             self.event if event is None else event,
-            **{**dict(head=self.after,parents=[self.before],message=MESSAGE),**changes})
+            **{**dict(head=self.after,parents=[self.before],message=MESSAGE,
+                      expected_message=MESSAGE,expected_workflow=WORKFLOW),**changes})
     def test_valid_context(self):
         self.assertEqual(self.check()["run_id"],"123")
     def test_reject_untrusted_run_context(self):
