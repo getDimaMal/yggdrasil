@@ -16,6 +16,11 @@ _ALLOWED_CONNECTIONS = MappingProxyType({
 })
 
 
+def credential_names():
+    """Names reserved by reviewed credential destination contracts."""
+    return tuple(pair[1] for pair in _ALLOWED_CONNECTIONS.values())
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:

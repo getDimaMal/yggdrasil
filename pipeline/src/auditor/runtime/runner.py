@@ -14,7 +14,8 @@ import tempfile
 import time
 
 from auditor.runtime.authorization import validate_approval, plan_from_approval
-from auditor.runtime.authorization import FILE, MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
+from auditor.runtime.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
+from auditor.runtime.context import require_execution_context
 from auditor.runtime.publication import LIVE_SCHEMA as SCHEMA, receipt_lines
 from auditor.protocols.wa_va_multi_agent_v1 import verify_reconstruction
 from auditor.runtime.execution import _run_batch, MAX_BATCH_SECONDS, exact_plan
@@ -36,7 +37,7 @@ def git(*args):
 
 CLAIM_WAIT_SECONDS=150
 
-def wait_for_claim(store,before,binding,*,clock=time.monotonic,sleep=time.sleep):
+def wait_for_claim(store,before,binding,*,identity,clock=time.monotonic,sleep=time.sleep):
     deadline=clock()+CLAIM_WAIT_SECONDS
     while clock()<deadline:
         after=store.read()
@@ -47,7 +48,7 @@ def wait_for_claim(store,before,binding,*,clock=time.monotonic,sleep=time.sleep)
         c=after[1]["batches"][-1].get("claim")
         require(isinstance(c,dict),"academic_claim_missing")
         receipt=verify_claim_readback(before=before,after=after,binding=binding,nonce=c["nonce"],
-                                      observed_required=True)
+                                      observed_required=True,identity=identity)
         require(clock()<deadline,"academic_claim_timeout")
         return after,receipt
     raise ValidationError("academic_claim_timeout")
@@ -91,15 +92,23 @@ def preflight(plan, prepared):
             "academic_execution_window")
     return approved
 
-def main():
+def main(*,context=None):
+    # No active configuration or launch authority exists for the retired pilot.
+    # Only an independently reviewed external composition may supply context.
+    from auditor.runtime.context import ExecutionContext
+    require(type(context) is ExecutionContext,"execution_context_missing")
+    store=pilot_store(configuration=context.storage)
+    require_execution_context(context,store)
+    identity=context.identity
     # Runtime consistency is verified using actual Git objects, not inputs.
     # A separate protected owner controller supplies the durable authorization.
-    config=Path(FILE).read_bytes()
+    config=Path(identity.activation_path).read_bytes()
     require(0<len(config)<=MAX_CONFIG_BYTES,"academic_activation_config")
     obj=json.loads(config)
     require(set(obj)=={"approval","plan","reservation_commit"},"academic_activation_config")
-    approval=validate_approval(obj["approval"])
-    plan=plan_from_approval(approval)
+    approval=validate_approval(obj["approval"],identity=identity)
+    require(approval["revision"]==context.reviewed_revision,"execution_revision")
+    plan=plan_from_approval(approval,identity=identity)
     require(encode(plan)==encode(obj["plan"]),"owner_approval_plan")
     path=Path(os.environ["GITHUB_EVENT_PATH"])
     require(path.is_file() and path.stat().st_size<=MAX_EVENT_BYTES,"runtime_event_file")
@@ -110,18 +119,17 @@ def main():
     message=git("show","-s","--format=%B","HEAD")
     report,prepared=reconstruct(groq_pilot=True)
     verify_reconstruction(report)
-    store=pilot_store()
     before=reservation_snapshot(store,obj["reservation_commit"])
     binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
         env=os.environ,raw_event=event,head=lineage[0],parents=lineage[1:],
-        message=message,changes=changes,approval=approval)
+        message=message,changes=changes,approval=approval,identity=identity)
     preflight(plan, prepared)
     # Exclusive marker for this job; never recover/re-enter even if the
     # process dies before creating the SQLite ledger.
-    work=Path(os.environ["RUNNER_TEMP"])/("ygg046-live-"+binding["run_id"])
+    work=Path(os.environ["RUNNER_TEMP"])/("auditor-live-"+binding["run_id"])
     work.mkdir(mode=0o700,exist_ok=False)
     print("YGG046-CLAIM-READY "+encode(binding).decode(),flush=True)
-    after,claim=wait_for_claim(store,before,binding)
+    after,claim=wait_for_claim(store,before,binding,identity=identity)
     require(store.read()==after,"academic_claim_changed")
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=MAX_BATCH_SECONDS,
             "academic_execution_window")

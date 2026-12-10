@@ -16,6 +16,7 @@ from auditor.runtime.planning import append_validated_plan, verify_extension, cl
 from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
 from auditor.integrity import digest, encode, require, HEX
 from auditor.storage.store import GitReservationStore, StoreChecks
+from auditor.runtime.context import require_execution_context
 
 
 def _validate_result(bundle,batch,claim_commit):
@@ -29,23 +30,23 @@ PILOT_STORE_CHECKS = StoreChecks(validate_identity, reserve_batch, validate_gate
                                 _validate_result, build_bundle, result_pointer)
 
 
-def pilot_store(**kwargs):
-    return GitReservationStore(checks=PILOT_STORE_CHECKS, **kwargs)
+def pilot_store(*, configuration):
+    return GitReservationStore(checks=PILOT_STORE_CHECKS, configuration=configuration)
 
 
-def reservation_candidate(previous,approval):
-    plan=plan_from_approval(approval)
+def reservation_candidate(previous,approval,*,identity):
+    plan=plan_from_approval(approval,identity=identity)
     return plan,append_validated_plan(previous,plan)
 
-def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce):
-    binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event)
+def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,identity):
+    binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event,identity=identity)
     observation=observe_workflow(run,job,run_id=binding["run_id"],
-                                activation_sha=binding["activation_sha"],phase="claim")
+                                activation_sha=binding["activation_sha"],phase="claim",identity=identity)
     candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation)
     verify_extension(snapshot[1],candidate,previous_commit=snapshot[0])
     return binding,candidate
 
-def observed_result_candidate(snapshot,*,run,job,read_job_logs):
+def observed_result_candidate(snapshot,*,run,job,read_job_logs,identity):
     head,previous=snapshot
     require(bool(previous["batches"]),"result_claim")
     batch=previous["batches"][-1]
@@ -53,15 +54,15 @@ def observed_result_candidate(snapshot,*,run,job,read_job_logs):
             "result_already_finalized")
     claim=batch["claim"]
     observation=observe_workflow(run,job,run_id=claim["run_id"],
-                                activation_sha=claim["activation_sha"],phase="finalize")
-    verify_observation_continuity(claim,observation)
+                                activation_sha=claim["activation_sha"],phase="finalize",identity=identity)
+    verify_observation_continuity(claim,observation,identity=identity)
     # The trusted owner reader must fetch the logs endpoint for this exact
     # repository/job ID. Never accept an unbound log string as publication input.
     require(callable(read_job_logs),"controller_job_log_reader")
     logs=read_job_logs(observation["repository"],observation["job_id"])
     bundle=attach_observed_receipt(logs,batch=batch,claim_commit=head,
-        observation=observation)
-    candidate,pointer=candidate_publication(previous,head,bundle)
+        observation=observation,identity=identity)
+    candidate,pointer=candidate_publication(previous,head,bundle,identity=identity)
     return candidate,bundle,pointer
 
 class OwnerController:
@@ -71,16 +72,18 @@ class OwnerController:
     metadata and normalized results may be published. Do not retry ambiguous
     writes. A claim belongs only to the observed run, not to a later runner.
     """
-    def __init__(self,store):
+    def __init__(self,store,*,context=None):
         require(type(store) is GitReservationStore and not store.read_only
                 and store.checks is PILOT_STORE_CHECKS, "controller_store")
+        self.context=require_execution_context(context,store)
         self.store=store
     def reserve(self,approval,*,expected_head,publication_approved=False):
         require(publication_approved is True,"publication_approval")
         with tempfile.TemporaryDirectory() as directory:
             head,previous=self.store._load(directory)
             require(head==expected_head,"store_stale_head")
-            plan,candidate=reservation_candidate(previous,approval)
+            require(approval.get("revision")==self.context.reviewed_revision,"execution_revision")
+            plan,candidate=reservation_candidate(previous,approval,identity=self.context.identity)
             sha,state_hash=self.store._publish(directory,head,previous,candidate,
                                                 "Reserve approved academic pilot")
             return plan,{"reservation_commit":sha,"state_sha256":state_hash}
@@ -89,8 +92,10 @@ class OwnerController:
         with tempfile.TemporaryDirectory() as directory:
             head,previous=self.store._load(directory)
             require(head==expected_head,"store_stale_head")
+            require(plan.get("revision")==self.context.reviewed_revision,"execution_revision")
             binding,candidate=observed_claim_candidate((head,previous),plan,event=event,
-                activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32))
+                activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32),
+                identity=self.context.identity)
             sha,state_hash=self.store._publish(directory,head,previous,candidate,
                                                 "Claim approved academic pilot")
             return {**binding,"claim_commit":sha,"state_sha256":state_hash}
@@ -104,8 +109,10 @@ class OwnerController:
         with tempfile.TemporaryDirectory() as directory:
             head,previous=self.store._load(directory)
             require(head==expected_head,"store_stale_head")
+            require(bool(previous["batches"]) and previous["batches"][-1]["revision"]
+                    ==self.context.reviewed_revision,"execution_revision")
             candidate,bundle,pointer=observed_result_candidate((head,previous),
-                run=run,job=job,read_job_logs=read_job_logs)
+                run=run,job=job,read_job_logs=read_job_logs,identity=self.context.identity)
             sha,state_hash=self.store._publish(directory,head,previous,candidate,
                 "Publish authenticated academic receipt",bundle=bundle)
             return {**pointer,"result_commit":sha,"state_sha256":state_hash}
