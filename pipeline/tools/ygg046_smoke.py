@@ -4,6 +4,9 @@ import argparse
 import json
 import os
 import sys
+import subprocess
+import tempfile
+from pathlib import Path
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
@@ -160,6 +163,40 @@ def parse(provider, body):
         raise ProbeError("unexpected_synthetic_result")
     return result
 
+def groq_curl(key, model):
+    """Use the previously verified documented curl transport, no retries."""
+    if not key or any(ord(c) < 32 or ord(c) == 127 or c in '"\\' for c in key):
+        raise ProbeError("malformed_key")
+    req = request("groq", key, model)
+    with tempfile.TemporaryDirectory() as tmp:
+        payload = Path(tmp) / "request.json"
+        response = Path(tmp) / "response.json"
+        payload.write_bytes(req.data)
+        proc = subprocess.run(
+            ["curl", "-q", "--silent", "--max-time", "45", "--proto", "=https",
+             "--max-filesize", "1000000", "--config", "-",
+             "--header", "Content-Type: application/json",
+             "--data-binary", "@" + str(payload),
+             "--output", str(response), "--write-out", "%{http_code}",
+             req.full_url],
+            input='header = "Authorization: Bearer ' + key + '"\n',
+            text=True, capture_output=True, timeout=50, check=False)
+        if proc.returncode != 0 or len(proc.stdout) != 3 or not proc.stdout.isdigit():
+            raise OSError("transport_unknown_outcome")
+        status = int(proc.stdout)
+        raw = response.read_bytes()
+        if len(raw) > 1000000:
+            raise ProbeError("response_size_limit")
+        if status != 200:
+            diagnostic = {"error_category": "unclassified"}
+            try:
+                diagnostic = safe_error(json.loads(raw))
+            except (ValueError, TypeError):
+                if raw.strip() == b"error code: 1010":
+                    diagnostic = {"error_category": "edge_client_signature_1010"}
+            return status, diagnostic
+        return status, json.loads(raw)
+
 def run(provider):
     env, model = MODELS[provider]
     record = {"provider": provider, "requested_model": model, "at": datetime.now(timezone.utc).isoformat()}
@@ -167,8 +204,13 @@ def run(provider):
     if not key:
         return record | {"status": "missing_key"}
     try:
-        with OPENER.open(request(provider, key, model), timeout=45) as resp:
-            body = json.loads(resp.read(1_000_000))
+        if provider == "groq":
+            status, body = groq_curl(key, model)
+            if status != 200:
+                return record | {"status": "http_error", "http_status": status} | body
+        else:
+            with OPENER.open(request(provider, key, model), timeout=45) as resp:
+                body = json.loads(resp.read(1_000_000))
         record["http_status"] = 200
         record.update(response_summary(provider, body))
         if not isinstance(body, dict):
@@ -195,7 +237,7 @@ def run(provider):
         except (ValueError, OSError, TypeError):
             pass
         return record | {"status": "http_error", "http_status": exc.code} | diagnostic
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, TimeoutError, OSError, subprocess.TimeoutExpired):
         return record | {"status": "transport_error_unknown_outcome"}
     except ProbeError as exc:
         return record | {"status": "invalid_or_incomplete_response", "failure_kind": str(exc)}
@@ -242,6 +284,20 @@ def main():
         assert routing["max_tokens"] == 2048
         assert routing["model"].endswith(":free")
         assert routing["provider"] == {"allow_fallbacks": False, "require_parameters": True, "max_price": {"prompt": 0, "completion": 0, "request": 0}}
+        # Exercise curl transport without network or actual credentials.
+        from unittest.mock import patch
+        def fake_curl(args, **kwargs):
+            assert args[0:2] == ["curl", "-q"]
+            assert "--retry" not in args and "--location" not in args
+            assert "fixture-key" not in " ".join(args)
+            assert kwargs["input"] == 'header = "Authorization: Bearer fixture-key"\n'
+            assert args[-1] == "https://api.groq.com/openai/v1/chat/completions"
+            assert json.loads(Path(args[args.index("--data-binary") + 1][1:]).read_bytes())["model"] == MODELS["groq"][1]
+            Path(args[args.index("--output") + 1]).write_text("error code: 1010")
+            return subprocess.CompletedProcess(args, 0, stdout="403", stderr="")
+        with patch("subprocess.run", side_effect=fake_curl) as transport:
+            assert groq_curl("fixture-key", MODELS["groq"][1]) == (403, {"error_category": "edge_client_signature_1010"})
+            assert transport.call_count == 1
         print("Offline fixture checks passed; no live requests.")
         return 0
     if not args.confirm_free:
