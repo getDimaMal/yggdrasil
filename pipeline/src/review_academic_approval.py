@@ -14,7 +14,7 @@ SCHEMA="yggdrasil-ygg046-owner-approval-v1"
 FIELDS={"schema","activation_id","revision","approved_at","expires_at","owner",
         "rights_ref","account_ref","environment_ref","paid_budget","requests",
         "reserved_tokens","minute_tokens","daily_tokens_available",
-        "daily_requests_available","exclusive_account_window","public_subset_only"}
+        "daily_requests_available","exclusive_account_window","public_subset_only","publish_normalized_results"}
 
 def validate_approval(record,*,now=None):
     require(isinstance(record,dict) and set(record)==FIELDS
@@ -35,7 +35,8 @@ def validate_approval(record,*,now=None):
         and record["reserved_tokens"]==RESERVED_TOKENS and record["minute_tokens"]==MINUTE_TOKENS
         and RESERVED_TOKENS<=record["daily_tokens_available"]<=DAILY_TOKENS
         and 8<=record["daily_requests_available"]<=1000
-        and record["exclusive_account_window"] is True and record["public_subset_only"] is True,
+        and record["exclusive_account_window"] is True and record["public_subset_only"] is True
+        and record["publish_normalized_results"] is True,
         "owner_approval_budget")
     return record
 
