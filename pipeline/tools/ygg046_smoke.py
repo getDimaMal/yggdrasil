@@ -208,7 +208,11 @@ def main():
     p.add_argument("--confirm-free", action="store_true",
                    help="Confirm free quota and no paid billing/fallback on all accounts.")
     p.add_argument("--self-test", action="store_true", help="Offline fixtures only.")
+    p.add_argument("--providers", nargs="+", choices=tuple(MODELS), default=list(MODELS),
+                   help="Explicit subset; each provider at most once.")
     args = p.parse_args()
+    if len(args.providers) != len(set(args.providers)):
+        p.error("Duplicate providers are not allowed.")
     if args.self_test:
         obj = '{"relation":"equivalent","evidence_ids":["A","B"]}'
         assert parse("gemini", {"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":obj}]}]})["relation"] == "equivalent"
@@ -242,11 +246,11 @@ def main():
         return 0
     if not args.confirm_free:
         p.error("Verify free-tier/billing settings before enabling live smoke tests.")
-    missing = [provider for provider, (env, _) in MODELS.items() if not os.environ.get(env)]
+    missing = [provider for provider in args.providers if not os.environ.get(MODELS[provider][0])]
     if missing:
         print(json.dumps({"status":"preflight_failed", "missing_providers": missing}))
         return 1
-    rows = [run(provider) for provider in MODELS]
+    rows = [run(provider) for provider in args.providers]
     print(json.dumps(rows, ensure_ascii=False, indent=2))
     return 0 if all(row["status"] == "pass" for row in rows) else 1
 
