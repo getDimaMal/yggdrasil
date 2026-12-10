@@ -298,3 +298,28 @@ References: [OpenRouter terms](https://openrouter.ai/terms),
 [ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr),
 [Groq terms](https://console.groq.com/docs/legal/services-agreement),
 [Groq data settings](https://console.groq.com/docs/your-data).
+
+
+### Execution gate (offline mock only)
+
+`review_execution.py` validates exact repository/ref/actor, push event,
+first run attempt, approved parent revision, activation SHA, plan digest,
+expiry and the last reservation snapshot/commit. An activation message binds
+the activation ID, plan digest and reservation commit. Regenerate the
+synthetic inputs; reject altered requests. A batch with a missing reservation,
+changed head or malformed event is rejected before the callback. The
+exclusive local ledger reserves each request before invoking the fixture,
+normalizes returned data, persists safe attempt metadata and halts the
+entire batch after invalid/unknown responses or accounting overrun.
+Not-run requests remain held by the cross-run reservation.
+
+This is a synthetic mock harness, not a live executor: no HTTP client,
+API key access, workflow entry point or academic execution is supplied.
+The event and journal inputs are currently caller-provided fixtures, not
+authenticated GitHub runtime evidence. A fresh local ledger on a different
+runner is not sufficient to enforce at-most-once execution. Before enabling
+live work, bind actual event data to a controller-authorized one-time push,
+verify the real reservation ref and activation commit, prove single-use
+launch/claim across runners, validate exact reviewed code and source rights,
+apply provider pacing/account limits and persist approved receipts. Do not
+activate any workflow or reuse historical calls to test this harness.
