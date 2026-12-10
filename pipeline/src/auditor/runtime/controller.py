@@ -49,7 +49,8 @@ def observed_result_candidate(snapshot,*,job,logs):
     head,previous=snapshot
     require(bool(previous["batches"]),"result_claim")
     batch=previous["batches"][-1]
-    require("claim" in batch and "result" not in batch,"result_already_finalized")
+    require("claim" in batch and "result" not in batch and "closure" not in batch,
+            "result_already_finalized")
     require(isinstance(job,dict) and job.get("name")==JOB_NAME
         and str(job.get("run_id"))==batch["claim"]["run_id"]
         and job.get("status")=="completed" and job.get("conclusion")=="success",
@@ -89,6 +90,11 @@ class OwnerController:
             sha,state_hash=self.store._publish(directory,head,previous,candidate,
                                                 "Claim approved academic pilot")
             return {**binding,"claim_commit":sha,"state_sha256":state_hash}
+    def close(self, *, expected_head, reason, publication_approved=False):
+        """Owner-approved abandonment after the applicable execution window."""
+        return self.store.close(expected_head=expected_head, reason=reason,
+                                publication_approved=publication_approved)
+
     def finalize(self,*,expected_head,job,logs,publication_approved=False):
         require(publication_approved is True,"publication_approval")
         with tempfile.TemporaryDirectory() as directory:
