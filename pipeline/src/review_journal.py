@@ -50,7 +50,8 @@ def index(state):
     for batch in state["batches"]:
         require(isinstance(batch, dict) and set(batch) in ({"plan_hash", "activation_id",
             "revision", "reserved_at", "expires_at", "attempts"},
-            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim"}), "journal_batch")
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "result"}), "journal_batch")
         for k in ("plan_hash", "revision"):
             require(isinstance(batch[k], str) and HEX.fullmatch(batch[k]), "journal_digest")
         aid = batch["activation_id"]
@@ -86,6 +87,24 @@ def index(state):
                     "cross_activation_duplicate")
             requests.add(i["request_sha256"])
             semantic.add(key)
+        if "result" in batch:
+            r=batch["result"]
+            require(isinstance(r,dict) and set(r)=={"claim_commit","bundle_sha256",
+                "recorded_at","totals"} and "claim" in batch,"journal_result")
+            require(all(isinstance(r[k],str) and HEX.fullmatch(r[k])
+                for k in ("claim_commit","bundle_sha256")),"journal_result")
+            require(utc(r["recorded_at"])>=utc(batch["claim"]["claimed_at"])
+                and all(a["identity"]["scope"]=="synthetic" for a in batch["attempts"]),
+                "journal_result")
+            totals=r["totals"]
+            require(isinstance(totals,dict) and set(totals)=={"attempts","attempted",
+                "provisional","not_run","usage_unknown","reported_tokens","reserved_tokens","overruns"}
+                and all(type(n) is int and n>=0 for n in totals.values())
+                and totals["attempts"]==len(batch["attempts"])
+                and totals["attempted"]+totals["not_run"]==totals["attempts"]
+                and totals["provisional"]+totals["usage_unknown"]==totals["attempted"]
+                and totals["reserved_tokens"]==sum(a["reserved_tokens"] for a in batch["attempts"])
+                and totals["overruns"]<=totals["provisional"],"journal_result_totals")
     return activations, requests, semantic
 
 def reserve_batch(previous, approved_plan, prepared, *, now=None):
@@ -144,12 +163,18 @@ def verify_extension(previous, candidate, *, previous_commit=None):
     index(candidate)
     a, b = previous["batches"], candidate["batches"]
     if len(b) == len(a) + 1:
-        require(encode(b[:-1]) == encode(a) and "claim" not in b[-1],
+        require(encode(b[:-1]) == encode(a) and "claim" not in b[-1] and "result" not in b[-1],
                 "journal_not_append_only")
+    elif a and len(b)==len(a) and "claim" in a[-1] and "result" not in a[-1] and "result" in b[-1]:
+        require(encode(b[:-1])==encode(a[:-1])
+                and encode({k:v for k,v in b[-1].items() if k!="result"})==encode(a[-1]),
+                "journal_not_append_only")
+        require(previous_commit is not None and b[-1]["result"]["claim_commit"]==previous_commit,
+                "result_parent_binding")
     else:
         require(bool(a) and len(b) == len(a)
                 and encode(b[:-1]) == encode(a[:-1]) and "claim" not in a[-1]
-                and "claim" in b[-1], "journal_not_append_only")
+                and "claim" in b[-1] and "result" not in b[-1], "journal_not_append_only")
         require(encode({k:v for k,v in b[-1].items() if k != "claim"}) == encode(a[-1]),
                 "journal_not_append_only")
         require(previous_commit is not None

@@ -478,3 +478,30 @@ Before live use bind actual authenticated production claim/runner,
 verify current remaining account quotas and pacing, provider rights,
 approved endpoint routes and credential separation, integrate durable
 receipts and fail-closed normalization. No academic transport is enabled.
+
+
+### Result storage (local synthetic Git integration)
+
+`review_results.py` validates an offline normalized result bundle against
+the consumed claim, exact prepared synthetic identities, ledger attempt
+states, response digests and provider-reported token counts. It records
+unknown usage separately from reported tokens, keeps the full reservation
+and exposes overruns; no refund, retry, automatic acceptance or canonical
+change. A stopped batch records unattempted requests explicitly.
+No raw request, raw response, reasoning or credential field is accepted.
+
+`GitReservationStore.finalize_mock` adds one immutable result transition
+after claim consumption. The reservation JSON holds only a content hash,
+claim commit, timestamp and totals; the normalized mock bundle lives in
+a separate content-addressed JSON file in the same Git tree. One atomic
+expected-head update publishes both, and readback verifies the entire
+history, exact file set, hashes and semantic receipt bindings. Missing
+or tampered result files, duplicate finalization and stale heads fail
+closed. Existing empty genesis and reservation/claim history remain valid.
+The new write method is deliberately limited to local fixture remotes;
+both actual GitHub journal refs reject it. No academic or provider output
+publication is enabled. The hash is an integrity check, not proof that a
+provider produced the result. Production authenticated receipt collection,
+durable remote publication, data rights and crash recovery for an
+unreported result remain open. If a runner dies before finalization, the
+claim stays consumed and usage is unknown; never recreate or rerun it.

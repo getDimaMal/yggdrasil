@@ -11,9 +11,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from review_adapters import ValidationError, encode
+from review_adapters import ValidationError, encode, digest
+from review_results import build_bundle, validate_bundle, result_pointer, MAX_RESULT_BYTES
 from review_journal import initial, index, reserve_batch, verify_extension, claim_batch
-from review_ledger import require, HEX
+from review_ledger import require, HEX, utc
 
 REMOTE = "https://github.com/getDimaMal/yggdrasil.git"
 REF = "refs/heads/feature/ai-auditor/reservation-journal"
@@ -52,8 +53,9 @@ class GitReservationStore:
     def _state(self, directory, sha):
         require(isinstance(sha, str) and HEX.fullmatch(sha), "store_head")
         tree = self._git(directory, "ls-tree", "-r", sha).decode().splitlines()
-        require(len(tree) == 1 and tree[0].startswith("100644 blob ")
-                and tree[0].endswith("\t" + FILE), "store_tree")
+        require(all(line.startswith("100644 blob ") and "\t" in line for line in tree), "store_tree")
+        files={line.split("\t",1)[1] for line in tree}
+        require(FILE in files and len(files)==len(tree),"store_tree")
         raw = self._git(directory, "show", sha + ":" + FILE)
         require(len(raw) <= MAX_STATE_BYTES, "store_size")
         try:
@@ -64,6 +66,22 @@ class GitReservationStore:
         require(raw == encode(value) or raw == encode(value)+b"\n"
                 or (sha == self.genesis and raw == b'{"batches":[],"schema":"yggdrasil-cross-run-reservations-v1"}\n'),
                 "store_encoding")
+        expected={FILE}
+        for batch in value["batches"]:
+            if "result" not in batch:
+                continue
+            r=batch["result"]
+            name="result-"+r["bundle_sha256"]+".json"
+            require(name not in expected and name in files,"store_result_missing")
+            expected.add(name)
+            data=self._git(directory,"show",sha+":"+name)
+            require(len(data)<=MAX_RESULT_BYTES and digest(data)==r["bundle_sha256"],"store_result_digest")
+            bundle=json.loads(data)
+            require(data==encode(bundle) and validate_bundle(bundle,batch,r["claim_commit"])==r["totals"],
+                    "store_result_binding")
+            require(all(row["finished_at"] is None or utc(row["finished_at"])<=utc(r["recorded_at"])
+                        for row in bundle["ledger"]),"store_result_time")
+        require(files==expected,"store_tree")
         return value
 
     def _head(self, directory):
@@ -147,14 +165,52 @@ class GitReservationStore:
             return {**binding, "claim_commit": sha, "claim_nonce": nonce,
                     "state_sha256": state_hash}
 
-    def _publish(self, directory, head, previous, candidate, message):
+    def finalize_mock(self, result, *, expected_head):
+        """Persist normalized mock data and receipt in one local Git commit.
+
+        Only local fixture remotes are allowed. No publishing of real or
+        academic results; a recovered receipt cannot authorize execution.
+        """
+        require(not self.read_only and Path(self.remote).is_absolute()
+                and Path(self.remote).is_dir(),"result_local_only")
+        require(isinstance(expected_head,str) and HEX.fullmatch(expected_head),
+                "store_expected_head")
+        with tempfile.TemporaryDirectory() as directory:
+            head,previous=self._load(directory)
+            require(head==expected_head,"store_stale_head")
+            require(bool(previous["batches"]),"result_claim")
+            batch=previous["batches"][-1]
+            require("claim" in batch and "result" not in batch,"result_already_finalized")
+            bundle=build_bundle(result,batch,head)
+            pointer=result_pointer(bundle,batch,head)
+            candidate=json.loads(encode(previous))
+            candidate["batches"][-1]["result"]=pointer
+            sha,state_hash=self._publish(directory,head,previous,candidate,
+                                         "Finalize synthetic result",bundle=bundle)
+            return {"result_commit":sha,"state_sha256":state_hash,**pointer}
+
+    def read_result(self, bundle_sha256):
+        require(isinstance(bundle_sha256,str) and HEX.fullmatch(bundle_sha256),"result_digest")
+        with tempfile.TemporaryDirectory() as directory:
+            head,state=self._load(directory)
+            require(any(b.get("result",{}).get("bundle_sha256")==bundle_sha256
+                        for b in state["batches"]),"store_result_missing")
+            return json.loads(self._git(directory,"show",head+":result-"+bundle_sha256+".json"))
+
+    def _publish(self, directory, head, previous, candidate, message, *, bundle=None):
         state_hash = verify_extension(previous, candidate, previous_commit=head)
         raw = encode(candidate)
         require(len(raw) <= MAX_STATE_BYTES, "store_size")
         blob = self._git(directory, "hash-object", "-w", "--stdin",
                          input_bytes=raw).decode().strip()
-        tree = self._git(directory, "mktree", input_bytes=(
-            "100644 blob "+blob+"\t"+FILE+"\n").encode()).decode().strip()
+        entries=[line for line in self._git(directory,"ls-tree",head).decode().splitlines()
+                 if not line.endswith("\t"+FILE)]
+        entries.append("100644 blob "+blob+"\t"+FILE)
+        if bundle is not None:
+            data=encode(bundle)
+            result_blob=self._git(directory,"hash-object","-w","--stdin",input_bytes=data).decode().strip()
+            entries.append("100644 blob "+result_blob+"\tresult-"+digest(data)+".json")
+        tree=self._git(directory,"mktree",input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
         sha = self._git(directory, "commit-tree", tree, "-p", head,
                         "-m", message).decode().strip()
         # The commit has exactly one parent, the reviewed expected head.
