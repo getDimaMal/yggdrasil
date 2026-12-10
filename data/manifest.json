@@ -427,6 +427,24 @@
       "path": "data/reviews/wa-va-math/protocol.json",
       "git_blob_sha256": "57f386462b17d9a568e3b361af921068e8d237ccb0fbde897c3c369be11a560e",
       "role": "inference_protocol"
+    },
+    {
+      "path": "data/reviews/wa-va-math/pilots/groq-multi-agent-v1/manifest.json",
+      "original_path": "pipeline/evidence/ygg-046-groq-academic-preparation.json",
+      "git_blob_sha256": "84aff04317c6644adde32292d3fa9d4b6bc63b9bb53ab0e001867089c6eb5cb5",
+      "role": "pilot_manifest"
+    },
+    {
+      "path": "data/reviews/wa-va-math/pilots/groq-multi-agent-v1/comparison.json",
+      "original_path": "pipeline/evidence/ygg-046-academic-pilot-comparison.json",
+      "git_blob_sha256": "41d91d76c18c1809d405a3d2ed067dfcc7633ce911a4dc5461f11fb893b4c47e",
+      "role": "pilot_comparison"
+    },
+    {
+      "path": "data/reviews/wa-va-math/pilots/groq-multi-agent-v1/scientific_review.json",
+      "original_path": "pipeline/evidence/ygg-046-academic-scientific-review.json",
+      "git_blob_sha256": "aed040c5d5499cca2c63b67e053fd8b09a9963932bcce6e6adb3e10053bfbc2e",
+      "role": "provisional_scientific_review"
     }
   ],
   "implementation": [
