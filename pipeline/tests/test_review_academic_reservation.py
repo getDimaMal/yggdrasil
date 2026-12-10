@@ -26,3 +26,11 @@ class AcademicReservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "academic_request_set"):
                 reserve_frozen_local(store, plan, [], expected_head=store.genesis)
             self.assertEqual(store.read(), (store.genesis, initial()))
+
+    def test_claim_rejects_production_before_io(self):
+        from review_academic_reservation import claim_frozen_local
+        store=GitReservationStore()
+        with patch.object(store,"_load",side_effect=AssertionError("remote read")):
+            with self.assertRaisesRegex(ValidationError,"academic_claim_local_only"):
+                claim_frozen_local(store,plan={},prepared=[],config=b"",env={},
+                    raw_event={},head="a"*64,parents=[],message="",changes=[])
