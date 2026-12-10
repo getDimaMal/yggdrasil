@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 from review_academic_approval import validate_approval, plan_from_approval
@@ -19,7 +20,7 @@ from review_academic_plan import verify_reconstruction
 from review_academic_transport import _run_batch, MAX_BATCH_SECONDS
 from review_adapters import ValidationError, encode
 from review_git_store import GitReservationStore
-from review_ledger import require, utc
+from review_ledger import require, utc, HEX
 from review_readiness import reconstruct
 from review_runtime import git, MAX_EVENT_BYTES
 from review_transport import _bounded_post, KEY_PATTERN
@@ -41,6 +42,25 @@ def wait_for_claim(store,before,binding,*,clock=time.monotonic,sleep=time.sleep)
         return after,receipt
     raise ValidationError("academic_claim_timeout")
 
+def reservation_snapshot(store,expected):
+    """Read the exact reserved parent even if the owner already claimed this run.
+
+    Only the current reservation or its immediate child is admissible;
+    all ancestry and state transitions are checked by the protected store.
+    The later claim check still binds the actual run and prevents reuse.
+    """
+    require(isinstance(expected,str) and HEX.fullmatch(expected),"gate_journal_head")
+    with tempfile.TemporaryDirectory() as directory:
+        head,state=store._load(directory)
+        if head==expected:
+            return head,state
+        require(store._git(directory,"rev-list","--parents","-n","1",head).decode().split()
+                ==[head,expected],"gate_journal_head")
+        before=store._state(directory,expected)
+        require(bool(state["batches"]) and "claim" in state["batches"][-1]
+                and "result" not in state["batches"][-1],"academic_claim_missing")
+        return expected,before
+
 def main():
     # Runtime consistency is verified using actual Git objects, not inputs.
     # A separate protected owner controller supplies the durable authorization.
@@ -61,7 +81,7 @@ def main():
     report,prepared=reconstruct(groq_pilot=True)
     verify_reconstruction(report)
     store=GitReservationStore()
-    before=store.read()
+    before=reservation_snapshot(store,obj["reservation_commit"])
     binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
         env=os.environ,raw_event=event,head=lineage[0],parents=lineage[1:],
         message=message,changes=changes,approval=approval)
