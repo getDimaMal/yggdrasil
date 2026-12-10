@@ -19,9 +19,13 @@ LEDGER_FIELDS = {"request_sha256","provider","reserved_tokens","status",
 COUNTS = {"prompt_tokens","completion_tokens","total_tokens"}
 
 def validate_bundle(bundle, batch, claim_commit):
+    return _validate_bundle(bundle,batch,claim_commit,academic_prepared=None)
+
+def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared):
     require(isinstance(bundle,dict) and set(bundle)=={"schema","mode","binding",
         "records","ledger","canonical_changes"}, "result_schema")
-    require(bundle["schema"]==SCHEMA and bundle["mode"]=="offline_mock"
+    require(bundle["schema"]==(SCHEMA if academic_prepared is None else "yggdrasil-academic-offline-results-v1")
+            and bundle["mode"]==("offline_mock" if academic_prepared is None else "academic_offline_rehearsal")
             and type(bundle["canonical_changes"]) is int and bundle["canonical_changes"]==0,
             "result_mock_only")
     require("claim" in batch and isinstance(claim_commit,str)
@@ -32,8 +36,12 @@ def validate_bundle(bundle, batch, claim_commit):
         "claim_commit":claim_commit}
     require(bundle["binding"]==expected,"result_binding")
     attempts={a["identity"]["request_sha256"]:a for a in batch["attempts"]}
-    require(all(a["identity"]["scope"]=="synthetic" for a in attempts.values()),
+    require(all(a["identity"]["scope"]==("synthetic" if academic_prepared is None else "frozen_wa_va") for a in attempts.values()),
             "result_mock_only")
+    if academic_prepared is not None:
+        require(set(academic_prepared)==set(attempts) and len(attempts)==8,"result_coverage")
+        require([r.get("identity",{}).get("request_sha256") for r in bundle["records"]]==
+                [a["identity"]["request_sha256"] for a in batch["attempts"]],"result_order")
     require(isinstance(bundle["records"],list) and isinstance(bundle["ledger"],list)
             and len(bundle["records"])==len(bundle["ledger"])==len(attempts),
             "result_coverage")
@@ -61,7 +69,7 @@ def validate_bundle(bundle, batch, claim_commit):
         require(key in attempts and key not in seen,"result_coverage")
         seen.add(key)
         identity=attempts[key]["identity"]
-        p=prepare_synthetic(identity["validator_id"])
+        p=(prepare_synthetic(identity["validator_id"]) if academic_prepared is None else academic_prepared[key])
         require(identity==record["identity"]==p.identity,"result_identity")
         row=rows[key]
         status=record.get("status")
@@ -70,7 +78,8 @@ def validate_bundle(bundle, batch, claim_commit):
             require(set(record)=={"identity","status"} and receipt is None
                 and row["status"] in ("pending","unknown")
                 and row["reserved_at"] is None and row["finished_at"] is None
-                and stopped,"result_not_run")
+                and (stopped or academic_prepared is not None),"result_not_run")
+            stopped=True
             continue
         require(not stopped and status in FAILURES|{"provisional"},"result_sequence")
         require(row["status"]==("unknown" if status=="transport_unknown_outcome" else "finished")
