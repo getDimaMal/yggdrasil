@@ -877,3 +877,22 @@ No production claim, provider calls, credentials, or canonical changes.
 The next step is a real read-only runner/controller handoff with independently
 observed GitHub run metadata, followed by bounded transport and validated
 receipt publication. Ordinary verification workflow restored byte-for-byte.
+
+
+### Actual read-only academic runner handoff (2026-12-10)
+
+Dedicated workflow run 48568347488/job 149229230793 independently matched
+its owner push context, exact activation parent/tree delta and controller
+observation of the real GitHub run/job. The controller published only
+public metadata in the immediate child of the protected branch tip; the
+runner read it without checkout or execution. The eight-request frozen
+evidence digest was verified. The production journal was read before and
+after and remained at genesis. Ordinary CI run 48568347218 passed 117 tests.
+Evidence: `evidence/ygg-046-academic-runner-handoff.json`.
+No secrets, inference, production journal writes or execution grant.
+The workflow and temporary activation/observation files were removed.
+This verifies read-only runtime/controller consistency, not cryptographic
+attestation or a consumed production claim. The controller connector does
+not expose all actor/attempt fields; actual runner context checks them.
+Next: bounded academic transport and normalized receipt validation, then
+explicitly authorized production reservation/claim and execution.
