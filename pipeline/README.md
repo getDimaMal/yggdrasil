@@ -198,7 +198,12 @@ rights, durable execution and the four-task comparison.
   Keep the permanent namespace rule; remove obsolete individual exceptions.
   The owner reports the Environment configuration; exact rule verification
   through the connector is unavailable.
-- Keep GROQ_API_KEY and OPENROUTER_API_KEY as the only required environment secrets.
+- Keep only GROQ_API_KEY for the current Groq-only cohort. On 2026-12-10
+  the owner reported deleting OPENROUTER_API_KEY from ai-auditor and revoking
+  its provider key. Historical OpenRouter adapters and evidence remain;
+  future OpenRouter use requires a separate reviewed authorization and
+  credential provisioning. The connector cannot independently inspect
+  secret settings or provider revocation.
   Do not duplicate secrets or
   print values; revoke unused credentials when retired. Use only the
   explicitly needed secret in a separate job, read-only token permissions,
@@ -212,8 +217,9 @@ rights, durable execution and the four-task comparison.
   Do not loosen environment restrictions to fix a failed run.
 - Zero paid budget. Check current account billing, available free limits,
   source rights and provider processing terms before sending data. Explicit
-  free model IDs, OpenRouter require_parameters, no fallback and zero price
-  ceilings. Both OpenRouter models consume the same account quota. Count
+  free model IDs and no fallback. For any separately authorized future
+  OpenRouter use, require_parameters, zero price ceilings and shared account
+  quota checks apply. Count
   GitHub runner usage too. At most one synthetic request per approved new
   or changed model; reuse successful evidence. No retry on 403/429/5xx or
   timeout; never rotate keys or substitute models to bypass limits.
