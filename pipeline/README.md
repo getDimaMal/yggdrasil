@@ -748,3 +748,20 @@ Docs: https://console.groq.com/docs/structured-outputs and
 https://console.groq.com/docs/reasoning. No live execution enabled.
 Next: one full-schema synthetic request per new model, then separately
 approved academic pilot. No retries or repeated GPT-OSS-120B calls.
+
+
+### Groq access preflight (2026-12-10)
+
+All ordinary CI checks on the Groq cohort passed (107 unit tests).
+Read-only [run 48559846070](https://github.com/getDimaMal/yggdrasil/actions/runs/48559846070)
+returned HTTP 403 from authenticated GET /openai/v1/models with existing
+GROQ_API_KEY. No prompt or inference, no model availability or remaining
+quota confirmed, no production journal changes. The numeric status alone
+does not establish why catalog access was forbidden or whether chat
+completions are permitted. The free-tier rate limits in public docs are
+not evidence of the actual account billing plan. Owner's organization
+allowlist screenshot remains valid; billing tier not yet independently
+confirmed. Obtain confirmation of Free tier and current project limits
+before separately bounded synthetic requests; no automatic retry or paid
+fallback. Temporary GET-only workflow removed. Evidence:
+`evidence/ygg-046-groq-access.json`.

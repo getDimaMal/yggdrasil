@@ -1,0 +1,19 @@
+{
+  "schema": "yggdrasil-groq-access-v1",
+  "date": "2026-12-10",
+  "run_id": 48559846070,
+  "job_id": 149198891440,
+  "activation_revision": "b2f9ce3bf6d5ac226b52f57830809cc18127a9731bedc78bb45c3166fc72e698",
+  "reviewed_revision": "a4a0b056053c1f1dee10dbcfe36f6725a7293cc9f3a37e21e08749e72a34dcd1",
+  "endpoint": "GET https://api.groq.com/openai/v1/models",
+  "billing_tier": null,
+  "http": 403,
+  "inference_calls": 0,
+  "mode": "groq_read_only_access",
+  "models": {},
+  "limitations": [
+    "HTTP 403 does not establish chat completions permissions",
+    "free tier and remaining quota unverified",
+    "no inference or production journal writes"
+  ]
+}
