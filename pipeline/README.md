@@ -393,3 +393,27 @@ live transport remain disabled. The one-shot workflow step was removed after suc
 The log confirms actual push context, pinned empty journal readback,
 75/75 tests, zero inference calls and zero journal writes. The module and
 fixtures remain; ordinary CI is restored to its previous workflow bytes.
+
+
+### Read-only runner handoff (actual Actions probe)
+
+Run [48543159977](https://github.com/getDimaMal/yggdrasil/actions/runs/48543159977)
+successfully checked a controller-published synthetic handoff in a real
+GitHub-hosted runner. The trusted controller observed the first push run
+for the exact activation revision, then published a direct child commit
+containing only the synthetic handoff record. The runner verified its own
+context, exact run ID, job key, attempt, activation SHA, direct parent and
+single-file diff without checking out or executing the child commit.
+Both before and after, the protected reservation journal remained at
+its empty pinned genesis. No provider secrets or write token were passed
+to the probe; zero inference calls and journal writes. Four new tests;
+79/79 tests passed. The temporary workflow step and record were removed
+from the working branch after the probe; historical commits and run
+logs retain the non-secret evidence.
+
+This is a public synthetic consistency probe, not authenticated delivery
+of an actual Execution Claim. It never authorizes execution. The next
+increment must bind the verified run to a freshly consumed durable claim
+and enforce a single execution context, explicit rights and quota
+approval, and safe receipt persistence. Do not treat the public record,
+run ID or commit as a credential or attach live transport to this probe.

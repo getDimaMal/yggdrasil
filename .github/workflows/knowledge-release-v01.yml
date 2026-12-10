@@ -40,13 +40,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Read-only runner handoff probe
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation' && github.actor == 'getDimaMal' && github.run_attempt == 1 && github.event.head_commit.message == 'YGG-046 verify read-only runner handoff'
-        run: |
-          set -euo pipefail
-          export PYTHONDONTWRITEBYTECODE=1
-          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
-          PYTHONPATH="$PWD/pipeline/src" python -m review_handoff
       - name: Verify standalone snapshot without Git history
         run: |
           set -euo pipefail
