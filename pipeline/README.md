@@ -859,3 +859,21 @@ No claim, live provider calls, production journal writes, canonical changes
 or execution authorization. Next: authenticate the production reservation
 and runner claim path, bind validated result publication, and confirm
 current quota, account settings, source attribution and applicable rights.
+
+
+### Academic activation and claim binding (2026-12-10)
+
+Run 48567341424 passed 114 tests and a local Git claim rehearsal for
+all eight exact academic request identities. `review_academic_gate.py`
+requires canonical activation metadata, only one added activation file,
+exact reviewed parent revision, pinned dedicated workflow/job identity,
+first-attempt owner push, and reservation/claim binding. Five invalid
+activation variants and a replay were rejected. Reproduce offline with
+`PYTHONPATH=pipeline/src python -m review_readiness --verify-frozen-claim`.
+Evidence: `evidence/ygg-046-academic-claim-rehearsal.json`.
+Runner metadata in this rehearsal is fabricated, not independent GitHub
+attestation. The dedicated production workflow is not installed or enabled.
+No production claim, provider calls, credentials, or canonical changes.
+The next step is a real read-only runner/controller handoff with independently
+observed GitHub run metadata, followed by bounded transport and validated
+receipt publication. Ordinary verification workflow restored byte-for-byte.
