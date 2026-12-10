@@ -50,6 +50,10 @@ class GitReservationStore:
         require(p.returncode == 0, "git_operation_rejected")
         return p.stdout
 
+    def _validate_result(self,bundle,batch,claim_commit):
+        # Academic fixtures are never readable as production evidence.
+        return validate_bundle(bundle,batch,claim_commit)
+
     def _state(self, directory, sha):
         require(isinstance(sha, str) and HEX.fullmatch(sha), "store_head")
         tree = self._git(directory, "ls-tree", "-r", sha).decode().splitlines()
@@ -77,7 +81,7 @@ class GitReservationStore:
             data=self._git(directory,"show",sha+":"+name)
             require(len(data)<=MAX_RESULT_BYTES and digest(data)==r["bundle_sha256"],"store_result_digest")
             bundle=json.loads(data)
-            require(data==encode(bundle) and validate_bundle(bundle,batch,r["claim_commit"])==r["totals"],
+            require(data==encode(bundle) and self._validate_result(bundle,batch,r["claim_commit"])==r["totals"],
                     "store_result_binding")
             require(all(row["finished_at"] is None or utc(row["finished_at"])<=utc(r["recorded_at"])
                         for row in bundle["ledger"]),"store_result_time")
