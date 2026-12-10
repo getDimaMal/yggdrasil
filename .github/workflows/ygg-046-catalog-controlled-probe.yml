@@ -1,0 +1,147 @@
+name: YGG-046 catalog and controlled diagnostic
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/ygg-046-multi-agent-validation'
+    paths:
+      - '.github/workflows/ygg-046-catalog-controlled-probe.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'push' && github.actor == 'getDimaMal' && github.run_attempt == 1 && github.event.before == '1b79fcca2b146d0128d91f64ea43f031b48c3adf2366f8d13f84d8d43a09a26b' && github.event.head_commit.message == 'YGG-046 catalog and bounded urllib full schema diagnostic'
+    name: Knowledge pipeline verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact SHA-256 revision
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify standalone snapshot without Git history
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          snapshot="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$snapshot"
+          cd "$snapshot"
+          test ! -e .git
+          export PYTHONPATH="$PWD/pipeline/src"
+          python -m unittest discover -s pipeline/tests -p "test_*.py" -v
+          python pipeline/src/validate_manifest.py
+          python pipeline/src/validate_data.py
+          python pipeline/tests/test_scientific_review.py
+
+  catalog:
+    name: Catalog and one controlled synthetic attempt
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation' && github.actor == 'getDimaMal' && github.run_attempt == 1 && github.event.before == '1b79fcca2b146d0128d91f64ea43f031b48c3adf2366f8d13f84d8d43a09a26b' && github.event.head_commit.message == 'YGG-046 catalog and bounded urllib full schema diagnostic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ai-auditor
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout reviewed parent
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/getDimaMal/yggdrasil.git
+          git fetch --no-tags --depth=1 origin '1b79fcca2b146d0128d91f64ea43f031b48c3adf2366f8d13f84d8d43a09a26b'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = '1b79fcca2b146d0128d91f64ea43f031b48c3adf2366f8d13f84d8d43a09a26b'
+      - name: Read catalog and at most one exact synthetic POST
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD/pipeline/src" python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          from pathlib import Path
+          from decimal import Decimal
+          from review_adapters import prepare_synthetic, normalize, ValidationError, FAILURES
+          event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+          assert os.environ["GITHUB_ACTOR"]==os.environ["GITHUB_TRIGGERING_ACTOR"]=="getDimaMal"
+          assert os.environ["GITHUB_RUN_ATTEMPT"]=="1"
+          assert os.environ["GITHUB_SHA"]==event["after"]==os.environ["GITHUB_WORKFLOW_SHA"]
+          assert os.environ["GITHUB_REF"]==event["ref"]=="refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation"
+          assert event["before"]=="1b79fcca2b146d0128d91f64ea43f031b48c3adf2366f8d13f84d8d43a09a26b" and event["head_commit"]["message"]=="YGG-046 catalog and bounded urllib full schema diagnostic"
+          assert not any(event[k] for k in ("created","deleted","forced"))
+          key=os.environ.pop("OPENROUTER_API_KEY","")
+          assert re.fullmatch(r"[A-Za-z0-9_.-]{1,512}",key)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**kw): return None
+          opener=urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
+          base="https://openrouter.ai/api/v1"
+          def get(path):
+              try:
+                  req=urllib.request.Request(base+path,headers={"Authorization":"Bearer "+key})
+                  with opener.open(req,timeout=25) as r:
+                      raw=r.read(8000001)
+                      if len(raw)>8000000:return {"http":r.status,"status":"size_limit"},None
+                      return {"http":r.status},json.loads(raw).get("data")
+              except urllib.error.HTTPError as e:return {"http":e.code},None
+              except Exception:return {"status":"unclassified"},None
+          def free(e):
+              try:
+                  p=e["pricing"]
+                  return all(k in p and Decimal(str(p[k]))==0 for k in ("prompt","completion")) and all(Decimal(str(p.get(k,0)))==0 for k in ("request","image","audio","web_search","internal_reasoning"))
+              except Exception:return False
+          def safe_id(v):return isinstance(v,str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}",v)
+          models=("nvidia/nemotron-3.5-super-vl:free","meta/muse-ember-1.1:free")
+          status,data=get("/models/user")
+          report={"mode":"catalog_controlled_probe","catalog":status,"endpoints":[],"inference_calls":0,"academic_requests":0}
+          rows=data if isinstance(data,list) else []
+          ids={e.get("id") for e in rows if isinstance(e,dict) and safe_id(e.get("id"))}
+          report["catalog"].update(shape=type(data).__name__,raw_count=len(rows) if isinstance(data,list) else None,
+              targets={m:m in ids for m in models},candidates=sorted(e["id"] for e in rows if isinstance(e,dict) and safe_id(e.get("id")) and e["id"].endswith(":free") and free(e) and "structured_outputs" in e.get("supported_parameters",[]))[:40])
+          eligible=[]
+          for m in models:
+              status,data=get("/models/"+m+"/endpoints")
+              raw=data.get("endpoints") if isinstance(data,dict) else None
+              rows=raw if isinstance(raw,list) else []
+              good=[e for e in rows if isinstance(e,dict) and free(e) and "structured_outputs" in e.get("supported_parameters",[])]
+              report["endpoints"].append({"model":m,**status,"data_type":type(data).__name__,"endpoints_type":type(raw).__name__,"raw_count":len(rows) if isinstance(raw,list) else None,"free_structured_count":len(good),"provider_name_present":sum(isinstance(e,dict) and isinstance(e.get("provider_name"),str) for e in rows)})
+              if m in ids and good:eligible.append(m)
+          if eligible:
+              # Exactly one new diagnostic; same full-schema bytes as failed curl
+              # probe, different HTTP client. No repeat on failure.
+              m=eligible[0]
+              name="openrouter_nemotron" if m==models[0] else "openrouter_muse"
+              p=prepare_synthetic(name)
+              body=json.loads(p.body)
+              assert p.scope=="synthetic" and body["model"]==m and m.endswith(":free")
+              assert body["provider"]=={"allow_fallbacks":False,"require_parameters":True,"max_price":{"prompt":0,"completion":0,"request":0}}
+              assert len(body["response_format"]["json_schema"]["schema"]["required"])==6
+              report["inference_calls"]=1
+              result={"model":m,"request_sha256":p.identity["request_sha256"],"status":"unknown"}
+              try:
+                  req=urllib.request.Request(base+"/chat/completions",data=p.body,headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json","Accept-Encoding":"identity"},method="POST")
+                  with opener.open(req,timeout=45) as r:
+                      result["http"]=r.status
+                      raw=r.read(1000001)
+                  normalized=normalize(p,raw)
+                  result.update(status="provisional",usage=normalized["usage"],response_sha256=normalized["response_sha256"])
+              except urllib.error.HTTPError as e:
+                  result.update(status="http_error",http=e.code)
+                  # Only exact allowlisted machine codes; never error text.
+                  try:
+                      error=json.loads(e.read(8192)).get("error",{})
+                      allowed={"invalid_request_error","model_not_found","model_decommissioned","model_terms_required","invalid_api_key","rate_limit_exceeded","permissions_error","unsupported_country_region_territory"}
+                      result["error_category"]=next((error[k] for k in ("code","type") if isinstance(error.get(k),str) and error[k] in allowed),"unclassified")
+                  except Exception:pass
+              except ValidationError as e:result["status"]=str(e) if str(e) in FAILURES else "invalid_response"
+              except Exception:result["status"]="transport_unknown_outcome"
+              report["diagnostic"]=result
+          else:
+              report["diagnostic"]={"status":"skipped_no_verified_route"}
+          print(json.dumps(report,sort_keys=True))
+          PY
