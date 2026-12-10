@@ -221,8 +221,23 @@ and do not merge it into dev or initialize a replacement journal.
   checks and readback. The runner validates actual context, source hashes and
   the claim before transport. Preserve at least 61 seconds after completion;
   no retry/fallback, hold unknown outcomes, fail closed on overrun.
-- Independently retrieve normalized log receipts, validate exact provenance,
-  attempt coverage, timing, usage and digest; reject completion at or after
+- Only one batch may be open. A new reservation requires a published result
+  or explicit owner-approved closure of the previous batch. An unclaimed
+  batch can be closed as expired (after expiry) or interrupted. A claimed
+  batch without a result may be closed as interrupted or unknown_outcome
+  only after its execution window expires. Closure is terminal, retains all
+  attempts and reserved tokens, never refunds budget, and cannot be reclaimed
+  or finalized. Every transition is append-only and published with CAS/readback.
+- Claim requires matching in-progress workflow and job records. Finalization
+  requires the same repository, workflow ID/path, run/job IDs, first attempt,
+  event, branch and activation SHA, with both workflow and job completed
+  successfully. The trusted owner log reader fetches the exact verified
+  repository/job. New claims retain observed metadata; new publication
+  provenance derives from the checked records. Legacy receipts remain readable
+  in their original format; old unobserved claims cannot authorize new live
+  execution or publication. Metadata checks are not cryptographic attestation.
+- Independently retrieve normalized log receipts, validate provenance, attempt
+  coverage, timing, usage and digest; reject execution completion at or after
   expiry (including unknown outcomes). Publish pointer and bundle atomically
   with CAS/readback through the trusted owner controller. No runner write
   credentials. Never publish complete prompts, raw response envelopes or keys.
@@ -241,10 +256,13 @@ fixtures and completed Groq cohort are reconstructed from the pinned
 not from the active catalog; historical IDs, request bodies and receipts
 retain their original format. The snapshot was reconstructed from the
 reviewed implementation during the refactor, not captured at execution time.
-The historical runner explicitly loads the active catalog and checks both the exact frozen plan and active catalog
-before reading the key. Endpoints and credential names must match the
-reviewed transport allowlist; a new provider requires a separate security
-review. Future generic plans and new execution workflows are out of scope.
+The runner checks the exact frozen plan, current validator configuration,
+credential destination, curl support and execution window before CLAIM-READY,
+then checks mutable prerequisites and the protected claim again before reading
+the key. Historical framing uses pinned provider contracts without consulting
+the current destination allowlist. Active catalogs and transport still enforce
+that allowlist; a historical snapshot never authorizes a send. A new provider,
+generic plan or new workflow requires separate review.
 
 ### Auditor architecture
 
@@ -259,7 +277,7 @@ pipeline/src/auditor/
   providers/    catalog.py, adapters.py, transport.py
   protocols/    wa_va_multi_agent_v1.py
   runtime/      planning.py, authorization.py, controller.py,
-                execution.py, runner.py, receipts.py
+                execution.py, runner.py, publication.py
   storage/      ledger.py, journal.py, store.py, receipts.py
   tests/        colocated tests and isolated support
 ```
@@ -274,7 +292,7 @@ Dependency direction (arrows are imports):
   identity, decision and technical receipt checks are supplied explicitly.
 - runtime is the composition layer. The historical v1 store is constructed
   with reviewed checks via `auditor.runtime.controller.pilot_store()`.
-  The historical receipt policy is in runtime/receipts.py; provider-neutral
+  The historical receipt policy and publication are in runtime/publication.py; provider-neutral
   receipt accounting and validation mechanics are in storage/receipts.py.
 
 The current catalog is read only by `load_active_catalog()`, not by imports
@@ -318,7 +336,17 @@ remain stable. A new real run requires a separately reviewed workflow,
 authorization, policy and versioned research plan.
 
 Offline tests and the release manifest verify the exported snapshot without
-requiring Git history, archive refs or model APIs.
+requiring Git history, archive refs or model APIs. The additional production
+verification command, `PYTHONPATH=pipeline/src python pipeline/src/validate_research.py`,
+runs in the existing standalone knowledge-pipeline verification workflow.
+It checks task identity and coverage, historical configuration, preparation
+and request/payload hash bindings, historical decisions and token counts,
+comparison labels, scientific assessment, recomputed aggregates and zero
+canonical acceptance. This is a semantic cross-check of stored records,
+not fresh source reconstruction or independent verification of remote receipts.
+The unexported licensed descriptions and remote production receipts are not
+available in the standalone snapshot; no network or data duplication is needed.
+The pinned v0.1 manifest verifier and historical implementation remain unchanged.
 
 ### Completed pilot
 
