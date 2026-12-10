@@ -12,7 +12,7 @@ permissions:
 jobs:
   smoke:
     name: YGG-046 synthetic API smoke test
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == 'b619f0a849feecb6dfd2e30c6afc3a1975e2c9453890d03bf9fe802fe89bf9fc' && github.event.head_commit.message == 'YGG-046 activate authorized single Gemini synthetic probe 2026-12-10' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == 'dc5d9cee78699b14786cb6a1a2c50563e46e5eafad80e6d7d513d14ca18a98c3' && github.event.head_commit.message == 'YGG-046 activate single Gemini Flash alternate candidate probe 2026-12-10' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: ai-auditor-pilot

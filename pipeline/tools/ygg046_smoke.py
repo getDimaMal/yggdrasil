@@ -27,7 +27,7 @@ PROMPT = (
 )
 MODELS = {
     "groq": ("GROQ_API_KEY", "openai/gpt-oss-120b"),
-    "gemini": ("GEMINI_API_KEY", "gemini-4-hydrogen"),
+    "gemini": ("GEMINI_API_KEY", "gemini-3.8-flash"),
     "openrouter": ("OPENROUTER_API_KEY", "nvidia/nemotron-3.5-super-vl:free"),
 }
 
@@ -333,7 +333,7 @@ def main():
             assert "--retry" not in args and "--location" not in args
             assert "fixture-key" not in " ".join(args)
             assert kwargs["input"] == 'header = "x-goog-api-key: fixture-key"\n'
-            assert args[-1] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent"
+            assert args[-1] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
             Path(args[args.index("--output") + 1]).write_text(json.dumps({"modelVersion": MODELS["gemini"][1], "candidates":[{"finishReason":"STOP","content":{"parts":[{"text":obj}]}}]}))
             return subprocess.CompletedProcess(args, 0, stdout="200", stderr="")
         with patch("subprocess.run", side_effect=fake_gemini_curl) as transport:
