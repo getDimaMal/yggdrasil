@@ -5,10 +5,6 @@ on:
     secrets:
       GROQ_API_KEY:
         required: true
-      GEMINI_API_KEY:
-        required: true
-      OPENROUTER_API_KEY:
-        required: true
 
 permissions:
   contents: read
@@ -16,7 +12,7 @@ permissions:
 jobs:
   smoke:
     name: YGG-046 synthetic API smoke test
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/ygg-046-multi-agent-validation' && github.run_attempt == 1 && github.actor == 'getDimaMal' && github.event.before == '1495a731a46a51a3319dd58196e3ea4802ccc7613c6d70a52f663884a6d3f04a' && github.event.head_commit.message == 'YGG-046: activate authorized single Groq synthetic probe 2026-12-10' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: ai-auditor-pilot
@@ -40,6 +36,4 @@ jobs:
       - name: Run bounded synthetic test
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python pipeline/tools/ygg046_smoke.py --confirm-free --providers groq
