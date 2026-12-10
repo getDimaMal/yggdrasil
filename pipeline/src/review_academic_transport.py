@@ -33,13 +33,13 @@ def exact_plan(plan, prepared):
         "academic_transport_budget")
 
 def _run_batch(plan, prepared, binding, ledger_path, *, post, clock, sleep, mode="academic_offline_rehearsal"):
-    require(mode in ("academic_offline_rehearsal","academic_live"),"academic_execution_mode")
     """Internal sequential executor; caller must first consume a fresh claim.
 
     The cross-run reservation holds the entire batch even if this process
     disappears. The local ledger is exclusive and never resumed for sends.
     The post callback is supplied only by the trusted entrypoint.
     """
+    require(mode in ("academic_offline_rehearsal","academic_live"),"academic_execution_mode")
     prepared=tuple(prepared)
     exact_plan(plan,prepared)
     require(binding["plan_sha256"]==digest(encode(plan)),"academic_transport_binding")
