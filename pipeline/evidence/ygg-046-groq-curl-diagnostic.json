@@ -1,0 +1,94 @@
+{
+  "schema": "yggdrasil-groq-curl-diagnostic-v1",
+  "date": "2026-12-10",
+  "run_id": 48563168496,
+  "job_id": 149210860582,
+  "activation_revision": "2f9f2cd8fee6e3e1386b8d8c84f49485b73a266db9bd4e1bc7def61061bade44",
+  "reviewed_revision": "3849f13a3ae8afcccae1a11195f1e7f63dbdebf3e6a66448ac053681530b1287",
+  "attempts": 2,
+  "billing": "owner_screenshot_free",
+  "local_reservation": 7452,
+  "mode": "groq_curl_synthetic_diagnostic",
+  "records": [
+    {
+      "decision": {
+        "evidence_ids": [
+          "B",
+          "A"
+        ],
+        "grade_comparison": "same_or_overlapping",
+        "rationale": "Both requirements target the same mathematical operation—adding two integers—at the same grade level. 'Compute the sum' and 'add' denote the identical performance; neither imposes additional constraints or domain restrictions absent in the other, so they are mutually entailing.",
+        "relation": "equivalent",
+        "va_components": [
+          "operation: addition",
+          "object: integers",
+          "cardinality: two operands",
+          "grade: 2"
+        ],
+        "wa_components": [
+          "operation: addition",
+          "object: integers",
+          "cardinality: two operands",
+          "grade: 2"
+        ]
+      },
+      "http": 200,
+      "model": "qwen/qwen3.8-27b",
+      "quota_headers": {
+        "x-ratelimit-limit-requests": 1000,
+        "x-ratelimit-limit-tokens": 8000,
+        "x-ratelimit-remaining-requests": 999,
+        "x-ratelimit-remaining-tokens": 6810
+      },
+      "request_sha256": "a83c6fe01467b2107ac9776bd42ea221ca1998e261857a2749b5b02f199d1d19",
+      "reserved_tokens": 3725,
+      "response_sha256": "3d3175adec12f8206ad866277c9ffc8bdfbdfd4b1418156cf0e0cfb2652d7adf",
+      "status": "provisional",
+      "usage": {
+        "completion_tokens": 360,
+        "prompt_tokens": 309,
+        "total_tokens": 669
+      },
+      "validator": "groq_qwen"
+    },
+    {
+      "decision": {
+        "evidence_ids": [
+          "B",
+          "A"
+        ],
+        "grade_comparison": "same_or_overlapping",
+        "rationale": "Both Virginia and Washington requirements specify computing the sum of two integers for grade 2, containing identical substantive content.",
+        "relation": "equivalent",
+        "va_components": [
+          "Compute the sum of two integers"
+        ],
+        "wa_components": [
+          "Add two integers"
+        ]
+      },
+      "http": 200,
+      "model": "openai/gpt-oss-20b",
+      "quota_headers": {
+        "x-ratelimit-limit-requests": 1000,
+        "x-ratelimit-limit-tokens": 8000,
+        "x-ratelimit-remaining-requests": 999,
+        "x-ratelimit-remaining-tokens": 6574
+      },
+      "request_sha256": "9ba53420a34c505553975d234c15583d6fb802daaf852e0321afddf2c4ac04a0",
+      "reserved_tokens": 3727,
+      "response_sha256": "728d5cbcb434e16c85d7cf2f2b7efafeff74407ce84dd40254e8383dbde08f98",
+      "status": "provisional",
+      "usage": {
+        "completion_tokens": 112,
+        "prompt_tokens": 504,
+        "total_tokens": 616
+      },
+      "validator": "groq_oss20"
+    }
+  ],
+  "actual_total_tokens": 1285,
+  "academic_requests": 0,
+  "automatic_retries": 0,
+  "production_journal_writes": 0
+}

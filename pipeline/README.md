@@ -796,3 +796,24 @@ or production journal writes. Temporary workflow removed. Evidence:
 Check project-level model permissions and Model Terms in the provider
 console; if no block is visible, use Groq support to resolve the refusal.
 Do not repeatedly issue the same request or bypass access restrictions.
+
+
+### Successful Groq curl diagnostic (2026-12-10)
+
+[Run 48563168496](https://github.com/getDimaMal/yggdrasil/actions/runs/48563168496)
+passed offline verification and both bounded full-schema synthetic POSTs
+using existing review_transport._curl_once with numeric quota-header
+capture. Qwen HTTP 200, 669 tokens; GPT-OSS-20B HTTP 200, 616 tokens.
+Both normalized six-field decisions are equivalent and schema-valid;
+combined 1285 actual tokens, local reservation 7452. Both report 1000
+request and 8000 token limits. Remaining quota at observation sufficient
+for the second request, not a future quota guarantee. Qwen request hash
+unchanged from urllib refusal. Yesterday's curl run 48349358059 also
+succeeded, but used the earlier environment and model. Current transport
+comparison supports use of curl; exact cause of urllib 403 not established.
+No settings/permission changes, automatic retries, academic calls or
+production journal writes. Temporary workflow removed; evidence:
+`evidence/ygg-046-groq-curl-diagnostic.json`.
+Next: verify rights and frozen eight-request plan with actual Groq-only
+cohort, authorize production execution and durable receipts; retain four
+historical GPT-OSS-120B results. No live academic executor enabled here.
