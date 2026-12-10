@@ -97,7 +97,7 @@ def main(*,context=None):
     # Only an independently reviewed external composition may supply context.
     from auditor.runtime.context import ExecutionContext
     require(type(context) is ExecutionContext,"execution_context_missing")
-    store=pilot_store(configuration=context.storage)
+    store=pilot_store(configuration=context.storage,context=context)
     require_execution_context(context,store)
     identity=context.identity
     # Runtime consistency is verified using actual Git objects, not inputs.

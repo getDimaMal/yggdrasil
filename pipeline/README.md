@@ -271,14 +271,15 @@ execution engine. The active auditor package is organized by responsibility:
 
 ```text
 pipeline/src/auditor/
-  config/       providers.json, models.json
+  config/       providers.json, models.json, storage.json,
+                historical_wa_va_v1.json
   contracts.py  immutable Provider, Model, Validator, PreparedRequest and request identity
   integrity.py  canonical encoding, digests and validation primitives
   providers/    catalog.py, adapters.py, transport.py
   protocols/    wa_va_multi_agent_v1.py
-  runtime/      planning.py, authorization.py, controller.py,
+  runtime/      context.py, planning.py, authorization.py, controller.py,
                 execution.py, runner.py, publication.py
-  storage/      ledger.py, journal.py, store.py, receipts.py
+  storage/      configuration.py, ledger.py, journal.py, store.py, receipts.py
   tests/        colocated tests and isolated support
 ```
 
@@ -291,7 +292,7 @@ Dependency direction (arrows are imports):
 - storage depends only on contracts, integrity and its own modules. Scientific
   identity, decision and technical receipt checks are supplied explicitly.
 - runtime is the composition layer. The historical v1 store is constructed
-  with reviewed checks via `auditor.runtime.controller.pilot_store()`.
+  with reviewed checks via `auditor.runtime.controller.pilot_store(configuration=...)`.
   The historical receipt policy and publication are in runtime/publication.py; provider-neutral
   receipt accounting and validation mechanics are in storage/receipts.py.
 
@@ -305,6 +306,36 @@ pilot policy live in protocols/wa_va_multi_agent_v1.py. Runtime still explicitly
 assembles this bounded v1 protocol; v1 authorization, schema and resource
 limits are not a generic plan interface. No new execution paths, new storage
 backends or launch workflows are introduced.
+
+Infrastructure is separate from the scientific protocol:
+- `storage.json` defines the exact current remote, journal ref, genesis and
+  read-only policy. `load_storage_configuration()` explicitly reads and checks
+  its reviewed SHA-256 pin; changes require review of the configuration and
+  pin, not changes to Git algorithms. `GitReservationStore` takes a validated
+  immutable `StoreConfiguration`; fetch, lease, push and readback use the same
+  ref. Probe configuration is confined to offline test support. No journal
+  ref, genesis, archive or history was migrated.
+- `historical_wa_va_v1.json` is a hash-pinned **reconstruction** of the retired
+  workflow identity from reviewed source and observed workflow metadata, not
+  an original capture of launch configuration. Existing run/job IDs, revision,
+  receipts and experiment manifests remain in their original historical records.
+  Legacy receipt verification loads this snapshot, never current storage or
+  execution configuration. The snapshot cannot authorize execution.
+- There is intentionally no active runtime.json or live launch configuration.
+  Metadata validation takes an explicit `WorkflowIdentity`. A live runner or
+  owner controller additionally needs an externally reviewed `ExecutionContext`
+  binding workflow identity, exact storage configuration and reviewed revision.
+  The default runner entrypoint fails closed before reading activation data,
+  reconstructing sources, reading the journal or accepting credentials. An
+  activation file cannot supply this context. The owner/controller trust boundary
+  and protected-ref authorization remain external; matching configuration
+  values, hashes or metadata is not an execution grant.
+- The existing v1 plan and receipt serialization, owner approval schema, wire
+  marker and exact pilot budget/spacing policy are retained. The latter are
+  versioned experiment rules, not universal provider limits. The transport
+  credential destination allowlist remains independent of editable catalogs.
+  A future live deployment requires separate reviewed composition and a
+  historical verification context for any new research records.
 
 Local rehearsal helpers live in auditor/tests/support; the remote handoff
 and empty-journal diagnostic probes are retained only in the

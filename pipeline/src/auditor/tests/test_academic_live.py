@@ -16,7 +16,7 @@ from auditor.storage.journal import initial
 from auditor.runtime.planning import append_validated_plan, claim_batch
 from auditor.runtime.authorization import activation_message
 from auditor.storage.store import GitReservationStore
-from auditor.runtime.controller import OwnerController, PILOT_STORE_CHECKS
+from auditor.runtime.controller import OwnerController, PILOT_STORE_CHECKS, pilot_store as configured_store
 from auditor.tests.support.deployment import pilot_store
 
 class AcademicLiveTests(unittest.TestCase):
@@ -238,10 +238,10 @@ class AcademicLiveTests(unittest.TestCase):
             self.check_claim_readback(after=(self.head,state))
 
     def test_owner_controller_requires_reviewed_store_policy(self):
-        store = pilot_store()
         context=ExecutionContext(IDENTITY,STORAGE,"a"*64)
+        store = configured_store(configuration=STORAGE,context=context)
         self.assertIs(OwnerController(store,context=context).store, store)
-        modified = replace(PILOT_STORE_CHECKS, gate=lambda *args, **kwargs: {})
+        modified = replace(store.checks, gate=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
             OwnerController(GitReservationStore(checks=modified,configuration=STORAGE),context=context)
 

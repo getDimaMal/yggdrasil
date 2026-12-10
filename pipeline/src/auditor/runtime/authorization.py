@@ -137,7 +137,7 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
             "reservation_commit":reservation_commit, "plan_sha256":digest(encode(plan))}
 
 def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
-                  activation_sha, event, *, identity, now=None):
+                  activation_sha, event, *, identity=None, now=None):
     """Synthetic-only execution boundary; not an academic authorization."""
     binding = validate_reservation_binding(plan, journal_snapshot, reservation_commit,
                                            activation_sha, event, now=now, identity=identity)

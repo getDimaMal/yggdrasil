@@ -28,7 +28,8 @@ candidate_publication = partial(publication.candidate_publication, identity=IDEN
 
 def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
     if probe:
-        return configured_store(configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
+        return GitReservationStore(checks=PILOT_STORE_CHECKS,
+            configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
     if remote == REMOTE:
         return configured_store(configuration=STORAGE)
     return GitReservationStore(checks=replace(PILOT_STORE_CHECKS, gate=validate_gate),
