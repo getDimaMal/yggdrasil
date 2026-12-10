@@ -702,3 +702,34 @@ authorize a single controlled synthetic diagnostic changing one variable
 at a time, retaining numeric HTTP status and allowlisted error type only.
 No automatic retries, schema weakening, paid fallback, or academic calls.
 Temporary workflow removed; evidence: evidence/ygg-046-route-diagnostics.json.
+
+
+### Account catalog conclusion and next validator selection (2026-12-10)
+
+[Run 48554504483](https://github.com/getDimaMal/yggdrasil/actions/runs/48554504483)
+successfully read the authenticated /models/user catalog: 340 model
+records, neither original free model ID present, zero candidates under
+the exact :free/zero-price/explicit structured_outputs filter. Both
+exact model endpoint requests returned HTTP 200 with a raw empty array.
+The conditional urllib POST was skipped; zero inference and academic
+calls. This resolves the earlier endpoint-count ambiguity, not the
+precise cause of the historical POST errors. Catalog availability can
+change. Evidence: evidence/ygg-046-account-catalog.json. Temporary
+workflow removed; ordinary CI unchanged.
+
+Stop diagnosing the original pair for this pilot. Keep the four
+verified historical Groq results and target two additional distinct
+model families, subject to owner agreement and actual free-tier access.
+Potential alternatives: Qwen 3.8 27B via existing Groq account
+(https://console.groq.com/docs/rate-limits) and a different model family
+via Cloudflare Workers AI (https://developers.cloudflare.com/workers-ai/features/json-mode/
+and https://developers.cloudflare.com/workers-ai/platform/pricing/).
+These are candidates only. Groq strict constrained decoding is documented
+for GPT-OSS 20B/120B, not Qwen; Cloudflare JSON mode does not guarantee
+schema adherence. Consider provider-specific JSON generation with exact
+local six-field validation, rejecting invalid output and retaining the
+same scientific input and no retry; this is a proposed change, not
+implemented or approved. Verify specific model availability, licensing,
+free quota and account access before activation. No new credentials,
+paid fallback, academic transmission or production journal writes.
+Do not grow execution infrastructure beyond what this pilot requires.
