@@ -61,6 +61,12 @@ def _curl_once(prepared, key, *, run):
     require(prepared.provider == ALL_PROVIDERS.get(prepared.provider.validator_id)
             and prepared == prepare_synthetic(prepared.provider.validator_id),
             "transport_synthetic_only")
+    return _bounded_post(prepared,key,run=run)
+
+def _bounded_post(prepared,key,*,run):
+    """Internal wire primitive; caller must validate scope and authorization."""
+    require(prepared.provider == ALL_PROVIDERS.get(prepared.provider.validator_id),
+            "transport_provider")
     require(isinstance(key,str) and KEY_PATTERN.fullmatch(key), "transport_key")
     require(0 < len(prepared.body) <= REQUEST_LIMIT,"request_size")
     _curl_version(run)
