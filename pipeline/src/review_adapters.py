@@ -1,9 +1,10 @@
-"""YGG-046: two provider adapters for provisional WA/VA review.
+"""YGG-046: three model-specific adapters for provisional WA/VA review.
 
 Preparation and normalization are offline. No live academic executor, retries,
 fallback, source fetches or canonical writes are implemented here.
 """
 from dataclasses import dataclass, field
+from itertools import combinations
 import hashlib
 import json
 from pathlib import Path
@@ -23,6 +24,7 @@ class ValidationError(ValueError):
 
 @dataclass(frozen=True)
 class Provider:
+    validator_id: str
     name: str
     model: str
     endpoint: str
@@ -30,9 +32,11 @@ class Provider:
     max_output: int
 
 PROVIDERS = MappingProxyType({
-    "groq": Provider("groq", "openai/gpt-oss-120b",
+    "groq": Provider("groq", "groq", "openai/gpt-oss-120b",
                      "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", 1200),
-    "openrouter": Provider("openrouter", "nvidia/nemotron-3.5-super-vl:free",
+    "openrouter_nemotron": Provider("openrouter_nemotron", "openrouter", "nvidia/nemotron-3.5-super-vl:free",
+                           "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", 2048),
+    "openrouter_muse": Provider("openrouter_muse", "openrouter", "meta/muse-ember-1.1:free",
                            "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", 2048),
 })
 
@@ -97,19 +101,20 @@ class Prepared:
         return {"protocol": PROTOCOL, "baseline_protocol_sha256": self.protocol_sha256,
                 "scope": self.scope, "task_id": self.task_id, "source_sha256": self.source_sha256,
                 "tasks_sha256": self.tasks_sha256, "payload_sha256": self.payload_sha256,
+                "validator_id": self.provider.validator_id,
                 "provider": self.provider.name, "model": self.provider.model,
                 "request_sha256": digest(self.body)}
 
-def prepare(provider_name, task_id, payload, primary, evidence, scope):
-    if provider_name not in PROVIDERS or scope not in ("synthetic", "frozen_wa_va"):
+def prepare(validator_id, task_id, payload, primary, evidence, scope):
+    if validator_id not in PROVIDERS or scope not in ("synthetic", "frozen_wa_va"):
         raise ValidationError("unsupported_configuration")
-    provider = PROVIDERS[provider_name]
+    provider = PROVIDERS[validator_id]
     proto, protocol_sha = baseline()
     body = {"model": provider.model, "messages": [
         {"role": "system", "content": proto["system_instructions"]},
         {"role": "user", "content": encode(payload).decode()}],
         "stream": False, "response_format": proto["response_format"]}
-    if provider_name == "groq":
+    if provider.name == "groq":
         body.update(reasoning_effort="low", max_completion_tokens=provider.max_output)
     else:
         body.update(max_tokens=provider.max_output, provider={
@@ -122,21 +127,21 @@ def prepare(provider_name, task_id, payload, primary, evidence, scope):
                     TASK_SHA if scope == "frozen_wa_va" else "", protocol_sha,
                     digest(encode(payload)), primary, evidence, raw)
 
-def prepare_review(provider_name, task_id, descriptions):
+def prepare_review(validator_id, task_id, descriptions):
     """Offline only: a frozen first-four task and complete digest-verified context."""
     task = next((t for t in frozen_tasks() if t["task_id"] == task_id), None)
     if task is None:
         raise ValidationError("task_outside_pilot")
     payload, primary, evidence = render_payload(task, descriptions)
-    return prepare(provider_name, task_id, payload, primary, evidence, "frozen_wa_va")
+    return prepare(validator_id, task_id, payload, primary, evidence, "frozen_wa_va")
 
-def prepare_synthetic(provider_name):
+def prepare_synthetic(validator_id):
     payload = {
         "washington": {"requirement": {"id": "A", "code": "A", "grades": "2",
                                        "description": "Add two integers."}, "ancestors_by_distance": []},
         "virginia": {"requirement": {"id": "B", "code": "B", "grades": "2",
                                      "description": "Compute the sum of two integers."}, "ancestors_by_distance": []}}
-    return prepare(provider_name, "synthetic-addition-v1", payload, ("A", "B"), ("A", "B"), "synthetic")
+    return prepare(validator_id, "synthetic-addition-v1", payload, ("A", "B"), ("A", "B"), "synthetic")
 
 def validate_decision(prepared, decision):
     schema = baseline()[0]["response_format"]["json_schema"]["schema"]
@@ -203,36 +208,46 @@ def failure(prepared, reason):
     return {"identity": prepared.identity, "status": reason}
 
 def compare(prepared, records):
-    """Compare two independently prepared responses for one task. No accepted label."""
-    pairs = {p.provider.name: p for p in prepared}
-    if len(prepared) != 2 or set(pairs) != set(PROVIDERS):
-        raise ValidationError("provider_pair")
-    left, right = pairs["groq"], pairs["openrouter"]
+    """Compare three independently prepared model responses. Never accept a label."""
+    validators = {p.provider.validator_id: p for p in prepared}
+    if len(prepared) != len(PROVIDERS) or set(validators) != set(PROVIDERS):
+        raise ValidationError("validator_set")
+    reference = validators["groq"]
     shared = ("scope", "task_id", "source_sha256", "tasks_sha256", "protocol_sha256",
               "payload_sha256", "primary_ids", "evidence_ids")
-    if any(getattr(left, k) != getattr(right, k) for k in shared):
-        raise ValidationError("incomparable_inputs")
+    for name, p in validators.items():
+        if p.provider != PROVIDERS[name]:
+            raise ValidationError("validator_configuration")
+        if any(getattr(reference, k) != getattr(p, k) for k in shared):
+            raise ValidationError("incomparable_inputs")
     results = {}
     for record in records:
-        name = record.get("identity", {}).get("provider")
-        if name not in pairs or name in results or record["identity"] != pairs[name].identity:
+        name = record.get("identity", {}).get("validator_id")
+        if name not in validators or name in results or record["identity"] != validators[name].identity:
             raise ValidationError("receipt_binding")
         status = record.get("status")
         if status == "provisional":
-            validate_decision(pairs[name], record.get("decision"))
+            validate_decision(validators[name], record.get("decision"))
             results[name] = {"status": status, "relation": record["decision"]["relation"],
                              "grade_comparison": record["decision"]["grade_comparison"]}
         elif status in FAILURES:
             results[name] = {"status": status}
         else:
             raise ValidationError("receipt_status")
-    for name in pairs:
-        results.setdefault(name, {"status": "not_run"})
+    results = {name: {"provider": p.provider.name, "model": p.provider.model,
+                      **results.get(name, {"status": "not_run"})}
+               for name, p in sorted(validators.items())}
     complete = all(x["status"] == "provisional" for x in results.values())
-    relation_agreement = (results["groq"]["relation"] == results["openrouter"]["relation"]) if complete else None
-    grade_agreement = (results["groq"]["grade_comparison"] == results["openrouter"]["grade_comparison"]) if complete else None
-    return {"protocol": PROTOCOL, "task_id": left.task_id, "payload_sha256": left.payload_sha256,
-            "providers": results, "relation_agreement": relation_agreement,
+    pairwise = []
+    for a, b in combinations(results, 2):
+        comparable = results[a]["status"] == results[b]["status"] == "provisional"
+        pairwise.append({"validators": [a, b],
+                         "relation_agreement": results[a]["relation"] == results[b]["relation"] if comparable else None,
+                         "grade_agreement": results[a]["grade_comparison"] == results[b]["grade_comparison"] if comparable else None})
+    relation_agreement = all(x["relation_agreement"] for x in pairwise) if complete else None
+    grade_agreement = all(x["grade_agreement"] for x in pairwise) if complete else None
+    return {"protocol": PROTOCOL, "task_id": reference.task_id, "payload_sha256": reference.payload_sha256,
+            "validators": results, "pairwise": pairwise, "relation_agreement": relation_agreement,
             "grade_agreement": grade_agreement, "accepted_relation": None,
             "status": "pending_independent_review" if complete else "incomplete",
             "canonical_changes": 0}

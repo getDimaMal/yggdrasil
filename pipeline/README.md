@@ -142,12 +142,14 @@ Provider references (check before use):
 [GitHub Actions limits](https://docs.github.com/en/actions/reference/limits).
 
 
-## YGG-046 — two-provider adapter increment (offline)
+## YGG-046 — three-validator adapter increment (offline)
 
 `pipeline/src/review_adapters.py` prepares independent requests with a common
 WA/VA payload, baseline instructions and six-field response schema; the new
-protocol ID is `wa-va-multi-agent-v1`. Groq GPT-OSS-120B and OpenRouter
-Nemotron 3.5 Super VL :free are pinned; no model fallback, tools or graph
+protocol ID is `wa-va-multi-agent-v1`. GPT-OSS-120B (Groq), Nemotron 3.5
+Super VL and Muse Ember 1.1 (both OpenRouter :free) are pinned. Validator
+IDs are distinct from API provider names; OpenRouter quota is shared.
+No model fallback, tools or graph
 writes. The provider-specific output limits differ (1200/2048); this is
 not a controlled model-quality benchmark. Request bodies stay in memory.
 Source descriptions must match the frozen descriptor hashes and preserve
@@ -155,7 +157,8 @@ all ancestor groups. Only the first four frozen tasks are supported.
 Normalized receipts bind source/task/protocol/payload/request hashes,
 provider/model and response hash; usage and schema/evidence IDs are checked.
 Comparison explicitly distinguishes missing results, agreement and disagreement;
-every completed pair remains pending independent review. Hashes bind bytes,
+every completed task remains pending independent review, with three pairwise
+comparisons and no automatic majority acceptance. Hashes bind bytes,
 not independent truth or a trusted timestamp. Persisting attempts, durable
 authorization, rights review and safe live execution of academic data are
 not implemented in this increment.
@@ -168,13 +171,15 @@ PYTHONPATH=pipeline/src python -m unittest discover -s pipeline/tests -p 'test_r
 Connectivity evidence from separate synthetic probes (not WA/VA review results):
 - [Groq, 236 tokens, valid JSON and exact model](https://github.com/getDimaMal/yggdrasil/actions/runs/48525245242).
 - [OpenRouter, 446 tokens, reported zero cost, valid JSON and exact model](https://github.com/getDimaMal/yggdrasil/actions/runs/48523228940).
+- [Muse Ember 1.1, 823 tokens, reported zero cost, valid JSON and exact model](https://github.com/getDimaMal/yggdrasil/actions/runs/48531506478).
 - [Gemini Hydrogen 503](https://github.com/getDimaMal/yggdrasil/actions/runs/48525840292)
   and [Gemini Flash 503](https://github.com/getDimaMal/yggdrasil/actions/runs/48526047557):
-  deferred, not an enabled adapter.
+  replaced by Muse Ember, not an enabled adapter.
 
 These probes used a smaller synthetic schema; the full review schema is
 covered by offline fixtures only. No live academic calls are authorized or
 performed. The temporary activation workflows are removed; normal CI stays
 secret-free. The v0.1 manifest, evidence, frozen implementation and data
-are unchanged. This is a partial YGG-046 increment, not completion of the
-original three-validator acceptance criteria.
+are unchanged. All three model identities passed the simple synthetic probe, not a live
+full-schema academic review. YGG-046 remains open pending source/provider
+rights, durable execution and the four-task comparison.

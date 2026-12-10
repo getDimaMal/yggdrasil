@@ -20,7 +20,8 @@ def envelope(p, decision=None):
 
 class MultiAgentTests(unittest.TestCase):
     def setUp(self):
-        self.g, self.o = [prepare_synthetic(n) for n in PROVIDERS]
+        self.g, self.o, self.m = [prepare_synthetic(n) for n in PROVIDERS]
+        self.all = [self.g, self.o, self.m]
 
     def test_shared_prompt_schema_and_pins(self):
         g, o = (json.loads(p.body) for p in (self.g, self.o))
@@ -35,10 +36,19 @@ class MultiAgentTests(unittest.TestCase):
         self.assertTrue(o["model"].endswith(":free"))
         self.assertEqual(o["provider"], {"allow_fallbacks": False, "require_parameters": True,
                                         "max_price": {"prompt": 0, "completion": 0, "request": 0}})
+        m = json.loads(self.m.body)
+        self.assertEqual(m["messages"], g["messages"])
+        self.assertEqual(m["response_format"], g["response_format"])
+        self.assertEqual(m["provider"], o["provider"])
+        self.assertEqual(self.m.provider.name, self.o.provider.name)
+        self.assertNotEqual(self.m.provider.validator_id, self.o.provider.validator_id)
+        self.assertNotEqual(self.m.provider.model, self.o.provider.model)
+        self.assertEqual(len({p.identity["request_sha256"] for p in self.all}), 3)
+        self.assertEqual(len({p.payload_sha256 for p in self.all}), 1)
         self.assertNotIn("Add two integers", repr(self.g))
 
     def test_normalization_and_provenance(self):
-        for p in (self.g, self.o):
+        for p in self.all:
             raw = encode(envelope(p))
             r = normalize(p, raw)
             self.assertEqual(r["identity"], p.identity)
@@ -48,7 +58,7 @@ class MultiAgentTests(unittest.TestCase):
             self.assertNotIn("choices", r)
 
     def test_response_rejections(self):
-        for p in (self.g, self.o):
+        for p in self.all:
             for change in (
                 lambda e: e.update(model="unknown"),
                 lambda e: e["choices"][0].update(finish_reason="length"),
@@ -63,17 +73,21 @@ class MultiAgentTests(unittest.TestCase):
         for ids in (["A"], ["A", "B", "C"], ["A", "A", "B"]):
             with self.assertRaisesRegex(ValidationError, "evidence_binding"):
                 normalize(self.g, encode(envelope(self.g, dict(DECISION, evidence_ids=ids))))
-        for cost in (None, 0.01, False):
-            e = envelope(self.o)
-            e["usage"]["cost"] = cost
-            with self.assertRaisesRegex(ValidationError, "zero_cost"):
-                normalize(self.o, encode(e))
+        for p in (self.o, self.m):
+            for cost in (None, 0.01, False):
+                e = envelope(p)
+                e["usage"]["cost"] = cost
+                with self.assertRaisesRegex(ValidationError, "zero_cost"):
+                    normalize(p, encode(e))
 
     def test_agreement_never_accepts(self):
-        records = [normalize(p, encode(envelope(p))) for p in (self.g, self.o)]
-        result = compare([self.g, self.o], records)
+        records = [normalize(p, encode(envelope(p))) for p in self.all]
+        result = compare(self.all, records)
         self.assertTrue(result["relation_agreement"])
         self.assertTrue(result["grade_agreement"])
+        self.assertEqual(len(result["validators"]), 3)
+        self.assertEqual(len(result["pairwise"]), 3)
+        self.assertTrue(all(x["relation_agreement"] for x in result["pairwise"]))
         self.assertIsNone(result["accepted_relation"])
         self.assertEqual(result["canonical_changes"], 0)
         self.assertEqual(result["status"], "pending_independent_review")
@@ -81,9 +95,13 @@ class MultiAgentTests(unittest.TestCase):
     def test_disagreement_and_missing(self):
         a = normalize(self.g, encode(envelope(self.g)))
         b = normalize(self.o, encode(envelope(self.o, dict(DECISION, relation="unrelated"))))
-        self.assertFalse(compare([self.g, self.o], [a, b])["relation_agreement"])
-        for records in ([a], [a, failure(self.o, "unavailable")]):
-            r = compare([self.g, self.o], records)
+        c = normalize(self.m, encode(envelope(self.m)))
+        result = compare(self.all, [a, b, c])
+        self.assertFalse(result["relation_agreement"])
+        self.assertEqual(sum(x["relation_agreement"] for x in result["pairwise"]), 1)
+        self.assertIsNone(result["accepted_relation"])
+        for records in ([a], [a, b], [a, failure(self.o, "unavailable")]):
+            r = compare(self.all, records)
             self.assertIsNone(r["relation_agreement"])
             self.assertEqual(r["status"], "incomplete")
             self.assertIsNone(r["accepted_relation"])
@@ -91,15 +109,28 @@ class MultiAgentTests(unittest.TestCase):
     def test_incomparable_and_duplicate_receipts(self):
         a = normalize(self.g, encode(envelope(self.g)))
         with self.assertRaisesRegex(ValidationError, "incomparable_inputs"):
-            compare([self.g, replace(self.o, payload_sha256="other")], [a])
+            compare([self.g, replace(self.o, payload_sha256="other"), self.m], [a])
         with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            compare([self.g, self.o], [a, a])
+            compare(self.all, [a, a])
         tampered = copy.deepcopy(a)
         tampered["identity"]["request_sha256"] = "other"
         with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            compare([self.g, self.o], [tampered])
+            compare(self.all, [tampered])
         with self.assertRaisesRegex(ValidationError, "unsupported_configuration"):
             prepare_synthetic("gemini")
+
+    def test_same_provider_cannot_alias_models(self):
+        a = normalize(self.o, encode(envelope(self.o)))
+        b = normalize(self.m, encode(envelope(self.m)))
+        self.assertEqual(compare(self.all, [a, b])["validators"]["openrouter_muse"]["status"], "provisional")
+        tampered = copy.deepcopy(a)
+        tampered["identity"]["validator_id"] = self.m.provider.validator_id
+        with self.assertRaisesRegex(ValidationError, "receipt_binding"):
+            compare(self.all, [tampered])
+        with self.assertRaisesRegex(ValidationError, "validator_set"):
+            compare([self.g, self.o, self.o], [])
+        with self.assertRaisesRegex(ValidationError, "model_identity"):
+            normalize(self.m, encode(envelope(self.o)))
 
     def test_context_and_frozen_task_scope(self):
         def node(i, text):
