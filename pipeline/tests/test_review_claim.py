@@ -9,14 +9,14 @@ from review_adapters import ValidationError
 from review_execution import REPOSITORY, BRANCH, ACTOR, activation_message
 from review_git_store import GitReservationStore, REF
 from review_journal import claim_batch, verify_extension
-from test_review_git_store import GitStoreTests
+import test_review_git_store as fixtures
 
 class ClaimTests(unittest.TestCase):
     # Reuse the bare-repo fixture without inheriting its test methods.
-    setUp = GitStoreTests.setUp
-    git = GitStoreTests.git
-    commit = GitStoreTests.commit
-    plan = GitStoreTests.plan
+    setUp = fixtures.GitStoreTests.setUp
+    git = fixtures.GitStoreTests.git
+    commit = fixtures.GitStoreTests.commit
+    plan = fixtures.GitStoreTests.plan
 
     def setup_reservation(self):
         plan = self.plan()
