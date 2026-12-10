@@ -1,13 +1,13 @@
 """Frozen research inputs, source reconstruction and candidate plans.
 
 The metadata views are not executable requests or authorization.
-Source reconstruction is explicit; importing this module performs no I/O.
+Source reconstruction is explicit; importing this module performs no network I/O.
 """
 from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from auditor.adapters import (BASE, PROVIDERS, GROQ_PILOT, PROTOCOL, SOURCE_SHA,
+from auditor.adapters import (BASE, LEGACY_VALIDATORS, PILOT_VALIDATORS, PROTOCOL, SOURCE_SHA,
     TASK_SHA, baseline, digest, encode, frozen_tasks, prepare_review, validate_decision)
 from auditor.ledger import HEX, make_plan, require
 
@@ -47,13 +47,13 @@ def load_frozen_preparation():
             and sum(r["reserved_tokens"] for r in rows) == RESERVED_TOKENS,
             "academic_reservation")
     for task in report["tasks"]:
-        require([r["validator"] for r in task["requests"]] == list(GROQ_PILOT),
+        require([r["validator"] for r in task["requests"]] == list(PILOT_VALIDATORS),
                 "academic_task_cohort")
         for r in task["requests"][1:]:
             expected = dict(r, task_id=task["task_id"],
                 payload_sha256=task["payload_sha256"], reserved_tokens=r["reservation_floor"]+256)
             require(expected in rows and HEX.fullmatch(r["request_sha256"])
-                    and r["reservation_floor"] == r["request_bytes"]+GROQ_PILOT[r["validator"]].max_output
+                    and r["reservation_floor"] == r["request_bytes"]+PILOT_VALIDATORS[r["validator"]].max_output
                     and expected["reserved_tokens"] <= MINUTE_TOKENS, "academic_reservation")
     return report
 
@@ -76,10 +76,10 @@ def candidate_plan(prepared, *, activation_id, approval_ref, revision, expires_a
     expected = {(r["task_id"],r["validator"]):r for r in report["new_requests"]}
     reservations = {}
     for p in prepared:
-        r = expected.pop((p.task_id, p.provider.validator_id), None)
+        r = expected.pop((p.task_id, p.validator.id), None)
         require(r is not None and p.scope == "frozen_wa_va"
                 and p.source_sha256 == SOURCE_SHA and p.tasks_sha256 == TASK_SHA
-                and p.provider == GROQ_PILOT[r["validator"]]
+                and p.validator == PILOT_VALIDATORS[r["validator"]]
                 and p.protocol_sha256 == baseline()[1]
                 and p.payload_sha256 == r["payload_sha256"]
                 and p.identity["request_sha256"] == r["request_sha256"]
@@ -160,12 +160,12 @@ def reconstruct(*,groq_pilot=False):
         tid=task["task_id"]
         previous=attempts[tid]
         require(previous["state"]=="provisional" and previous["provider"]=="groq"
-            and previous["identity"]["model"]==PROVIDERS["groq"].model,"history_model")
+            and previous["identity"]["model"]==LEGACY_VALIDATORS["groq"].model.name,"history_model")
         result=previous["result"]
         require(result["source_sha256"]==SOURCE_SHA and result["primary_tasks_sha256"]==TASK_SHA,
                 "history_source")
         descriptions={k:found[k] for k in groups[tid]}
-        prepared=[prepare_review(n,tid,descriptions) for n in (GROQ_PILOT if groq_pilot else PROVIDERS)]
+        prepared=[prepare_review(n,tid,descriptions) for n in (PILOT_VALIDATORS if groq_pilot else LEGACY_VALIDATORS)]
         g=prepared[0]
         if groq_pilot:
             new_prepared.extend(prepared[1:])
@@ -177,8 +177,8 @@ def reconstruct(*,groq_pilot=False):
             "historical_actual_tokens":previous["actual_tokens"],
             "historical_reserved_tokens":previous["token_reservation"],
             "payload_sha256":g.payload_sha256,
-            "requests":[{"validator":p.provider.validator_id,"request_bytes":len(p.body),
-                "reservation_floor":len(p.body)+p.provider.max_output,
+            "requests":[{"validator":p.validator.id,"request_bytes":len(p.body),
+                "reservation_floor":len(p.body)+p.validator.max_output,
                 "request_sha256":p.identity["request_sha256"]} for p in prepared]})
     report={"mode":"source_reconstruction_only","verified_descriptors":len(nodes),
         "source_sha256":SOURCE_SHA,"historical_matches":sum(r["historical_request_matches"] for r in reports),
@@ -198,7 +198,7 @@ def reconstruct(*,groq_pilot=False):
 @dataclass(frozen=True)
 class ReceiptIdentity:
     identity: dict
-    provider: object
+    validator: object
     primary_ids: tuple
     evidence_ids: tuple
 
@@ -208,7 +208,7 @@ def frozen_receipt_views():
     views={}
     attempts=[]
     for row in load_frozen_preparation()["new_requests"]:
-        p=GROQ_PILOT[row["validator"]]
+        p=PILOT_VALIDATORS[row["validator"]]
         task=tasks[row["task_id"]]
         primary=tuple(task[s]["node"]["id"] for s in ("washington","virginia"))
         ids=set(primary)
@@ -217,7 +217,7 @@ def frozen_receipt_views():
         identity={"protocol":PROTOCOL,"baseline_protocol_sha256":protocol_hash,
             "scope":"frozen_wa_va","task_id":row["task_id"],"source_sha256":SOURCE_SHA,
             "tasks_sha256":TASK_SHA,"payload_sha256":row["payload_sha256"],
-            "validator_id":p.validator_id,"provider":p.name,"model":p.model,
+            "validator_id":p.id,"provider":p.provider.id,"model":p.model.name,
             "request_sha256":row["request_sha256"]}
         views[row["request_sha256"]]=ReceiptIdentity(identity,p,primary,tuple(sorted(ids)))
         attempts.append({"identity":identity,"reserved_tokens":row["reserved_tokens"]})

@@ -22,17 +22,17 @@ def simulate_full_batch(*, store, plan, prepared, reservation_commit,
             and Path(store.remote).is_dir() and not store.read_only,"local_mock_only")
     require(fault in (None,"unavailable","invalid_response","overrun"),"mock_fault")
     prepared=tuple(prepared)
-    require(all(p==prepare_synthetic(p.provider.validator_id) for p in prepared),
+    require(all(p==prepare_synthetic(p.validator.id) for p in prepared),
             "transport_synthetic_only")
-    keys={p.provider.endpoint for p in prepared}
+    keys={p.validator.provider.endpoint for p in prepared}
     requests=[]
     def fixture(args,**kw):
         if "--version" in args:
             return SimpleNamespace(returncode=0,stdout=b"curl 8.4.0")
         require(args[-1] in keys,"mock_endpoint")
         raw=Path(args[args.index("--data-binary")+1][1:]).read_bytes()
-        p=next(p for p in prepared if p.body==raw and p.provider.endpoint==args[-1])
-        requests.append(p.provider.validator_id)
+        p=next(p for p in prepared if p.body==raw and p.validator.provider.endpoint==args[-1])
+        requests.append(p.validator.id)
         path=Path(args[args.index("--output")+1])
         if fault=="unavailable":
             return SimpleNamespace(returncode=0,stdout=b"429")
@@ -40,13 +40,13 @@ def simulate_full_batch(*, store, plan, prepared, reservation_commit,
             path.write_bytes(b"not JSON")
         else:
             n=100000 if fault=="overrun" else 10
-            response={"model":p.provider.model,"choices":[{"finish_reason":"stop",
+            response={"model":p.validator.model.name,"choices":[{"finish_reason":"stop",
                 "message":{"content":json.dumps({"relation":"equivalent",
                     "grade_comparison":"same_or_overlapping","rationale":"Both require addition.",
                     "wa_components":["addition"],"va_components":["addition"],
                     "evidence_ids":["A","B"]})}}],
                 "usage":{"prompt_tokens":n,"completion_tokens":20,"total_tokens":n+20,
-                    **({"cost":0} if p.provider.name=="openrouter" else {})}}
+                    **({"cost":0} if p.validator.provider.id=="openrouter" else {})}}
             path.write_bytes(encode(response))
         return SimpleNamespace(returncode=0,stdout=b"200")
     session=TransportSession(plan,prepared,minute_limits=minute_limits,run=fixture)

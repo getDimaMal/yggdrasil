@@ -230,11 +230,27 @@ and do not merge it into dev or initialize a replacement journal.
 - No automatic acceptance of relations, prerequisites or canonical graph
   changes. New work requires new reviewed scope and authorization.
 
+The active model catalog is colocated in `auditor/config/`:
+`providers.json` defines credential destinations and secret **names** (never
+secret values); `models.json` defines model IDs and provider references.
+Adding a supported model changes catalog data, not the Provider class.
+A validator binds a model, protocol and output cap. The catalog is not a
+launch grant. The current catalog lists Groq only. The previous OpenRouter
+fixtures and completed Groq cohort are reconstructed from the pinned
+`data/reviews/manifests/wa-va-math-multi-agent-v1-config.json` snapshot,
+not from the active catalog; historical IDs, request bodies and receipts
+retain their original format. The snapshot was reconstructed from the
+reviewed implementation during the refactor, not captured at execution time.
+The existing runner checks both the exact frozen plan and active catalog
+before reading the key. Endpoints and credential names must match the
+reviewed transport allowlist; a new provider requires a separate security
+review. Future generic plans and new execution workflows are out of scope.
+
 The auditor has one module per responsibility:
 
 | Module | Responsibility |
 |---|---|
-| adapters | Model adapters, request normalization and decision comparison |
+| adapters | Provider/model catalogs, validator resolution, request normalization and decision comparison |
 | planning | Frozen inputs, source reconstruction and candidate plans |
 | authorization | Owner approval, runtime context and durable claim checks |
 | execution | Sequential batch execution, limits and stop conditions |

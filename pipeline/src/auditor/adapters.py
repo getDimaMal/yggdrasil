@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from itertools import combinations
 import hashlib
 import json
+import re
 from pathlib import Path
 from types import MappingProxyType
 
@@ -24,31 +25,137 @@ class ValidationError(ValueError):
 
 @dataclass(frozen=True)
 class Provider:
-    validator_id: str
-    name: str
-    model: str
+    id: str
     endpoint: str
     key_name: str
+
+
+@dataclass(frozen=True)
+class Model:
+    id: str
+    provider_id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Validator:
+    id: str
+    model: Model
+    provider: Provider
+    protocol_id: str
     max_output: int
 
-PROVIDERS = MappingProxyType({
-    "groq": Provider("groq", "groq", "openai/gpt-oss-120b",
-                     "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", 1200),
-    "openrouter_nemotron": Provider("openrouter_nemotron", "openrouter", "nvidia/nemotron-3.5-super-vl:free",
-                           "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", 2048),
-    "openrouter_muse": Provider("openrouter_muse", "openrouter", "meta/muse-ember-1.1:free",
-                           "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", 2048),
+
+CONFIG = Path(__file__).resolve().parent / "config"
+HISTORICAL_CONFIG = ROOT / "data/reviews/manifests/wa-va-math-multi-agent-v1-config.json"
+HISTORICAL_CONFIG_BLOB = "a8d82f2d5f7a7747417ea62d2a0877d830c7182f5bdfeff757ffc983930a53db"
+
+# Credential destinations are a security allowlist, not a model catalog.
+# A new endpoint/credential pairing requires reviewed transport support.
+_ALLOWED_CONNECTIONS = MappingProxyType({
+    "groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"),
 })
 
-# Historical fixtures retain their original cohort.
-GROQ_PILOT = MappingProxyType({
-    "groq": PROVIDERS["groq"],
-    "groq_qwen": Provider("groq_qwen", "groq", "qwen/qwen3.8-27b",
-                          "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", 1200),
-    "groq_oss20": Provider("groq_oss20", "groq", "openai/gpt-oss-20b",
-                           "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", 1200),
-})
-ALL_PROVIDERS = MappingProxyType({**PROVIDERS, **GROQ_PILOT})
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValidationError("config_duplicate_key")
+        result[key] = value
+    return result
+
+
+def _read_config(path, *, expected_blob=None):
+    try:
+        raw = path.read_bytes()
+        if not 0 < len(raw) <= 100_000:
+            raise ValidationError("config_size")
+        if expected_blob is not None:
+            actual = hashlib.sha256(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+            if actual != expected_blob:
+                raise ValidationError("historical_config_digest")
+        return json.loads(raw, object_pairs_hook=_unique_object)
+    except ValidationError:
+        raise
+    except (OSError, ValueError, TypeError):
+        raise ValidationError("config_read") from None
+
+
+def _identifier(value):
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", value)
+
+
+def load_catalog(provider_rows, model_rows):
+    """Build immutable catalogs from data; never read secrets or send requests."""
+    if not isinstance(provider_rows, dict) or not isinstance(model_rows, dict):
+        raise ValidationError("config_schema")
+    providers = {}
+    for ident, row in provider_rows.items():
+        if (ident not in _ALLOWED_CONNECTIONS or not isinstance(row, dict)
+                or set(row) != {"endpoint", "key_name"}
+                or (row["endpoint"], row["key_name"]) != _ALLOWED_CONNECTIONS[ident]):
+            raise ValidationError("config_provider")
+        providers[ident] = Provider(ident, row["endpoint"], row["key_name"])
+    models = {}
+    seen = set()
+    for ident, row in model_rows.items():
+        if (not _identifier(ident) or not isinstance(row, dict)
+                or set(row) != {"provider_id", "model_name"}
+                or not isinstance(row["provider_id"], str)
+                or row["provider_id"] not in providers
+                or not isinstance(row["model_name"], str)
+                or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,200}", row["model_name"])):
+            raise ValidationError("config_model")
+        key = (row["provider_id"], row["model_name"])
+        if key in seen:
+            raise ValidationError("config_duplicate_model")
+        seen.add(key)
+        models[ident] = Model(ident, *key)
+    return MappingProxyType(providers), MappingProxyType(models)
+
+
+def resolve_validator(providers, models, *, validator_id, model_id, protocol_id, max_output):
+    """Resolve a reviewed specification; this is not execution authority."""
+    if (not _identifier(validator_id) or not _identifier(model_id)
+            or model_id not in models or not _identifier(protocol_id)
+            or type(max_output) is not int or not 0 < max_output <= 32768):
+        raise ValidationError("config_validator")
+    model = models[model_id]
+    return Validator(validator_id, model, providers[model.provider_id], protocol_id, max_output)
+
+
+PROVIDERS, MODELS = load_catalog(_read_config(CONFIG / "providers.json"),
+                                 _read_config(CONFIG / "models.json"))
+
+
+def configured_validator(*, validator_id, model_id, protocol_id, max_output):
+    return resolve_validator(PROVIDERS, MODELS, validator_id=validator_id,
+                             model_id=model_id, protocol_id=protocol_id, max_output=max_output)
+
+
+def _historical_validators():
+    snapshot = _read_config(HISTORICAL_CONFIG, expected_blob=HISTORICAL_CONFIG_BLOB)
+    if (not isinstance(snapshot, dict) or set(snapshot) != {
+            "schema", "protocol_id", "providers", "models", "validators", "cohorts"}
+            or snapshot["schema"] != "yggdrasil-validator-config-snapshot-v1"
+            or snapshot["protocol_id"] != PROTOCOL):
+        raise ValidationError("historical_config_schema")
+    providers, models = load_catalog(snapshot["providers"], snapshot["models"])
+    validators = {ident: resolve_validator(providers, models, validator_id=ident,
+                    protocol_id=snapshot["protocol_id"], **row)
+                  for ident, row in snapshot["validators"].items()}
+    cohorts = snapshot["cohorts"]
+    if (set(cohorts) != {"legacy", "pilot"} or
+            set(cohorts["legacy"]) | set(cohorts["pilot"]) != set(validators)):
+        raise ValidationError("historical_config_cohorts")
+    return (MappingProxyType(validators),
+            MappingProxyType({n: validators[n] for n in cohorts["legacy"]}),
+            MappingProxyType({n: validators[n] for n in cohorts["pilot"]}))
+
+
+HISTORICAL_VALIDATORS, LEGACY_VALIDATORS, PILOT_VALIDATORS = _historical_validators()
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
@@ -96,7 +203,7 @@ def render_payload(task, descriptions):
 
 @dataclass(frozen=True)
 class Prepared:
-    provider: Provider
+    validator: Validator
     task_id: str
     scope: str
     source_sha256: str
@@ -111,23 +218,23 @@ class Prepared:
         return {"protocol": PROTOCOL, "baseline_protocol_sha256": self.protocol_sha256,
                 "scope": self.scope, "task_id": self.task_id, "source_sha256": self.source_sha256,
                 "tasks_sha256": self.tasks_sha256, "payload_sha256": self.payload_sha256,
-                "validator_id": self.provider.validator_id,
-                "provider": self.provider.name, "model": self.provider.model,
+                "validator_id": self.validator.id,
+                "provider": self.validator.provider.id, "model": self.validator.model.name,
                 "request_sha256": digest(self.body)}
 
 def prepare(validator_id, task_id, payload, primary, evidence, scope):
-    if validator_id not in ALL_PROVIDERS or scope not in ("synthetic", "frozen_wa_va"):
+    if validator_id not in HISTORICAL_VALIDATORS or scope not in ("synthetic", "frozen_wa_va"):
         raise ValidationError("unsupported_configuration")
-    provider = ALL_PROVIDERS[validator_id]
+    validator = HISTORICAL_VALIDATORS[validator_id]
     proto, protocol_sha = baseline()
-    body = {"model": provider.model, "messages": [
+    body = {"model": validator.model.name, "messages": [
         {"role": "system", "content": proto["system_instructions"]},
         {"role": "user", "content": encode(payload).decode()}],
         "stream": False, "response_format": proto["response_format"]}
-    if provider.name == "groq":
-        body.update(reasoning_effort="low", max_completion_tokens=provider.max_output)
+    if validator.provider.id == "groq":
+        body.update(reasoning_effort="low", max_completion_tokens=validator.max_output)
     else:
-        body.update(max_tokens=provider.max_output, provider={
+        body.update(max_tokens=validator.max_output, provider={
             "allow_fallbacks": False, "require_parameters": True,
             "max_price": {"prompt": 0, "completion": 0, "request": 0}})
         if scope == "frozen_wa_va":
@@ -135,7 +242,7 @@ def prepare(validator_id, task_id, payload, primary, evidence, scope):
     raw = encode(body)
     if len(raw) > REQUEST_LIMIT:
         raise ValidationError("request_size_limit")
-    return Prepared(provider, task_id, scope, SOURCE_SHA if scope == "frozen_wa_va" else "",
+    return Prepared(validator, task_id, scope, SOURCE_SHA if scope == "frozen_wa_va" else "",
                     TASK_SHA if scope == "frozen_wa_va" else "", protocol_sha,
                     digest(encode(payload)), primary, evidence, raw)
 
@@ -208,7 +315,7 @@ def normalize(prepared, raw):
         body = json.loads(raw)
         if not isinstance(body, dict) or body.get("error"):
             raise ValidationError("provider_error")
-        if body.get("model") != prepared.provider.model:
+        if body.get("model") != prepared.validator.model.name:
             raise ValidationError("model_identity")
         choices = body["choices"]
         if not isinstance(choices, list) or len(choices) != 1:
@@ -224,7 +331,7 @@ def normalize(prepared, raw):
         counts = {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens")}
         if any(type(v) is not int or v < 0 for v in counts.values()) or counts["total_tokens"] != counts["prompt_tokens"] + counts["completion_tokens"]:
             raise ValidationError("usage_binding")
-        if prepared.provider.name == "openrouter":
+        if prepared.validator.provider.id == "openrouter":
             cost = usage.get("cost")
             if type(cost) not in (float, int) or cost != 0:
                 raise ValidationError("zero_cost_not_confirmed")
@@ -249,14 +356,14 @@ def failure(prepared, reason):
 
 def compare(prepared, records):
     """Compare three independently prepared model responses. Never accept a label."""
-    validators = {p.provider.validator_id: p for p in prepared}
-    if len(prepared) != 3 or set(validators) not in (set(PROVIDERS), set(GROQ_PILOT)):
+    validators = {p.validator.id: p for p in prepared}
+    if len(prepared) != 3 or set(validators) not in (set(LEGACY_VALIDATORS), set(PILOT_VALIDATORS)):
         raise ValidationError("validator_set")
     reference = validators["groq"]
     shared = ("scope", "task_id", "source_sha256", "tasks_sha256", "protocol_sha256",
               "payload_sha256", "primary_ids", "evidence_ids")
     for name, p in validators.items():
-        if p.provider != ALL_PROVIDERS[name]:
+        if p.validator != HISTORICAL_VALIDATORS[name]:
             raise ValidationError("validator_configuration")
         if any(getattr(reference, k) != getattr(p, k) for k in shared):
             raise ValidationError("incomparable_inputs")
@@ -274,7 +381,7 @@ def compare(prepared, records):
             results[name] = {"status": status}
         else:
             raise ValidationError("receipt_status")
-    results = {name: {"provider": p.provider.name, "model": p.provider.model,
+    results = {name: {"provider": p.validator.provider.id, "model": p.validator.model.name,
                       **results.get(name, {"status": "not_run"})}
                for name, p in sorted(validators.items())}
     complete = all(x["status"] == "provisional" for x in results.values())

@@ -31,7 +31,7 @@ class ControllerTests(unittest.TestCase):
         a=self.args()
         calls=[]
         def mock(p):
-            calls.append(p.provider.validator_id)
+            calls.append(p.validator.id)
             return encode(envelope(p))
         r=self.invoke(a,callback=mock)
         self.assertEqual(r["records"][0]["status"],"provisional")

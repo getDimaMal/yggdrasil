@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from auditor.adapters import PROVIDERS, ValidationError, prepare_synthetic
+from auditor.adapters import LEGACY_VALIDATORS, ValidationError, prepare_synthetic
 from auditor.ledger import Ledger, make_plan
 
 class LedgerTests(unittest.TestCase):
@@ -13,7 +13,7 @@ class LedgerTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "attempts.sqlite3"
-        self.prepared = [prepare_synthetic(n) for n in PROVIDERS]
+        self.prepared = [prepare_synthetic(n) for n in LEGACY_VALIDATORS]
         self.reservations = {p.identity["request_sha256"]: 10000 for p in self.prepared}
         self.args = dict(activation_id="fixture-1", approval_ref="fixture-only",
                          revision="a"*64, expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),

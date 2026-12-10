@@ -2,7 +2,7 @@ from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import unittest
 
-from auditor.adapters import PROVIDERS, ValidationError, prepare_synthetic
+from auditor.adapters import LEGACY_VALIDATORS, ValidationError, prepare_synthetic
 from auditor.authorization import ACTOR, BRANCH, REPOSITORY, activation_message
 from auditor.store import GitReservationStore
 from auditor.ledger import make_plan
@@ -15,14 +15,14 @@ class FullIntegrationTests(unittest.TestCase):
     commit=fixture.GitStoreTests.commit
 
     def args(self):
-        ps=[prepare_synthetic(n) for n in PROVIDERS]
+        ps=[prepare_synthetic(n) for n in LEGACY_VALIDATORS]
         caps={"groq":{"requests":1,"tokens":8000},
               "openrouter":{"requests":2,"tokens":20000}}
         plan=make_plan(activation_id="full-fixture",approval_ref="fixture",
             rights_ref="fixture",revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=ps,reservations={p.identity["request_sha256"]:
-                8000 if p.provider.name=="groq" else 10000 for p in ps},
+                8000 if p.validator.provider.id=="groq" else 10000 for p in ps},
             provider_budgets=caps)
         r=self.store.reserve(plan,ps,expected_head=self.genesis,publication_approved=True)
         head=r["reservation_commit"]
@@ -36,7 +36,7 @@ class FullIntegrationTests(unittest.TestCase):
     def test_three_models_complete_and_replay_rejected(self):
         a=self.args()
         r=simulate_full_batch(**a)
-        self.assertEqual(r["fixture_calls"],list(PROVIDERS))
+        self.assertEqual(r["fixture_calls"],list(LEGACY_VALIDATORS))
         self.assertEqual(r["inference_calls"],0)
         self.assertEqual(r["receipt"]["totals"]["provisional"],3)
         self.assertEqual(r["receipt"]["totals"]["reported_tokens"],90)

@@ -4,19 +4,19 @@ import copy
 import json
 import unittest
 
-from auditor.adapters import PROVIDERS, ValidationError, prepare_synthetic, prepare
+from auditor.adapters import LEGACY_VALIDATORS, ValidationError, prepare_synthetic, prepare
 from auditor.ledger import make_plan
 from auditor.journal import initial, reserve_batch, verify_extension
 
 class CrossRunJournalTests(unittest.TestCase):
     def setUp(self):
-        self.p = [prepare_synthetic(n) for n in PROVIDERS]
+        self.p = [prepare_synthetic(n) for n in LEGACY_VALIDATORS]
         self.now = datetime.now(timezone.utc)
     def plan(self, activation="a", prepared=None):
         ps = self.p if prepared is None else prepared
         caps = {}
         for p in ps:
-            c = caps.setdefault(p.provider.name, {"requests":0,"tokens":0})
+            c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
             c["requests"] += 1
             c["tokens"] += 10000
         return make_plan(activation_id=activation, approval_ref="fixture",

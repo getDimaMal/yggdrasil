@@ -5,7 +5,7 @@ import subprocess
 from types import SimpleNamespace
 import unittest
 
-from auditor.adapters import PROVIDERS, ValidationError, encode, prepare_synthetic, RESPONSE_LIMIT
+from auditor.adapters import LEGACY_VALIDATORS, ValidationError, encode, prepare_synthetic, RESPONSE_LIMIT
 from auditor.ledger import make_plan
 from auditor.tests.support.transport import TransportSession, _curl_once
 from auditor.tests.test_adapters import envelope
@@ -34,12 +34,12 @@ class CurlFixture:
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
-        self.ps=[prepare_synthetic(n) for n in PROVIDERS]
+        self.ps=[prepare_synthetic(n) for n in LEGACY_VALIDATORS]
         self.key="fixture-not-a-real-key"
     def session(self,ps,run,limits=None,clock=lambda:0):
         caps={}
         for p in ps:
-            c=caps.setdefault(p.provider.name,{"requests":0,"tokens":0})
+            c=caps.setdefault(p.validator.provider.id,{"requests":0,"tokens":0})
             c["requests"]+=1
             c["tokens"]+=10000
         plan=make_plan(activation_id="transport-fixture",approval_ref="fixture",
@@ -57,7 +57,7 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(len(f.calls),1)
             args,kw=f.calls[0]
             self.assertEqual(args[1],"--disable")
-            self.assertEqual(args[-1],p.provider.endpoint)
+            self.assertEqual(args[-1],p.validator.provider.endpoint)
             self.assertEqual(f.request,p.body)
             self.assertEqual(f.request_mode,0o600)
             self.assertNotIn(self.key," ".join(args))
@@ -94,7 +94,7 @@ class TransportTests(unittest.TestCase):
         f=CurlFixture(p)
         for changed in (replace(p,body=p.body+b" "),
                         replace(p,scope="frozen_wa_va"),
-                        replace(p,provider=replace(p.provider,endpoint="https://invalid.example"))):
+                        replace(p,validator=replace(p.validator,provider=replace(p.validator.provider,endpoint="https://invalid.example")))):
             with self.assertRaisesRegex(ValidationError,"transport_synthetic_only"):
                 _curl_once(changed,self.key,run=f)
         self.assertEqual(f.calls,[])

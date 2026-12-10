@@ -1,0 +1,14 @@
+{
+  "gpt-oss-120b": {
+    "provider_id": "groq",
+    "model_name": "openai/gpt-oss-120b"
+  },
+  "qwen-27b": {
+    "provider_id": "groq",
+    "model_name": "qwen/qwen3.8-27b"
+  },
+  "gpt-oss-20b": {
+    "provider_id": "groq",
+    "model_name": "openai/gpt-oss-20b"
+  }
+}

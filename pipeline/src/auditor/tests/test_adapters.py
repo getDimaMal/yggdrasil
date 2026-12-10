@@ -4,7 +4,7 @@ import unittest
 from dataclasses import replace
 
 from auditor.adapters import (
-    PROVIDERS, ValidationError, baseline, compare, digest, encode, failure,
+    LEGACY_VALIDATORS, ValidationError, baseline, compare, digest, encode, failure,
     frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload,
 )
 
@@ -13,14 +13,14 @@ DECISION = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
             "va_components": ["addition"], "evidence_ids": ["A", "B"]}
 
 def envelope(p, decision=None):
-    return {"model": p.provider.model, "choices": [{"finish_reason": "stop",
+    return {"model": p.validator.model.name, "choices": [{"finish_reason": "stop",
             "message": {"content": json.dumps(DECISION if decision is None else decision)}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30,
-                      **({"cost": 0} if p.provider.name == "openrouter" else {})}}
+                      **({"cost": 0} if p.validator.provider.id == "openrouter" else {})}}
 
 class MultiAgentTests(unittest.TestCase):
     def setUp(self):
-        self.g, self.o, self.m = [prepare_synthetic(n) for n in PROVIDERS]
+        self.g, self.o, self.m = [prepare_synthetic(n) for n in LEGACY_VALIDATORS]
         self.all = [self.g, self.o, self.m]
 
     def test_shared_prompt_schema_and_pins(self):
@@ -40,9 +40,9 @@ class MultiAgentTests(unittest.TestCase):
         self.assertEqual(m["messages"], g["messages"])
         self.assertEqual(m["response_format"], g["response_format"])
         self.assertEqual(m["provider"], o["provider"])
-        self.assertEqual(self.m.provider.name, self.o.provider.name)
-        self.assertNotEqual(self.m.provider.validator_id, self.o.provider.validator_id)
-        self.assertNotEqual(self.m.provider.model, self.o.provider.model)
+        self.assertEqual(self.m.validator.provider.id, self.o.validator.provider.id)
+        self.assertNotEqual(self.m.validator.id, self.o.validator.id)
+        self.assertNotEqual(self.m.validator.model.name, self.o.validator.model.name)
         self.assertEqual(len({p.identity["request_sha256"] for p in self.all}), 3)
         self.assertEqual(len({p.payload_sha256 for p in self.all}), 1)
         self.assertNotIn("Add two integers", repr(self.g))
@@ -124,7 +124,7 @@ class MultiAgentTests(unittest.TestCase):
         b = normalize(self.m, encode(envelope(self.m)))
         self.assertEqual(compare(self.all, [a, b])["validators"]["openrouter_muse"]["status"], "provisional")
         tampered = copy.deepcopy(a)
-        tampered["identity"]["validator_id"] = self.m.provider.validator_id
+        tampered["identity"]["validator_id"] = self.m.validator.id
         with self.assertRaisesRegex(ValidationError, "receipt_binding"):
             compare(self.all, [tampered])
         with self.assertRaisesRegex(ValidationError, "validator_set"):

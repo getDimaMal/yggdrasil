@@ -8,7 +8,7 @@ import re
 import subprocess
 import tempfile
 
-from auditor.adapters import ALL_PROVIDERS, REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
+from auditor.adapters import HISTORICAL_VALIDATORS, REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
 from auditor.ledger import require
 
 CURL = "/usr/bin/curl"
@@ -47,7 +47,7 @@ def _curl_version(run):
 
 def _bounded_post(prepared,key,*,run):
     """Internal wire primitive; caller must validate scope and authorization."""
-    require(prepared.provider == ALL_PROVIDERS.get(prepared.provider.validator_id),
+    require(prepared.validator == HISTORICAL_VALIDATORS.get(prepared.validator.id),
             "transport_provider")
     require(isinstance(key,str) and KEY_PATTERN.fullmatch(key), "transport_key")
     require(0 < len(prepared.body) <= REQUEST_LIMIT,"request_size")
@@ -69,7 +69,7 @@ def _bounded_post(prepared,key,*,run):
               "--header","Content-Type: application/json",
               "--header","Accept: application/json","--header","Accept-Encoding: identity",
               "--data-binary","@"+str(request),"--output",str(response),
-              "--write-out","%{http_code}",prepared.provider.endpoint]
+              "--write-out","%{http_code}",prepared.validator.provider.endpoint]
         p=_call(run,args,input_bytes=config,timeout=TOTAL_SECONDS+5)
         if p.returncode==63:
             raise ValidationError("response_size")

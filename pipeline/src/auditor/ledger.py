@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from auditor.adapters import ALL_PROVIDERS, REQUEST_LIMIT, FAILURES, ValidationError, encode, digest
+from auditor.adapters import HISTORICAL_VALIDATORS, REQUEST_LIMIT, FAILURES, ValidationError, encode, digest
 
 HEX = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
@@ -51,10 +51,10 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
     scope = prepared[0].scope
     for p in prepared:
         require(p.scope == scope and scope in ("synthetic", "frozen_wa_va"), "mixed_scope")
-        require(p.provider == ALL_PROVIDERS.get(p.provider.validator_id), "validator_configuration")
+        require(p.validator == HISTORICAL_VALIDATORS.get(p.validator.id), "validator_configuration")
         require(len(p.body) <= REQUEST_LIMIT, "request_size")
         identity = p.identity
-        key = (p.task_id, p.provider.validator_id)
+        key = (p.task_id, p.validator.id)
         require(key not in seen, "duplicate_task_validator")
         seen.add(key)
         request_hash = identity["request_sha256"]
@@ -62,10 +62,10 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
         # Caller must review input token estimate incl. provider framing.
         # Byte count + output cap is a deliberately conservative local floor,
         # not a guarantee of provider tokenizer accounting.
-        require(positive(token_bound) and token_bound >= len(p.body) + p.provider.max_output,
+        require(positive(token_bound) and token_bound >= len(p.body) + p.validator.max_output,
                 "token_reservation")
         attempts.append({"identity": identity, "reserved_tokens": token_bound})
-        counter = totals.setdefault(p.provider.name, {"requests": 0, "tokens": 0})
+        counter = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
         counter["requests"] += 1
         counter["tokens"] += token_bound
     require(set(reservations) == {a["identity"]["request_sha256"] for a in attempts},

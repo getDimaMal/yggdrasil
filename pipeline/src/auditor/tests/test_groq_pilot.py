@@ -1,7 +1,7 @@
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
-from auditor.adapters import GROQ_PILOT, PROVIDERS, baseline, compare, encode, normalize, prepare_synthetic, ValidationError
+from auditor.adapters import PILOT_VALIDATORS, LEGACY_VALIDATORS, baseline, compare, encode, normalize, prepare_synthetic, ValidationError
 from auditor.journal import validate_identity
 from auditor.ledger import make_plan
 from auditor.tests.support.transport import _curl_once, TransportSession
@@ -10,18 +10,18 @@ from auditor.tests.test_transport import CurlFixture
 
 class GroqPilotTests(unittest.TestCase):
     def test_new_cohort(self):
-        ps=[prepare_synthetic(n) for n in GROQ_PILOT]
-        self.assertEqual([p.provider.model for p in ps],["openai/gpt-oss-120b","qwen/qwen3.8-27b","openai/gpt-oss-20b"])
+        ps=[prepare_synthetic(n) for n in PILOT_VALIDATORS]
+        self.assertEqual([p.validator.model.name for p in ps],["openai/gpt-oss-120b","qwen/qwen3.8-27b","openai/gpt-oss-20b"])
         self.assertEqual(len({p.identity["request_sha256"] for p in ps}),3)
         self.assertEqual(len({p.payload_sha256 for p in ps}),1)
-        self.assertEqual(ps[0].provider,PROVIDERS["groq"])
+        self.assertEqual(ps[0].validator,LEGACY_VALIDATORS["groq"])
         for p in ps:
             b=json.loads(p.body)
             self.assertEqual(b["response_format"],baseline()[0]["response_format"])
             self.assertEqual(b["messages"],json.loads(ps[0].body)["messages"])
             self.assertEqual(b["reasoning_effort"],"low")
             self.assertEqual(b["max_completion_tokens"],1200)
-            self.assertEqual(p.provider.key_name,"GROQ_API_KEY")
+            self.assertEqual(p.validator.provider.key_name,"GROQ_API_KEY")
             validate_identity(p.identity)
             self.assertEqual(_curl_once(p,"fixture-only",run=CurlFixture(p)),encode(envelope(p)))
         r=compare(ps,[normalize(p,encode(envelope(p))) for p in ps])

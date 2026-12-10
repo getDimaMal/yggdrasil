@@ -114,9 +114,9 @@ def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared,academic_live
                 and record["response_sha256"]==receipt["response_sha256"],"result_digest")
             usage=record["usage"]
             require(isinstance(usage,dict)
-                and set(usage)==(COUNTS|({"reported_zero_cost"} if p.provider.name=="openrouter" else set())),
+                and set(usage)==(COUNTS|({"reported_zero_cost"} if p.validator.provider.id=="openrouter" else set())),
                 "result_usage")
-            if p.provider.name=="openrouter":
+            if p.validator.provider.id=="openrouter":
                 require(usage["reported_zero_cost"] is True,"result_cost")
             counts={k:usage[k] for k in COUNTS}
             require(all(type(n) is int and n>=0 for n in counts.values())

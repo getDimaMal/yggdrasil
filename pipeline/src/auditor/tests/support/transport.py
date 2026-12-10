@@ -6,7 +6,7 @@ from threading import Lock
 from types import SimpleNamespace
 import time
 
-from auditor.adapters import ALL_PROVIDERS, encode, prepare_synthetic
+from auditor.adapters import HISTORICAL_VALIDATORS, encode, prepare_synthetic
 from auditor.ledger import make_plan, require, utc, positive
 from auditor.execution import exact_plan, _run_batch
 from auditor.transport import _bounded_post
@@ -18,8 +18,8 @@ def _curl_once(prepared, key, *, run):
     independently authorize the actual execution context; a test fixture
     callback is not that authority.
     """
-    require(prepared.provider == ALL_PROVIDERS.get(prepared.provider.validator_id)
-            and prepared == prepare_synthetic(prepared.provider.validator_id),
+    require(prepared.validator == HISTORICAL_VALIDATORS.get(prepared.validator.id)
+            and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
     return _bounded_post(prepared,key,run=run)
 
@@ -41,7 +41,7 @@ class TransportSession:
             paid_budget=plan["paid_budget"])
         require(encode(plan)==encode(expected) and plan["scope"]=="synthetic",
                 "transport_synthetic_only")
-        require(all(p==prepare_synthetic(p.provider.validator_id) for p in prepared),
+        require(all(p==prepare_synthetic(p.validator.id) for p in prepared),
                 "transport_synthetic_only")
         require(set(minute_limits)==set(plan["provider_budgets"]),"transport_limits")
         for cap in minute_limits.values():
@@ -67,7 +67,7 @@ class TransportSession:
             require(h in self._prepared and self._prepared[h]==prepared,
                     "unapproved_request")
             require(h not in self._seen,"attempt_already_reserved")
-            provider=prepared.provider.name
+            provider=prepared.validator.provider.id
             cap=self._limits[provider]
             now=self._clock()
             active=[(t,n) for t,n in self._history[provider] if now-t<60]
@@ -99,7 +99,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
         if "--version" in args:
             return SimpleNamespace(returncode=0,stdout=b"curl 8.4.0")
         raw=Path(args[args.index("--data-binary")+1][1:]).read_bytes()
-        p=next(p for p in prepared if p.body==raw and p.provider.endpoint==args[-1])
+        p=next(p for p in prepared if p.body==raw and p.validator.provider.endpoint==args[-1])
         require(args[-1]=="https://api.groq.com/openai/v1/chat/completions","academic_fixture_endpoint")
         calls.append(p.identity["request_sha256"])
         simulated[0]+=2
@@ -114,7 +114,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
                   "wa_components":["fixture"],"va_components":["fixture"],
                   "evidence_ids":list(p.primary_ids)}
         out.write_bytes(b"invalid" if fault=="invalid_response" else encode({
-            "model":p.provider.model,"choices":[{"finish_reason":"stop",
+            "model":p.validator.model.name,"choices":[{"finish_reason":"stop",
             "message":{"content":json.dumps(decision)}}],
             "usage":{"prompt_tokens":n,"completion_tokens":20,"total_tokens":n+20}}))
         return SimpleNamespace(returncode=0,stdout=b"200")

@@ -4,7 +4,7 @@ import copy
 import tempfile
 import unittest
 
-from auditor.adapters import PROVIDERS, ValidationError, prepare_synthetic, encode
+from auditor.adapters import LEGACY_VALIDATORS, ValidationError, prepare_synthetic, encode
 from auditor.ledger import make_plan
 from auditor.journal import initial, reserve_batch
 from auditor.authorization import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
@@ -15,7 +15,7 @@ class ExecutionGateTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.p=[prepare_synthetic(n) for n in PROVIDERS]
+        self.p=[prepare_synthetic(n) for n in LEGACY_VALIDATORS]
         self.plan=make_plan(activation_id="fixture",approval_ref="mock",
             revision="a"*64,expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.p,reservations={p.identity["request_sha256"]:10000 for p in self.p},
@@ -35,10 +35,10 @@ class ExecutionGateTests(unittest.TestCase):
     def test_valid_binding_and_mock_receipts(self):
         calls=[]
         def mock(p):
-            calls.append(p.provider.validator_id)
+            calls.append(p.validator.id)
             return encode(envelope(p))
         r=self.simulate(mock)
-        self.assertEqual(calls,list(PROVIDERS))
+        self.assertEqual(calls,list(LEGACY_VALIDATORS))
         self.assertEqual(r["mode"],"offline_mock")
         self.assertEqual(r["canonical_changes"],0)
         self.assertEqual(r["binding"]["reservation_commit"],self.reservation)
@@ -73,7 +73,7 @@ class ExecutionGateTests(unittest.TestCase):
     def test_unknown_outcome_stops_entire_batch(self):
         calls=[]
         def unknown(p):
-            calls.append(p.provider.validator_id)
+            calls.append(p.validator.id)
             raise TimeoutError("not logged")
         r=self.simulate(unknown)
         self.assertEqual(len(calls),1)
@@ -83,7 +83,7 @@ class ExecutionGateTests(unittest.TestCase):
     def test_invalid_response_stops_entire_batch(self):
         calls=[]
         def invalid(p):
-            calls.append(p.provider.validator_id)
+            calls.append(p.validator.id)
             return b"not-json"
         r=self.simulate(invalid)
         self.assertEqual(len(calls),1)
@@ -92,7 +92,7 @@ class ExecutionGateTests(unittest.TestCase):
     def test_usage_overrun_stops_entire_batch(self):
         calls=[]
         def overrun(p):
-            calls.append(p.provider.validator_id)
+            calls.append(p.validator.id)
             e=envelope(p)
             e["usage"].update(prompt_tokens=10001,completion_tokens=1,total_tokens=10002)
             return encode(e)

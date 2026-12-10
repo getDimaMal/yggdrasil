@@ -18,7 +18,7 @@ from auditor.authorization import FILE, MAX_CONFIG_BYTES, verify_activation, ver
 from auditor.results import LIVE_SCHEMA as SCHEMA, receipt_lines
 from auditor.planning import verify_reconstruction
 from auditor.execution import _run_batch, MAX_BATCH_SECONDS
-from auditor.adapters import ValidationError, encode
+from auditor.adapters import ValidationError, encode, configured_validator
 from auditor.store import GitReservationStore
 from auditor.ledger import require, utc, HEX
 from auditor.planning import reconstruct
@@ -102,6 +102,13 @@ def main():
     require(store.read()==after,"academic_claim_changed")
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=MAX_BATCH_SECONDS,
             "academic_execution_window")
+    # The historical reviewed request must also match the active catalog.
+    # Catalog membership alone never authorizes execution.
+    for p in prepared:
+        v = p.validator
+        require(v == configured_validator(validator_id=v.id, model_id=v.model.id,
+                    protocol_id=v.protocol_id, max_output=v.max_output),
+                "active_validator_configuration")
     # Shell passes the one named secret through stdin, not argv or env.
     raw=sys.stdin.buffer.read(513)
     key=raw.decode("ascii")

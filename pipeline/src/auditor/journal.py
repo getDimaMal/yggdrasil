@@ -7,7 +7,7 @@ No network, GitHub secrets, live execution or automatic retries here.
 from datetime import datetime, timezone
 import json
 
-from auditor.adapters import ALL_PROVIDERS, PROTOCOL, ValidationError, digest, encode
+from auditor.adapters import HISTORICAL_VALIDATORS, PROTOCOL, ValidationError, digest, encode
 from auditor.ledger import make_plan, require, utc, HEX, ID, positive
 
 SCHEMA = "yggdrasil-cross-run-reservations-v1"
@@ -31,8 +31,8 @@ def validate_identity(i):
     require(i["protocol"] == PROTOCOL and i["scope"] in ("synthetic", "frozen_wa_va"),
             "journal_scope")
     require(isinstance(i["task_id"], str) and ID.fullmatch(i["task_id"]), "journal_task")
-    p = ALL_PROVIDERS.get(i["validator_id"])
-    require(p is not None and (i["provider"], i["model"]) == (p.name, p.model),
+    p = HISTORICAL_VALIDATORS.get(i["validator_id"])
+    require(p is not None and (i["provider"], i["model"]) == (p.provider.id, p.model.name),
             "journal_model")
     for k in ("baseline_protocol_sha256", "payload_sha256", "request_sha256"):
         require(isinstance(i[k], str) and HEX.fullmatch(i[k]), "journal_digest")
