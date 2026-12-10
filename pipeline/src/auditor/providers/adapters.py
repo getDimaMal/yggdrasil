@@ -2,10 +2,9 @@
 import json
 from auditor.contracts import ValidationError, REQUEST_LIMIT, RESPONSE_LIMIT, FAILURES
 from auditor.integrity import encode, digest, require
-from auditor.providers.catalog import check_destination
 
 def build_request(validator, instructions, response_format, payload, *, strict_privacy=False):
-    check_destination(validator.provider)
+    require(validator.provider.id in ("groq", "openrouter"), "request_provider_contract")
     body = {"model": validator.model.name, "messages": [
         {"role": "system", "content": instructions},
         {"role": "user", "content": encode(payload).decode()}],
