@@ -40,6 +40,16 @@ PROVIDERS = MappingProxyType({
                            "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", 2048),
 })
 
+# Historical fixtures retain their original cohort.
+GROQ_PILOT = MappingProxyType({
+    "groq": PROVIDERS["groq"],
+    "groq_qwen": Provider("groq_qwen", "groq", "qwen/qwen3.8-27b",
+                          "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", 1200),
+    "groq_oss20": Provider("groq_oss20", "groq", "openai/gpt-oss-20b",
+                           "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", 1200),
+})
+ALL_PROVIDERS = MappingProxyType({**PROVIDERS, **GROQ_PILOT})
+
 def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
 
@@ -106,9 +116,9 @@ class Prepared:
                 "request_sha256": digest(self.body)}
 
 def prepare(validator_id, task_id, payload, primary, evidence, scope):
-    if validator_id not in PROVIDERS or scope not in ("synthetic", "frozen_wa_va"):
+    if validator_id not in ALL_PROVIDERS or scope not in ("synthetic", "frozen_wa_va"):
         raise ValidationError("unsupported_configuration")
-    provider = PROVIDERS[validator_id]
+    provider = ALL_PROVIDERS[validator_id]
     proto, protocol_sha = baseline()
     body = {"model": provider.model, "messages": [
         {"role": "system", "content": proto["system_instructions"]},
@@ -240,13 +250,13 @@ def failure(prepared, reason):
 def compare(prepared, records):
     """Compare three independently prepared model responses. Never accept a label."""
     validators = {p.provider.validator_id: p for p in prepared}
-    if len(prepared) != len(PROVIDERS) or set(validators) != set(PROVIDERS):
+    if len(prepared) != 3 or set(validators) not in (set(PROVIDERS), set(GROQ_PILOT)):
         raise ValidationError("validator_set")
     reference = validators["groq"]
     shared = ("scope", "task_id", "source_sha256", "tasks_sha256", "protocol_sha256",
               "payload_sha256", "primary_ids", "evidence_ids")
     for name, p in validators.items():
-        if p.provider != PROVIDERS[name]:
+        if p.provider != ALL_PROVIDERS[name]:
             raise ValidationError("validator_configuration")
         if any(getattr(reference, k) != getattr(p, k) for k in shared):
             raise ValidationError("incomparable_inputs")

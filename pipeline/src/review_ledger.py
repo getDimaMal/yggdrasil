@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from review_adapters import PROVIDERS, REQUEST_LIMIT, FAILURES, ValidationError, encode, digest
+from review_adapters import ALL_PROVIDERS, REQUEST_LIMIT, FAILURES, ValidationError, encode, digest
 
 HEX = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
@@ -51,7 +51,7 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
     scope = prepared[0].scope
     for p in prepared:
         require(p.scope == scope and scope in ("synthetic", "frozen_wa_va"), "mixed_scope")
-        require(p.provider == PROVIDERS.get(p.provider.validator_id), "validator_configuration")
+        require(p.provider == ALL_PROVIDERS.get(p.provider.validator_id), "validator_configuration")
         require(len(p.body) <= REQUEST_LIMIT, "request_size")
         identity = p.identity
         key = (p.task_id, p.provider.validator_id)

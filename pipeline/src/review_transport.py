@@ -13,7 +13,7 @@ import tempfile
 from threading import Lock
 import time
 
-from review_adapters import (PROVIDERS, REQUEST_LIMIT, RESPONSE_LIMIT,
+from review_adapters import (ALL_PROVIDERS, REQUEST_LIMIT, RESPONSE_LIMIT,
                              ValidationError, encode, prepare_synthetic)
 from review_ledger import make_plan, require, utc, positive
 
@@ -58,7 +58,7 @@ def _curl_once(prepared, key, *, run):
     independently authorize the actual execution context; a test fixture
     callback is not that authority.
     """
-    require(prepared.provider == PROVIDERS.get(prepared.provider.validator_id)
+    require(prepared.provider == ALL_PROVIDERS.get(prepared.provider.validator_id)
             and prepared == prepare_synthetic(prepared.provider.validator_id),
             "transport_synthetic_only")
     require(isinstance(key,str) and KEY_PATTERN.fullmatch(key), "transport_key")

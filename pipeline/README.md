@@ -733,3 +733,18 @@ implemented or approved. Verify specific model availability, licensing,
 free quota and account access before activation. No new credentials,
 paid fallback, academic transmission or production journal writes.
 Do not grow execution infrastructure beyond what this pilot requires.
+
+
+### Groq-only pilot cohort (2026-12-10)
+
+Owner confirmed all three model IDs allowed at organization level. Select
+GPT-OSS-120B (retain four historical results), Qwen 3.8 27B and GPT-OSS-20B.
+Two model families, one provider; correlated errors remain possible.
+Keep historical OpenRouter cohort and evidence. No Cloudflare required.
+GROQ_PILOT is explicit; unchanged baseline schema, low reasoning effort,
+1200 completion tokens, same key. Comparison rejects mixed cohorts.
+Actual project permissions, free tier and available quota remain pending.
+Docs: https://console.groq.com/docs/structured-outputs and
+https://console.groq.com/docs/reasoning. No live execution enabled.
+Next: one full-schema synthetic request per new model, then separately
+approved academic pilot. No retries or repeated GPT-OSS-120B calls.
