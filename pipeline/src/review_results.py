@@ -40,11 +40,13 @@ def _validate_bundle(bundle,batch,claim_commit,*,academic_prepared):
             "result_mock_only")
     if academic_prepared is not None:
         require(set(academic_prepared)==set(attempts) and len(attempts)==8,"result_coverage")
-        require([r.get("identity",{}).get("request_sha256") for r in bundle["records"]]==
-                [a["identity"]["request_sha256"] for a in batch["attempts"]],"result_order")
     require(isinstance(bundle["records"],list) and isinstance(bundle["ledger"],list)
             and len(bundle["records"])==len(bundle["ledger"])==len(attempts),
             "result_coverage")
+    if academic_prepared is not None:
+        require(all(isinstance(r,dict) and isinstance(r.get("identity"),dict) for r in bundle["records"])
+                and [r["identity"].get("request_sha256") for r in bundle["records"]]==
+                [a["identity"]["request_sha256"] for a in batch["attempts"]],"result_order")
     rows={}
     for row in bundle["ledger"]:
         require(isinstance(row,dict) and set(row)==LEDGER_FIELDS,"result_ledger")
