@@ -120,6 +120,8 @@ def prepare(validator_id, task_id, payload, primary, evidence, scope):
         body.update(max_tokens=provider.max_output, provider={
             "allow_fallbacks": False, "require_parameters": True,
             "max_price": {"prompt": 0, "completion": 0, "request": 0}})
+        if scope == "frozen_wa_va":
+            body["provider"].update(data_collection="deny", zdr=True)
     raw = encode(body)
     if len(raw) > REQUEST_LIMIT:
         raise ValidationError("request_size_limit")

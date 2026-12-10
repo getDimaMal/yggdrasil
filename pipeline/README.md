@@ -240,3 +240,51 @@ attempt metadata; no network transport is connected. It is not sufficient
 for separate ephemeral Actions runners: a trusted persistent store and
 cross-activation deduplication are required before live execution. No live
 academic run is authorized by this documentation or the offline tests.
+
+
+### Cross-run reservation and processing-rights preflight (YGG-046)
+
+The controller-side `review_journal.py` prepares an append-only metadata
+snapshot reserving an entire approved batch before any runner is allowed to
+send a request. It prevents replay of the same activation, exact request,
+or semantic task/model/input identity even if transport parameters change.
+A reservation never expires into permission to retry; failed, interrupted,
+or never-started jobs leave the reservation held. No raw source descriptions,
+request bodies, credentials or model outputs enter this journal.
+
+Proposed durable backing: one protected Git ref dedicated to reservations,
+updated by a trusted controller using an expected-head compare-and-swap
+and a fast-forward commit. Never initialize missing history on recovery.
+Before activation read the current ref, verify the append-only extension,
+publish, re-read the exact commit and bind the approved plan and reservation
+commit to the single authorized workflow event. A stale head or failed
+write stops execution. Runner tokens remain read-only; a runner must never
+create a replacement ledger or retry a previously held attempt. Public Git
+metadata must be separately approved for publication. The pure state
+transition is implemented and tested; remote CAS controller, durable ref,
+receipt persistence and live execution gate are not yet connected.
+
+Rights review (2026-12-10): the existing pinned source-rights record
+(`data/sources/learning-commons/wa-va-lc-v1.17.0.json`) documents 35 verified
+CC BY 4.0 descriptors for the four frozen task pairs, with attribution, and
+a historical approval limited to Groq. It is not an authorization for
+new routes or new calls. Preserve source/author credits, license and change
+notice for permitted derived outputs. No other datasets or personal data.
+
+For OpenRouter, require an explicit reviewed endpoint/provider allowlist,
+no training/data collection, zero retention where available, no paid
+fallback and current account privacy settings. The academic request builder
+now adds `data_collection: "deny"` and `zdr: true` in addition to existing
+free-model constraints. These filters alone do not prove the account or
+endpoint has the required policy (including safety-retention exceptions).
+Check the actual available free routes and model-specific terms before
+activation; do not relax privacy constraints merely to make a model work.
+Confirm Groq account ZDR and applicable output-use terms, too. No new
+academic processing or output publication is approved by this preflight.
+
+References: [OpenRouter terms](https://openrouter.ai/terms),
+[privacy policy](https://openrouter.ai/privacy),
+[routing](https://openrouter.ai/docs/guides/routing/provider-selection),
+[ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr),
+[Groq terms](https://console.groq.com/docs/legal/services-agreement),
+[Groq data settings](https://console.groq.com/docs/your-data).

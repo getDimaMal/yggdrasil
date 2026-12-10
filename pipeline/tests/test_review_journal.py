@@ -1,0 +1,74 @@
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+import copy
+import json
+import unittest
+
+from review_adapters import PROVIDERS, ValidationError, prepare_synthetic, prepare
+from review_ledger import make_plan
+from review_journal import initial, reserve_batch, verify_extension
+
+class CrossRunJournalTests(unittest.TestCase):
+    def setUp(self):
+        self.p = [prepare_synthetic(n) for n in PROVIDERS]
+        self.now = datetime.now(timezone.utc)
+    def plan(self, activation="a", prepared=None):
+        ps = self.p if prepared is None else prepared
+        caps = {}
+        for p in ps:
+            c = caps.setdefault(p.provider.name, {"requests":0,"tokens":0})
+            c["requests"] += 1
+            c["tokens"] += 10000
+        return make_plan(activation_id=activation, approval_ref="fixture",
+            revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
+            prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
+            provider_budgets=caps, rights_ref="fixture")
+    def reserve(self, state, plan=None, prepared=None):
+        ps = self.p if prepared is None else prepared
+        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat())
+    def test_reserve_entire_batch_and_append_only(self):
+        s = initial()
+        t = self.reserve(s)
+        self.assertEqual(s["batches"], [])
+        self.assertEqual(len(t["batches"][0]["attempts"]),3)
+        self.assertEqual(len(verify_extension(s,t)),64)
+        self.assertNotIn("Add two integers",json.dumps(t))
+        self.assertNotIn("approval_ref",json.dumps(t))
+        with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
+            verify_extension(t,s)
+    def test_activation_and_semantic_replay(self):
+        s = self.reserve(initial())
+        with self.assertRaisesRegex(ValidationError,"activation_reused"):
+            self.reserve(s)
+        with self.assertRaisesRegex(ValidationError,"cross_activation_duplicate"):
+            self.reserve(s,self.plan("b"))
+        changed = [replace(p, body=p.body+b" ") for p in self.p]
+        with self.assertRaisesRegex(ValidationError,"cross_activation_duplicate"):
+            self.reserve(s,self.plan("c",changed),changed)
+    def test_tampered_plan_and_expiry(self):
+        plan = self.plan()
+        plan["provider_budgets"]["openrouter"]["requests"] = 1
+        with self.assertRaisesRegex(ValidationError,"provider_budget"):
+            self.reserve(initial(),plan)
+        with self.assertRaisesRegex(ValidationError,"approval_expired"):
+            reserve_batch(initial(),self.plan(),self.p,
+                          now=(self.now+timedelta(hours=2)).isoformat())
+    def test_corrupt_history_cannot_be_reused(self):
+        s = self.reserve(initial())
+        s["batches"][0]["attempts"][0]["identity"]["model"]="wrong"
+        with self.assertRaisesRegex(ValidationError,"journal_model"):
+            self.reserve(s,self.plan("b"))
+    def test_independent_batches(self):
+        s = self.reserve(initial(),self.plan("a",self.p[:1]),self.p[:1])
+        t = self.reserve(s,self.plan("b",self.p[1:]),self.p[1:])
+        self.assertEqual(len(t["batches"]),2)
+        self.assertEqual(len(verify_extension(s,t)),64)
+    def test_academic_routing_privacy(self):
+        for name in ("openrouter_nemotron","openrouter_muse"):
+            p = prepare(name,"fixture",{"fixture":True},("A","B"),("A","B"),"frozen_wa_va")
+            r = json.loads(p.body)["provider"]
+            self.assertEqual(r["data_collection"],"deny")
+            self.assertIs(r["zdr"],True)
+            self.assertIs(r["allow_fallbacks"],False)
+            self.assertEqual(r["max_price"],{"prompt":0,"completion":0,"request":0})
