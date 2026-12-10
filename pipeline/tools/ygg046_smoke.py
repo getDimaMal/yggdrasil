@@ -59,30 +59,105 @@ def request(provider, key, model):
         if provider == "groq":
             payload.update(max_completion_tokens=512, reasoning_effort="low")
         else:
-            payload.update(max_tokens=512, provider={
+            payload.update(max_tokens=2048, provider={
                 "allow_fallbacks": False, "require_parameters": True,
                 "max_price": {"prompt": 0, "completion": 0, "request": 0},
             })
     return urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers, method="POST")
 
+# Only fixed categories and numeric usage reach public CI logs. Never log
+# response text, arbitrary error messages, raw bodies or credentials.
+KNOWN_ERROR_CODES = {
+    "model_permission_blocked_org", "model_permission_blocked_project",
+    "permissions_error", "model_terms_required", "model_not_found",
+    "model_decommissioned", "invalid_api_key", "rate_limit_exceeded",
+    "invalid_request_error", "unsupported_country_region_territory",
+    "PERMISSION_DENIED", "UNAVAILABLE", "RESOURCE_EXHAUSTED",
+    "INVALID_ARGUMENT", "UNAUTHENTICATED", "NOT_FOUND", "INTERNAL",
+}
+FINISH_REASONS = {"stop", "length", "tool_calls", "content_filter", "error",
+                  "completed", "failed", "incomplete", "cancelled"}
+
+def safe_error(body):
+    error = body.get("error", {}) if isinstance(body, dict) else {}
+    if not isinstance(error, dict):
+        return {"error_category": "unclassified"}
+    for field in ("code", "status", "type"):
+        val = error.get(field)
+        if isinstance(val, str) and val in KNOWN_ERROR_CODES:
+            return {"error_category": val}
+    return {"error_category": "unclassified"}
+
+def response_summary(provider, body):
+    if not isinstance(body, dict):
+        return {}
+    info = {}
+    if provider == "gemini":
+        reason = body.get("status")
+    else:
+        choices = body.get("choices")
+        first = choices[0] if isinstance(choices, list) and choices else {}
+        reason = first.get("finish_reason") if isinstance(first, dict) else None
+        message = first.get("message", {}) if isinstance(first, dict) else {}
+        info["has_text"] = isinstance(message, dict) and isinstance(message.get("content"), str) and bool(message["content"])
+    info["finish_reason"] = reason if isinstance(reason, str) and reason in FINISH_REASONS else "unknown"
+    usage = body.get("usage")
+    if isinstance(usage, dict):
+        for field in ("prompt_tokens", "completion_tokens", "total_tokens",
+                      "total_input_tokens", "total_output_tokens", "total_thought_tokens"):
+            val = usage.get(field)
+            if type(val) is int and 0 <= val <= 10000000:
+                info[field] = val
+        details = usage.get("completion_tokens_details")
+        val = details.get("reasoning_tokens") if isinstance(details, dict) else None
+        if type(val) is int and 0 <= val <= 10000000:
+            info["reasoning_tokens"] = val
+    return info
+
+class ProbeError(ValueError):
+    pass
+
 def parse(provider, body):
+    if not isinstance(body, dict):
+        raise ProbeError("invalid_envelope")
+    if body.get("error"):
+        raise ProbeError("provider_error_in_response")
     if provider == "gemini":
         if body.get("status") != "completed":
-            raise ValueError("incomplete")
+            raise ProbeError("generation_incomplete")
         text = "".join(item["text"] for step in body.get("steps", [])
                        if step.get("type") == "model_output"
                        for item in step.get("content", []) if item.get("type") == "text")
     else:
-        choice = body["choices"][0]
+        choices = body.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ProbeError("missing_choice")
+        choice = choices[0]
+        if choice.get("error"):
+            raise ProbeError("provider_error_in_response")
+        if choice.get("finish_reason") == "length":
+            raise ProbeError("output_token_limit")
         if choice.get("finish_reason") != "stop":
-            raise ValueError("incomplete")
-        text = choice["message"]["content"]
-    result = json.loads(text)
+            raise ProbeError("generation_incomplete")
+        message = choice.get("message")
+        if not isinstance(message, dict):
+            raise ProbeError("missing_message")
+        if message.get("refusal"):
+            raise ProbeError("refusal")
+        text = message.get("content")
+    if not isinstance(text, str) or not text.strip():
+        raise ProbeError("missing_text")
+    try:
+        result = json.loads(text)
+    except json.JSONDecodeError:
+        raise ProbeError("invalid_json") from None
     if (not isinstance(result, dict) or set(result) != {"relation", "evidence_ids"}
-            or result["relation"] != "equivalent"
+            or result["relation"] not in ("equivalent", "unrelated")
             or not isinstance(result["evidence_ids"], list)
-            or sorted(result["evidence_ids"]) != ["A", "B"]):
-        raise ValueError("unexpected_synthetic_result")
+            or not all(isinstance(x, str) for x in result["evidence_ids"])):
+        raise ProbeError("schema_mismatch")
+    if result["relation"] != "equivalent" or sorted(result["evidence_ids"]) != ["A", "B"]:
+        raise ProbeError("unexpected_synthetic_result")
     return result
 
 def run(provider):
@@ -94,21 +169,39 @@ def run(provider):
     try:
         with OPENER.open(request(provider, key, model), timeout=45) as resp:
             body = json.loads(resp.read(1_000_000))
+        record["http_status"] = 200
+        record.update(response_summary(provider, body))
+        if not isinstance(body, dict):
+            raise ProbeError("invalid_envelope")
+        if body.get("error"):
+            return record | {"status": "provider_error_in_response"} | safe_error(body)
         actual = body.get("model")
         if actual != model:
             return record | {"status": "model_identity_unconfirmed", "model_matches": False}
+        record["model_matches"] = True
         if provider == "openrouter":
-            cost = body.get("usage", {}).get("cost")
-            if cost is not None and float(cost) != 0:
+            usage = body.get("usage")
+            cost = usage.get("cost") if isinstance(usage, dict) else None
+            record["reported_zero_cost"] = None if cost is None else float(cost) == 0
+            if record["reported_zero_cost"] is False:
                 return record | {"status": "nonzero_cost"}
         result = parse(provider, body)
-        return record | {"status": "pass", "model_matches": True, "result": result}
+        return record | {"status": "pass", "result": result}
     except urllib.error.HTTPError as exc:
-        return record | {"status": "http_error", "http_status": exc.code}
+        diagnostic = {"error_category": "unclassified"}
+        try:
+            with exc:
+                diagnostic = safe_error(json.loads(exc.read(8192)))
+        except (ValueError, OSError, TypeError):
+            pass
+        return record | {"status": "http_error", "http_status": exc.code} | diagnostic
     except (urllib.error.URLError, TimeoutError, OSError):
         return record | {"status": "transport_error_unknown_outcome"}
-    except (ValueError, KeyError, TypeError, IndexError):
-        return record | {"status": "invalid_or_incomplete_response"}
+    except ProbeError as exc:
+        return record | {"status": "invalid_or_incomplete_response", "failure_kind": str(exc)}
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return record | {"status": "invalid_or_incomplete_response", "failure_kind": "invalid_envelope"}
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -124,6 +217,27 @@ def main():
         for provider, (_, model) in MODELS.items():
             req = request(provider, "dummy", model)
             assert json.loads(req.data)["model"] == model
+        # No raw errors or model output in diagnostic records.
+        assert safe_error({"error": {"code": "model_permission_blocked_project", "message": "private"}}) == {"error_category": "model_permission_blocked_project"}
+        assert safe_error({"error": {"code": "secret-shaped-unknown"}}) == {"error_category": "unclassified"}
+        assert safe_error({"error": {"status": "UNAVAILABLE"}}) == {"error_category": "UNAVAILABLE"}
+        assert response_summary("openrouter", {"choices": [{"finish_reason": "length", "message": {"content": "private"}}], "usage": {"completion_tokens": 512}}) == {"has_text": True, "finish_reason": "length", "completion_tokens": 512}
+        for fixture, expected in [
+            ({"choices": [{"finish_reason": "length", "message": {"content": ""}}]}, "output_token_limit"),
+            ({"choices": [{"finish_reason": "stop", "message": {"content": "not JSON"}}]}, "invalid_json"),
+            ({"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]}, "schema_mismatch"),
+            ({"choices": [{"finish_reason": "stop", "message": {"content": ""}}]}, "missing_text"),
+        ]:
+            try:
+                parse("openrouter", fixture)
+            except ProbeError as exc:
+                assert str(exc) == expected
+            else:
+                raise AssertionError("invalid response accepted")
+        routing = json.loads(request("openrouter", "dummy", MODELS["openrouter"][1]).data)
+        assert routing["max_tokens"] == 2048
+        assert routing["model"].endswith(":free")
+        assert routing["provider"] == {"allow_fallbacks": False, "require_parameters": True, "max_price": {"prompt": 0, "completion": 0, "request": 0}}
         print("Offline fixture checks passed; no live requests.")
         return 0
     if not args.confirm_free:
