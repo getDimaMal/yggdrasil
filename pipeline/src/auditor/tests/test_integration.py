@@ -436,6 +436,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.elapsed = 0.0
         self.epoch = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.calls, self.keys, self.waits, self.lines = [], [], [], []
+        self.diagnostics = []
         self.ready = None
         self.fault = None
 
@@ -648,7 +649,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 "changes": ["A\t"+self.identity.activation_path]},
             read_activation=lambda _: self.config, read_event=lambda _: self.raw_event,
             read_key=self.read_key, emit=self.emit, transport_run=self.transport,
-            clock=lambda: self.elapsed, sleep=self.sleep)
+            clock=lambda: self.elapsed, sleep=self.sleep, diagnose=self.diagnostics.append)
         run(**{**args, **changes})
 
     def finalize(self, **changes):
@@ -674,6 +675,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual(persisted["canonical_changes"], 0)
         self.assertEqual(persisted["origin"]["job_id"], "456")
         self.assertEqual(self.store.read()[0], receipt["result_commit"])
+        self.assertEqual(self.diagnostics[-1], "AUDITOR-RUNNER-PHASE receipt completed")
 
     def test_rejects_wrong_job_without_consuming_publication(self):
         self.run_job()
@@ -711,6 +713,15 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual(self.store.read(), self.before)
         self.assertIsNone(self.ready)
         self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+
+    def test_rejects_invalid_key_after_claim_without_transport(self):
+        with self.assertRaisesRegex(ValidationError, "transport_key"):
+            self.run_job(read_key=lambda: b"invalid key with spaces")
+        self.assertIn("claim", self.store.read()[1]["batches"][-1])
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.lines, [])
+        self.assertEqual(self.diagnostics[-1],
+                         "AUDITOR-RUNNER-PHASE credential failed transport_key")
 
     def test_unknown_usage_stops_tail_and_publishes_only_metadata(self):
         self.fault = "unavailable"

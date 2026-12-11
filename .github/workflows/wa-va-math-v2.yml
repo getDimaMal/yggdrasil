@@ -167,6 +167,7 @@ jobs:
           from auditor.controllers.runner import main
           from auditor.models.context import ExecutionTrust
           from auditor.protocols import academic_alignment
+          print("AUDITOR-RUNNER-PHASE composition started", flush=True)
           try:
               root = Path.cwd()
               trust = ExecutionTrust(
@@ -179,6 +180,11 @@ jobs:
                   profile_path="data/reviews/wa-va-math-v2/profile.json",
                   expected_blob=trust.profile_blob, repository_root=root,
                   method=academic_alignment)
+          except Exception:
+              print("AUDITOR-RUNNER-PHASE composition failed unexpected_error", flush=True)
+              raise SystemExit("academic_live_runner_stopped") from None
+          print("AUDITOR-RUNNER-PHASE composition completed", flush=True)
+          try:
               main(experiment=experiment, context=context)
           except Exception:
               raise SystemExit("academic_live_runner_stopped") from None

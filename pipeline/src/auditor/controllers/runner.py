@@ -30,7 +30,8 @@ def main(*,experiment=None,context=None):
         read_checkout=lambda:read_checkout(timeout_seconds=context.runtime.checkout_git_timeout_seconds),
         read_activation=read_activation,read_event=read_event,
         read_key=lambda:sys.stdin.buffer.read(513),emit=lambda line:print(line,flush=True),
-        transport_run=subprocess.run,clock=time.monotonic,sleep=time.sleep)
+        transport_run=subprocess.run,clock=time.monotonic,sleep=time.sleep,
+        diagnose=lambda line:print(line,flush=True))
 
 if __name__=="__main__":
     try:

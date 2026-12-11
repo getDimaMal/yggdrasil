@@ -263,6 +263,11 @@ Unknown usage is not zero usage, and an overrun receipt is retained.
 - Curl 8.4+ is required for bounded downloads. HTTPS only, TLS 1.2 minimum,
   no redirects, retries, proxies or automatic decompression; private temporary
   request/response files and fixed diagnostics without raw provider error bodies.
+- Runner phase diagnostics report fixed start/completion/failure markers for
+  admission, claim wait, claim verification, credential read, execution and
+  receipt publication. Only explicitly allowlisted validation codes may be
+  emitted; arbitrary exception text and tracebacks remain suppressed. Phase
+  markers are not receipts, usage evidence or authority to retry a batch.
   Activation/event readers are bounded and reject symlinks.
 - Low-level mock reserve/claim/finalize and offline rehearsal adapters are
   local-only. Do not pass real credentials or use their fabricated observations

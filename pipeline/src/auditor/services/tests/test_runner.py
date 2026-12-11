@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from auditor.models.infrastructure import RuntimePolicy
 from auditor.models.infrastructure import TransportPolicy
 from auditor.models.integrity import ValidationError
-from auditor.services.runner import wait_for_claim
+from auditor.services.runner import _phase, wait_for_claim
 
 
 class TestWaitForClaim(unittest.TestCase):
@@ -41,3 +41,37 @@ class TestWaitForClaim(unittest.TestCase):
             wait_for_claim(SimpleNamespace(read=read), ("old", {}), {},
                 identity=None, experiment=None, runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60), 30),
                 clock=lambda: now, sleep=lambda _: self.fail("unexpected sleep"))
+
+
+class TestPhase(unittest.TestCase):
+    def test_reports_completed_phase(self):
+        messages = []
+        with _phase("receipt", messages.append):
+            pass
+        self.assertEqual(messages, [
+            "AUDITOR-RUNNER-PHASE receipt started",
+            "AUDITOR-RUNNER-PHASE receipt completed",
+        ])
+
+    def test_reports_reviewed_code_without_suppressing_error(self):
+        messages = []
+        with self.assertRaisesRegex(ValidationError, "^store_head_changed$"):
+            with _phase("claim_wait", messages.append):
+                raise ValidationError("store_head_changed")
+        self.assertEqual(messages[-1],
+                         "AUDITOR-RUNNER-PHASE claim_wait failed store_head_changed")
+
+    def test_never_reports_unreviewed_exception_text(self):
+        for error, code in (
+            (ValidationError("private response text"), "validation_failed"),
+            (RuntimeError("private credential text"), "unexpected_error"),
+        ):
+            with self.subTest(code=code):
+                messages = []
+                with self.assertRaises(type(error)):
+                    with _phase("credential", messages.append):
+                        raise error
+                self.assertEqual(messages, [
+                    "AUDITOR-RUNNER-PHASE credential started",
+                    "AUDITOR-RUNNER-PHASE credential failed " + code,
+                ])
