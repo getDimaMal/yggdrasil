@@ -1,0 +1,77 @@
+name: WA-VA mathematics v2 authorization preparation
+
+# Read-only verification of the new deployment and preserved terminal journal.
+# No environment, secret, inference, production journal writes or activation.
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/wa-va-math-v2-authorization'
+    paths:
+      - '.github/workflows/wa-va-math-v2-authorization.yml'
+permissions:
+  contents: read
+jobs:
+  verify_journals:
+    name: Verify both pinned journal histories without execution
+    if: github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact successor revision
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/getDimaMal/yggdrasil.git
+          git fetch --no-tags --depth=1 origin '44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = '44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify independent pinned journals
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from auditor import compose_context, compose_experiment
+          from auditor.models.context import ExecutionTrust
+          from auditor.models.integrity import require
+          from auditor.models.journal import initial_state
+          from auditor.protocols import academic_alignment
+          from auditor.services.owner import compose_journal
+          root = Path.cwd()
+          def read(name, profile_blob, pin, revision):
+              prefix = "data/reviews/" + name
+              trust = ExecutionTrust(root / prefix / "infrastructure.json", pin,
+                  profile_blob, "GROQ_API_KEY")
+              context = compose_context(deployment=trust, reviewed_revision=revision)
+              experiment = compose_experiment(profile_path=prefix+"/profile.json",
+                  expected_blob=trust.profile_blob, repository_root=root, method=academic_alignment)
+              store = compose_journal(configuration=context.journal, experiment=experiment, context=context)
+              return store.read(), experiment.validate_plan()
+          old, old_plan = read("wa-va-math-v2",
+              "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f",
+              "72a1483f086fd9f46b90a9311020f96d7b7ec4d22b7e66c5b54967be992df9",
+              "4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e")
+          new, new_plan = read("wa-va-math-v2-batch-02",
+              "a3f2674f4018e4186ae3858ff117d060532acf39d114c2020a4847e4fcb94c68",
+              "d645422fc0f4346d024d8c6307761e0c7e2b4b8eb4f5eb401c41d04e761bed75", "44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829")
+          require(old[0] == "86aedbcadd8e95ee26bdc5964c7b216b7ab53f9fbdcaf6949a42a3b1e9ee3792" and len(old[1]["batches"]) == 1, "old_head")
+          batch = old[1]["batches"][0]
+          require(batch["closure"]["reason"] == "unknown_outcome" and "result" not in batch
+              and len(batch["attempts"]) == 12
+              and sum(a["reserved_tokens"] for a in batch["attempts"]) == 65915, "old_closure")
+          require(new == ("646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4", initial_state()), "new_genesis")
+          old_hashes = {a["identity"]["request_sha256"] for a in batch["attempts"]}
+          new_hashes = {r["request_sha256"] for r in new_plan["requests"]}
+          require(len(new_hashes) == 12 and not old_hashes & new_hashes
+              and sum(r["reserved_tokens"] for r in new_plan["requests"]) == 65360, "new_budget")
+          print(json.dumps({"old_head":old[0],"old_closure":batch["closure"]["reason"],
+              "old_reserved_tokens":65915,"new_head":new[0],"new_batches":0,
+              "new_requests":len(new_hashes),"new_reserved_tokens":65360,
+              "request_hashes_disjoint":True,"provider_calls":0,"production_journal_writes":0,
+              "execution_authorized":False}, sort_keys=True))
+          PY
