@@ -1,15 +1,85 @@
-"""Versioned academic alignment methodology for WA/VA academic requirements.
+"""Versioned, source-independent pairwise academic alignment methodology.
 
+The caller supplies ordered left/right requirements and verified context.
 No file, network, provider selection, resource or experiment dependencies.
-Historical field names and directed labels are deliberately retained.
 """
 from itertools import combinations
-from auditor.models.integrity import ValidationError
+from auditor.models.integrity import ValidationError, digest, encode, require
 from auditor.models.wire import FAILURES
-from auditor.models.integrity import digest, require
+
+PROTOCOL_ID = "academic-alignment-v2"
+PROTOCOL_VERSION = 2
+SIDES = ("left", "right")
+COMPONENT_FIELDS = ("left_components", "right_components")
+RELATIONS = ("equivalent", "left_broader", "left_narrower", "partial_overlap",
+             "related_not_overlapping", "unrelated", "insufficient_evidence")
+GRADES = ("same_or_overlapping", "different", "not_comparable", "unknown")
+
+
+def validate_protocol(protocol):
+    """Bind the selected scientific document to this method's exact semantics."""
+    require(isinstance(protocol, dict)
+            and protocol.get("schema") == "scientific-protocol"
+            and protocol.get("protocol_id") == PROTOCOL_ID
+            and type(protocol.get("version")) is int
+            and protocol["version"] == PROTOCOL_VERSION, "alignment_protocol")
+    payload = protocol.get("payload")
+    require(isinstance(payload, dict) and set(payload) == {
+                "sides", "side_fields", "entry_fields", "ancestor_order"}
+            and payload.get("sides") == list(SIDES)
+            and payload.get("side_fields") == ["requirement", "ancestors_by_distance"]
+            and isinstance(payload.get("entry_fields"), dict)
+            and set(payload["entry_fields"]) == {"id", "code", "grades", "description"}
+            and all(isinstance(v, str) and v for v in payload["entry_fields"].values())
+            and isinstance(payload.get("ancestor_order"), str) and bool(payload["ancestor_order"]),
+            "alignment_protocol")
+    try:
+        response = protocol["response_format"]
+        require(set(response) == {"type", "json_schema"} and response["type"] == "json_schema"
+                and set(response["json_schema"]) == {"name", "strict", "schema"}
+                and response["json_schema"]["strict"] is True, "alignment_protocol")
+        schema = response["json_schema"]["schema"]
+        properties = schema["properties"]
+        fields = {"relation", "grade_comparison", "rationale", "evidence_ids", *COMPONENT_FIELDS}
+        require(set(schema) == {"type", "additionalProperties", "required", "properties"}
+                and schema["type"] == "object" and schema["additionalProperties"] is False
+                and len(schema["required"]) == len(fields)
+                and set(schema["required"]) == set(properties) == fields
+                and properties["relation"] == {"type": "string", "enum": list(RELATIONS)}
+                and properties["grade_comparison"] == {"type": "string", "enum": list(GRADES)}
+                and properties["rationale"] == {"type": "string"}
+                and all(properties[k] == {"type": "array", "items": {"type": "string"}}
+                        for k in (*COMPONENT_FIELDS, "evidence_ids")), "alignment_protocol")
+    except (KeyError, TypeError, AttributeError):
+        raise ValidationError("alignment_protocol") from None
+
+
+def _validate_pair(task):
+    require(isinstance(task, dict)
+            and set(task) in (set(SIDES), {"task_id", *SIDES}), "alignment_task")
+    for side in SIDES:
+        ctx = task[side]
+        require(isinstance(ctx, dict) and set(ctx) == {"node", "ancestors_by_distance"}
+                and isinstance(ctx["node"], dict)
+                and isinstance(ctx["node"].get("id"), str) and bool(ctx["node"]["id"])
+                and isinstance(ctx["ancestors_by_distance"], list)
+                and all(isinstance(group, list) and all(isinstance(n, dict)
+                        and isinstance(n.get("id"), str) and bool(n["id"]) for n in group)
+                        for group in ctx["ancestors_by_distance"]), "alignment_task")
+    require(task["left"]["node"]["id"] != task["right"]["node"]["id"], "alignment_task")
+
+
+def build_task(left, right):
+    """Create an ordered comparison from two explicit descriptor contexts."""
+    task = {"left": left, "right": right}
+    _validate_pair(task)
+    # Include complete descriptors/context, not ambiguous delimiter-joined IDs.
+    return {"task_id": "alignment-v2:" + digest(encode(task)), **task}
+
 
 def render_payload(task, descriptions):
     """Resolve exact source descriptions supplied by the caller; never fetch them."""
+    _validate_pair(task)
     expected = set()
     primary = []
     def entry(node):
@@ -24,7 +94,7 @@ def render_payload(task, descriptions):
         return {"id": ident, "code": node["statement_code"], "grades": node["grades"],
                 "description": text}
     payload = {}
-    for side in ("washington", "virginia"):
+    for side in SIDES:
         context = task[side]
         primary.append(context["node"]["id"])
         payload[side] = {"requirement": entry(context["node"]),
@@ -42,7 +112,7 @@ def validate_decision(prepared, decision, *, schema):
             raise ValidationError("response_label")
     if not isinstance(decision["rationale"], str) or not decision["rationale"].strip():
         raise ValidationError("response_rationale")
-    for key in ("wa_components", "va_components", "evidence_ids"):
+    for key in (*COMPONENT_FIELDS, "evidence_ids"):
         if not isinstance(decision[key], list) or not all(isinstance(x, str) and x.strip() for x in decision[key]):
             raise ValidationError("response_schema")
     ids = decision["evidence_ids"]
@@ -100,8 +170,9 @@ def descriptors(tasks):
     nodes={}
     per_task={}
     for task in tasks:
+        _validate_pair(task)
         group={}
-        for side in ("washington","virginia"):
+        for side in SIDES:
             ctx=task[side]
             for node in [ctx["node"]]+[n for level in ctx["ancestors_by_distance"] for n in level]:
                 ident=node["id"]
@@ -112,16 +183,16 @@ def descriptors(tasks):
 
 def synthetic_payload():
     payload = {
-        "washington": {"requirement": {"id": "A", "code": "A", "grades": "2",
+        "left": {"requirement": {"id": "A", "code": "A", "grades": "2",
                                        "description": "Add two integers."}, "ancestors_by_distance": []},
-        "virginia": {"requirement": {"id": "B", "code": "B", "grades": "2",
+        "right": {"requirement": {"id": "B", "code": "B", "grades": "2",
                                      "description": "Compute the sum of two integers."}, "ancestors_by_distance": []}}
     return "synthetic-addition-v1", payload, ("A", "B"), ("A", "B")
 
 
 def payload_descriptions(payload):
     descriptions = {}
-    for side in ("washington", "virginia"):
+    for side in SIDES:
         ctx = payload[side]
         for node in [ctx["requirement"]] + [n for level in ctx["ancestors_by_distance"] for n in level]:
             require(node["id"] not in descriptions or descriptions[node["id"]] == node["description"],
@@ -131,8 +202,9 @@ def payload_descriptions(payload):
 
 
 def evidence_ids(task):
-    primary = tuple(task[s]["node"]["id"] for s in ("washington", "virginia"))
+    _validate_pair(task)
+    primary = tuple(task[s]["node"]["id"] for s in SIDES)
     ids = set(primary)
-    for s in ("washington", "virginia"):
+    for s in SIDES:
         ids.update(n["id"] for level in task[s]["ancestors_by_distance"] for n in level)
     return primary, tuple(sorted(ids))

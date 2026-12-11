@@ -593,8 +593,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         # Live-shaped unit test records exist only in the disposable profile.
         # The real-profile rehearsal still uses its explicitly rejected marker.
         decision = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
-            "rationale": "Unit test data only.", "wa_components": ["test"],
-            "va_components": ["test"], "evidence_ids": list(p.primary_ids)}
+            "rationale": "Unit test data only.", "left_components": ["test"],
+            "right_components": ["test"], "evidence_ids": list(p.primary_ids)}
         return CurlFixture(p, body=encode(envelope(p, decision)))(args, **kw)
 
     def run_job(self, **changes):

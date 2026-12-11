@@ -44,6 +44,7 @@ class Experiment:
         require(len(validators) == len(self.profile.validators)
                 and all(v.protocol_id == self.profile.protocol_id for v in validators.values()),
                 "profile_validator_binding")
+        self.method.validate_protocol(self.protocol()[0])
         self.validate_plan()
 
     def validators(self):

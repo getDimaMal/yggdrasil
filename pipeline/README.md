@@ -41,6 +41,34 @@ python pipeline/src/validate_manifest.py --generated-root "$out"
 
 [Pipeline CI](../.github/workflows/knowledge-release-v01.yml) verifies standalone snapshots without Git history on ordinary push/PR runs. Only manual dispatch or the explicit reconstruction push trigger additionally verifies byte-identical external-source datasets. Keep that trigger separate from routine refactoring. Retired development journals are no longer part of CI. Source availability is required; exports are not independently archived.
 
+## Prepare current alignment tasks
+
+The release v0.1 generator `src/review.py` and its WA/VA scientific document are
+historically pinned; do not modify them to prepare a new experiment. The current
+method uses the [academic alignment v2 document](protocols/academic_alignment.json)
+and ordered `left` / `right` descriptor contexts. New pair IDs are derived from
+canonical ordered context bytes. Old release IDs, labels and hashes are not reused.
+
+For a separately reviewed future experiment, `src/prepare_alignment.py` projects
+an explicitly selected, raw-SHA-256-pinned local task packet into neutral pairs.
+The caller supplies the two field names, preserves their orientation and selects
+an unused output file. The command creates only task metadata, not source rights,
+preparation reports, execution approval or scientific results. Record the input
+hash, field mapping and output hash when reviewing the new experiment. Do not
+replace the v0.1 release files or run this step during ordinary CI.
+
+```sh
+export PYTHONPATH="$PWD/pipeline/src"
+python pipeline/src/prepare_alignment.py --input "$input_tasks" \
+  --expected-sha256 "$input_sha256" --left-key "$left_field" \
+  --right-key "$right_field" --output "$new_tasks"
+```
+
+The v2 document and task packet must be independently pinned in the new profile
+with matching reviewed source-rights evidence and newly prepared request hashes.
+A profile still binds one source export/version; this change does not implement
+cross-source ingestion.
+
 ## Auditor verification and execution
 
 The auditor distinguishes the scientific protocol, current experiment profile, independently pinned infrastructure companion and owner approval. Its current contracts, resource limits and execution lifecycle are documented in the [Auditor README](src/auditor/README.md). There is no active live launch configuration. Offline integration uses fabricated data and isolated external dependencies; it does not establish real provider or infrastructure readiness.

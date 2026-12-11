@@ -88,8 +88,8 @@ class TestCompare(unittest.TestCase):
         decision = dict(DECISION, evidence_ids=["X", "Y"])
         for task_id, count in (("different-study-a", 2), ("different-study-b", 4)):
             task = {"task_id": task_id,
-                    "washington": {"node": node("X", "first"), "ancestors_by_distance": []},
-                    "virginia": {"node": node("Y", "second"), "ancestors_by_distance": []}}
+                    "left": {"node": node("X", "first"), "ancestors_by_distance": []},
+                    "right": {"node": node("Y", "second"), "ancestors_by_distance": []}}
             payload, primary, evidence = method.render_payload(task, {"X": "first", "Y": "second"})
             cohort = {}
             prepared = []
@@ -118,15 +118,69 @@ class TestRenderPayload(unittest.TestCase):
         def node(i, text):
             return {"id": i, "statement_code": i, "grades": "2",
                     "description_sha256": digest(text.encode())}
-        task = {"washington": {"node": node("A", "first"),
+        task = {"left": {"node": node("A", "first"),
                                "ancestors_by_distance": [[node("C", "context")]]},
-                "virginia": {"node": node("B", "second"), "ancestors_by_distance": []}}
+                "right": {"node": node("B", "second"), "ancestors_by_distance": []}}
         descriptions = {"A": " first ", "B": "second", "C": "context"}
         payload, primary, evidence = academic_alignment.render_payload(task, descriptions)
         self.assertEqual(primary, ("A", "B"))
         self.assertEqual(evidence, ("A", "B", "C"))
-        self.assertEqual(payload["washington"]["ancestors_by_distance"][0][0]["description"], "context")
+        self.assertEqual(payload["left"]["ancestors_by_distance"][0][0]["description"], "context")
         with self.assertRaisesRegex(ValidationError, "description_digest"):
             academic_alignment.render_payload(task, {"A": "first", "B": "second"})
         with self.assertRaisesRegex(ValidationError, "unexpected_description_id"):
             academic_alignment.render_payload(task, dict(descriptions, D="extra"))
+
+
+
+class TestBuildTask(unittest.TestCase):
+    def test_is_ordered_deterministic_and_source_independent(self):
+        def context(ident, framework):
+            return {"node": {"id": ident, "framework_id": framework},
+                    "ancestors_by_distance": []}
+        for a, b in (("europe", "china"), ("russia", "america")):
+            left, right = context(a, a), context(b, b)
+            task = academic_alignment.build_task(left, right)
+            self.assertEqual(task, academic_alignment.build_task(copy.deepcopy(left), right))
+            self.assertEqual(set(task), {"task_id", "left", "right"})
+            self.assertNotEqual(task["task_id"], academic_alignment.build_task(right, left)["task_id"])
+            self.assertNotEqual(task["task_id"], academic_alignment.build_task(
+                dict(left, ancestors_by_distance=[[{"id": "ancestor"}]]), right)["task_id"])
+            self.assertEqual(academic_alignment.evidence_ids(task)[0], (a, b))
+            with self.assertRaisesRegex(ValidationError, "alignment_task"):
+                academic_alignment.build_task(left, left)
+
+    def test_rejects_legacy_or_mixed_task_shape(self):
+        task = EXPERIMENT.tasks()[0]
+        for invalid in ({"washington": task["left"], "virginia": task["right"]},
+                        dict(task, washington=task["left"]),
+                        dict(task, right=None)):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValidationError, "alignment_task"):
+                academic_alignment.render_payload(invalid, {})
+
+
+class TestValidateProtocol(unittest.TestCase):
+    def test_rejects_incompatible_scientific_contract(self):
+        proto = EXPERIMENT.protocol()[0]
+        academic_alignment.validate_protocol(proto)
+        for changes in ({"version": 1}, {"version": True},
+                        {"protocol_id": "different-method"},
+                        {"payload": {"sides": ["right", "left"]}}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValidationError, "alignment_protocol"):
+                academic_alignment.validate_protocol(dict(proto, **changes))
+        bad = copy.deepcopy(proto)
+        bad["response_format"]["json_schema"]["schema"]["properties"]["relation"]["enum"][1] = "wa_broader"
+        with self.assertRaisesRegex(ValidationError, "alignment_protocol"):
+            academic_alignment.validate_protocol(bad)
+
+    def test_accepts_directional_labels_but_rejects_legacy_labels(self):
+        prepared = EXPERIMENT.prepare_synthetic("validator-a")
+        for label in ("left_broader", "left_narrower"):
+            decision = dict(DECISION, relation=label)
+            self.assertEqual(EXPERIMENT.validate_decision(prepared, decision), decision)
+        with self.assertRaisesRegex(ValidationError, "response_label"):
+            EXPERIMENT.validate_decision(prepared, dict(DECISION, relation="wa_broader"))
+        bad = dict(DECISION)
+        bad["wa_components"] = bad.pop("left_components")
+        with self.assertRaisesRegex(ValidationError, "response_schema"):
+            EXPERIMENT.validate_decision(prepared, bad)

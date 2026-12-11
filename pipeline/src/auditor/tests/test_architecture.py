@@ -181,3 +181,11 @@ with ExitStack() as stack:
                         and base.attr == "TestCase" for base in node.bases):
                     self.assertTrue(node.name.startswith("Test"), (path, node.name))
 
+
+
+    def test_active_alignment_has_no_regional_field_names(self):
+        for path in production_modules().values():
+            source = path.read_text().lower()
+            for name in ("washington", "virginia", "wa_components", "va_components",
+                         "wa_broader", "wa_narrower", "wa-va-academic-alignment"):
+                self.assertNotIn(name, source, (path, name))

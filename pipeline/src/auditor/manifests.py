@@ -153,7 +153,7 @@ def _parse_profile(manifest_bytes, profile_blob, *, read):
     method = _require_fields(json.loads(baseline), "schema version protocol_id system_instructions response_format payload",
                      "scientific_protocol_schema")
     require(method["schema"] == "scientific-protocol" and type(method["version"]) is int
-            and method["version"] == 1 and method["protocol_id"] == doc["protocol_id"]
+            and method["version"] == 2 and method["protocol_id"] == doc["protocol_id"]
             and isinstance(method["system_instructions"], str) and bool(method["system_instructions"].strip())
             and isinstance(method["response_format"], dict) and isinstance(method["payload"], dict),
             "scientific_protocol_schema")

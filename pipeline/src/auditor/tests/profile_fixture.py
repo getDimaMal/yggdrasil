@@ -34,15 +34,15 @@ class ProfileFixture:
         self.root = root = Path(root)
         self.version = "fixture-source-v1"
         self.url = "https://source.example.invalid/fixture.json"
-        self.protocol_id = "fixture-alignment"
+        self.protocol_id = academic_alignment.PROTOCOL_ID
         self.experiment_id = "offline-profile-fixture"
         self.scope = "fixture_alignment"
         self.margin = 256
         self.descriptions = {}
         self.tasks = []
         for n in range(task_count):
-            task = {"task_id": "fixture-pair-" + str(n)}
-            for side, prefix in (("washington", "wa"), ("virginia", "va")):
+            task = {}
+            for side, prefix in (("left", "a"), ("right", "b")):
                 ident = prefix + "-" + str(n)
                 description = f"Fixture requirement {n}: compare integer addition."
                 self.descriptions[ident] = description
@@ -50,27 +50,15 @@ class ProfileFixture:
                         "description_sha256": digest(description.encode()),
                         "source_version": self.version}
                 task[side] = {"node": node, "ancestors_by_distance": []}
-            self.tasks.append(task)
+            self.tasks.append(academic_alignment.build_task(**task))
         self.source_rows = [{"identifier": ident, "properties": {"description": value}}
                             for ident, value in self.descriptions.items()]
         self.source_sha = digest(encode(self.source_rows))
-        self.protocol = {"schema": "scientific-protocol", "version": 1,
-            "protocol_id": self.protocol_id, "payload": {"sides": ["washington", "virginia"]},
-            "system_instructions": "Compare the supplied fixture requirements.",
-            "response_format": {"type": "json_schema", "json_schema": {
-                "name": "educational_relation", "strict": True,
-                "schema": {"type": "object", "additionalProperties": False,
-                    "required": ["relation", "grade_comparison", "rationale",
-                                 "wa_components", "va_components", "evidence_ids"],
-                    "properties": {
-                        "relation": {"type": "string", "enum": ["equivalent", "wa_broader",
-                            "wa_narrower", "partial_overlap", "related_not_overlapping",
-                            "unrelated", "insufficient_evidence"]},
-                        "grade_comparison": {"type": "string", "enum": ["same_or_overlapping",
-                            "different", "not_comparable", "unknown"]},
-                        "rationale": {"type": "string"},
-                        **{k: {"type": "array", "items": {"type": "string"}}
-                           for k in ("wa_components", "va_components", "evidence_ids")}}}}}}
+        # Exercise the actual current scientific document, not a parallel test schema.
+        template = Path(__file__).resolve().parents[3] / "protocols" / "academic_alignment.json"
+        protocol_raw = template.read_bytes()
+        self.protocol = json.loads(protocol_raw)
+        academic_alignment.validate_protocol(self.protocol)
         names = ["validator-a", "validator-b", "validator-c"]
         catalog = {
             "providers": {"fixture-provider": {"endpoint": "https://provider.example.invalid/v1/chat",
@@ -96,9 +84,15 @@ class ProfileFixture:
                     "request_bytes": len(body), "request_sha256": digest(body),
                     "payload_sha256": digest(encode(payload)), "reservation_floor": floor,
                     "reserved_tokens": floor + self.margin})
-        def reference(name, value, *, raw_sha=False):
+        def reference(name, value, *, raw_sha=False, exact_bytes=None):
             path = "data/fixtures/" + name + ".json"
-            raw = write_json(root, path, value)
+            if exact_bytes is None:
+                raw = write_json(root, path, value)
+            else:
+                raw = exact_bytes
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(raw)
             return {"path": path, ("sha256" if raw_sha else "git_blob_sha256"):
                     digest(raw) if raw_sha else blob(raw)}
         tasks_ref = reference("tasks", self.tasks, raw_sha=True)
@@ -111,7 +105,7 @@ class ProfileFixture:
         self.document = {"schema": "experiment-profile", "version": 3,
             "experiment_id": self.experiment_id, "protocol_id": self.protocol_id,
             "scope": self.scope,
-            "inputs": {"protocol": reference("protocol", self.protocol), "tasks": tasks_ref,
+            "inputs": {"protocol": reference("protocol", self.protocol, exact_bytes=protocol_raw), "tasks": tasks_ref,
                        "source_rights": reference("rights", rights)},
             **catalog,
             "execution_policy": {"provider_id": "fixture-provider", "spacing_seconds": 61,

@@ -147,8 +147,8 @@ MODELS = {
 
 
 DECISION = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
-            "rationale": "Both require integer addition.", "wa_components": ["addition"],
-            "va_components": ["addition"], "evidence_ids": ["A", "B"]}
+            "rationale": "Both require integer addition.", "left_components": ["addition"],
+            "right_components": ["addition"], "evidence_ids": ["A", "B"]}
 
 def envelope(p, decision=None):
     return {"model": p.validator.model.name, "choices": [{"finish_reason": "stop",
@@ -277,7 +277,7 @@ class ExecutionFixture:
                 p=views[i["request_sha256"]]
                 rec.update(status="provisional",decision={"relation":"equivalent",
                     "grade_comparison":"same_or_overlapping","rationale":"Unit test data only.",
-                    "wa_components":["test"],"va_components":["test"],"evidence_ids":list(p.primary_ids)},
+                    "left_components":["test"],"right_components":["test"],"evidence_ids":list(p.primary_ids)},
                     usage=usage,response_sha256="f"*64)
                 row.update(status="finished",reserved_at=["2026-01-01T00:03:00+00:00","2026-01-01T00:04:03+00:00"][n],
                     finished_at=["2026-01-01T00:03:02+00:00","2026-01-01T00:04:05+00:00"][n],
@@ -397,7 +397,7 @@ class BatchCurlFixture:
         if self.rehearsal:
             decision = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
                 "rationale": "OFFLINE FIXTURE ONLY; not a scientific conclusion.",
-                "wa_components": ["fixture"], "va_components": ["fixture"],
+                "left_components": ["fixture"], "right_components": ["fixture"],
                 "evidence_ids": list(p.primary_ids)}
         response = envelope(p, decision)
         if self.fault == "overrun":

@@ -259,7 +259,7 @@ class TestExperiment(unittest.TestCase):
         self._setup_public_training_policy()
         for key,value in (("license","unknown"),("attribution",""),("source_version","other")):
             tasks=copy.deepcopy(self.tasks)
-            tasks[0]["washington"]["node"][key]=value
+            tasks[0]["left"]["node"][key]=value
             with patch("auditor.services.experiment.Experiment.tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_provider"):
                     EXPERIMENT.prepare_review("validator-a",self.tid,{},public_training=True)

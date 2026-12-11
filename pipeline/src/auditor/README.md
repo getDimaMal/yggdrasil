@@ -2,7 +2,7 @@
 
 The auditor is the scientific review and bounded execution domain of the
 [Knowledge Pipeline](../../README.md). Its current scientific method is academic
-alignment. Its execution infrastructure is deliberately not tied to WA/VA,
+alignment v2. Its execution infrastructure is deliberately not tied to WA/VA,
 a provider, a model or a default experiment. It does not automatically accept
 scientific relations or modify the canonical graph.
 
@@ -41,6 +41,21 @@ introduce dependency cycles. The architecture tests enforce these boundaries.
 ## Manifests and independent trust
 
 Keep scientific method, experiment profile and execution infrastructure distinct.
+
+The current scientific document is [academic alignment v2](../../protocols/academic_alignment.json).
+It defines ordered `left` / `right` requirement contexts, `left_components` /
+`right_components` and directional `left_broader` / `left_narrower` labels.
+The protocol does not select frameworks or sources. A newly reviewed profile must
+pin the exact document and neutral task bytes under its own `data/` inputs; the
+current document is not a default deployment or a completed experiment.
+The existing source reader/profile still binds one pinned source export/version;
+cross-export acquisition and source-rights aggregation require separate review.
+
+The historical WA/VA protocol v1 and its pinned release task generator remain
+unchanged for v0.1 reconstruction. The current auditor rejects the v1 scientific
+document and legacy task/decision fields rather than translating them during
+execution. See [new task preparation](../../README.md#prepare-current-alignment-tasks)
+for explicit offline projection before a future experiment is pinned.
 
 | Document | Contains | Does not authorize |
 |---|---|---|
@@ -102,7 +117,7 @@ attestation of the caller or protection against arbitrary malicious code.
 
 | Schema | Version | Purpose |
 |---|---:|---|
-| `scientific-protocol` | 1 | Scientific method (unchanged) |
+| `scientific-protocol` | 2 | Current source-independent academic alignment method |
 | `source-rights-v1` | name-versioned | Source evidence (unchanged) |
 | `experiment-profile` | 3 | Immutable experiment inputs and policy |
 | `experiment-preparation` | 2 | Exact embedded prepared request metadata |
@@ -112,10 +127,11 @@ attestation of the caller or protection against arbitrary malicious code.
 | `reservation-journal` | 2 | Durable batch history |
 | `execution-results` | 2 | Normalized records and attempt accounting |
 
-Internal schemas have one current supported version; no legacy decoder,
+Current executable schemas have one supported version; no legacy decoder,
 automatic migration or re-pinning of archived bytes. Schema and integer version
 are validated separately (except the unchanged source-rights name-versioned
-contract).
+contract). The v0.1 historical scientific document remains a release evidence
+object, not an accepted current execution contract.
 
 Request identities bind `protocol_id`, `protocol_sha256`, `scope`, `task_id`,
 `source_sha256`, `tasks_sha256`, `payload_sha256`, `validator_id`, `provider`,
