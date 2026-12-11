@@ -755,6 +755,55 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual(self.diagnostics[-1],
                          "AUDITOR-RUNNER-PHASE credential failed transport_key")
 
+    def test_close_observed_terminal_job_before_expiry(self):
+        self.emit("AUDITOR-CLAIM-READY " + json.dumps({
+            "run_id": "123", "activation_sha": self.activation,
+            "reservation_commit": self.reservation, "plan_sha256": digest(encode(self.plan)),
+        }))
+        before = self.store.read()
+        # A completed failed run cannot supply a valid successful receipt.
+        run_record = dict(self.final_run, conclusion="failure")
+        job_record = dict(self.final_job, conclusion="failure")
+        receipt = self.owner.close(expected_head=before[0], reason="unknown_outcome",
+            run=run_record, job=job_record, publication_approved=True)
+        head, state = self.store.read()
+        self.assertEqual(head, receipt["closure_commit"])
+        batch = state["batches"][-1]
+        closure = batch["closure"]
+        self.assertEqual(closure["reason"], "unknown_outcome")
+        self.assertEqual(closure["observation"]["job_conclusion"], "failure")
+        self.assertLess(utc(closure["closed_at"]), utc(batch["expires_at"]))
+        self.assertEqual({k:v for k,v in batch.items() if k != "closure"},
+                         before[1]["batches"][-1])
+        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+        with self.assertRaises(ValidationError):
+            self.owner.close(expected_head=head, reason="unknown_outcome",
+                run=run_record, job=job_record, publication_approved=True)
+        with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
+            self.owner.reserve(dict(self.approval, activation_id="replay"),
+                expected_head=head, publication_approved=True)
+
+    def test_close_rejects_nonterminal_or_unrelated_job(self):
+        self.emit("AUDITOR-CLAIM-READY " + json.dumps({
+            "run_id": "123", "activation_sha": self.activation,
+            "reservation_commit": self.reservation, "plan_sha256": digest(encode(self.plan)),
+        }))
+        before = self.store.read()
+        wrong_job = dict(self.final_job, id=457, url=self.final_job["url"].replace("/456", "/457"))
+        for run_record, job_record in (
+            (None, None), (self.run_record, self.job_record),
+            (self.final_run, self.job_record), (self.run_record, self.final_job),
+            (self.final_run, wrong_job),
+            (dict(self.final_run, run_attempt=2), dict(self.final_job, run_attempt=2)),
+        ):
+            with self.subTest(run=run_record, job=job_record), self.assertRaises(ValidationError):
+                self.owner.close(expected_head=before[0], reason="unknown_outcome",
+                    run=run_record, job=job_record, publication_approved=True)
+            self.assertEqual(self.store.read(), before)
+        with self.assertRaisesRegex(ValidationError, "publication_approval"):
+            self.owner.close(expected_head=before[0], reason="unknown_outcome",
+                run=self.final_run, job=self.final_job)
+
     def test_unknown_usage_stops_tail_and_publishes_only_metadata(self):
         self.fault = "unavailable"
         self.run_job()

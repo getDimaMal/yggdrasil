@@ -27,8 +27,8 @@ class OwnerController:
         return self._service.claim(plan,expected_head=expected_head,event=event,
             activation_sha=activation_sha,run=run,job=job,publication_approved=publication_approved)
 
-    def close(self,*,expected_head,reason,publication_approved=False):
-        return self._service.close(expected_head=expected_head,reason=reason,
+    def close(self,*,expected_head,reason,run=None,job=None,publication_approved=False):
+        return self._service.close(expected_head=expected_head,reason=reason,run=run,job=job,
                                    publication_approved=publication_approved)
 
     def finalize(self,*,expected_head,run,job,read_job_logs,publication_approved=False):

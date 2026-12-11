@@ -207,7 +207,12 @@ transitions. The genesis may have pre-existing Git ancestry; commits before
 that exact pin are not reservation history. Never reuse a previous experiment's
 journal or change the genesis to recover missing state. There can be only one open batch.
 A closure is terminal and does not refund reservations; a claimed abandoned
-batch can close only after expiry. No retry or recovery of an ambiguous claim,
+batch can close after expiry, or earlier as unknown_outcome when the trusted
+owner observes the exact claimed run and job both completed with a recognized
+terminal conclusion. The normalized terminal observation is retained in the
+closure; the original claim and all reservations remain unchanged. Successful
+receipt publication takes precedence when a valid receipt is available.
+No retry or recovery of an ambiguous claim,
 request or write; inspect existing history instead. SQLite is durable for the
 same local file, not across disposable runners; it is not the cross-run journal.
 

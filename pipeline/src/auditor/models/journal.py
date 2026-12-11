@@ -25,6 +25,29 @@ OBSERVATION_FIELDS = {"repository", "workflow", "workflow_id", "workflow_name",
     "activation_sha", "workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
 
 
+OBSERVATION_STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
+TERMINAL_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out")
+
+
+def validate_terminal_observation(observation):
+    """Recognize only explicit completed run and job states."""
+    require(isinstance(observation, dict) and set(observation) == OBSERVATION_FIELDS
+            and observation["workflow_status"] == observation["job_status"] == "completed"
+            and observation["workflow_conclusion"] in TERMINAL_CONCLUSIONS
+            and observation["job_conclusion"] in TERMINAL_CONCLUSIONS,
+            "controller_observed_status")
+
+
+def validate_closure_observation(claim, observation):
+    """Persisted closure evidence must belong to exactly the consumed claim."""
+    validate_terminal_observation(observation)
+    initial = claim.get("observation")
+    require(isinstance(initial, dict) and set(initial) == OBSERVATION_FIELDS
+            and all(type(initial[k]) is type(observation[k]) and initial[k] == observation[k]
+                    for k in OBSERVATION_FIELDS - OBSERVATION_STATUS_FIELDS),
+            "controller_observed_job_changed")
+
+
 def validate_batch_plan_schema(plan):
     """Validate the single current batch envelope; not execution authority."""
     require(isinstance(plan, dict) and set(plan) == BATCH_PLAN_FIELDS
@@ -124,18 +147,23 @@ def index_state(state, *, identity_check):
             semantic.add(key)
         if "closure" in batch:
             c = batch["closure"]
-            require(isinstance(c, dict) and set(c) == {"reason", "closed_at"}
+            require(isinstance(c, dict) and set(c) in ({"reason", "closed_at"}, {"reason", "closed_at", "observation"})
                     and c["reason"] in ("expired", "interrupted", "unknown_outcome"),
                     "journal_closure")
             closed = utc(c["closed_at"])
             require(closed >= utc(batch["reserved_at"]), "journal_closure_time")
             if "claim" in batch:
-                # Do not permit another batch while a claimed runner could
-                # still be executing within its authorized window.
                 require(c["reason"] in ("interrupted", "unknown_outcome")
-                        and closed >= utc(batch["expires_at"]), "journal_closure_claim")
+                        and closed >= utc(batch["claim"]["claimed_at"]), "journal_closure_claim")
+                if "observation" in c:
+                    require(c["reason"] == "unknown_outcome", "journal_closure_claim")
+                    validate_closure_observation(batch["claim"], c["observation"])
+                else:
+                    # Without observed termination, retain the expiry barrier.
+                    require(closed >= utc(batch["expires_at"]), "journal_closure_claim")
             else:
-                require(c["reason"] != "unknown_outcome", "journal_closure_unclaimed")
+                require(c["reason"] != "unknown_outcome" and "observation" not in c,
+                        "journal_closure_unclaimed")
                 if c["reason"] == "expired":
                     require(closed >= utc(batch["expires_at"]), "journal_closure_expiry")
         if "result" in batch:
@@ -208,7 +236,7 @@ def claim_batch(previous, *, binding, nonce, identity_check, now=None, observati
     index_state(result, identity_check=identity_check)
     return result
 
-def close_batch(previous, *, reason, identity_check, now=None):
+def close_batch(previous, *, reason, identity_check, now=None, observation=None):
     """Explicit terminal metadata; every reserved identity and token stays held."""
     index_state(previous, identity_check=identity_check)
     require(bool(previous["batches"]) and not is_terminal(previous["batches"][-1]),
@@ -216,6 +244,8 @@ def close_batch(previous, *, reason, identity_check, now=None):
     now = datetime.now(timezone.utc) if now is None else utc(now)
     candidate = json.loads(encode(previous))
     candidate["batches"][-1]["closure"] = {"reason": reason, "closed_at": now.isoformat()}
+    if observation is not None:
+        candidate["batches"][-1]["closure"]["observation"] = json.loads(encode(observation))
     index_state(candidate, identity_check=identity_check)
     return candidate
 

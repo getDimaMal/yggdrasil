@@ -10,12 +10,10 @@ import subprocess
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import HEX, require, digest, encode
 from auditor.models.infrastructure import WorkflowIdentity
-from auditor.models.journal import OBSERVATION_FIELDS
+from auditor.models.journal import OBSERVATION_FIELDS, OBSERVATION_STATUS_FIELDS, validate_terminal_observation
 from auditor.models.receipts import MAX_RESULT_BYTES
 from auditor.models.context import ExecutionTrust
 from auditor.models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS
-
-_STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
 
 
 def _observed_id(value):
@@ -26,7 +24,7 @@ def _observed_id(value):
 def validate_observation(observation, *, run_id, activation_sha, phase, identity):
     """Check persisted or freshly observed metadata, not cryptographic attestation."""
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    require(phase in ("claim", "finalize"), "controller_phase")
+    require(phase in ("claim", "finalize", "close"), "controller_phase")
     require(isinstance(observation, dict) and set(observation) == OBSERVATION_FIELDS,
             "controller_observation")
     o = observation
@@ -42,10 +40,13 @@ def validate_observation(observation, *, run_id, activation_sha, phase, identity
         ident = o[k]
         require(isinstance(ident, str) and ident.isascii() and ident.isdigit()
                 and 0 < len(ident) <= 24 and ident[0] != "0", "controller_observed_id")
-    status, conclusion = ("in_progress", None) if phase == "claim" else ("completed", "success")
-    require(o["workflow_status"] == o["job_status"] == status
-            and o["workflow_conclusion"] == o["job_conclusion"] == conclusion,
-            "controller_observed_status")
+    if phase == "close":
+        validate_terminal_observation(o)
+    else:
+        status, conclusion = ("in_progress", None) if phase == "claim" else ("completed", "success")
+        require(o["workflow_status"] == o["job_status"] == status
+                and o["workflow_conclusion"] == o["job_conclusion"] == conclusion,
+                "controller_observed_status")
     return o
 
 
@@ -82,13 +83,14 @@ def observe_workflow(run, job, *, run_id, activation_sha, phase, identity):
     return validate_observation(observed, run_id=run_id, activation_sha=activation_sha, phase=phase, identity=identity)
 
 
-def verify_observation_continuity(claim, final, *, identity):
-    """A successful receipt must come from the exact job that consumed the claim."""
+def verify_observation_continuity(claim, final, *, identity, phase="finalize"):
+    """A receipt or terminal observation must come from the claimed job."""
+    require(phase in ("finalize", "close"), "controller_phase")
     initial = validate_observation(claim.get("observation"), run_id=claim["run_id"],
                                    activation_sha=claim["activation_sha"], phase="claim", identity=identity)
     validate_observation(final, run_id=claim["run_id"],
-                         activation_sha=claim["activation_sha"], phase="finalize", identity=identity)
-    require(all(initial[k] == final[k] for k in OBSERVATION_FIELDS - _STATUS_FIELDS),
+                         activation_sha=claim["activation_sha"], phase=phase, identity=identity)
+    require(all(initial[k] == final[k] for k in OBSERVATION_FIELDS - OBSERVATION_STATUS_FIELDS),
             "controller_observed_job_changed")
     return final
 
