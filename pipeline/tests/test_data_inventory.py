@@ -1,17 +1,42 @@
-"""Check that the current release contains exactly its declared data."""
+"""Check the exact public release and reviewed experiment candidate inventory."""
 import json
 import unittest
 from validate_manifest import ROOT, MANIFEST
+from auditor import compose_experiment
+from auditor.protocols import academic_alignment
+
+EXPERIMENT_DIR = "data/reviews/wa-va-math-v2"
+EXPERIMENT_FILES = {f"{EXPERIMENT_DIR}/{name}" for name in (
+    "protocol.json", "tasks.json", "source-rights.json", "profile.json")}
+EXPERIMENT_PROFILE_BLOB = "a8e076f1b5c84cb4afaaae9d1fd133228e6f4b025aa8bd8d732aa73290c45b99"
 
 class DataInventoryTests(unittest.TestCase):
     def test_public_data_inventory(self):
         m=json.loads((ROOT/MANIFEST).read_bytes())
-        expected={MANIFEST}|{r["path"] for r in m["generated"]+m["evidence_objects"]}
+        expected={MANIFEST}|{r["path"] for r in m["generated"]+m["evidence_objects"]}|EXPERIMENT_FILES
         entries=list((ROOT/"data").rglob("*"))
         self.assertFalse(any(p.is_symlink() for p in entries))
         actual={p.relative_to(ROOT).as_posix() for p in entries if p.is_file()}
         self.assertEqual(actual,expected)
         self.assertTrue(all((ROOT/path).stat().st_size<=20*1024*1024 for path in actual))
+
+
+    def test_alignment_candidate_metadata(self):
+        experiment = compose_experiment(
+            profile_path=f"{EXPERIMENT_DIR}/profile.json",
+            expected_blob=EXPERIMENT_PROFILE_BLOB, repository_root=ROOT,
+            method=academic_alignment)
+        self.assertEqual(experiment.profile.protocol_bytes, (
+            ROOT/"pipeline/src/auditor/protocols/academic_alignment.json").read_bytes())
+        self.assertEqual(len(experiment.tasks()), 4)
+        report = experiment.validate_plan()
+        self.assertEqual(report["descriptor_count"], 35)
+        self.assertEqual(len(report["requests"]), 12)
+        self.assertEqual(experiment.profile.policy.reserved_tokens, 65915)
+        self.assertEqual(experiment.profile.policy.paid_budget, 0)
+        self.assertEqual(report["provider_calls"], 0)
+        self.assertIs(report["execution_authorized"], False)
+        self.assertIs(json.loads(experiment.profile.source_rights_bytes)["execution_authorized"], False)
 
 
 if __name__=="__main__":
