@@ -1,0 +1,761 @@
+[
+  {
+    "left": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/3edeb558-8914-481a-8ea4-50e1109b8985",
+            "case_uuid": "3edeb558-8914-481a-8ea4-50e1109b8985",
+            "description_sha256": "f4cb1a075660184f904aeee5b8784771e79006b2f156d655c0e7586740fdb2bf",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "6",
+            "id": "dff6f00d-bceb-5247-8c90-f078e8d132ff",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "M.6.DA.SP.5*"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d8b01d6a-2ace-4622-9309-bc85b14d9479",
+            "case_uuid": "d8b01d6a-2ace-4622-9309-bc85b14d9479",
+            "description_sha256": "1c3567899923acccb371f263429f7f38f1454c417d25327b7588589dd8a05b1d",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "6",
+            "id": "2014aa88-78aa-5007-8c2c-527f9ee6819a",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/a53fb2ab-577d-4371-bc54-611098ff41f3",
+            "case_uuid": "a53fb2ab-577d-4371-bc54-611098ff41f3",
+            "description_sha256": "24bc90cc07df7ca36cff0f1418fef37ffb280cb9f179bab89f3b22546e91dc25",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "6",
+            "id": "64e84981-7328-5143-95b9-934a82798e55",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/a7947260-85f0-4a4a-9ec1-e919b2d88591",
+            "case_uuid": "a7947260-85f0-4a4a-9ec1-e919b2d88591",
+            "description_sha256": "f4b169c42cec13f7b6fcd841d07d5a12cd6fad1905cc362757c9a7c887f5883f",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "6",
+            "id": "30933f69-0267-5bde-8d73-ad39a1df495a",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFDocuments/d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "case_uuid": "d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "description_sha256": "",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "",
+            "id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/9e995422-fc4e-472a-9e81-55d79fa1f37d",
+        "case_uuid": "9e995422-fc4e-472a-9e81-55d79fa1f37d",
+        "description_sha256": "04f76bd06a54bdbef2cd043aac9a73168889a661da741f9ebb18aace95c00ada",
+        "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+        "framework_key": "WA-2026",
+        "grades": "6",
+        "id": "5a7cf224-9940-5439-a7d1-65ff24481998",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "M.6.DA.SP.5.c"
+      }
+    },
+    "right": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/b489e215-fe6f-4158-860f-d5ae3cd438e8",
+            "case_uuid": "b489e215-fe6f-4158-860f-d5ae3cd438e8",
+            "description_sha256": "5aa462c1020d9f9b04343e753924aadadf436c391b57f895694b52f8ae8117a4",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "4ceb77e5-2ed7-5d89-b0ce-5f33791f1003",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "PS.DS.2†"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/5c57fe0e-3274-4370-92cd-4ff7307a829f",
+            "case_uuid": "5c57fe0e-3274-4370-92cd-4ff7307a829f",
+            "description_sha256": "5455120179a6f053b9c7cc8ba70200a67c8b2dfebe2cea599202850bdb677abc",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "be1ffc90-c6a1-58f2-9b23-76b048545927",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": "PS.DS"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/df0faefd-8ccc-4847-96c6-bab140aca4d6",
+            "case_uuid": "df0faefd-8ccc-4847-96c6-bab140aca4d6",
+            "description_sha256": "a869cfd1625c6ca53175361bb8e74143891df20cb359fd14d18bfc61490224be",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "edd2dcc6-95c1-57d7-a4e3-efc6a9af50e6",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/fd216be6-0947-4142-870a-ba8045d96361",
+            "case_uuid": "fd216be6-0947-4142-870a-ba8045d96361",
+            "description_sha256": "8c902e7dbaf1f412fb9aaf964cf4669e3e3fdbfc68f918015580f9442e5bd31b",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "65a6f11c-b0a0-5545-bac1-e831e0958666",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFDocuments/c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "case_uuid": "c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "description_sha256": "",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "",
+            "id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/0ebcbd9c-caff-44d9-af2e-891255e04ee0",
+        "case_uuid": "0ebcbd9c-caff-44d9-af2e-891255e04ee0",
+        "description_sha256": "98b37324f31a97ff171df205c37dc4e1f373602aeccb4a7001f76234a15f9b67",
+        "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+        "framework_key": "VA-2023",
+        "grades": "9;10;11;12",
+        "id": "8f569355-d645-5e1d-8d86-90519977d60b",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "PS.DS.2b"
+      }
+    },
+    "task_id": "alignment-v2:8f7e60261b300ddde2810eb4ee48f24a238f21697f3500ae95e116a74ca07f69"
+  },
+  {
+    "left": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/bffc755a-eced-4281-82ec-c0d353784a43",
+            "case_uuid": "bffc755a-eced-4281-82ec-c0d353784a43",
+            "description_sha256": "409cb6bbcd6a53689dcfc3ae47a0bb21c33ee73f0bb5c88252a16d05839ef4a9",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "9;10;11;12",
+            "id": "20f3c410-0e57-51d7-852b-838fb8b93082",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/e876091a-f6e8-4b1e-9acb-d9986973c7ee",
+            "case_uuid": "e876091a-f6e8-4b1e-9acb-d9986973c7ee",
+            "description_sha256": "822bab8d41bca8d7976cd69963d93a335ee21fa46160c4b866e0df7ea4b33196",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "9;10;11;12",
+            "id": "37bc3b3a-09a0-5094-99ce-b07ca86af556",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/ef7c9114-ef1a-4d75-b0e2-c5482fe9660b",
+            "case_uuid": "ef7c9114-ef1a-4d75-b0e2-c5482fe9660b",
+            "description_sha256": "9a1d31539a4282c40eb20e16908371839421b03896ee2b3c0221805e042a5bcc",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "9;10;11;12",
+            "id": "27a113eb-042e-5ae1-bf4e-952424573ac5",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFDocuments/d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "case_uuid": "d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "description_sha256": "",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "",
+            "id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d8aae62f-e991-4a2c-b195-d397f2fcdc46",
+        "case_uuid": "d8aae62f-e991-4a2c-b195-d397f2fcdc46",
+        "description_sha256": "882cf8cdd46a9b7672917c3a0a5061d0b757bea139834c6c2ff793f50727ff07",
+        "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+        "framework_key": "WA-2026",
+        "grades": "9;10;11;12",
+        "id": "4da2e66d-d864-580c-99f6-ca8909895798",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "C3.M.HS.Q.FIF.3"
+      }
+    },
+    "right": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/e6fbc74c-f7cd-47c1-bec5-be529b20d6dd",
+            "case_uuid": "e6fbc74c-f7cd-47c1-bec5-be529b20d6dd",
+            "description_sha256": "e2d1391376fd9cb7c2b935c79d51d27814899929fd3e1d9ab1d1ac63dc185ebd",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "17a848be-bd2b-58d8-aa24-f3cbbd0cde52",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "A.F.2"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/4231ee43-7b9b-4e86-80b5-ad45eba11836",
+            "case_uuid": "4231ee43-7b9b-4e86-80b5-ad45eba11836",
+            "description_sha256": "75e942e5b366227eccb9def7fcea18422c7c5e164812c112c921461b2c587727",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "d57f0d69-1719-5b29-8c44-32849af2b52f",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": "A.F"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/cdd7587d-b89d-4c28-b57f-71aedeef7669",
+            "case_uuid": "cdd7587d-b89d-4c28-b57f-71aedeef7669",
+            "description_sha256": "c073e5ccd3170bf408c5cc7c175766228df810d2aba943c5ea85d208666fa020",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "b7180a50-c7e9-5903-a611-b1a33252bda2",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/fd216be6-0947-4142-870a-ba8045d96361",
+            "case_uuid": "fd216be6-0947-4142-870a-ba8045d96361",
+            "description_sha256": "8c902e7dbaf1f412fb9aaf964cf4669e3e3fdbfc68f918015580f9442e5bd31b",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "65a6f11c-b0a0-5545-bac1-e831e0958666",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFDocuments/c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "case_uuid": "c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "description_sha256": "",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "",
+            "id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/a72d9598-f8fc-482a-98b6-2f9e4aaa7e91",
+        "case_uuid": "a72d9598-f8fc-482a-98b6-2f9e4aaa7e91",
+        "description_sha256": "40f7ea9271964bf360a5ce06577fc6efe3d1768ad454f56b7f8a4a9105c6363a",
+        "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+        "framework_key": "VA-2023",
+        "grades": "9;10;11;12",
+        "id": "7051fb0c-8533-59c7-906f-bb9e4ed7e3cd",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "A.F.2a"
+      }
+    },
+    "task_id": "alignment-v2:9a5e4e196c34b7c0e095f9056bf7bd4764f7dd4f86a193af4f3dc1888943d49f"
+  },
+  {
+    "left": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/bf6bb71c-f273-413d-8df5-1a3ee0ea3807",
+            "case_uuid": "bf6bb71c-f273-413d-8df5-1a3ee0ea3807",
+            "description_sha256": "3c2c8924a1d66c5a0682de9a6b10d0dec1ae51ce6e650bcc7f93f32ebbd5121e",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "9;10;11;12",
+            "id": "0915c909-7064-5966-8080-5ed567399fb6",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d55fabf1-5ceb-4fb6-8233-4d30e62c0a2c",
+            "case_uuid": "d55fabf1-5ceb-4fb6-8233-4d30e62c0a2c",
+            "description_sha256": "822bab8d41bca8d7976cd69963d93a335ee21fa46160c4b866e0df7ea4b33196",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "9;10;11;12",
+            "id": "0a648c24-cd2e-512e-af50-25f19b3d66ba",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/85474097-1b14-4507-a7be-08bb38b4309e",
+            "case_uuid": "85474097-1b14-4507-a7be-08bb38b4309e",
+            "description_sha256": "fe3e7da4cf56c0f9b8a5f4fb9371808133aff313262585aca1cce16b40cc6940",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "9;10;11;12",
+            "id": "5cc2de89-02f7-5d69-bb58-b3c8721f33fd",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFDocuments/d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "case_uuid": "d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "description_sha256": "",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "",
+            "id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d2e8535b-e6b0-4170-bebb-05abdef41aad",
+        "case_uuid": "d2e8535b-e6b0-4170-bebb-05abdef41aad",
+        "description_sha256": "365e39b89d5781c9f2995e39773156f0b9caab020a5a2273edb6fcf3aa1f29b7",
+        "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+        "framework_key": "WA-2026",
+        "grades": "9;10;11;12",
+        "id": "e9fd7a2d-83f7-5527-884e-34a2e79270f4",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "A2.M.HS.Q.ASSE.2"
+      }
+    },
+    "right": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/bcf27c65-0b71-4dd6-8911-703740bd2f41",
+            "case_uuid": "bcf27c65-0b71-4dd6-8911-703740bd2f41",
+            "description_sha256": "6f5039e233167b99fcda14665887101413305e661a2040e75c94e19d70baf7c0",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "460fb3d6-1b20-5c78-9d69-6c6edc46f51e",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "A2.EI.4"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/476c12db-a1d5-4f79-98f9-dc6eb253a4ce",
+            "case_uuid": "476c12db-a1d5-4f79-98f9-dc6eb253a4ce",
+            "description_sha256": "eeb6dbdc28a43030ad1e4053f9b935c58c16f5270c119abd748d4a4dfa5d57c4",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "32e8d791-869a-563c-a03a-6cf8d755d1da",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": "A2.EI"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/5e81347f-8a21-45d6-9e2e-5e864f3c5c78",
+            "case_uuid": "5e81347f-8a21-45d6-9e2e-5e864f3c5c78",
+            "description_sha256": "fe3e7da4cf56c0f9b8a5f4fb9371808133aff313262585aca1cce16b40cc6940",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "c289aeeb-2239-53b9-a38e-5a8e4ba50364",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/fd216be6-0947-4142-870a-ba8045d96361",
+            "case_uuid": "fd216be6-0947-4142-870a-ba8045d96361",
+            "description_sha256": "8c902e7dbaf1f412fb9aaf964cf4669e3e3fdbfc68f918015580f9442e5bd31b",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "65a6f11c-b0a0-5545-bac1-e831e0958666",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFDocuments/c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "case_uuid": "c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "description_sha256": "",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "",
+            "id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/ab249f40-ad67-40d9-82a3-e1586ecc2bb6",
+        "case_uuid": "ab249f40-ad67-40d9-82a3-e1586ecc2bb6",
+        "description_sha256": "7c55aa060c7353ca69c4abc49ac7fa6ff4c3978ea957097ad86409e3d0b5dcfb",
+        "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+        "framework_key": "VA-2023",
+        "grades": "9;10;11;12",
+        "id": "843cb977-0171-5fca-8632-2ae15682a80a",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "A2.EI.4a"
+      }
+    },
+    "task_id": "alignment-v2:fc7e588e6e42c402f2d85e94171c5b8d74642eb42846ecc9ee134e7e378c150e"
+  },
+  {
+    "left": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/2697db3c-66aa-489d-b608-a807f7c1081e",
+            "case_uuid": "2697db3c-66aa-489d-b608-a807f7c1081e",
+            "description_sha256": "28483bd0fb1c47c60c754a3eb15de104df1564ecc5b68a26429b7ec2e13639ae",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "4",
+            "id": "8b639b64-09dc-505f-8a60-42f06b6d623b",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/04191608-8f55-4679-9ee3-fff2c69459c1",
+            "case_uuid": "04191608-8f55-4679-9ee3-fff2c69459c1",
+            "description_sha256": "5bda9a2181ee1bd700d65bd2f2ad36ceda9808a8bb656cf14c813772a5eb5a09",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "4",
+            "id": "d8e1b5a6-a322-5c40-a4ab-dd6e03d409ff",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFDocuments/d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "case_uuid": "d7234b5e-f350-4000-ad02-ee4a3131a824",
+            "description_sha256": "",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "",
+            "id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+        "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/01f093a0-f97c-4116-a4ca-2f83f2a51fe8",
+        "case_uuid": "01f093a0-f97c-4116-a4ca-2f83f2a51fe8",
+        "description_sha256": "0b57006abdf751c40a59f24d13a1fe7fa506783a382e7eb79f5e498a93c7996d",
+        "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+        "framework_key": "WA-2026",
+        "grades": "4",
+        "id": "e881a7e8-1a72-55a2-82ab-abfd61688f6b",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "M.4.SMP.3"
+      }
+    },
+    "right": {
+      "ancestors_by_distance": [
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/bdbe1c27-4be2-491f-a940-2e2c2fd46f24",
+            "case_uuid": "bdbe1c27-4be2-491f-a940-2e2c2fd46f24",
+            "description_sha256": "f9e219f0bd62f2ed6f167644135a11bc9b0e23d871f21fbdeb704e5ead99d9e0",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "cc3d0cb1-559a-545a-a07e-e07016647336",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": "DM.LR"
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/a4cc5bfd-a692-43b3-87ed-36ea20f3bcc9",
+            "case_uuid": "a4cc5bfd-a692-43b3-87ed-36ea20f3bcc9",
+            "description_sha256": "08ded10f43715fa63a947560e908f5543ecae2d764f120d0f81763e03d1bf986",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "7461f98e-cc76-55fe-a3dd-ad88be051b6b",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/fd216be6-0947-4142-870a-ba8045d96361",
+            "case_uuid": "fd216be6-0947-4142-870a-ba8045d96361",
+            "description_sha256": "8c902e7dbaf1f412fb9aaf964cf4669e3e3fdbfc68f918015580f9442e5bd31b",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "65a6f11c-b0a0-5545-bac1-e831e0958666",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard Grouping",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ],
+        [
+          {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFDocuments/c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "case_uuid": "c1ae0acd-cf15-429a-ae61-afc0a1a2480a",
+            "description_sha256": "",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "",
+            "id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Framework",
+            "source_version": "v1.17.0",
+            "statement_code": ""
+          }
+        ]
+      ],
+      "node": {
+        "alternate_code": "",
+        "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+        "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/d539237a-f2ea-4b15-ad9d-0cd8f88f8431",
+        "case_uuid": "d539237a-f2ea-4b15-ad9d-0cd8f88f8431",
+        "description_sha256": "d70f8eaa9eddbf993d4583d3332bfae9e691461a2cdb8b4e2fd2826c63674e91",
+        "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+        "framework_key": "VA-2023",
+        "grades": "9;10;11;12",
+        "id": "a38b2f7d-6423-5ea6-930f-30fa1137ce89",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "normalized_type": "Standard",
+        "source_version": "v1.17.0",
+        "statement_code": "DM.LR.1†"
+      }
+    },
+    "task_id": "alignment-v2:d3f8e191a1edb5884648d7373ee5af3a59655946987058b60943afffc487b36d"
+  }
+]
