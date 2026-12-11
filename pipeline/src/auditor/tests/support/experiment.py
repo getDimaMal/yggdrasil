@@ -3,13 +3,17 @@ from functools import partial
 import json
 from pathlib import Path
 from shutil import copyfile
-from auditor.controllers.composition import historical_experiment, ROOT, PROFILE_PATH, PROFILE_BLOB
+from auditor.controllers.composition import historical_experiment, ROOT
+from auditor.config.loaders import load_experiment_registry
 from auditor.protocols.academic_alignment import render_payload
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.services import planning, execution, publication, authorization
 from auditor.services.owner import store_checks
 
 EXPERIMENT = historical_experiment()
+REFERENCE = load_experiment_registry()["experiments"][EXPERIMENT.profile.experiment_id]
+PROFILE_PATH = REFERENCE["profile"]
+PROFILE_BLOB = REFERENCE["git_blob_sha256"]
 PROFILE = json.loads((ROOT / PROFILE_PATH).read_bytes())
 BASE = (ROOT / PROFILE["inputs"]["tasks"]["path"]).parent
 PROTOCOL = EXPERIMENT.profile.protocol_id

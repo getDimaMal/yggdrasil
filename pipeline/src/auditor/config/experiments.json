@@ -1,0 +1,12 @@
+{
+  "schema": "experiment-registry",
+  "version": 1,
+  "historical_experiment": "wa-va-math-multi-agent-v1",
+  "experiments": {
+    "wa-va-math-multi-agent-v1": {
+      "method": "academic-alignment",
+      "profile": "data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json",
+      "git_blob_sha256": "ba5ae7e57550db797f6c527785afacdb0d7ce3642f09008f4268e79ecb12fb17"
+    }
+  }
+}

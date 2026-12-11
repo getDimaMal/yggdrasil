@@ -4,7 +4,7 @@ import json
 from pathlib import Path, PurePosixPath
 
 from auditor.models.contracts import ValidationError
-from auditor.models.integrity import digest, require, encode, HEX
+from auditor.models.integrity import digest, require, encode, HEX, ID
 from auditor.models.context import StoreConfiguration, WorkflowIdentity, ExperimentProfile, ExecutionPolicy
 from auditor.models.catalog import parse_catalog, resolve_validator
 
@@ -98,6 +98,34 @@ def _reference(root, ref, code, *, blob=True):
     _fields(ref, "path " + key, "profile_reference")
     require(isinstance(ref[key], str) and HEX.fullmatch(ref[key]), "profile_reference")
     return _pinned_bytes(_profile_file(root, ref["path"]), ref[key], code, blob=blob)
+
+
+# Registry selection is reviewed independently of the mutable release index.
+# A registry entry is data, never permission to execute a request.
+EXPERIMENTS_CONFIG = Path(__file__).parent / "experiments.json"
+EXPERIMENTS_BLOB = "7d68fa202b1dd68a590062ff4fe0c138632a2d2f07467cbbb1ce74930cd307fd"
+
+
+def load_experiment_registry():
+    """Load the reviewed experiment index, rejecting unknown schemas and references."""
+    doc = json.loads(_pinned_bytes(EXPERIMENTS_CONFIG, EXPERIMENTS_BLOB,
+                                   "experiment_registry_digest", maximum=100_000))
+    _fields(doc, "schema version historical_experiment experiments", "experiment_registry_schema")
+    require(doc["schema"] == "experiment-registry"
+            and type(doc["version"]) is int and doc["version"] == 1
+            and isinstance(doc["experiments"], dict) and doc["experiments"],
+            "experiment_registry_schema")
+    entries = doc["experiments"]
+    for ident, entry in entries.items():
+        require(isinstance(ident, str) and ID.fullmatch(ident), "experiment_registry_entry")
+        _fields(entry, "method profile git_blob_sha256", "experiment_registry_entry")
+        require(isinstance(entry["method"], str) and ID.fullmatch(entry["method"])
+                and isinstance(entry["profile"], str) and entry["profile"]
+                and isinstance(entry["git_blob_sha256"], str)
+                and HEX.fullmatch(entry["git_blob_sha256"]), "experiment_registry_entry")
+    require(isinstance(doc["historical_experiment"], str)
+            and doc["historical_experiment"] in entries, "experiment_registry_historical")
+    return doc
 
 
 def _load_validator_snapshot(snapshot, protocol_id, cohort, expected, provider_id):

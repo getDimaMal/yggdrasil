@@ -1,23 +1,39 @@
-"""Explicit historical composition; no implicit selection inside application services."""
+"""Compose reviewed experiment profiles with supported scientific methods."""
 from pathlib import Path
-from auditor.config.loaders import load_experiment_profile
+from auditor.config.loaders import load_experiment_profile, load_experiment_registry
+from auditor.models.integrity import require
 from auditor.protocols import academic_alignment
 from auditor.services.experiment import Experiment
 from auditor.services.owner import pilot_store as configured_store
 from auditor.services.research import verify_research as verify_evidence
 
 
-# This reviewed pin is independent of the profile and mutable release index.
-# Updating the historical profile requires code review; it grants no live authority.
 ROOT = Path(__file__).parents[4]
-PROFILE_PATH = "data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json"
-PROFILE_BLOB = "ba5ae7e57550db797f6c527785afacdb0d7ce3642f09008f4268e79ecb12fb17"
+
+
+def _compose(experiment_id, registry):
+    entries = registry["experiments"]
+    require(isinstance(experiment_id, str) and experiment_id in entries,
+            "experiment_not_registered")
+    reference = entries[experiment_id]
+    # Explicit code-supported scientific methods, not arbitrary import paths.
+    methods = {"academic-alignment": academic_alignment}
+    require(reference["method"] in methods, "experiment_method_unsupported")
+    profile = load_experiment_profile(reference["profile"],
+        expected_blob=reference["git_blob_sha256"], repository_root=ROOT)
+    require(profile.experiment_id == experiment_id, "experiment_registry_binding")
+    return Experiment(profile, methods[reference["method"]])
+
+
+def compose_experiment(experiment_id):
+    """Select a registered experiment for offline composition, not authorization."""
+    return _compose(experiment_id, load_experiment_registry())
 
 
 def historical_experiment():
-    profile = load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
-                                      repository_root=ROOT)
-    return Experiment(profile, academic_alignment)
+    """Compatibility entry point for the retired, reviewed historical pilot."""
+    registry = load_experiment_registry()
+    return _compose(registry["historical_experiment"], registry)
 
 
 def pilot_store(*, configuration, context=None):

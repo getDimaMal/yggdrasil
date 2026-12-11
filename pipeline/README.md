@@ -292,7 +292,7 @@ Imports remain absolute.
 
 ```text
 pipeline/src/auditor/
-  config/       providers.json, models.json, storage.json
+  config/       providers.json, models.json, storage.json, experiments.json
                 loaders.py, tests/
   models/       contracts.py, integrity.py, context.py, catalog.py,
                 reservation.py, receipts.py, wire.py, tests/
@@ -334,8 +334,10 @@ Dependency direction (arrows are imports):
   receives the external readers, transport process, clock and output sink
   explicitly from its controller.
 - Controllers expose the existing owner command boundary and one-shot runner.
-  The explicit historical composition is in controllers/composition.py; it
-  chooses the verified WA/VA profile and method and injects dependencies.
+  The composition boundary is controllers/composition.py; compose_experiment(id)
+  selects a reviewed profile and supported scientific method from experiments.json.
+  The retired historical entry point uses the separately pinned registry's
+  historical_experiment selection. Registry membership is not live authorization.
   The retired runner has no default execution authority. No separate view is
   warranted: receipt lines are machine-readable historical contracts, not UI.
 
@@ -357,7 +359,9 @@ Protocol and experiment are distinct:
   or a privileged reference validator. No I/O occurs in the method.
 - **Experiment:** `config/loaders.py::load_experiment_profile()` accepts an
   explicitly selected profile path, independently reviewed blob pin and repository
-  root. `controllers/composition.py` selects and pins the historical profile at
+  root. `config/experiments.json` declares experiment IDs, method IDs and pinned
+  profile references; `load_experiment_registry()` verifies its independent
+  reviewed Git blob pin before composition. The historical entry references
   `data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json`. Its references
   preserve all existing evidence bytes and pins; the loader resolves only paths
   within data/, checks bounded reads and rejects duplicate keys or digest
