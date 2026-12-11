@@ -34,7 +34,7 @@ def configured_validator(*, validator_id, model_id, protocol_id, max_output, cat
                          deployment=None):
     providers, models = load_active_catalog(deployment) if catalog is None else catalog
     return resolve_validator(providers, models, validator_id=validator_id,
-                             protocol_id=protocol_id, max_output=max_output)
+                             model_id=model_id, protocol_id=protocol_id, max_output=max_output)
 
 
 def check_destination(provider, *, deployment):
