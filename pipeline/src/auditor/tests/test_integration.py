@@ -736,14 +736,15 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             return original(store, directory)
 
         with patch.object(GitJournal, "_read_head", read_head):
-            with self.assertRaisesRegex(ValidationError, "^store_head_changed$"):
-                self.run_job(emit=emit)
+            self.run_job(emit=emit)
 
         self.assertTrue(raced)
-        self.assertIn("claim", self.store.read()[1]["batches"][-1])
-        self.assertEqual(self.diagnostics[-1],
-                         "AUDITOR-RUNNER-PHASE claim_wait failed store_head_changed")
-        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+        self.assertEqual(self.waits, [3, 61, 61])
+        self.assertEqual(len(self.keys), 1)
+        self.assertEqual(len(self.calls), 3)
+        receipt = self.finalize()
+        self.assertEqual(receipt["totals"]["provisional"], 3)
+        self.assertEqual(self.diagnostics[-1], "AUDITOR-RUNNER-PHASE receipt completed")
 
     def test_rejects_invalid_key_after_claim_without_transport(self):
         with self.assertRaisesRegex(ValidationError, "transport_key"):

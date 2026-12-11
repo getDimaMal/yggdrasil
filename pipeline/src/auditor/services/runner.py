@@ -78,9 +78,17 @@ def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time
 
     while True:
         remaining()
-        after=store.read()
+        try:
+            after = store.read()
+        except ValidationError as exc:
+            # Publication may occur between fetch and the remote-head check.
+            # Discard the inconsistent snapshot, never accept it or retry a write.
+            # Only this specific read conflict is recoverable while awaiting claim.
+            if type(exc) is not ValidationError or exc.args != ("store_head_changed",):
+                raise
+            after = None
         remaining()
-        if after==before:
+        if after is None or after == before:
             delay = min(runtime.claim_poll_seconds, remaining())
             previous = last
             sleep(delay)

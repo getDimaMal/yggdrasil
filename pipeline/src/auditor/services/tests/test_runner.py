@@ -43,6 +43,47 @@ class TestWaitForClaim(unittest.TestCase):
                 clock=lambda: now, sleep=lambda _: self.fail("unexpected sleep"))
 
 
+    def test_head_conflicts_are_bounded_by_claim_deadline(self):
+        now = 0
+        reads = []
+        sleeps = []
+
+        def read():
+            reads.append(now)
+            raise ValidationError("store_head_changed")
+
+        def sleep(delay):
+            nonlocal now
+            sleeps.append(delay)
+            now += delay
+
+        with self.assertRaisesRegex(ValidationError, "^academic_claim_timeout$"):
+            wait_for_claim(SimpleNamespace(read=read), ("old", {}), {},
+                identity=None, experiment=None,
+                runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60), 30),
+                clock=lambda: now, sleep=sleep)
+
+        self.assertEqual(reads, [0, 3, 6])
+        self.assertEqual(sleeps, [3, 3, 1])
+
+    def test_other_read_errors_fail_closed_without_retry(self):
+        for code in ("journal_not_append_only", "git_operation_unknown",
+                     "store_profile_binding", "store_history"):
+            with self.subTest(code=code):
+                reads = []
+
+                def read():
+                    reads.append(True)
+                    raise ValidationError(code)
+
+                with self.assertRaisesRegex(ValidationError, "^" + code + "$"):
+                    wait_for_claim(SimpleNamespace(read=read), ("old", {}), {},
+                        identity=None, experiment=None,
+                        runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60), 30),
+                        clock=lambda: 0, sleep=lambda _: self.fail("unexpected retry"))
+                self.assertEqual(len(reads), 1)
+
+
 class TestPhase(unittest.TestCase):
     def test_reports_completed_phase(self):
         messages = []
