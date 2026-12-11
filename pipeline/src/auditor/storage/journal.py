@@ -126,9 +126,8 @@ class GitJournal:
                   self.remote, self.ref)
         head = self._run_git(directory, "rev-parse", "FETCH_HEAD").decode().strip()
         require(HEX.fullmatch(head) and self._read_head(directory) == head, "store_head_changed")
-        if self.configuration.profile_blob is not None:
-            require(self._run_git(directory, "rev-list", "--parents", "-n", "1", self.genesis).decode().split()
-                    == [self.genesis], "store_profile_genesis")
+        # The independently pinned genesis is the trust boundary. Its earlier
+        # Git ancestry is not journal history; verify every transition after it.
         base = self._read_state(directory, self.genesis)
         require(base == initial_state(), "store_genesis_state")
         history = self._run_git(directory, "rev-list", "--first-parent", "--reverse",

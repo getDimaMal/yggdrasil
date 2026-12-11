@@ -87,7 +87,7 @@ raw SHA-256, independently supplied by the caller.
 Future reviewed provisioning order (not a provisioning command):
 
 1. Freeze the experiment profile and its source/method/task inputs.
-2. Independently create a new profile-bound root journal genesis containing
+2. Independently create a new profile-bound journal genesis containing
    the empty current journal and immutable `profile.json` with `profile_blob`.
 3. Freeze the companion with `profile_blob`, `workflow`, `journal` and
    `runtime`. The journal must be in the same repository on a distinct ref.
@@ -184,8 +184,11 @@ The following describes the supported service path, not permission to launch.
    pointer and bundle. The journal validates the complete candidate tree
    before compare-and-swap push and checks head and state again after push.
 
-The Git journal verifies the genesis/profile marker at every snapshot, single
-parent history and append-only transitions. There can be only one open batch.
+The Git journal verifies the independently pinned empty genesis/profile marker
+and every snapshot after it, with single-parent history and append-only
+transitions. The genesis may have pre-existing Git ancestry; commits before
+that exact pin are not reservation history. Never reuse a previous experiment's
+journal or change the genesis to recover missing state. There can be only one open batch.
 A closure is terminal and does not refund reservations; a claimed abandoned
 batch can close only after expiry. No retry or recovery of an ambiguous claim,
 request or write; inspect existing history instead. SQLite is durable for the

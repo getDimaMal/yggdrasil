@@ -91,6 +91,61 @@ class TestGitJournal(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "store_profile_binding"):
             store.read()
 
+    def _profile_journal_with_parent(self):
+        self._setup_current_profile()
+        from auditor.models.infrastructure import JournalConfiguration
+        from auditor.services.owner import journal_checks
+        from auditor.tests.fixtures import IDENTITY
+
+        def factory(*, remote, genesis):
+            return GitJournal(checks=journal_checks(self.experiment, IDENTITY),
+                configuration=JournalConfiguration(
+                    remote, "refs/heads/local-profile", genesis, 45,
+                    profile_blob=self.profile.profile_blob))
+
+        root = self.root / "local-journal.git"
+        root.mkdir()
+        store = init_local_journal(root, factory=factory)
+
+        def git(*args, **kwargs):
+            return store._run_git(root, *args, **kwargs).decode().strip()
+
+        # The pre-genesis tree intentionally contains no journal at all.
+        parent_tree = git("mktree", input_bytes=b"")
+        parent = git("commit-tree", parent_tree, "-m", "Unrelated project history")
+        tree = git("rev-parse", store.genesis + "^{tree}")
+        genesis = git("commit-tree", tree, "-p", parent, "-m", "Pinned journal start")
+        git("update-ref", store.ref, genesis, store.genesis)
+        return factory(remote=root, genesis=genesis), git, parent, tree
+
+    def test_read_accepts_parented_profile_genesis(self):
+        store, git, parent, _ = self._profile_journal_with_parent()
+        self.assertEqual(git("rev-list", "--parents", "-n", "1", store.genesis),
+                         f"{store.genesis} {parent}")
+        self.assertEqual(store.read(), (store.genesis, initial_state()))
+
+    def test_read_rejects_rollback_before_pinned_genesis(self):
+        store, git, parent, _ = self._profile_journal_with_parent()
+        git("update-ref", store.ref, parent, store.genesis)
+        with self.assertRaises(ValidationError):
+            store.read()
+
+    def test_read_rejects_sibling_of_pinned_genesis(self):
+        store, git, parent, tree = self._profile_journal_with_parent()
+        sibling = git("commit-tree", tree, "-p", parent, "-m", "Unreviewed journal start")
+        git("update-ref", store.ref, sibling, store.genesis)
+        with self.assertRaisesRegex(ValidationError, "store_history"):
+            store.read()
+
+    def test_read_rejects_merge_after_pinned_genesis(self):
+        store, git, parent, tree = self._profile_journal_with_parent()
+        sibling = git("commit-tree", tree, "-p", parent, "-m", "Unreviewed journal start")
+        merge = git("commit-tree", tree, "-p", store.genesis, "-p", sibling,
+                    "-m", "Invalid merge")
+        git("update-ref", store.ref, merge, store.genesis)
+        with self.assertRaisesRegex(ValidationError, "store_history"):
+            store.read()
+
     def test_run_git_uses_reviewed_timeout(self):
         self._setup_git_store()
         from unittest.mock import patch
