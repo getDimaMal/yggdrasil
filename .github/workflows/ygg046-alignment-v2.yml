@@ -1,0 +1,116 @@
+name: YGG-046 alignment v2
+
+# Registration/preparation is not activation. The owner-controlled repository
+# switch must remain unset/false until the separately reviewed live approval.
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/ygg-046-multi-agent-validation'
+    paths:
+      - 'pipeline/.alignment-v2-activation.json'
+
+permissions:
+  contents: read
+
+jobs:
+  alignment:
+    name: YGG-046 authorized alignment v2
+    if: >-
+      github.event_name == 'push' &&
+      github.actor == 'getDimaMal' &&
+      github.triggering_actor == 'getDimaMal' &&
+      github.run_attempt == 1 &&
+      vars.AUDITOR_V2_ENABLED == 'true' &&
+      startsWith(github.event.head_commit.message, 'Authorize auditor batch ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    environment: ai-auditor
+    steps:
+      - name: Checkout exact activation and independently pinned parent
+        env:
+          AUDITOR_V2_REVIEWED_REVISION: ${{ vars.AUDITOR_V2_REVIEWED_REVISION }}
+        run: |
+          set -euo pipefail
+          [[ "$AUDITOR_V2_REVIEWED_REVISION" =~ ^[0-9a-f]{64}$ ]]
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/getDimaMal/yggdrasil.git
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $AUDITOR_V2_REVIEWED_REVISION"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = "$(printf 'A\tpipeline/.alignment-v2-activation.json')"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify reviewed snapshot and explicit independent trust anchors
+        env:
+          AUDITOR_V2_REVIEWED_REVISION: ${{ vars.AUDITOR_V2_REVIEWED_REVISION }}
+          AUDITOR_V2_PROFILE_BLOB: ${{ vars.AUDITOR_V2_PROFILE_BLOB }}
+          AUDITOR_V2_INFRASTRUCTURE_SHA256: ${{ vars.AUDITOR_V2_INFRASTRUCTURE_SHA256 }}
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          snapshot="$(mktemp -d)"
+          git archive "$AUDITOR_V2_REVIEWED_REVISION" | tar -x -C "$snapshot"
+          cd "$snapshot"
+          test ! -e .git
+          export PYTHONPATH="$PWD/pipeline/src"
+          python -m unittest discover -s pipeline/tests -p 'test_*.py'
+          python pipeline/src/validate_manifest.py
+          python pipeline/src/validate_data.py
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from auditor import compose_context, compose_experiment
+          from auditor.models.context import ExecutionTrust
+          from auditor.protocols import academic_alignment
+          from auditor.services.owner import compose_journal
+          root = Path.cwd()
+          trust = ExecutionTrust(
+              root / "data/reviews/wa-va-math-v2/infrastructure.json",
+              os.environ["AUDITOR_V2_INFRASTRUCTURE_SHA256"],
+              os.environ["AUDITOR_V2_PROFILE_BLOB"], "GROQ_API_KEY")
+          context = compose_context(deployment=trust,
+              reviewed_revision=os.environ["AUDITOR_V2_REVIEWED_REVISION"])
+          experiment = compose_experiment(
+              profile_path="data/reviews/wa-va-math-v2/profile.json",
+              expected_blob=trust.profile_blob, repository_root=root,
+              method=academic_alignment)
+          compose_journal(configuration=context.journal, experiment=experiment, context=context)
+          print("Independent trust anchors and composition verified")
+          PY
+      - name: Verify one-use claim and execute approved batch
+        env:
+          AUDITOR_V2_REVIEWED_REVISION: ${{ vars.AUDITOR_V2_REVIEWED_REVISION }}
+          AUDITOR_V2_PROFILE_BLOB: ${{ vars.AUDITOR_V2_PROFILE_BLOB }}
+          AUDITOR_V2_INFRASTRUCTURE_SHA256: ${{ vars.AUDITOR_V2_INFRASTRUCTURE_SHA256 }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set +x
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          printf '%s' "$GROQ_API_KEY" | env -u GROQ_API_KEY python -c '
+          import os
+          from pathlib import Path
+          from auditor import compose_context, compose_experiment
+          from auditor.controllers.runner import main
+          from auditor.models.context import ExecutionTrust
+          from auditor.protocols import academic_alignment
+          try:
+              root = Path.cwd()
+              trust = ExecutionTrust(
+                  root / "data/reviews/wa-va-math-v2/infrastructure.json",
+                  os.environ["AUDITOR_V2_INFRASTRUCTURE_SHA256"],
+                  os.environ["AUDITOR_V2_PROFILE_BLOB"], "GROQ_API_KEY")
+              context = compose_context(deployment=trust,
+                  reviewed_revision=os.environ["AUDITOR_V2_REVIEWED_REVISION"])
+              experiment = compose_experiment(
+                  profile_path="data/reviews/wa-va-math-v2/profile.json",
+                  expected_blob=trust.profile_blob, repository_root=root,
+                  method=academic_alignment)
+              main(experiment=experiment, context=context)
+          except Exception:
+              raise SystemExit("academic_live_runner_stopped") from None
+          '
