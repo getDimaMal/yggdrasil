@@ -63,7 +63,7 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
                                            activation_sha, event, now=now, identity=identity,experiment=experiment)
     # The only executable scope at present is a regenerated synthetic mock.
     require(plan["scope"] == "synthetic", "live_execution_disabled")
-    require(0 < len(prepared) <= len(experiment.pilot_validators()), "gate_batch_size")
+    require(0 < len(prepared) <= len(experiment.validators()), "gate_batch_size")
     for p in prepared:
         require(p == experiment.prepare_synthetic(p.validator.id), "gate_prepared")
     expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])

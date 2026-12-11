@@ -166,7 +166,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
             "academic_fixture_fault")
     prepared=tuple(prepared)
     exact_plan(plan,prepared,experiment=experiment)
-    validators=experiment.historical_validators()
+    validators=experiment.validators()
     calls=[]
     waits=[]
     simulated=[0.0]
@@ -543,7 +543,7 @@ def verify_atomic_publication(store,plan,prepared,claim,root,*,experiment=EXPERI
         "production_journal_writes":0,"canonical_changes":0,"execution_authorized":False}
 
 
-def verify_prospective_rehearsal(experiment, prepared, *, deployment):
+def verify_profile_rehearsal(experiment, prepared, *, deployment):
     """Exercise the current profile locally; never enable its live execution."""
     require(experiment.profile.historical is None, "prospective_profile_required")
     # Fabricated trust anchors are used only with local fake transport.

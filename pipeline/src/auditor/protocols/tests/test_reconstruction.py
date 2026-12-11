@@ -405,9 +405,6 @@ class ProspectiveProfileTests(unittest.TestCase):
     def test_source_reconstruction_fails_on_missing_descriptors(self):
         with self.assertRaisesRegex(ValidationError, "source_missing"):
             self.experiment.reconstruct(lambda *a, **k: None, None)
-        with self.assertRaisesRegex(ValidationError, "historical_evidence_required"):
-            self.experiment.reconstruct_historical(
-                lambda *a, **k: self.fail("historical reader invoked"), None)
 
     def test_current_profile_cannot_use_legacy_validator_schema(self):
         from pathlib import Path

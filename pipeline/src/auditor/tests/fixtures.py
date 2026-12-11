@@ -46,8 +46,7 @@ def profile_checkout(directory):
     return root
 
 
-historical_validators = EXPERIMENT.historical_validators
-pilot_validators = EXPERIMENT.pilot_validators
+historical_validators = pilot_validators = EXPERIMENT.validators
 baseline = EXPERIMENT.baseline
 frozen_tasks = EXPERIMENT.frozen_tasks
 prepare = EXPERIMENT.prepare
@@ -69,8 +68,6 @@ reserve_batch = partial(planning.reserve_batch, experiment=EXPERIMENT)
 verify_extension = partial(planning.verify_extension, experiment=EXPERIMENT)
 append_validated_plan = partial(planning.append_validated_plan, experiment=EXPERIMENT)
 claim_batch = partial(planning.claim_batch, experiment=EXPERIMENT)
-def reconstruct(*, groq_pilot=False):
-    return EXPERIMENT.reconstruct_historical(stream_frozen_source, verify_node, include_new=groq_pilot)
 exact_plan = partial(execution.exact_plan, experiment=EXPERIMENT)
 _run_batch = partial(execution._run_batch, experiment=EXPERIMENT)
 _validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)

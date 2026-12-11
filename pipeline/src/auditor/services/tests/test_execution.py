@@ -126,7 +126,7 @@ class BatchExecutorTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.pilot_validators()]
+        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.reservations = {p.identity["request_sha256"]: 8000 for p in self.prepared}
         n = len(self.prepared)
         policy = replace(EXPERIMENT.profile.policy, max_requests=n,
@@ -135,7 +135,7 @@ class BatchExecutorTests(unittest.TestCase):
         # request accounting, timing, normalization and stop logic are real.
         self.experiment = SimpleNamespace(
             profile=SimpleNamespace(policy=policy, scope=EXPERIMENT.profile.scope),
-            historical_validators=EXPERIMENT.historical_validators,
+            validators=EXPERIMENT.validators,
             frozen_reservations=lambda _: dict(self.reservations),
             normalize=EXPERIMENT.normalize)
         self.plan = make_plan(activation_id="batch-unit-test", approval_ref="fixture",

@@ -44,7 +44,7 @@ class Experiment:
                 0 < profile.policy.reserved_tokens <= profile.policy.daily_tokens
                 and 0 < profile.policy.spacing_seconds < profile.policy.max_batch_seconds,
                 "profile_resource_policy")
-        validators = self.historical_validators()
+        validators = self.validators()
         require(len(validators) == len(self.profile.validators)
                 and (historical is None
                     or tuple(validators) == (historical.baseline_validator, *historical.new_validators))
@@ -54,11 +54,8 @@ class Experiment:
             self.historical_preparation()
         self.load_frozen_preparation()
 
-    def historical_validators(self):
+    def validators(self):
         return MappingProxyType({v.id: v for v in self.profile.validators})
-
-    def pilot_validators(self):
-        return self.historical_validators()
 
     def baseline(self):
         return json.loads(self.profile.protocol_bytes), digest(self.profile.protocol_bytes)
@@ -84,11 +81,11 @@ class Experiment:
         return normalize_response(prepared, raw, validate_decision=self.validate_decision)
 
     def compare(self, prepared, records):
-        return self.method.compare(prepared, records, expected_validators=self.pilot_validators(),
+        return self.method.compare(prepared, records, expected_validators=self.validators(),
             schema=self.decision_schema(), protocol_id=self.profile.protocol_id)
 
     def prepare(self, validator_id, task_id, payload, primary, evidence, scope):
-        validators = self.historical_validators()
+        validators = self.validators()
         if validator_id not in validators or scope not in ("synthetic", self.profile.scope):
             raise ValidationError("unsupported_configuration")
         validator = validators[validator_id]
@@ -141,13 +138,13 @@ class Experiment:
                 and sum(r["reserved_tokens"] for r in rows) == policy.reserved_tokens,
                 "academic_reservation")
         for task in report["tasks"]:
-            require([r["validator"] for r in task["requests"]] == list(self.pilot_validators()),
+            require([r["validator"] for r in task["requests"]] == list(self.validators()),
                     "academic_task_cohort")
             for r in task["requests"][1:]:
                 expected = dict(r, task_id=task["task_id"],
                     payload_sha256=task["payload_sha256"], reserved_tokens=r["reservation_floor"]+policy.reservation_margin)
                 require(expected in rows and HEX.fullmatch(r["request_sha256"])
-                        and r["reservation_floor"] == r["request_bytes"]+self.pilot_validators()[r["validator"]].max_output
+                        and r["reservation_floor"] == r["request_bytes"]+self.validators()[r["validator"]].max_output
                         and expected["reserved_tokens"] <= policy.minute_tokens, "academic_reservation")
         return report
 
@@ -157,7 +154,7 @@ class Experiment:
         policy = profile.policy
         report = json.loads(profile.preparation_bytes)
         ids = [t["task_id"] for t in self.frozen_tasks()]
-        validators = self.pilot_validators()
+        validators = self.validators()
         require(isinstance(report, dict) and set(report) == {
                     "schema", "version", "mode", "experiment_id", "source_sha256",
                     "task_ids", "descriptor_count", "request_validators", "new_requests", "provider_calls",
@@ -248,7 +245,7 @@ class Experiment:
             r = expected.pop((p.task_id, p.validator.id), None)
             require(r is not None and p.scope == self.profile.scope
                     and p.source_sha256 == self.profile.source_sha256 and p.tasks_sha256 == self.profile.task_sha256
-                    and p.validator == self.pilot_validators()[r["validator"]]
+                    and p.validator == self.validators()[r["validator"]]
                     and p.protocol_sha256 == self.baseline()[1]
                     and p.payload_sha256 == r["payload_sha256"]
                     and p.identity["request_sha256"] == r["request_sha256"]
@@ -306,69 +303,13 @@ class Experiment:
         self.frozen_reservations(prepared)
         return report, tuple(prepared)
 
-    def reconstruct_historical(self, source_stream, verify_node, *, include_new=False):
-        """Reconstruct the archived baseline and original report format."""
-        historical = self.profile.historical
-        require(historical is not None, "historical_evidence_required")
-        tasks, groups, found, descriptor_count = self._source_descriptions(source_stream, verify_node)
-        old=json.loads(historical.history_bytes)
-        policy=self.profile.policy
-        require(old["source"]["nodes_sha256"]==self.profile.source_sha256
-            and old["source"]["primary_tasks_sha256"]==self.profile.task_sha256,"history_source")
-        attempts={a["task_id"]:a for a in old["attempts"]}
-        require(len(old["attempts"])==len(attempts)==len(tasks) and set(attempts)==set(groups),"history_coverage")
-        reports=[]
-        new_prepared=[]
-        for task in tasks:
-            tid=task["task_id"]
-            previous=attempts[tid]
-            require(previous["state"]=="provisional" and previous["provider"]==self.pilot_validators()[historical.baseline_validator].provider.id
-                and previous["identity"]["model"]==self.historical_validators()[historical.baseline_validator].model.name,"history_model")
-            result=previous["result"]
-            require(result["source_sha256"]==self.profile.source_sha256 and result["primary_tasks_sha256"]==self.profile.task_sha256,
-                    "history_source")
-            descriptions={k:found[k] for k in groups[tid]}
-            prepared=self._prepare_requests(tid, descriptions,
-                self.pilot_validators() if include_new else (historical.baseline_validator,))
-            g=prepared[0]
-            if include_new:
-                new_prepared.extend(prepared[1:])
-            self.validate_decision(g,result["decision"])
-            require(all(p.payload_sha256==g.payload_sha256 for p in prepared),"payload_mismatch")
-            matches=g.identity["request_sha256"]==previous["request_sha256"]
-            require(matches,"history_request_mismatch")
-            reports.append({"task_id":tid,"historical_request_matches":matches,
-                "historical_actual_tokens":previous["actual_tokens"],
-                "historical_reserved_tokens":previous["token_reservation"],
-                "payload_sha256":g.payload_sha256,
-                "requests":[{"validator":p.validator.id,"request_bytes":len(p.body),
-                    "reservation_floor":len(p.body)+p.validator.max_output,
-                    "request_sha256":p.identity["request_sha256"]} for p in prepared]})
-        report={"mode":"source_reconstruction_only","verified_descriptors":descriptor_count,
-            "source_sha256":self.profile.source_sha256,"historical_matches":sum(r["historical_request_matches"] for r in reports),
-            "tasks":reports,"provider_calls":0,"canonical_changes":0}
-        if include_new:
-            requests=[dict(r,task_id=t["task_id"],payload_sha256=t["payload_sha256"],reserved_tokens=r["reservation_floor"]+policy.reservation_margin) for t in reports for r in t["requests"] if r["validator"]!=historical.baseline_validator]
-            require(len(requests)==policy.max_requests and len({r["request_sha256"] for r in requests})==policy.max_requests,"pilot_coverage")
-            require(all(r["reserved_tokens"]<=policy.minute_tokens for r in requests),"minute_budget")
-            require(sum(r["reserved_tokens"] for r in requests)<=policy.daily_tokens,"daily_budget")
-            report.update(cohort=policy.provider_id+"_only",new_requests=requests,allocated_requests=policy.max_requests,
-                          allocated_tokens=sum(r["reserved_tokens"] for r in requests),
-                          local_minute_tokens=policy.minute_tokens,local_daily_tokens=policy.daily_tokens,
-                          paid_budget=0,execution_authorized=False,
-                          reservation_note="byte count plus output cap plus 256; local estimate, not provider token guarantee")
-        if include_new:
-            self.verify_historical_reconstruction(report)
-            self.frozen_reservations(new_prepared)
-        return report,tuple(new_prepared)
-
     def frozen_receipt_views(self):
         tasks={t["task_id"]:t for t in self.frozen_tasks()}
         protocol_hash=self.baseline()[1]
         views={}
         attempts=[]
         for row in self.load_frozen_preparation()["new_requests"]:
-            p=self.pilot_validators()[row["validator"]]
+            p=self.validators()[row["validator"]]
             task=tasks[row["task_id"]]
             primary,ids=self.method.evidence_ids(task)
             identity={"protocol":self.profile.protocol_id,"baseline_protocol_sha256":protocol_hash,
@@ -388,7 +329,7 @@ class Experiment:
             return
         require(i["protocol"] == self.profile.protocol_id and i["scope"] in ("synthetic", self.profile.scope),
                 "journal_scope")
-        p = self.historical_validators().get(i["validator_id"])
+        p = self.validators().get(i["validator_id"])
         require(p is not None and (i["provider"], i["model"]) == (p.provider.id, p.model.name),
                 "journal_model")
         for k in ("source_sha256", "tasks_sha256"):

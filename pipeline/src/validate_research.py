@@ -2,8 +2,8 @@
 import json
 from collections import Counter
 from pathlib import Path
-from auditor import compose_experiment, read_historical_evidence
-from auditor.models.integrity import require
+from auditor import compose_experiment
+from auditor.models.integrity import digest, require
 from auditor.protocols import academic_alignment
 
 ROOT = Path(__file__).parents[2]
@@ -17,6 +17,25 @@ def historical_experiment():
                                     repository_root=ROOT, method=academic_alignment)
     require(experiment.profile.historical is not None, "historical_evidence_required")
     return experiment
+
+
+def read_historical_evidence(*, experiment, manifest):
+    """Verify original evidence bytes before the external historical decoder."""
+    evidence = experiment.profile.historical
+    require(evidence is not None, "historical_evidence_required")
+    objects = manifest["evidence_objects"]
+    pins = {o["path"]: o["git_blob_sha256"] for o in objects}
+    require(len(pins) == len(objects), "research_evidence_duplicate")
+    records = []
+    for raw, path, expected in (
+        (evidence.history_bytes, evidence.history_path, evidence.history_blob),
+        (evidence.comparison_bytes, evidence.comparison_path, evidence.comparison_blob),
+        (evidence.assessment_bytes, evidence.assessment_path, evidence.assessment_blob),
+    ):
+        actual = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+        require(actual == expected == pins.get(path), "research_blob:" + path)
+        records.append(json.loads(raw))
+    return tuple(records)
 
 
 def decode_historical_research(old, comparison, assessment):
@@ -85,7 +104,7 @@ def verify_historical_research(*, experiment, manifest, task_id):
     frozen = experiment.frozen_tasks()
     ids = {t["task_id"] for t in frozen}
     nodes, evidence = experiment.method.descriptors(frozen)
-    validators = experiment.pilot_validators()
+    validators = experiment.validators()
     prepared = experiment.historical_preparation()
     preparation = unique(prepared["tasks"], "task_id", "research_preparation_duplicate")
     old, comparison, assessment = decode_historical_research(

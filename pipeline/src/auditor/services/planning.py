@@ -46,7 +46,7 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
     scope = prepared[0].scope
     for p in prepared:
         require(p.scope == scope and scope in ("synthetic", experiment.profile.scope), "mixed_scope")
-        require(p.validator == experiment.historical_validators().get(p.validator.id), "validator_configuration")
+        require(p.validator == experiment.validators().get(p.validator.id), "validator_configuration")
         require(len(p.body) <= REQUEST_LIMIT, "request_size")
         identity = p.identity
         key = (p.task_id, p.validator.id)

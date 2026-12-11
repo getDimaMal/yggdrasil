@@ -47,7 +47,7 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
             "academic_execution_window")
     require_reviewed_profile(experiment, deployment)
     approved = {}
-    validators = experiment.historical_validators()
+    validators = experiment.validators()
     for p in prepared:
         v = validators.get(p.validator.id)
         require(p.validator == v, "active_validator_configuration")

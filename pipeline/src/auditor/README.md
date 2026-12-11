@@ -48,11 +48,12 @@ No active live launch configuration. Never reuse the retired workflow or consume
 
 ```sh
 PYTHONPATH=pipeline/src:pipeline/tests python -m unittest test_auditor -v
-# Network-enabled historical reconstruction and isolated rehearsal, no inference:
-PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --verify-frozen-publication
+# Network-enabled current-profile reconstruction and isolated rehearsal, no inference:
+# Supply an explicitly reviewed current-format profile and its expected Git blob digest.
+PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --verify-profile "$profile_path" "$profile_blob"
 ```
 
-Ordinary tests are offline; the [full CI verification](../../../.github/workflows/knowledge-release-v01.yml) reconstructs the seven source-derived datasets without reading retired remote journals. The old local rehearsal CLI is transitional and does not grant live authority.
+Ordinary tests are offline; the [full CI verification](../../../.github/workflows/knowledge-release-v01.yml) reconstructs the seven source-derived datasets without reading retired remote journals. The local rehearsal CLI requires an explicit current-format profile and does not grant live authority.
 
 ## Evidence
 

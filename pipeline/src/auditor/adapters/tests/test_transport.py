@@ -150,7 +150,7 @@ class HistoricalTransportTests(unittest.TestCase):
         policy = replace(EXPERIMENT.profile.policy, max_requests=1,
             reserved_tokens=10000, minute_tokens=8000)
         fixture = SimpleNamespace(profile=SimpleNamespace(policy=policy,
-            scope=EXPERIMENT.profile.scope), historical_validators=EXPERIMENT.historical_validators,
+            scope=EXPERIMENT.profile.scope), validators=EXPERIMENT.validators,
             frozen_reservations=lambda prepared:{p.identity["request_sha256"]:10000})
         with self.assertRaisesRegex(ValidationError,"academic_transport_budget"):
             exact_plan(plan,[p],experiment=fixture)
