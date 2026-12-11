@@ -1,0 +1,69 @@
+name: WA-VA mathematics v2 authorization preparation
+
+# Read-only owner-approved metadata construction, no deployment or secrets.
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/wa-va-math-v2-authorization'
+    paths:
+      - '.github/workflows/wa-va-math-v2-authorization.yml'
+permissions:
+  contents: read
+jobs:
+  prepare:
+    name: Validate successor reservation metadata
+    if: github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout reviewed revision
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/getDimaMal/yggdrasil.git
+          git fetch --no-tags --depth=1 origin '44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = '44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Construct and verify append-only candidate without writing
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from auditor import compose_context, compose_experiment
+          from auditor.models.context import ExecutionTrust
+          from auditor.models.integrity import digest, encode, require
+          from auditor.models.journal import initial_state
+          from auditor.protocols import academic_alignment
+          from auditor.services.owner import compose_journal, reservation_candidate
+          from auditor.services.planning import verify_transition
+          root = Path.cwd()
+          approval = json.loads('{"schema":"owner-approval","version":2,"profile_blob":"a3f2674f4018e4186ae3858ff117d060532acf39d114c2020a4847e4fcb94c68","activation_id":"wa-va-math-v2-batch-02-20261212-0217","revision":"44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829","approved_at":"2026-12-11T23:17:52+00:00","expires_at":"2026-12-12T00:17:52+00:00","owner":"getDimaMal","rights_ref":"rights-04c6068b4531f9f6180641e00226d2af86fc406b3630ce70b4962cbe73bae1ce","account_ref":"owner-confirmation-batch-02-20261212-0217-pr6","environment_ref":"owner-confirmation-environment-48888960938","paid_budget":0,"requests":12,"reserved_tokens":65360,"minute_tokens":8000,"daily_tokens_available":65360,"daily_requests_available":12,"exclusive_account_window":true,"public_subset_only":true,"publish_normalized_results":true}')
+          trust = ExecutionTrust(root / "data/reviews/wa-va-math-v2-batch-02/infrastructure.json",
+              "d645422fc0f4346d024d8c6307761e0c7e2b4b8eb4f5eb401c41d04e761bed75", "a3f2674f4018e4186ae3858ff117d060532acf39d114c2020a4847e4fcb94c68", "GROQ_API_KEY")
+          context = compose_context(deployment=trust, reviewed_revision="44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829")
+          experiment = compose_experiment(profile_path="data/reviews/wa-va-math-v2-batch-02/profile.json",
+              expected_blob=trust.profile_blob, repository_root=root, method=academic_alignment)
+          store = compose_journal(configuration=context.journal, experiment=experiment, context=context)
+          previous_head, previous = store.read()
+          require(previous_head == "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4" and previous == initial_state(), "fresh_journal_required")
+          require(approval["revision"] == context.reviewed_revision, "execution_revision")
+          plan, candidate = reservation_candidate(previous, approval, identity=context.identity,
+              experiment=experiment)
+          state_digest = verify_transition(previous, candidate, experiment=experiment,
+              previous_commit=previous_head)
+          require(store.read() == (previous_head, previous), "journal_changed")
+          require(len(plan["attempts"]) == 12 and sum(a["reserved_tokens"] for a in plan["attempts"]) == 65360,
+              "batch_scope_changed")
+          print("AUDITOR-RESERVATION-CANDIDATE " + encode({
+              "approval": approval, "plan": plan, "candidate": candidate,
+              "genesis": previous_head, "state_sha256": state_digest,
+              "plan_sha256": digest(encode(plan)), "revision": context.reviewed_revision,
+              "provider_calls": 0, "production_journal_writes": 0
+          }).decode())
+          PY
