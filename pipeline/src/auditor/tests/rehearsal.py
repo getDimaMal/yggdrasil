@@ -189,9 +189,9 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
         response["usage"].update(prompt_tokens=n, total_tokens=n+20)
         out.write_bytes(b"invalid" if fault=="invalid_response" else encode(response))
         return SimpleNamespace(returncode=0,stdout=b"200")
-    with historical_catalog():
+    with historical_catalog() as deployment:
         result=_run_batch(plan,prepared,binding,ledger_path,
-            post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=historical_validators()[p.validator.id]),
+            post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=historical_validators()[p.validator.id],deployment=deployment),
             clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
                    "provider_calls":0,"execution_authorized":False}

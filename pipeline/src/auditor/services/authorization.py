@@ -125,7 +125,7 @@ def activation_config(plan, reservation_commit):
     return encode({"plan":plan,"reservation_commit":reservation_commit})
 
 def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
-                      head, parents, message, changes, identity, experiment, now=None, approval=None):
+                      head, parents, message, changes, identity, experiment, deployment, now=None, approval=None):
     """Validate immutable activation metadata, not an attestation or grant.
 
     Activation must add only a canonical metadata file to a previously
@@ -148,7 +148,7 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
     require(changes==["A\t"+identity.activation_path] and env.get("GITHUB_JOB")==identity.job_key,
             "academic_activation_tree")
     context=verify_context(env,raw_event,head=head,parents=parents,message=message,
-        expected_message=activation_message(plan,reservation),expected_workflow=identity.workflow,identity=identity)
+        expected_message=activation_message(plan,reservation),expected_workflow=identity.workflow,identity=identity,deployment=deployment)
     event=dict(repository=env["GITHUB_REPOSITORY"],ref=env["GITHUB_REF"],
         actor=env["GITHUB_ACTOR"],event_name="push",run_attempt=1,
         before=raw_event["before"],after=raw_event["after"],message=message,

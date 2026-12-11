@@ -63,6 +63,21 @@ class WorkflowIdentity:
 
 
 @dataclass(frozen=True)
+class DeploymentTrust:
+    """Independent reviewed file references, supplied by trusted composition."""
+    directory: Path
+    providers_blob: str
+    models_blob: str
+    storage_sha256: str
+
+    def __post_init__(self):
+        require(isinstance(self.directory, Path) and self.directory.is_absolute()
+                and all(isinstance(v, str) and HEX.fullmatch(v) for v in
+                        (self.providers_blob, self.models_blob, self.storage_sha256)),
+                "deployment_trust")
+
+
+@dataclass(frozen=True)
 class ExecutionContext:
     """Trusted external composition; not constructible from an activation file.
 
@@ -72,10 +87,12 @@ class ExecutionContext:
     identity: WorkflowIdentity
     storage: StoreConfiguration
     reviewed_revision: str
+    deployment: DeploymentTrust
 
     def __post_init__(self):
         require(type(self.identity) is WorkflowIdentity
                 and type(self.storage) is StoreConfiguration
+                and type(self.deployment) is DeploymentTrust
                 and not self.storage.read_only
                 and isinstance(self.reviewed_revision, str)
                 and HEX.fullmatch(self.reviewed_revision), "execution_context")

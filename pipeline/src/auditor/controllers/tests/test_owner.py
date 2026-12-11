@@ -6,11 +6,11 @@ from auditor.storages.store import GitReservationStore
 from auditor.controllers.owner import OwnerController
 from auditor.services.owner import pilot_store as configured_store
 from validate_research import historical_experiment
-from auditor.tests.fixtures import IDENTITY, STORAGE
+from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT
 
 class OwnerControllerTests(unittest.TestCase):
     def test_owner_controller_requires_reviewed_store_policy(self):
-        context=ExecutionContext(IDENTITY,STORAGE,"a"*64)
+        context=ExecutionContext(IDENTITY,STORAGE,"a"*64,DEPLOYMENT)
         store = configured_store(configuration=STORAGE,context=context,experiment=historical_experiment())
         self.assertIs(OwnerController(store,context=context,experiment=historical_experiment()).store, store)
         modified = replace(store.checks, gate=lambda *args, **kwargs: {})
@@ -34,7 +34,7 @@ class OwnerControllerTests(unittest.TestCase):
         from validate_research import historical_experiment
         from auditor.services.experiment import Experiment
         from auditor.services.owner import pilot_store
-        context = ExecutionContext(IDENTITY, STORAGE, "a"*64)
+        context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT)
         reviewed = historical_experiment()
         changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
@@ -57,7 +57,7 @@ class ExperimentCompositionTests(unittest.TestCase):
 
     def test_execution_requires_explicit_experiment(self):
         from auditor.controllers.runner import main
-        context = ExecutionContext(IDENTITY, STORAGE, "a"*64)
+        context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
             OwnerController(None, context=context)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):

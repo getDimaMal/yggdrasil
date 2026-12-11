@@ -2,9 +2,9 @@
 from auditor.adapters import github
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.adapters.transport import _bounded_post
-from auditor.config.loaders import load_storage_configuration
+from auditor.config.loaders import load_reviewed_storage
 from validate_research import historical_experiment, ROOT, PROFILE_PATH, PROFILE_BLOB
-from auditor.models.context import StoreConfiguration
+from auditor.models.context import StoreConfiguration, DeploymentTrust
 from auditor.models.integrity import digest, encode, require
 from auditor.models.receipts import result_envelope
 from auditor.models.reservation import initial
@@ -86,13 +86,17 @@ IDENTITY = EXPERIMENT.profile.historical.identity
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
-STORAGE = load_storage_configuration()
+DEPLOYMENT = DeploymentTrust(ROOT / "pipeline/src/auditor/config",
+    "139c472f089f4f9ae58dc483a2fee502409af1be14d39f839efefe6d5fd6d87c",
+    "6189e2f2e7bb10fbdc8c6d8805fcd9c92e89d0ae70171b27d61389fa1d340ab3",
+    "4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5")
+STORAGE = load_reviewed_storage(DEPLOYMENT)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/feature/ai-auditor/reservation-journal-probe-ygg-046"
 
 validate_gate = partial(authorization.validate_gate, identity=IDENTITY, experiment=EXPERIMENT)
-verify_context = partial(github.verify_context, identity=IDENTITY)
-verify_activation = partial(authorization.verify_activation, identity=IDENTITY, experiment=EXPERIMENT)
+verify_context = partial(github.verify_context, identity=IDENTITY, deployment=DEPLOYMENT)
+verify_activation = partial(authorization.verify_activation, identity=IDENTITY, experiment=EXPERIMENT, deployment=DEPLOYMENT)
 verify_claim_readback = partial(authorization.verify_claim_readback, identity=IDENTITY, experiment=EXPERIMENT)
 plan_from_approval = partial(authorization.plan_from_approval, identity=IDENTITY, experiment=EXPERIMENT)
 observe_workflow = partial(github.observe_workflow, identity=IDENTITY)
@@ -105,7 +109,7 @@ def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
         return GitReservationStore(checks=PILOT_STORE_CHECKS,
             configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
     if remote == REMOTE:
-        return configured_store(configuration=STORAGE, experiment=EXPERIMENT)
+        return configured_store(configuration=STORAGE, experiment=EXPERIMENT, deployment=DEPLOYMENT)
     return GitReservationStore(checks=replace(PILOT_STORE_CHECKS, gate=validate_gate),
         configuration=StoreConfiguration(remote, REF, genesis))
 
@@ -124,28 +128,28 @@ MODELS = {
 
 @contextmanager
 def reviewed_catalog(providers=None, models=None):
-    """Replace only the test trust anchor and input paths, not validation."""
+    """Supply explicit reviewed fixture file references, without global patches."""
     providers = PROVIDERS if providers is None else providers
     models = MODELS if models is None else models
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        path = root / "providers.json"
-        raw = json.dumps(providers).encode()
-        path.write_bytes(raw)
-        (root / "models.json").write_text(json.dumps(models))
-        pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-        with patch("auditor.config.loaders.PROVIDERS_CONFIG", path), \
-             patch("auditor.config.loaders.PROVIDERS_BLOB", pin), \
-             patch("auditor.adapters.catalog.CONFIG", root):
-            yield root
+        def write(name, value):
+            raw = json.dumps(value).encode()
+            (root / name).write_bytes(raw)
+            return digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+        provider_pin = write("providers.json", providers)
+        model_pin = write("models.json", models)
+        storage = (DEPLOYMENT.directory / "storage.json").read_bytes()
+        (root / "storage.json").write_bytes(storage)
+        yield DeploymentTrust(root, provider_pin, model_pin, DEPLOYMENT.storage_sha256)
 
 
 @contextmanager
 def historical_catalog():
-    """Rehearse the frozen pilot independently of today's reviewed catalog."""
+    """Rehearse frozen inputs without relying on today's provider catalog."""
     snapshot = json.loads(HISTORICAL_CONFIG.read_bytes())
-    with reviewed_catalog(snapshot["providers"], snapshot["models"]) as root:
-        yield root
+    with reviewed_catalog(snapshot["providers"], snapshot["models"]) as deployment:
+        yield deployment
 
 
 DECISION = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
@@ -317,8 +321,8 @@ def _curl_once(prepared, key, *, run):
     require(prepared.validator == historical_validators().get(prepared.validator.id)
             and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    with historical_catalog():
-        return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id])
+    with historical_catalog() as deployment:
+        return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id],deployment=deployment)
 
 class CurlFixture:
     def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):

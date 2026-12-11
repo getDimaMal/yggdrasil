@@ -22,7 +22,7 @@ from auditor.models.integrity import require
 from auditor.storages.store import GitReservationStore, StoreChecks
 from auditor.models.context import ExecutionContext, WorkflowIdentity
 from auditor.services.authorization import require_execution_context
-from auditor.config.loaders import load_storage_configuration
+from auditor.config.loaders import load_reviewed_storage
 
 
 @dataclass(frozen=True)
@@ -71,11 +71,15 @@ def store_checks(experiment, identity=None):
         _BoundCheck(result_pointer, experiment))
 
 
-def pilot_store(*, configuration, experiment, context=None):
+def pilot_store(*, configuration, experiment, context=None, deployment=None):
     require(experiment.profile.historical is not None, "prospective_execution_disabled")
     # Network destinations come from the reviewed deployment configuration.
+    if context is not None:
+        require(type(context) is ExecutionContext and (deployment is None or deployment == context.deployment),
+                "execution_storage_binding")
+        deployment = context.deployment
     if not isinstance(configuration.remote, Path):
-        require(configuration==load_storage_configuration(),"execution_storage_binding")
+        require(configuration==load_reviewed_storage(deployment),"execution_storage_binding")
     if context is not None:
         require(type(context) is ExecutionContext and configuration==context.storage,
                 "execution_storage_binding")
@@ -126,7 +130,7 @@ class OwnerService:
         require(type(store) is GitReservationStore and not store.read_only,
                 "controller_store")
         self.context=require_execution_context(context,store)
-        require(store.configuration==load_storage_configuration(),"execution_storage_binding")
+        require(store.configuration==load_reviewed_storage(context.deployment),"execution_storage_binding")
         require(store.checks==store_checks(experiment,context.identity),
                 "controller_store")
         self.experiment=experiment

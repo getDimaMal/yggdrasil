@@ -41,19 +41,19 @@ def wait_for_claim(store,before,binding,*,identity,experiment,clock=time.monoton
         return after,receipt
     raise ValidationError("academic_claim_timeout")
 
-def preflight(plan, prepared, *, experiment, transport_run):
+def preflight(plan, prepared, *, experiment, transport_run, deployment):
     """Check deterministic and mutable execution prerequisites without credentials."""
     exact_plan(plan, prepared,experiment=experiment)
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
             "academic_execution_window")
-    catalog = load_active_catalog()
+    catalog = load_active_catalog(deployment)
     approved = {}
     for p in prepared:
         v = p.validator
         configured = configured_validator(validator_id=v.id, model_id=v.model.id,
                     protocol_id=v.protocol_id, max_output=v.max_output, catalog=catalog)
         require(v == configured, "active_validator_configuration")
-        check_destination(configured.provider)
+        check_destination(configured.provider, deployment=deployment)
         approved[p.identity["request_sha256"]] = configured
     _curl_version(transport_run)
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
@@ -83,18 +83,19 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     experiment.verify_reconstruction(report)
     before=store.read_reservation(obj["reservation_commit"])
     binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
-        env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment)
-    preflight(plan, prepared, transport_run=transport_run,experiment=experiment)
+        env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment,
+        deployment=context.deployment)
+    preflight(plan, prepared, transport_run=transport_run,experiment=experiment,deployment=context.deployment)
     # Exclusive marker for this job; never recover/re-enter even if the
     # process dies before creating the SQLite ledger.
     work=Path(env["RUNNER_TEMP"])/("auditor-live-"+binding["run_id"])
     work.mkdir(mode=0o700,exist_ok=False)
-    emit("YGG046-CLAIM-READY "+encode(binding).decode())
+    emit("AUDITOR-CLAIM-READY "+encode(binding).decode())
     after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,experiment=experiment)
     require(store.read()==after,"academic_claim_changed")
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
             "academic_execution_window")
-    approved = preflight(plan, prepared, transport_run=transport_run,experiment=experiment)
+    approved = preflight(plan, prepared, transport_run=transport_run,experiment=experiment,deployment=context.deployment)
     require(store.read()==after,"academic_claim_changed")
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
             "academic_execution_window")
@@ -103,7 +104,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     key=raw.decode("ascii")
     require(KEY_PATTERN.fullmatch(key),"transport_key")
     result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
-        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]]),
+        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]],deployment=context.deployment),
         clock=clock,sleep=sleep,mode="academic_live",experiment=experiment)
     bundle=result_envelope(result)
     for line in receipt_lines(bundle,after[1]["batches"][-1],after[0],experiment=experiment):

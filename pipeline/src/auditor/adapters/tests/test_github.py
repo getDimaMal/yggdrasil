@@ -16,7 +16,7 @@ WORKFLOW = CONTEXT.workflow
 
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(reviewed_catalog())
+        self.deployment = self.enterContext(reviewed_catalog())
         self.before,self.after="a"*64,"b"*64
         self.env=dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
             GITHUB_REPOSITORY=REPOSITORY,GITHUB_REF=BRANCH,GITHUB_EVENT_NAME="push",
@@ -30,7 +30,7 @@ class RuntimeTests(unittest.TestCase):
         return verify_context(self.env if env is None else env,
             self.event if event is None else event,
             **{**dict(head=self.after,parents=[self.before],message=MESSAGE,
-                      expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT),**changes})
+                      expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT,deployment=self.deployment),**changes})
     def test_valid_context(self):
         self.assertEqual(self.check()["run_id"],"123")
     def test_reject_untrusted_run_context(self):

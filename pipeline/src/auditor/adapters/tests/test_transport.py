@@ -19,8 +19,8 @@ from auditor.tests.fixtures import reviewed_catalog
 from auditor.adapters.catalog import load_active_catalog, configured_validator
 from auditor.models.integrity import digest
 
-def fixture_requests():
-    catalog = load_active_catalog()
+def fixture_requests(deployment):
+    catalog = load_active_catalog(deployment)
     result = []
     for model_id in catalog[1]:
         validator = configured_validator(validator_id="validator-" + model_id,
@@ -35,12 +35,12 @@ def fixture_requests():
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(reviewed_catalog())
-        self.ps = fixture_requests()
+        self.deployment = self.enterContext(reviewed_catalog())
+        self.ps = fixture_requests(self.deployment)
         self.key = "fixture-not-a-real-key"
 
     def post(self, prepared, key, *, run):
-        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator)
+        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator, deployment=self.deployment)
 
     def test_exact_post_secret_isolation_and_cleanup(self):
         for p in self.ps:
@@ -74,12 +74,12 @@ class TransportTests(unittest.TestCase):
         changed = replace(p, validator=replace(p.validator,
             model=replace(p.validator.model, name="unreviewed/model")))
         with self.assertRaisesRegex(ValidationError, "transport_provider"):
-            _bounded_post(changed, self.key, run=f, approved_validator=p.validator)
+            _bounded_post(changed, self.key, run=f, approved_validator=p.validator, deployment=self.deployment)
         for field, value in (("endpoint", "https://invalid.example"),
                              ("key_name", "OTHER_API_KEY")):
             v = replace(p.validator, provider=replace(p.validator.provider, **{field:value}))
             with self.assertRaisesRegex(ValidationError, "transport_provider"):
-                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=v)
+                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=v, deployment=self.deployment)
         self.assertEqual(f.calls, [])
 
 
@@ -160,14 +160,14 @@ class HistoricalTransportTests(unittest.TestCase):
 
 class SafeHttpDiagnosticTests(unittest.TestCase):
     def test_numeric_status_only_no_error_body(self):
-        self.enterContext(reviewed_catalog())
-        p=fixture_requests()[0]
+        self.deployment = self.enterContext(reviewed_catalog())
+        p=fixture_requests(self.deployment)[0]
         for status,reason in ((400,"http_error"),(401,"http_error"),
                 (403,"http_error"),(404,"http_error"),(429,"unavailable"),
                 (503,"unavailable"),(302,"http_error")):
             fixture=CurlFixture(p,status=str(status).encode(),body=b"private error text")
             with self.assertRaises(TransportHTTPError) as caught:
-                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator)
+                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator, deployment=self.deployment)
             self.assertEqual(str(caught.exception),reason)
             self.assertEqual(caught.exception.http_status,status)
             self.assertNotIn("private error text",repr(caught.exception))

@@ -96,8 +96,7 @@ jobs:
           import json, sys
           from dataclasses import replace
           from pathlib import Path
-          from validate_research import historical_experiment
-          from auditor.config.loaders import load_storage_configuration
+          from validate_research import historical_experiment, historical_storage
           from auditor.services.owner import store_checks
           from auditor.storages.store import GitReservationStore
           report = json.loads(Path(sys.argv[1]).read_bytes())
@@ -107,7 +106,7 @@ jobs:
           assert report["frozen_match"] and rehearsal["atomic_pointer_and_bundle"]
           assert rehearsal["provider_calls"] == rehearsal["production_journal_writes"] == 0
           assert rehearsal["execution_authorized"] is False
-          config = replace(load_storage_configuration(), read_only=True)
+          config = replace(historical_storage(), read_only=True)
           store = GitReservationStore(configuration=config,
               checks=store_checks(experiment, experiment.profile.historical.identity))
           head, state = store.read()

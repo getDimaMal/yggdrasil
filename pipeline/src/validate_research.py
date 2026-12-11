@@ -10,6 +10,13 @@ PROFILE_PATH = "data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json"
 PROFILE_BLOB = "ba5ae7e57550db797f6c527785afacdb0d7ce3642f09008f4268e79ecb12fb17"
 
 
+def historical_storage():
+    """Read the exact archived journal configuration for verification only."""
+    from auditor.config.loaders import load_storage_configuration
+    return load_storage_configuration(ROOT / "pipeline/src/auditor/config/storage.json",
+        expected_sha256="4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5")
+
+
 def historical_experiment():
     """Explicit historical verification target; not a default live experiment."""
     experiment = compose_experiment(profile_path=PROFILE_PATH, expected_blob=PROFILE_BLOB,

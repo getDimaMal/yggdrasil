@@ -94,7 +94,7 @@ def verify_observation_continuity(claim, final, *, identity):
 GIT_SECRET_NAMES = ("GH_TOKEN", "GITHUB_TOKEN")
 MAX_EVENT_BYTES = 2_000_000
 
-def verify_context(env, event, *, head, parents, message, expected_message, expected_workflow, identity):
+def verify_context(env, event, *, head, parents, message, expected_message, expected_workflow, identity, deployment):
     """Cross-check Actions context and checked-out Git objects.
 
     This is a consistency check inside a reviewed workflow, not independent
@@ -116,7 +116,7 @@ def verify_context(env, event, *, head, parents, message, expected_message, expe
     require(isinstance(run,str) and run.isascii() and run.isdigit()
             and 0 < len(run) <= 24 and run[0] != "0", "runtime_run_id")
     # Reject reviewed secret names and other API keys, including retired providers.
-    secret_names = (*credential_names(), *GIT_SECRET_NAMES)
+    secret_names = (*credential_names(deployment), *GIT_SECRET_NAMES)
     require(not any(value for name, value in env.items()
                     if name in secret_names or name.endswith("_API_KEY")),
             "runtime_credential_environment")

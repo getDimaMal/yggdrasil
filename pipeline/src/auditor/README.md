@@ -27,7 +27,7 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 | [models.json](config/models.json) | Model catalog |
 | [storage.json](config/storage.json) | Reviewed journal configuration |
 
-`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; new profiles require the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
+`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (configuration directory and independent provider, model and storage pins); the auditor has no default deployment pins. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; new profiles require the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
 
 ## Contracts
 

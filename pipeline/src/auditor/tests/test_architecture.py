@@ -98,6 +98,14 @@ class ArchitectureTests(unittest.TestCase):
         self.assertNotIn("from common import RELEASE", adapter.read_text())
         self.assertNotIn("from common import URL", adapter.read_text())
 
+    def test_no_deployment_pins_in_domain(self):
+        import re
+        for path in production_modules().values():
+            text = path.read_text()
+            self.assertIsNone(re.search(r'["\'][0-9a-f]{64}["\']', text), path)
+            self.assertNotIn("getDimaMal/yggdrasil", text, path)
+            self.assertNotIn("YGG046-CLAIM-READY", text, path)
+
     def test_fresh_imports_do_not_open_config_or_use_network(self):
         # Interpreter/module-loader reads are unavoidable; block application I/O.
         code = r"""

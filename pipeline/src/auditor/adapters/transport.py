@@ -46,10 +46,10 @@ def _curl_version(run):
             and tuple(map(int,m.groups())) >= (8,4,0), "curl_version")
     # 8.4+ limits unknown-length downloads too. No automatic decompression.
 
-def _bounded_post(prepared,key,*,run,approved_validator):
+def _bounded_post(prepared,key,*,run,approved_validator,deployment):
     """Internal wire primitive; caller must validate scope and authorization."""
     require(prepared.validator == approved_validator, "transport_provider")
-    check_destination(prepared.validator.provider)
+    check_destination(prepared.validator.provider, deployment=deployment)
     require(prepared.validator.model.provider_id == prepared.validator.provider.id,
             "transport_provider")
     require(isinstance(key,str) and KEY_PATTERN.fullmatch(key), "transport_key")

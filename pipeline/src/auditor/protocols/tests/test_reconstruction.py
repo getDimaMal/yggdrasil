@@ -228,10 +228,10 @@ class ProspectiveProfileTests(unittest.TestCase):
     def test_prospective_profile_cannot_authorize_or_bind_old_journal(self):
         from auditor.services.authorization import validate_approval
         from auditor.services.owner import pilot_store, store_checks
-        from auditor.config.loaders import load_storage_configuration
+        from auditor.tests.fixtures import STORAGE
         for call in (lambda: validate_approval({}, identity=None, experiment=self.experiment),
                      lambda: store_checks(self.experiment),
-                     lambda: pilot_store(configuration=load_storage_configuration(),
+                     lambda: pilot_store(configuration=STORAGE,
                                          experiment=self.experiment)):
             with self.assertRaisesRegex(ValidationError, "prospective_execution_disabled"):
                 call()
