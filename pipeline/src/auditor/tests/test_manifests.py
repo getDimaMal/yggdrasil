@@ -140,8 +140,9 @@ class TestLoadProfile(unittest.TestCase):
             changed_policy["execution_policy"]["spacing_seconds"] += 1
             changed_preparation = json.loads(json.dumps(doc))
             changed_preparation["preparation"]["requests"][0]["reserved_tokens"] += 1
-            for modified in (changed_policy, changed_preparation):
-                with self.subTest(section="execution_policy" if modified == changed_policy else "preparation"):
+            for section, modified in (("execution_policy", changed_policy),
+                                      ("preparation", changed_preparation)):
+                with self.subTest(section=section):
                     path.write_text(json.dumps(modified))
                     with self.assertRaisesRegex(ValidationError, "profile_digest"):
                         load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
