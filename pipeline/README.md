@@ -450,7 +450,15 @@ invoked by ordinary CI. A temporary [read-only verification run 48617590984](htt
 reconstructed all 35 pinned descriptors and all 12 request hashes, matched the
 exact original plan hash, and validated the actual eight live receipts and
 complete production journal with missing/corrupt active catalogs. No inference
-or journal writes; the temporary verification step was removed. The previous
+or journal writes; the temporary verification step was removed. After the
+protocol/profile separation, [read-only verification run 48757988541](https://github.com/getDimaMal/yggdrasil/actions/runs/48757988541)
+again reconstructed 35 descriptors and 12 exact historical request hashes,
+matched the original approved-plan hash, and verified the complete pinned
+journal history and all eight actual live receipts, including their original
+result bundle hash. Verification also succeeded with all three active JSON
+configurations missing and then corrupt in a disposable export. No inference,
+remote journal writes or canonical changes occurred. The diagnostic workflow
+step was removed, restoring the original workflow blob. The previous
 workflow identifier, receipt markers,
 serialization, request hashes, approved-plan binding and journal format
 remain stable. A new real run requires a separately reviewed workflow,
