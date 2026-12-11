@@ -102,34 +102,6 @@ def _reference(root, ref, code, *, blob=True):
     return _pinned_bytes(_profile_file(root, ref["path"]), ref[key], code, blob=blob)
 
 
-# Registry selection is reviewed independently of the mutable release index.
-# A registry entry is data, never permission to execute a request.
-EXPERIMENTS_CONFIG = Path(__file__).parent / "experiments.json"
-EXPERIMENTS_BLOB = "9f6689207635156081a172d0eb5a5ffb36f8d00d475fa1f8659fd059d5005ecd"
-
-
-def load_experiment_registry():
-    """Load the reviewed experiment index, rejecting unknown schemas and references."""
-    doc = json.loads(_pinned_bytes(EXPERIMENTS_CONFIG, EXPERIMENTS_BLOB,
-                                   "experiment_registry_digest", maximum=100_000))
-    _fields(doc, "schema version historical_experiment experiments", "experiment_registry_schema")
-    require(doc["schema"] == "experiment-registry"
-            and type(doc["version"]) is int and doc["version"] == 1
-            and isinstance(doc["experiments"], dict) and doc["experiments"],
-            "experiment_registry_schema")
-    entries = doc["experiments"]
-    for ident, entry in entries.items():
-        require(isinstance(ident, str) and ID.fullmatch(ident), "experiment_registry_entry")
-        _fields(entry, "method profile git_blob_sha256", "experiment_registry_entry")
-        require(isinstance(entry["method"], str) and ID.fullmatch(entry["method"])
-                and isinstance(entry["profile"], str) and entry["profile"]
-                and isinstance(entry["git_blob_sha256"], str)
-                and HEX.fullmatch(entry["git_blob_sha256"]), "experiment_registry_entry")
-    require(isinstance(doc["historical_experiment"], str)
-            and doc["historical_experiment"] in entries, "experiment_registry_historical")
-    return doc
-
-
 def decode_historical_validator_snapshot(snapshot):
     """Translate the exact archived schema after verifying its original pin."""
     _fields(snapshot, "schema protocol_id providers models validators cohorts", "historical_config_schema")

@@ -17,7 +17,7 @@ from auditor.tests.fixtures import (HISTORICAL_CONFIG,
     HISTORICAL_CONFIG_BLOB, historical_validators, pilot_validators,
     PROTOCOL, prepare_synthetic, frozen_receipt_views, load_frozen_preparation)
 from auditor.tests.fixtures import pilot_store
-from auditor.controllers.composition import historical_experiment
+from validate_research import historical_experiment
 from auditor.tests.fixtures import AcademicLiveFixture
 from auditor.tests.fixtures import PROVIDERS, MODELS, reviewed_catalog
 

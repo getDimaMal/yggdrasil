@@ -1,14 +1,15 @@
 """Public owner commands; all lifecycle decisions belong to the application service."""
 from auditor.services.owner import OwnerService
-from auditor.controllers.composition import historical_experiment
+from auditor.services.experiment import Experiment
 from auditor.models.context import ExecutionContext
 from auditor.models.integrity import require
 
 
 class OwnerController:
-    def __init__(self,store,*,context=None):
+    def __init__(self,store,*,experiment=None,context=None):
         require(type(context) is ExecutionContext, "execution_context_missing")
-        self._service=OwnerService(store,context=context,experiment=historical_experiment())
+        require(type(experiment) is Experiment, "execution_experiment_missing")
+        self._service=OwnerService(store,context=context,experiment=experiment)
 
     @property
     def store(self):

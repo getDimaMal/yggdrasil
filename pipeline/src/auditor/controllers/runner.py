@@ -6,15 +6,16 @@ import sys
 import time
 from auditor.adapters.github import read_checkout, read_event
 from auditor.services.runner import run
-from auditor.controllers.composition import historical_experiment
+from auditor.services.experiment import Experiment
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.models.context import ExecutionContext
 from auditor.models.integrity import require
 
 
-def main(*,context=None):
+def main(*,experiment=None,context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
-    return run(context=context,experiment=historical_experiment(),
+    require(type(experiment) is Experiment, "execution_experiment_missing")
+    return run(context=context,experiment=experiment,
         source_stream=stream_frozen_source,verify_node=verify_node,env=os.environ,read_checkout=read_checkout,
         read_activation=lambda path:Path(path).read_bytes(),read_event=read_event,
         read_key=lambda:sys.stdin.buffer.read(513),emit=lambda line:print(line,flush=True),

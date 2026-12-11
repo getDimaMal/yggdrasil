@@ -2,9 +2,8 @@
 from auditor.adapters import github
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.adapters.transport import _bounded_post
-from auditor.config.loaders import load_experiment_registry
 from auditor.config.loaders import load_storage_configuration
-from auditor.controllers.composition import historical_experiment, ROOT
+from validate_research import historical_experiment, ROOT, PROFILE_PATH, PROFILE_BLOB
 from auditor.models.context import StoreConfiguration
 from auditor.models.integrity import digest, encode, require
 from auditor.models.receipts import result_envelope
@@ -28,9 +27,6 @@ import subprocess
 import tempfile
 
 EXPERIMENT = historical_experiment()
-REFERENCE = load_experiment_registry()["experiments"][EXPERIMENT.profile.experiment_id]
-PROFILE_PATH = REFERENCE["profile"]
-PROFILE_BLOB = REFERENCE["git_blob_sha256"]
 PROFILE = json.loads((ROOT / PROFILE_PATH).read_bytes())
 BASE = (ROOT / PROFILE["inputs"]["tasks"]["path"]).parent
 PROTOCOL = EXPERIMENT.profile.protocol_id

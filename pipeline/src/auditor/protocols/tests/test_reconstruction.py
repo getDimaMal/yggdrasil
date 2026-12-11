@@ -10,7 +10,7 @@ from auditor.tests.fixtures import (frozen_receipt_views, profile_checkout,
 from auditor.config.loaders import load_experiment_profile
 from auditor.models.integrity import digest
 from auditor.models.contracts import ValidationError
-from auditor.controllers.composition import historical_experiment
+from validate_research import historical_experiment
 
 class AcademicPlanTests(unittest.TestCase):
     def test_pinned_manifest(self):
@@ -25,7 +25,7 @@ class AcademicPlanTests(unittest.TestCase):
             root = profile_checkout(directory)
             path = root / PROFILE["evidence"]["preparation"]["path"]
             path.write_bytes(path.read_bytes() + b" ")
-            with patch("auditor.controllers.composition.ROOT", root):
+            with patch("validate_research.ROOT", root):
                 with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
                     historical_experiment()
 
@@ -57,7 +57,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             evidence = root / PROFILE["evidence"]["preparation"]["path"]
             original = evidence.read_bytes()
             evidence.unlink()
-            with patch("auditor.controllers.composition.ROOT", root):
+            with patch("validate_research.ROOT", root):
                 with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
                     historical_experiment()
                 evidence.write_bytes(original)
@@ -73,7 +73,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             doc = json.loads(path.read_bytes())
             doc["execution_policy"]["spacing_seconds"] += 1
             path.write_text(json.dumps(doc))
-            with patch("auditor.controllers.composition.ROOT", root):
+            with patch("validate_research.ROOT", root):
                 with self.assertRaisesRegex(ValidationError, "profile_digest"):
                     historical_experiment()
 
@@ -150,17 +150,23 @@ class ProfileIntegrityTests(unittest.TestCase):
 
 class ProspectiveProfileTests(unittest.TestCase):
     def setUp(self):
-        from auditor.controllers.composition import compose_experiment
-        self.experiment = compose_experiment("wa-va-math-multi-agent-v2")
+        from auditor import compose_experiment
+        from auditor.protocols import academic_alignment
+        from validate_research import ROOT
+        self.entry = {"profile": "data/reviews/manifests/wa-va-math-multi-agent-v2-profile.json",
+            "git_blob_sha256": "f2c712d58ef2c4a987828ac77603e7c95f28517686f8462e49ec9bc8602d0871"}
+        self.experiment = compose_experiment(profile_path=self.entry["profile"],
+            expected_blob=self.entry["git_blob_sha256"], repository_root=ROOT, method=academic_alignment)
         self.profile = self.experiment.profile
 
     def test_profile_is_independent_of_completed_results(self):
         from pathlib import Path
         from shutil import copyfile
-        from auditor.config.loaders import load_experiment_registry
-        from auditor.controllers.composition import ROOT, compose_experiment
+        from validate_research import ROOT
+        from auditor import compose_experiment
+        from auditor.protocols import academic_alignment
         from auditor.models.context import ExperimentProfile
-        entry = load_experiment_registry()["experiments"][self.profile.experiment_id]
+        entry = self.entry
         doc = json.loads((ROOT / entry["profile"]).read_bytes())
         self.assertIs(type(self.profile), ExperimentProfile)
         self.assertIs(type(historical_experiment().profile), ExperimentProfile)
@@ -172,8 +178,9 @@ class ProspectiveProfileTests(unittest.TestCase):
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 copyfile(ROOT / path, target)
-            with patch("auditor.controllers.composition.ROOT", root):
-                self.assertEqual(compose_experiment(self.profile.experiment_id), self.experiment)
+            self.assertEqual(compose_experiment(profile_path=entry["profile"],
+                expected_blob=entry["git_blob_sha256"], repository_root=root,
+                method=academic_alignment), self.experiment)
 
     def test_all_twelve_requests_and_bounded_budget(self):
         from auditor.models.integrity import encode
@@ -239,9 +246,8 @@ class ProspectiveProfileTests(unittest.TestCase):
     def test_current_profile_cannot_use_legacy_validator_schema(self):
         from pathlib import Path
         from shutil import copyfile
-        from auditor.config.loaders import load_experiment_registry
-        from auditor.controllers.composition import ROOT
-        entry = load_experiment_registry()["experiments"][self.profile.experiment_id]
+        from validate_research import ROOT
+        entry = self.entry
         doc = json.loads((ROOT / entry["profile"]).read_bytes())
         self.assertEqual(doc["version"], 2)
         snapshot = json.loads((ROOT / doc["inputs"]["validator_snapshot"]["path"]).read_bytes())
@@ -262,14 +268,14 @@ class ProspectiveProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
                 load_experiment_profile(entry["profile"], expected_blob=pin, repository_root=root)
 
-    def test_additional_current_profile_requires_only_data_and_registry(self):
+    def test_additional_current_profile_requires_only_explicit_reviewed_inputs(self):
         from pathlib import Path
         from shutil import copyfile
-        from auditor.config.loaders import load_experiment_registry
-        from auditor.controllers.composition import ROOT, compose_experiment
+        from validate_research import ROOT
+        from auditor import compose_experiment
+        from auditor.protocols import academic_alignment
         from auditor.models.integrity import encode
-        registry = load_experiment_registry()
-        entry = registry["experiments"][self.profile.experiment_id]
+        entry = self.entry
         doc = json.loads((ROOT / entry["profile"]).read_bytes())
         ident = "third-experiment-fixture"
         doc["experiment_id"] = doc["preparation"]["experiment_id"] = ident
@@ -286,16 +292,8 @@ class ProspectiveProfileTests(unittest.TestCase):
             path = (root / entry["profile"]).with_name(ident + ".json")
             raw = encode(doc)
             path.write_bytes(raw)
-            registry["experiments"][ident] = {
-                "method": entry["method"], "profile": path.relative_to(root).as_posix(),
-                "git_blob_sha256": blob(raw)}
-            registry_path = root / "experiments.json"
-            raw = encode(registry)
-            registry_path.write_bytes(raw)
-            with patch("auditor.controllers.composition.ROOT", root), \
-                 patch("auditor.config.loaders.EXPERIMENTS_CONFIG", registry_path), \
-                 patch("auditor.config.loaders.EXPERIMENTS_BLOB", blob(raw)):
-                other = compose_experiment(ident)
-                self.assertEqual(other.profile.experiment_id, ident)
-                self.assertIsNone(other.profile.historical)
-                self.assertEqual(other.frozen_receipt_views(), self.experiment.frozen_receipt_views())
+            other = compose_experiment(profile_path=path.relative_to(root).as_posix(),
+                expected_blob=blob(raw), repository_root=root, method=academic_alignment)
+            self.assertEqual(other.profile.experiment_id, ident)
+            self.assertIsNone(other.profile.historical)
+            self.assertEqual(other.frozen_receipt_views(), self.experiment.frozen_receipt_views())
