@@ -9,11 +9,12 @@ from auditor.models.integrity import digest, encode, require
 from auditor.models.receipts import result_envelope
 from auditor.models.journal import initial_state
 from auditor.services import planning, publication, authorization
+from auditor.services.experiment import Experiment
 from auditor.models.approval import OWNER_APPROVAL_SCHEMA
 from auditor.services.owner import compose_journal
 from auditor.services.owner import journal_checks
 from auditor.storage.journal import GitJournal, JournalChecks, FILE
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -53,16 +54,23 @@ def profile_checkout(directory):
     return root
 
 
+@dataclass(frozen=True)
 class SyntheticIdentityFixture:
     """Only local unit tests allow synthetic requests or altered request bytes.
 
     Production Experiment.validate_identity remains exact and profile-bound.
     """
-    def __init__(self, experiment):
-        self.experiment = experiment
+    experiment: Experiment
 
-    def __getattr__(self, name):
-        return getattr(self.experiment, name)
+    @property
+    def profile(self):
+        return self.experiment.profile
+
+    def validators(self):
+        return self.experiment.validators()
+
+    def prepare_synthetic(self, validator_id):
+        return self.experiment.prepare_synthetic(validator_id)
 
     def validate_identity(self, identity):
         if identity["scope"] != "synthetic":

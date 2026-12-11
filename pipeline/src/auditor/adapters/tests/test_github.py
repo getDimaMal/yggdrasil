@@ -64,7 +64,7 @@ class TestVerifyRunnerContext(unittest.TestCase):
         return github.verify_runner_context(self.env if env is None else env,
             self.event if event is None else event,
             **{**dict(head=self.after,parents=[self.before],message=MESSAGE,
-                      expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT,deployment=self.deployment),**changes}, identity=IDENTITY, deployment=DEPLOYMENT)
+                      expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT,deployment=self.deployment),**changes})
 
     def test_accepts_valid_context(self):
         self.assertEqual(self.check()["run_id"],"123")
