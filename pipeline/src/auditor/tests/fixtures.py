@@ -112,11 +112,12 @@ WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_n
 INFRASTRUCTURE_FIXTURE = PROFILE_ROOT / "infrastructure.json"
 INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 1,
     "profile_blob": PROFILE_BLOB, "workflow": asdict(IDENTITY),
+    "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3},
     "storage": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
         "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64}}))
 DEPLOYMENT = DeploymentTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
-_, STORAGE = load_reviewed_infrastructure(DEPLOYMENT)
+_, STORAGE, RUNTIME = load_reviewed_infrastructure(DEPLOYMENT)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/test-only-auditor-probe"
 
@@ -136,7 +137,7 @@ def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
             configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
     if remote == REMOTE:
         return configured_store(configuration=STORAGE, experiment=EXPERIMENT,
-            context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT))
+            context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
     require(isinstance(remote, Path) and remote.is_absolute(), "local_mock_only")
     checks = StoreChecks(validate_identity, reserve_batch, validate_gate,
         partial(publication.validate_bundle, experiment=EXPERIMENT),

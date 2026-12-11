@@ -6,39 +6,52 @@ provider key is read from stdin AFTER all checks. A lost run is never retried.
 """
 from datetime import datetime,timezone
 import json
+import math
 from pathlib import Path
 import time
 
 from auditor.services.authorization import validate_approval, plan_from_approval
 from auditor.services.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
-from auditor.models.context import ExecutionContext
+from auditor.models.context import ExecutionContext, RuntimePolicy
 from auditor.services.authorization import require_execution_context, require_reviewed_profile
 from auditor.services.publication import receipt_lines
 from auditor.models.receipts import result_envelope
 from auditor.services.execution import _run_batch, exact_plan
-from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode, require, utc
 from auditor.services.owner import pilot_store
 from auditor.services.planning import reconstruct
 from auditor.adapters.transport import _bounded_post, KEY_PATTERN, _curl_version
 
-CLAIM_WAIT_SECONDS=150
+def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time.monotonic,sleep=time.sleep):
+    require(type(runtime) is RuntimePolicy, "runtime_claim_policy")
+    start = clock()
+    require(math.isfinite(start), "academic_claim_timeout")
+    deadline = start + runtime.claim_wait_seconds
+    last = start
+    def remaining():
+        nonlocal last
+        now = clock()
+        require(math.isfinite(now) and last <= now < deadline, "academic_claim_timeout")
+        last = now
+        return deadline - now
 
-def wait_for_claim(store,before,binding,*,identity,experiment,clock=time.monotonic,sleep=time.sleep):
-    deadline=clock()+CLAIM_WAIT_SECONDS
-    while clock()<deadline:
+    while True:
+        remaining()
         after=store.read()
+        remaining()
         if after==before:
-            sleep(3)
+            delay = min(runtime.claim_poll_seconds, remaining())
+            previous = last
+            sleep(delay)
+            require(clock() >= previous + delay, "academic_claim_timeout")
             continue
         require(bool(after[1]["batches"]),"academic_claim_missing")
         c=after[1]["batches"][-1].get("claim")
         require(isinstance(c,dict),"academic_claim_missing")
         receipt=verify_claim_readback(before=before,after=after,binding=binding,nonce=c["nonce"],
                                       observed_required=True,identity=identity,experiment=experiment)
-        require(clock()<deadline,"academic_claim_timeout")
+        remaining()
         return after,receipt
-    raise ValidationError("academic_claim_timeout")
 
 def preflight(plan, prepared, *, experiment, transport_run, deployment):
     """Check deterministic and mutable execution prerequisites without credentials."""
@@ -89,7 +102,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     work=Path(env["RUNNER_TEMP"])/("auditor-live-"+binding["run_id"])
     work.mkdir(mode=0o700,exist_ok=False)
     emit("AUDITOR-CLAIM-READY "+encode(binding).decode())
-    after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,experiment=experiment)
+    after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,experiment=experiment,runtime=context.runtime)
     require(store.read()==after,"academic_claim_changed")
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
             "academic_execution_window")

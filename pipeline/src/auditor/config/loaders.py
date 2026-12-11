@@ -5,7 +5,7 @@ from pathlib import Path, PurePosixPath
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
 from auditor.models.context import (StoreConfiguration, ExperimentProfile, ExecutionPolicy,
-    DeploymentTrust, WorkflowIdentity)
+    DeploymentTrust, WorkflowIdentity, RuntimePolicy)
 from auditor.models.catalog import parse_catalog, resolve_validator
 
 
@@ -28,7 +28,7 @@ def load_reviewed_infrastructure(deployment):
     raw = _pinned_bytes(deployment.infrastructure_path, deployment.infrastructure_sha256,
                         "infrastructure_digest", blob=False, maximum=100_000)
     try:
-        doc = _fields(json.loads(raw), "schema version profile_blob workflow storage",
+        doc = _fields(json.loads(raw), "schema version profile_blob workflow storage runtime",
                       "infrastructure_schema")
         require(doc["schema"] == "experiment-infrastructure"
                 and type(doc["version"]) is int and doc["version"] == 1,
@@ -42,7 +42,9 @@ def load_reviewed_infrastructure(deployment):
         require(configuration.remote == "https://github.com/" + identity.repository + ".git",
                 "execution_storage_repository")
         require(configuration.ref != identity.ref, "infrastructure_journal_ref")
-        return identity, configuration
+        runtime = RuntimePolicy(**_fields(doc["runtime"],
+            "claim_wait_seconds claim_poll_seconds", "infrastructure_schema"))
+        return identity, configuration, runtime
     except ValidationError:
         raise
     except (ValueError, TypeError, KeyError, AttributeError):

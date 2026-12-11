@@ -6,11 +6,11 @@ from auditor.storages.store import GitReservationStore
 from auditor.controllers.owner import OwnerController
 from auditor.services.owner import pilot_store as configured_store
 from auditor.tests.fixtures import EXPERIMENT
-from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT
+from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT, RUNTIME
 
 class OwnerControllerTests(unittest.TestCase):
     def test_owner_controller_requires_reviewed_store_policy(self):
-        context=ExecutionContext(IDENTITY,STORAGE,"a"*64,DEPLOYMENT)
+        context=ExecutionContext(IDENTITY,STORAGE,"a"*64,DEPLOYMENT,RUNTIME)
         store = configured_store(configuration=STORAGE,context=context,experiment=EXPERIMENT)
         self.assertIs(OwnerController(store,context=context,experiment=EXPERIMENT).store, store)
         modified = replace(store.checks, gate=lambda *args, **kwargs: {})
@@ -33,19 +33,24 @@ class OwnerControllerTests(unittest.TestCase):
     def test_execution_context_binds_reviewed_workflow_and_storage(self):
         from auditor import compose_execution_context
         context = compose_execution_context(deployment=DEPLOYMENT, reviewed_revision="a"*64)
-        self.assertEqual(context, ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT))
+        self.assertEqual(context, ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
         store = configured_store(configuration=STORAGE, context=context, experiment=EXPERIMENT)
         altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id+1))
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
             configured_store(configuration=STORAGE, context=altered, experiment=EXPERIMENT)
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
             OwnerController(store, context=altered, experiment=EXPERIMENT)
+        altered_runtime = replace(context, runtime=replace(RUNTIME, claim_poll_seconds=2))
+        with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
+            configured_store(configuration=STORAGE, context=altered_runtime, experiment=EXPERIMENT)
+        with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
+            OwnerController(store, context=altered_runtime, experiment=EXPERIMENT)
 
     def test_owner_rejects_modified_execution_policy(self):
         from auditor.tests.fixtures import EXPERIMENT
         from auditor.services.experiment import Experiment
         from auditor.services.owner import pilot_store
-        context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT)
+        context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME)
         reviewed = EXPERIMENT
         changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
@@ -68,7 +73,7 @@ class ExperimentCompositionTests(unittest.TestCase):
 
     def test_execution_requires_explicit_experiment(self):
         from auditor.controllers.runner import main
-        context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT)
+        context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
             OwnerController(None, context=context)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):

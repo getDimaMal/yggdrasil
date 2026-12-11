@@ -83,6 +83,25 @@ class DeploymentTrust:
                 "deployment_trust")
 
 
+# Absolute safety ceilings; reviewed infrastructure may choose tighter bounds.
+MAX_CLAIM_WAIT_SECONDS = 150
+MAX_CLAIM_POLL_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class RuntimePolicy:
+    claim_wait_seconds: int
+    claim_poll_seconds: int
+
+    def __post_init__(self):
+        require(type(self.claim_wait_seconds) is int
+                and 0 < self.claim_wait_seconds <= MAX_CLAIM_WAIT_SECONDS
+                and type(self.claim_poll_seconds) is int
+                and 0 < self.claim_poll_seconds <= min(
+                    self.claim_wait_seconds, MAX_CLAIM_POLL_SECONDS),
+                "runtime_claim_policy")
+
+
 @dataclass(frozen=True)
 class ExecutionContext:
     """Trusted external composition; not constructible from an activation file.
@@ -94,11 +113,13 @@ class ExecutionContext:
     storage: StoreConfiguration
     reviewed_revision: str
     deployment: DeploymentTrust
+    runtime: RuntimePolicy
 
     def __post_init__(self):
         require(type(self.identity) is WorkflowIdentity
                 and type(self.storage) is StoreConfiguration
                 and type(self.deployment) is DeploymentTrust
+                and type(self.runtime) is RuntimePolicy
                 and not self.storage.read_only
                 and isinstance(self.reviewed_revision, str)
                 and HEX.fullmatch(self.reviewed_revision), "execution_context")

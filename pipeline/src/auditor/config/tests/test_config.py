@@ -15,7 +15,7 @@ from auditor.services.authorization import require_reviewed_profile
 from auditor.tests.fixtures import (PROFILE, PROFILE_ROOT, PROFILE_PATH, PROFILE_BLOB,
     profile_checkout, pilot_validators, PROTOCOL, prepare_synthetic,
     frozen_receipt_views, load_frozen_preparation, pilot_store,
-    PROVIDERS, MODELS, DEPLOYMENT, STORAGE, IDENTITY, AcademicLiveFixture)
+    PROVIDERS, MODELS, DEPLOYMENT, STORAGE, IDENTITY, RUNTIME, AcademicLiveFixture)
 from auditor.tests.fixtures import EXPERIMENT
 
 
@@ -67,7 +67,7 @@ class DeploymentTrustTests(unittest.TestCase):
             DeploymentTrust(Path("relative"), "a"*64, "b"*64, "SECRET")
 
     def test_infrastructure_pin_is_independent(self):
-        self.assertEqual(load_reviewed_infrastructure(DEPLOYMENT), (IDENTITY, STORAGE))
+        self.assertEqual(load_reviewed_infrastructure(DEPLOYMENT), (IDENTITY, STORAGE, RUNTIME))
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "infrastructure.json"
             path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
@@ -79,6 +79,11 @@ class DeploymentTrustTests(unittest.TestCase):
         for changes, error in (
                 ({"profile_blob": "0"*64}, "infrastructure_profile"),
                 ({"version": True}, "infrastructure_schema"),
+                ({"runtime": {}}, "infrastructure_schema"),
+                ({"runtime": {"claim_wait_seconds": 151, "claim_poll_seconds": 3}}, "runtime_claim_policy"),
+                ({"runtime": {"claim_wait_seconds": 5, "claim_poll_seconds": 6}}, "runtime_claim_policy"),
+                ({"runtime": {"claim_wait_seconds": True, "claim_poll_seconds": 1}}, "runtime_claim_policy"),
+                ({"runtime": {"claim_wait_seconds": 5, "claim_poll_seconds": 0}}, "runtime_claim_policy"),
                 ({"storage": dict(doc["storage"], ref=IDENTITY.ref)}, "infrastructure_journal_ref"),
                 ({"storage": dict(doc["storage"], remote="https://github.com/other/repo.git")},
                  "execution_storage_repository"),

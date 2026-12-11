@@ -66,9 +66,10 @@ def pilot_store(*, configuration, experiment, context=None, deployment=None):
     require_profile_storage(configuration, experiment)
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(deployment is None or deployment == context.deployment, "execution_storage_binding")
-    identity, storage = load_reviewed_infrastructure(context.deployment)
+    identity, storage, runtime = load_reviewed_infrastructure(context.deployment)
     require(configuration == context.storage == storage, "execution_storage_binding")
     require(context.identity == identity, "execution_workflow_binding")
+    require(context.runtime == runtime, "execution_runtime_binding")
     require_reviewed_profile(experiment, context.deployment)
     return GitReservationStore(checks=store_checks(experiment, context.identity),
                                configuration=configuration)
@@ -117,9 +118,10 @@ class OwnerService:
                 "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context=require_execution_context(context,store)
-        identity, storage = load_reviewed_infrastructure(context.deployment)
+        identity, storage, runtime = load_reviewed_infrastructure(context.deployment)
         require(store.configuration == storage, "execution_storage_binding")
         require(context.identity == identity, "execution_workflow_binding")
+        require(context.runtime == runtime, "execution_runtime_binding")
         require_reviewed_profile(experiment, context.deployment)
         require(store.checks==store_checks(experiment,context.identity),
                 "controller_store")

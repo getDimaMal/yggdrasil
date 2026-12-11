@@ -287,7 +287,7 @@ class CurrentProfileTests(unittest.TestCase):
         from dataclasses import replace
         from auditor.models.context import ExecutionContext
         from auditor.services.owner import pilot_store, store_checks
-        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT
+        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
             store_checks(self.experiment)
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
@@ -295,7 +295,7 @@ class CurrentProfileTests(unittest.TestCase):
         bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
         with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
             pilot_store(configuration=bound, experiment=self.experiment)
-        context = ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT)
+        context = ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT, RUNTIME)
         # Merely editing a configuration object cannot replace the independent pin.
         with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
             pilot_store(configuration=bound, context=context, experiment=self.experiment)
@@ -306,10 +306,11 @@ class CurrentProfileTests(unittest.TestCase):
         from auditor.models.integrity import encode
         from auditor.services.owner import pilot_store
         from auditor.controllers.owner import OwnerController
-        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT
+        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         from dataclasses import asdict
         raw = encode({"schema": "experiment-infrastructure", "version": 1,
             "profile_blob": self.profile.profile_blob, "workflow": asdict(IDENTITY),
+            "runtime": asdict(RUNTIME),
             "storage": {"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile", "genesis": "b"*64}})
         (self.root / "infrastructure.json").write_bytes(raw)
         deployment = replace(DEPLOYMENT, infrastructure_path=self.root / "infrastructure.json",
@@ -317,7 +318,7 @@ class CurrentProfileTests(unittest.TestCase):
             credential_ref=self.profile.validators[0].provider.key_name)
         configuration = replace(STORAGE, ref="refs/heads/reviewed-profile",
             genesis="b"*64, profile_blob=self.profile.profile_blob)
-        context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment)
+        context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
         store = pilot_store(configuration=configuration, experiment=self.experiment, context=context)
         owner = OwnerController(store, context=context, experiment=self.experiment)
