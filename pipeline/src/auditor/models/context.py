@@ -164,17 +164,31 @@ class ExperimentProfile:
 
 OWNER_APPROVAL_SCHEMA = "owner-approval"
 OWNER_APPROVAL_VERSION = 1
+PROFILE_BOUND_APPROVAL_VERSION = 2
 OWNER_APPROVAL_FIELDS = {"schema","activation_id","revision","approved_at","expires_at","owner",
         "rights_ref","account_ref","environment_ref","paid_budget","requests",
         "reserved_tokens","minute_tokens","daily_tokens_available",
         "daily_requests_available","exclusive_account_window","public_subset_only","publish_normalized_results"}
 
 
-def validate_owner_approval_schema(record):
-    """Strict current approval contract, independent of historical codecs."""
+def validate_owner_approval_schema(record, *, expected_profile_blob=None):
+    """Validate exact approval metadata, not execution authority.
+
+    Version 1 retains the historical plan hashes. New approvals bind the
+    independently selected profile as well as the reviewed code revision.
+    """
+    fields = OWNER_APPROVAL_FIELDS | {"version"}
+    version = OWNER_APPROVAL_VERSION
+    if expected_profile_blob is not None:
+        require(isinstance(expected_profile_blob, str) and HEX.fullmatch(expected_profile_blob),
+                "owner_approval_profile")
+        fields |= {"profile_blob"}
+        version = PROFILE_BOUND_APPROVAL_VERSION
     require(isinstance(record, dict)
-            and set(record) == OWNER_APPROVAL_FIELDS | {"version"}
+            and set(record) == fields
             and record.get("schema") == OWNER_APPROVAL_SCHEMA
             and type(record.get("version")) is int
-            and record["version"] == OWNER_APPROVAL_VERSION, "owner_approval")
+            and record["version"] == version, "owner_approval")
+    if expected_profile_blob is not None:
+        require(record["profile_blob"] == expected_profile_blob, "owner_approval_profile")
     return record

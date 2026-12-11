@@ -282,12 +282,47 @@ class ProspectiveProfileTests(unittest.TestCase):
                 Experiment(replace(p, preparation_bytes=raw, preparation_blob=pin),
                            self.experiment.method)
 
-    def test_prospective_profile_cannot_authorize_or_bind_old_journal(self):
-        from auditor.services.authorization import validate_approval
+    def test_prospective_approval_metadata_binds_exact_profile(self):
+        from dataclasses import replace
+        from auditor.models.integrity import encode
+        from auditor.services.authorization import plan_from_approval
+        from auditor.tests.fixtures import AcademicLiveFixture, IDENTITY
+        fixture = AcademicLiveFixture()
+        policy = self.profile.policy
+        identity = replace(IDENTITY, actor="reviewer", workflow_id=1,
+                           workflow_path=".github/workflows/test.yml")
+        record = dict(fixture.approval, version=2, profile_blob=self.profile.profile_blob,
+                      owner=identity.actor, requests=policy.max_requests,
+                      reserved_tokens=policy.reserved_tokens, minute_tokens=policy.minute_tokens,
+                      daily_tokens_available=policy.reserved_tokens,
+                      daily_requests_available=policy.max_requests)
+        kwargs = dict(identity=identity, experiment=self.experiment, now=fixture.now)
+        plan = plan_from_approval(record, **kwargs)
+        self.assertEqual(plan["attempts"], self.experiment.frozen_receipt_views()[1])
+        self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(record)))
+        self.assertEqual(plan["paid_budget"], 0)
+        self.assertEqual(plan["provider_budgets"][policy.provider_id],
+                         {"requests": policy.max_requests, "tokens": policy.reserved_tokens})
+        unbound = dict(record, version=1)
+        del unbound["profile_blob"]
+        invalid = [unbound, dict(record, profile_blob="0"*64),
+                   dict(record, paid_budget=1),
+                   dict(record, reserved_tokens=policy.reserved_tokens+1),
+                   dict(record, daily_requests_available=policy.max_requests-1),
+                   dict(record, owner="other"), dict(record, rights_ref="offline-fixture")]
+        for candidate in invalid:
+            with self.subTest(candidate=candidate), self.assertRaises(ValidationError):
+                plan_from_approval(candidate, **kwargs)
+        other = replace(self.experiment, profile=replace(self.profile, profile_blob="f"*64))
+        with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
+            plan_from_approval(record, **dict(kwargs, experiment=other))
+        with self.assertRaisesRegex(ValidationError, "owner_approval_window"):
+            plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
+
+    def test_prospective_profile_cannot_bind_old_journal(self):
         from auditor.services.owner import pilot_store, store_checks
         from auditor.tests.fixtures import STORAGE
-        for call in (lambda: validate_approval({}, identity=None, experiment=self.experiment),
-                     lambda: store_checks(self.experiment),
+        for call in (lambda: store_checks(self.experiment),
                      lambda: pilot_store(configuration=STORAGE,
                                          experiment=self.experiment)):
             with self.assertRaisesRegex(ValidationError, "prospective_execution_disabled"):

@@ -31,7 +31,7 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 
 ## Contracts
 
-- New approval: `owner-approval`, version 1.
+- Approval metadata: `owner-approval`, version 2 binds a new profile by its exact Git blob digest and the reviewed revision. Version 1 is retained for historical plan reconstruction and compatibility. Valid metadata alone is not an execution grant; new profiles still cannot access the production journal.
 - New journal: `reservation-journal`, version 1; historical format is explicitly read-only.
 - Wire protocols select reviewed request/response semantics independently of provider ID.
 - New results: `execution-results`, version 1, with distinct validation for `offline_mock`, `academic_offline_rehearsal` and `academic_live`.

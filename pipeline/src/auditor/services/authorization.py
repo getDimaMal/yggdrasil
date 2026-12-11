@@ -73,10 +73,12 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
     return binding
 
 def validate_approval(record,*,identity,experiment,now=None):
-    require(experiment.profile.historical is not None, "prospective_execution_disabled")
-    policy=experiment.profile.policy
+    """Validate a reviewed approval record; no storage or execution authority."""
+    profile=experiment.profile
+    policy=profile.policy
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    validate_owner_approval_schema(record)
+    validate_owner_approval_schema(record, expected_profile_blob=(
+        profile.profile_blob if profile.historical is None else None))
     require(record["owner"] == identity.actor, "owner_approval")
     require(all(isinstance(record[k],str) and ID.fullmatch(record[k])
         and not any(x in record[k].lower() for x in ("fixture","not-authorized","rehearsal","offline"))
