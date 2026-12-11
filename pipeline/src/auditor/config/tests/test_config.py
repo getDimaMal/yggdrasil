@@ -85,6 +85,23 @@ class DeploymentTrustTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "deployment_trust"):
             DeploymentTrust(Path("relative"), "a"*64, "b"*64, "SECRET")
 
+    def test_resolved_profile_cannot_change_while_retaining_old_pin(self):
+        from types import SimpleNamespace
+        p = EXPERIMENT.profile
+        v = p.validators[0]
+        mutations = (
+            ({"policy": replace(p.policy, spacing_seconds=p.policy.spacing_seconds+1)}, "execution_profile_binding"),
+            ({"source_url": "https://example.invalid/changed"}, "execution_profile_binding"),
+            ({"validators": (replace(v, provider=replace(v.provider,
+                endpoint="https://example.invalid/changed")), *p.validators[1:])}, "execution_profile_binding"),
+            ({"manifest_bytes": p.manifest_bytes+b" "}, "execution_profile_pin"),
+            ({"source_rights_bytes": p.source_rights_bytes+b" "}, "profile_rights_digest"),
+            ({"selected_tasks_bytes": b"[]"}, "execution_profile_binding"),
+        )
+        for changes, error in mutations:
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValidationError, error):
+                require_reviewed_profile(SimpleNamespace(profile=replace(p, **changes)), DEPLOYMENT)
+
     def test_infrastructure_pin_is_independent(self):
         self.assertEqual(load_reviewed_infrastructure(DEPLOYMENT), (IDENTITY, STORAGE, RUNTIME))
         with tempfile.TemporaryDirectory() as d:

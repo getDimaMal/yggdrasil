@@ -119,17 +119,18 @@ def load_experiment_profile(path, *, expected_blob, repository_root):
     try:
         require(isinstance(expected_blob, str) and HEX.fullmatch(expected_blob), "profile_digest")
         root = Path(repository_root).resolve()
-        doc = json.loads(_pinned_bytes(_profile_file(root, path), expected_blob, "profile_digest"))
-        require(isinstance(doc, dict) and doc.get("schema") == "experiment-profile"
-                and type(doc.get("version")) is int and doc["version"] == 2, "profile_schema")
-        return _read_profile(root, doc, expected_blob)
+        raw = _pinned_bytes(_profile_file(root, path), expected_blob, "profile_digest")
+        def read(ref, code, *, blob=True):
+            return _reference(root, ref, code, blob=blob)
+        return _read_profile(raw, expected_blob, read=read)
     except ValidationError:
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         raise ValidationError("profile_schema") from None
 
 
-def _read_profile(root, doc, profile_blob):
+def _read_profile(manifest_bytes, profile_blob, *, read):
+    doc = json.loads(manifest_bytes, object_pairs_hook=_unique_object)
     _fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs "
                  "providers models validators execution_policy preparation", "profile_schema")
     require(doc["schema"] == "experiment-profile" and type(doc["version"]) is int
@@ -145,7 +146,7 @@ def _read_profile(root, doc, profile_blob):
             and all(type(v) is int and v > 0 for k, v in limits.items()
                     if k not in ("provider_id", "paid_budget")), "profile_resource_policy")
     policy = ExecutionPolicy(**limits)
-    baseline = _reference(root, inputs["protocol"], "baseline_protocol_digest")
+    baseline = read(inputs["protocol"], "baseline_protocol_digest")
     method = _fields(json.loads(baseline), "schema version protocol_id system_instructions response_format payload",
                      "scientific_protocol_schema")
     require(method["schema"] == "scientific-protocol" and type(method["version"]) is int
@@ -153,8 +154,9 @@ def _read_profile(root, doc, profile_blob):
             and isinstance(method["system_instructions"], str) and bool(method["system_instructions"].strip())
             and isinstance(method["response_format"], dict) and isinstance(method["payload"], dict),
             "scientific_protocol_schema")
-    primary = _reference(root, inputs["tasks"], "task_snapshot_digest", blob=False)
-    rights = json.loads(_reference(root, inputs["source_rights"], "profile_rights_digest"))
+    primary = read(inputs["tasks"], "task_snapshot_digest", blob=False)
+    rights_raw = read(inputs["source_rights"], "profile_rights_digest")
+    rights = json.loads(rights_raw, object_pairs_hook=_unique_object)
     _fields(rights, "schema reviewed_at dataset release source_url nodes_sha256 primary_tasks_sha256 "
                     "evidence dataset_catalog permissions decision note execution_authorized",
             "source_rights_schema")
@@ -184,5 +186,38 @@ def _read_profile(root, doc, profile_blob):
         preparation_blob=digest(b"blob " + str(len(preparation)).encode() + b"\0" + preparation),
         protocol_bytes=baseline, primary_bytes=primary,
         selected_tasks_bytes=encode([by_id[tid] for tid in selected]), preparation_bytes=preparation,
-        validators=validators, policy=policy, profile_blob=profile_blob)
+        validators=validators, policy=policy, profile_blob=profile_blob,
+        manifest_bytes=manifest_bytes, source_rights_bytes=rights_raw)
 
+
+
+def require_pinned_profile(profile, expected_blob):
+    """Re-resolve the exact pinned bytes at the execution trust boundary.
+
+    A frozen dataclass prevents accidental mutation, not construction of a
+    replacement carrying the old digest. Never trust resolved fields alone.
+    No filesystem or network access occurs during this verification.
+    """
+    require(type(profile) is ExperimentProfile, "execution_profile_binding")
+    def checked(raw, expected, code, *, blob=True):
+        require(type(raw) is bytes and 0 < len(raw) <= 2_000_000, code)
+        actual = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw) if blob else digest(raw)
+        require(actual == expected, code)
+        json.loads(raw, object_pairs_hook=_unique_object)
+        return raw
+
+    try:
+        raw = checked(profile.manifest_bytes, expected_blob, "execution_profile_pin")
+        values = {"baseline_protocol_digest": profile.protocol_bytes,
+                  "task_snapshot_digest": profile.primary_bytes,
+                  "profile_rights_digest": profile.source_rights_bytes}
+        def read(ref, code, *, blob=True):
+            key = "git_blob_sha256" if blob else "sha256"
+            _fields(ref, "path " + key, "profile_reference")
+            return checked(values[code], ref[key], code, blob=blob)
+        resolved = _read_profile(raw, expected_blob, read=read)
+        require(resolved == profile, "execution_profile_binding")
+    except ValidationError:
+        raise
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise ValidationError("execution_profile_binding") from None

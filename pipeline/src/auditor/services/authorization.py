@@ -8,6 +8,7 @@ from auditor.models.integrity import digest, encode, HEX, ID, require, utc
 from auditor.models.context import (DeploymentTrust, ExecutionContext, WorkflowIdentity,
     OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema)
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
+from auditor.config.loaders import require_pinned_profile
 from auditor.adapters.github import validate_observation, verify_context
 
 EVENT_FIELDS = {"repository", "ref", "actor", "event_name", "run_attempt",
@@ -122,6 +123,7 @@ def require_reviewed_profile(experiment, deployment):
     require(type(deployment) is DeploymentTrust, "deployment_trust")
     require(experiment.profile.profile_blob == deployment.profile_blob,
             "execution_profile_pin")
+    require_pinned_profile(experiment.profile, deployment.profile_blob)
     require({v.provider.key_name for v in experiment.profile.validators}
             == {deployment.credential_ref}, "execution_credential_binding")
 

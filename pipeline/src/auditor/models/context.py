@@ -214,6 +214,8 @@ class ExperimentProfile:
     validators: tuple
     policy: ExecutionPolicy
     profile_blob: str
+    manifest_bytes: bytes
+    source_rights_bytes: bytes
 
 
 OWNER_APPROVAL_SCHEMA = "owner-approval"

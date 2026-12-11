@@ -54,9 +54,11 @@ class OwnerControllerTests(unittest.TestCase):
         reviewed = EXPERIMENT
         changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
-        store = compose_reservation_store(configuration=STORAGE, context=context, experiment=unreviewed)
-        with self.assertRaisesRegex(ValidationError, "controller_store"):
-            OwnerController(store, context=context, experiment=reviewed)
+        with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
+            compose_reservation_store(configuration=STORAGE, context=context, experiment=unreviewed)
+        store = compose_reservation_store(configuration=STORAGE, context=context, experiment=reviewed)
+        with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
+            OwnerController(store, context=context, experiment=unreviewed)
 
 
 class ExperimentCompositionTests(unittest.TestCase):
