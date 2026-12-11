@@ -1,0 +1,57 @@
+name: WA-VA mathematics alignment v2 rehearsal
+
+# Temporary offline verification only. Public source reconstruction is allowed;
+# no environment, credentials, inference or production journal writes.
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/ygg-046-multi-agent-validation'
+    paths:
+      - '.github/workflows/wa-va-math-v2-rehearsal.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    name: Verify frozen experiment with isolated transport and storage
+    if: github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout frozen candidate
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/getDimaMal/yggdrasil.git
+          git fetch --no-tags --depth=1 origin '602483b8259929e2f3831c700645f214500335f80903363ae5d011734402c22b'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = '602483b8259929e2f3831c700645f214500335f80903363ae5d011734402c22b'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify pinned configuration and local lifecycle
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_ALLOW_PROTOCOL=file
+          python pipeline/src/validate_alignment.py \
+            --profile data/reviews/wa-va-math-v2/profile.json \
+            --profile-blob 2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f \
+            --infrastructure data/reviews/wa-va-math-v2/infrastructure.json \
+            --infrastructure-sha256 72a1483f086fd9f46b90a9311020f96d7b9b7ec4d22b7e66c5b54967be992df9 \
+            --credential-ref GROQ_API_KEY \
+            --revision '602483b8259929e2f3831c700645f214500335f80903363ae5d011734402c22b'
+          python -m unittest auditor.tests.test_integration.TestOwnerRunnerIntegration -v
+      - name: Reconstruct public source and rehearse exact requests
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_ALLOW_PROTOCOL=file
+          python -m auditor.tests.readiness_cli --verify-profile \
+            data/reviews/wa-va-math-v2/profile.json \
+            2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f
