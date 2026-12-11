@@ -14,6 +14,7 @@ from auditor.models.integrity import require, utc, positive
 from auditor.tests.support.experiment import exact_plan, _run_batch
 from auditor.adapters.transport import _bounded_post
 from auditor.tests.support.responses import envelope
+from auditor.tests.support.catalog import historical_catalog
 
 def _curl_once(prepared, key, *, run):
     """One bounded POST; never returns raw error text or logs the key.
@@ -25,7 +26,8 @@ def _curl_once(prepared, key, *, run):
     require(prepared.validator == historical_validators().get(prepared.validator.id)
             and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id])
+    with historical_catalog():
+        return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id])
 
 class TransportSession:
     """Per-process conservative rate gate, shared by model IDs on one API.
@@ -104,7 +106,8 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
             return SimpleNamespace(returncode=0,stdout=b"curl 8.4.0")
         raw=Path(args[args.index("--data-binary")+1][1:]).read_bytes()
         p=next(p for p in prepared if p.body==raw and p.validator.provider.endpoint==args[-1])
-        require(args[-1]=="https://api.groq.com/openai/v1/chat/completions","academic_fixture_endpoint")
+        require(args[-1]==historical_validators()[p.validator.id].provider.endpoint,
+                "academic_fixture_endpoint")
         calls.append(p.identity["request_sha256"])
         simulated[0]+=2
         if fault=="unavailable":
@@ -122,9 +125,10 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
             "message":{"content":json.dumps(decision)}}],
             "usage":{"prompt_tokens":n,"completion_tokens":20,"total_tokens":n+20}}))
         return SimpleNamespace(returncode=0,stdout=b"200")
-    result=_run_batch(plan,prepared,binding,ledger_path,
-        post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=historical_validators()[p.validator.id]),
-        clock=lambda:simulated[0],sleep=sleep)
+    with historical_catalog():
+        result=_run_batch(plan,prepared,binding,ledger_path,
+            post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=historical_validators()[p.validator.id]),
+            clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
                    "provider_calls":0,"execution_authorized":False}
 

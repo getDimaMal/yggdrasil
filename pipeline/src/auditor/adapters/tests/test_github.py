@@ -7,6 +7,7 @@ from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR
 from auditor.tests.support.deployment import verify_context, IDENTITY, observe_workflow
 from auditor.tests.support.academic_live import AcademicLiveFixture
+from auditor.tests.support.catalog import reviewed_catalog
 
 # Fabricated launch metadata; no historical preflight command is required.
 MESSAGE = "test: activate reviewed batch"
@@ -15,6 +16,7 @@ WORKFLOW = CONTEXT.workflow
 
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(reviewed_catalog())
         self.before,self.after="a"*64,"b"*64
         self.env=dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
             GITHUB_REPOSITORY=REPOSITORY,GITHUB_REF=BRANCH,GITHUB_EVENT_NAME="push",
@@ -51,7 +53,7 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 self.check(**changes)
     def test_named_credentials_rejected(self):
-        for key in ("GROQ_API_KEY","OTHER_API_KEY","GH_TOKEN","GITHUB_TOKEN"):
+        for key in ("PROVIDER_A_API_KEY","PROVIDER_B_SECRET","OTHER_API_KEY","GH_TOKEN","GITHUB_TOKEN"):
             with self.assertRaisesRegex(ValidationError,"runtime_credential_environment"):
                 self.check(env=dict(self.env,**{key:"fixture"}))
 

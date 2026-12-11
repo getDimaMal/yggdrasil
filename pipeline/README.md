@@ -501,3 +501,11 @@ relation matches no validator. The review was unblinded and not human-certified;
 the tiny cohort is not an accuracy estimate. No new graph decisions were accepted.
 Billing and actual account limits were not independently verified. Historical
 scientific and technical records are separate from current execution authority.
+
+Provider catalog and generic HTTP transport tests use offline `.example` fixtures
+with independently pinned fixture files, not current provider IDs or endpoints.
+The deployment catalog is checked against its real reviewed pin and structural
+contracts without assuming a fixed provider/model set. Historical WA/VA tests
+use the frozen cohort and an isolated fixture allowlist for fake-curl rehearsals;
+this never changes production authorization or credentials. A reviewed catalog
+replacement must not change historical receipts or require rewriting generic tests.

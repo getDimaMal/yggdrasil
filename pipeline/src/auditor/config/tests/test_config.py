@@ -1,4 +1,5 @@
 """Catalog changes must not modify historical research identities."""
+import copy
 import json
 import tempfile
 import unittest
@@ -7,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auditor.models.contracts import ValidationError
-from auditor.config.loaders import PROVIDERS_CONFIG, load_reviewed_providers, _load_validator_snapshot
+from auditor.config.loaders import load_reviewed_providers, _load_validator_snapshot
 from auditor.adapters.catalog import check_destination, credential_names
 from auditor.adapters.catalog import (CONFIG, configured_validator, load_catalog,
     resolve_validator, _read_config, load_active_catalog)
@@ -17,40 +18,66 @@ from auditor.tests.support.experiment import (HISTORICAL_CONFIG,
 from auditor.tests.support.deployment import pilot_store
 from auditor.controllers.composition import historical_experiment
 from auditor.tests.support.academic_live import AcademicLiveFixture
+from auditor.tests.support.catalog import PROVIDERS, MODELS, reviewed_catalog
+
+
+class ProductionCatalogTests(unittest.TestCase):
+    def test_current_catalog_contract(self):
+        providers, models = load_active_catalog()
+        reviewed = load_reviewed_providers()
+        self.assertEqual(set(providers), set(reviewed))
+        self.assertEqual(credential_names(),
+                         tuple(row["key_name"] for row in reviewed.values()))
+        for ident, provider in providers.items():
+            self.assertEqual(provider.endpoint, reviewed[ident]["endpoint"])
+            self.assertEqual(provider.key_name, reviewed[ident]["key_name"])
+            check_destination(provider)
+        for ident, model in models.items():
+            self.assertIn(model.provider_id, providers)
+            validator = configured_validator(validator_id="fixture", model_id=ident,
+                protocol_id="fixture-protocol", max_output=500, catalog=(providers, models))
+            self.assertEqual(validator.model, model)
+            self.assertEqual(validator.provider, providers[model.provider_id])
 
 
 class CatalogTests(unittest.TestCase):
     def setUp(self):
-        self.providers = json.loads((CONFIG / "providers.json").read_bytes())
-        self.models = json.loads((CONFIG / "models.json").read_bytes())
+        self.providers = copy.deepcopy(PROVIDERS)
+        self.models = copy.deepcopy(MODELS)
+        self.root = self.enterContext(reviewed_catalog(self.providers, self.models))
         self.catalog = load_active_catalog()
 
     def test_current_catalog_and_historical_cohorts_are_distinct(self):
-        self.assertEqual(set(self.catalog[0]), {"groq"})
+        self.assertEqual(set(self.catalog[0]), set(self.providers))
         self.assertEqual(tuple(pilot_validators()),
                          ("groq", "groq_qwen", "groq_oss20"))
         self.assertEqual(historical_validators(), pilot_validators())
         self.assertEqual(len(historical_validators()), 3)
+        for ident, model in self.catalog[1].items():
+            v = configured_validator(validator_id="fixture", model_id=ident,
+                protocol_id="fixture-protocol", max_output=500, catalog=self.catalog)
+            self.assertEqual(v.model, model)
+            self.assertEqual(v.provider, self.catalog[0][model.provider_id])
         for v in pilot_validators().values():
-            self.assertEqual(v, configured_validator(validator_id=v.id,
-                model_id=v.model.id, protocol_id=v.protocol_id, max_output=v.max_output, catalog=self.catalog))
+            # Historical credentials are not automatically approved today.
+            with self.assertRaisesRegex(ValidationError, "transport_provider"):
+                check_destination(v.provider)
         with self.assertRaises(ValidationError):
             configured_validator(validator_id="old", model_id="unknown-model",
                                  protocol_id=PROTOCOL, max_output=2048, catalog=self.catalog)
 
     def test_model_addition_is_data_only_and_does_not_change_old_requests(self):
         before = {n: prepare_synthetic(n).identity for n in historical_validators()}
-        self.models["fixture-new"] = {"provider_id": "groq", "model_name": "test/model"}
+        self.models["fixture-new"] = {"provider_id": "provider-a", "model_name": "test/model"}
         providers, models = load_catalog(self.providers, self.models)
         v = configured_validator(validator_id="new", model_id="fixture-new",
                                  protocol_id="new-protocol", max_output=500, catalog=(providers, models))
         self.assertEqual(v.model.name, "test/model")
-        self.assertIs(v.provider, providers["groq"])
+        self.assertIs(v.provider, providers["provider-a"])
         self.assertEqual(v.protocol_id, "new-protocol")
         self.assertEqual(v.max_output, 500)
         self.assertEqual(before, {n: prepare_synthetic(n).identity
                                  for n in historical_validators()})
-        # A catalog entry alone cannot execute the frozen pilot.
         with self.assertRaises(ValidationError):
             prepare_synthetic("new")
         with self.assertRaises(FrozenInstanceError):
@@ -61,47 +88,66 @@ class CatalogTests(unittest.TestCase):
     def test_reject_invalid_provider_destination_and_secret_name(self):
         for field, value in (("endpoint", "https://invalid.example"),
                              ("key_name", "OTHER_API_KEY"),
-                             ("endpoint", "http://api.groq.com/openai/v1/chat/completions")):
+                             ("endpoint", "http://provider-a.example/v1/chat")):
             with self.subTest(field=field,value=value), self.assertRaisesRegex(ValidationError,"config_provider"):
-                load_catalog({"groq": dict(self.providers["groq"], **{field:value})}, self.models)
+                load_catalog({**self.providers, "provider-a": dict(
+                    self.providers["provider-a"], **{field:value})}, self.models)
         with self.assertRaisesRegex(ValidationError, "config_provider"):
-            load_catalog({"unknown": self.providers["groq"]}, {})
+            load_catalog({"unknown": self.providers["provider-a"]}, {})
+        # HTTPS is a structural requirement even without a current allowlist.
+        with self.assertRaisesRegex(ValidationError, "config_provider"):
+            load_catalog({"provider-a": dict(self.providers["provider-a"],
+                endpoint="http://provider-a.example/v1/chat")}, {}, historical=True)
 
     def test_provider_pin_rejects_modified_file_and_preserves_history(self):
         before = frozen_receipt_views()
-        provider = self.catalog[0]["groq"]
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "providers.json"
-            original = PROVIDERS_CONFIG.read_bytes()
-            path.write_bytes(original)
-            with patch("auditor.config.loaders.PROVIDERS_CONFIG", path):
-                self.assertEqual(load_reviewed_providers(), self.providers)
-                self.assertEqual(credential_names(), ("GROQ_API_KEY",))
-                check_destination(provider)
-                for modified in (original + b" ", json.dumps({
-                        "groq": dict(self.providers["groq"], endpoint="https://invalid.example")
-                        }).encode()):
-                    path.write_bytes(modified)
-                    for operation in (load_reviewed_providers, credential_names,
-                                      lambda: check_destination(provider),
-                                      lambda: load_catalog(self.providers, self.models)):
-                        with self.assertRaisesRegex(ValidationError, "provider_config_digest"):
-                            operation()
-                    self.assertEqual(historical_experiment().frozen_receipt_views(), before)
-                path.unlink()
-                with self.assertRaisesRegex(ValidationError, "config_read"):
-                    check_destination(provider)
+        provider = self.catalog[0]["provider-a"]
+        path = self.root / "providers.json"
+        original = path.read_bytes()
+        self.assertEqual(load_reviewed_providers(), self.providers)
+        self.assertEqual(credential_names(), ("PROVIDER_A_API_KEY", "PROVIDER_B_SECRET"))
+        check_destination(provider)
+        for modified in (original + b" ", json.dumps({**self.providers,
+                "provider-a": dict(self.providers["provider-a"], endpoint="https://invalid.example")
+                }).encode()):
+            path.write_bytes(modified)
+            for operation in (load_reviewed_providers, credential_names,
+                              lambda: check_destination(provider),
+                              lambda: load_catalog(self.providers, self.models)):
+                with self.assertRaisesRegex(ValidationError, "provider_config_digest"):
+                    operation()
+            self.assertEqual(historical_experiment().frozen_receipt_views(), before)
+        path.unlink()
+        with self.assertRaisesRegex(ValidationError, "config_read"):
+            check_destination(provider)
+
+    def test_reviewed_destination_change_is_data_only(self):
+        old = self.catalog[0]["provider-a"]
+        changed = {"provider-a": dict(self.providers["provider-a"],
+            endpoint="https://replacement.example/v3/chat", key_name="REPLACEMENT_SECRET")}
+        models = {"model-a": self.models["model-a"]}
+        before = frozen_receipt_views()
+        with reviewed_catalog(changed, models):
+            providers, _ = load_active_catalog()
+            check_destination(providers["provider-a"])
+            self.assertEqual(credential_names(), ("REPLACEMENT_SECRET",))
+            for removed in (old, self.catalog[0]["provider-b"]):
+                with self.assertRaisesRegex(ValidationError, "transport_provider"):
+                    check_destination(removed)
+            self.assertEqual(historical_experiment().frozen_receipt_views(), before)
 
     def test_reject_unknown_provider_duplicate_model_and_invalid_validator(self):
         with self.assertRaisesRegex(ValidationError, "config_model"):
             load_catalog(self.providers, {"new": {"provider_id":"unknown","model_name":"test/model"}})
         with self.assertRaisesRegex(ValidationError, "config_duplicate_model"):
-            load_catalog(self.providers, {**self.models, "duplicate": self.models["gpt-oss-120b"]})
+            load_catalog(self.providers, {**self.models, "duplicate": self.models["model-a"]})
         for cap in (0, -1, True, 32769):
             with self.assertRaisesRegex(ValidationError, "config_validator"):
-                resolve_validator(*self.catalog, validator_id="v", model_id="gpt-oss-120b",
-                                  protocol_id=PROTOCOL, max_output=cap)
+                resolve_validator(*self.catalog, validator_id="v", model_id="model-a",
+                                  protocol_id="fixture-protocol", max_output=cap)
 
+
+class HistoricalCatalogTests(unittest.TestCase):
     def test_frozen_snapshot_digest_and_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "config.json"
@@ -137,6 +183,11 @@ class CatalogTests(unittest.TestCase):
         fixture = AcademicLiveFixture()
         bundle = fixture.observed()
         expected = pilot_store()._validate_result(bundle, fixture.batch, fixture.head)
+        with reviewed_catalog():
+            self.assertEqual(historical_experiment().frozen_receipt_views(), before)
+            self.assertEqual(load_frozen_preparation(), manifest)
+            self.assertEqual(pilot_store()._validate_result(
+                bundle, fixture.batch, fixture.head), expected)
         with tempfile.TemporaryDirectory() as d:
             catalog = Path(d)
             with patch("auditor.adapters.catalog.CONFIG", catalog):
