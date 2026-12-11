@@ -8,11 +8,21 @@ on:
       - 'feature/ai-auditor/ygg-046-multi-agent-validation'
     paths:
       - 'pipeline/.alignment-v2-activation.json'
+      - '.github/workflows/ygg046-alignment-v2.yml'
 
 permissions:
   contents: read
 
 jobs:
+  registration:
+    name: Register workflow without execution
+    if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Authorize auditor batch ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm registration only
+        run: echo 'Workflow registration only; no checkout, credentials or provider calls.'
+
   alignment:
     name: YGG-046 authorized alignment v2
     if: >-
