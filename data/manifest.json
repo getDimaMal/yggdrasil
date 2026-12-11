@@ -445,7 +445,7 @@
     },
     {
       "path": "data/reviews/manifests/wa-va-math-multi-agent-v1-config.json",
-      "git_blob_sha256": "a8d82f2d5f7a7747417ea62d2a0877d830c7182f5bdfeff757ffc983930a53db",
+      "git_blob_sha256": "dd4ba2504f4308a13b61c4ab2dfe4455808d6a241dac55cd9f2abe9a8767c3ec",
       "role": "historical_validator_configuration"
     },
     {

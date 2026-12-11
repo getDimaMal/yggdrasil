@@ -10,7 +10,7 @@ from auditor.models.contracts import ValidationError
 from auditor.adapters.catalog import (CONFIG, configured_validator, load_catalog,
     resolve_validator, _read_config, load_active_catalog)
 from auditor.protocols.wa_va_multi_agent_v1 import (HISTORICAL_CONFIG,
-    HISTORICAL_CONFIG_BLOB, historical_validators, legacy_validators, pilot_validators,
+    HISTORICAL_CONFIG_BLOB, historical_validators, pilot_validators,
     PROTOCOL, prepare_synthetic, frozen_receipt_views, load_frozen_preparation)
 from auditor.tests.support.deployment import pilot_store
 from auditor.tests.support.academic_live import AcademicLiveFixture
@@ -25,16 +25,15 @@ class CatalogTests(unittest.TestCase):
     def test_current_catalog_and_historical_cohorts_are_distinct(self):
         self.assertEqual(set(self.catalog[0]), {"groq"})
         self.assertNotIn("openrouter", self.catalog[0])
-        self.assertEqual(tuple(legacy_validators()),
-                         ("groq", "openrouter_nemotron", "openrouter_muse"))
         self.assertEqual(tuple(pilot_validators()),
                          ("groq", "groq_qwen", "groq_oss20"))
-        self.assertEqual(len(historical_validators()), 5)
+        self.assertEqual(historical_validators(), pilot_validators())
+        self.assertEqual(len(historical_validators()), 3)
         for v in pilot_validators().values():
             self.assertEqual(v, configured_validator(validator_id=v.id,
                 model_id=v.model.id, protocol_id=v.protocol_id, max_output=v.max_output, catalog=self.catalog))
         with self.assertRaises(ValidationError):
-            configured_validator(validator_id="old", model_id="nemotron",
+            configured_validator(validator_id="old", model_id="unknown-model",
                                  protocol_id=PROTOCOL, max_output=2048, catalog=self.catalog)
 
     def test_model_addition_is_data_only_and_does_not_change_old_requests(self):

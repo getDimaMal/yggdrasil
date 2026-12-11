@@ -4,7 +4,7 @@ import copy
 import json
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic, prepare
+from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic, prepare
 from auditor.models.contracts import ValidationError
 from auditor.services.planning import make_plan
 from auditor.models.reservation import initial, close_batch
@@ -13,7 +13,7 @@ from auditor.services.planning import reserve_batch, verify_extension
 
 class CrossRunJournalTests(unittest.TestCase):
     def setUp(self):
-        self.p = [prepare_synthetic(n) for n in legacy_validators()]
+        self.p = [prepare_synthetic(n) for n in pilot_validators()]
         self.now = datetime.now(timezone.utc)
     def plan(self, activation="a", prepared=None):
         ps = self.p if prepared is None else prepared
@@ -51,7 +51,7 @@ class CrossRunJournalTests(unittest.TestCase):
             self.reserve(s,self.plan("c",changed),changed)
     def test_tampered_plan_and_expiry(self):
         plan = self.plan()
-        plan["provider_budgets"]["openrouter"]["requests"] = 1
+        plan["provider_budgets"]["groq"]["requests"] = 2
         with self.assertRaisesRegex(ValidationError,"provider_budget"):
             self.reserve(initial(),plan)
         with self.assertRaisesRegex(ValidationError,"approval_expired"):

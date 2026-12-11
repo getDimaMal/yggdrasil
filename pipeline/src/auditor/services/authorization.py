@@ -6,7 +6,7 @@ Metadata checks are not independent attestation or execution authority.
 from datetime import datetime, timezone
 
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
-from auditor.protocols.wa_va_multi_agent_v1 import (legacy_validators, prepare_synthetic,
+from auditor.protocols.wa_va_multi_agent_v1 import (pilot_validators, prepare_synthetic,
     frozen_receipt_views, RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS)
 from auditor.models.context import ExecutionContext, WorkflowIdentity
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
@@ -65,7 +65,7 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
                                            activation_sha, event, now=now, identity=identity)
     # The only executable scope at present is a regenerated synthetic mock.
     require(plan["scope"] == "synthetic", "live_execution_disabled")
-    require(0 < len(prepared) <= len(legacy_validators()), "gate_batch_size")
+    require(0 < len(prepared) <= len(pilot_validators()), "gate_batch_size")
     for p in prepared:
         require(p == prepare_synthetic(p.validator.id), "gate_prepared")
     expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])

@@ -2,7 +2,7 @@
 
 No transport, journal or runtime dependencies; source retrieval is injected.
 """
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import combinations
 import json
 from pathlib import Path
@@ -11,7 +11,7 @@ from auditor.models.contracts import PreparedRequest, Validator, ValidationError
 from auditor.models.integrity import encode, digest, HEX, require
 from auditor.config.loaders import _read_config
 from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.models.wire import build_request, normalize as normalize_response, public_training_body
+from auditor.models.wire import build_request, normalize as normalize_response
 
 ROOT = Path(__file__).parents[4]
 PROTOCOL = "wa-va-multi-agent-v1"
@@ -21,7 +21,7 @@ TASK_SHA = "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902"
 SOURCE_SHA = "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0"
 
 HISTORICAL_CONFIG = ROOT / "data/reviews/manifests/wa-va-math-multi-agent-v1-config.json"
-HISTORICAL_CONFIG_BLOB = "a8d82f2d5f7a7747417ea62d2a0877d830c7182f5bdfeff757ffc983930a53db"
+HISTORICAL_CONFIG_BLOB = "dd4ba2504f4308a13b61c4ab2dfe4455808d6a241dac55cd9f2abe9a8767c3ec"
 
 def _historical_validators():
     snapshot = _read_config(HISTORICAL_CONFIG, expected_blob=HISTORICAL_CONFIG_BLOB)
@@ -35,24 +35,19 @@ def _historical_validators():
                     protocol_id=snapshot["protocol_id"], **row)
                   for ident, row in snapshot["validators"].items()}
     cohorts = snapshot["cohorts"]
-    if (set(cohorts) != {"legacy", "pilot"} or
-            set(cohorts["legacy"]) | set(cohorts["pilot"]) != set(validators)):
+    if (set(cohorts) != {"pilot"} or
+            tuple(cohorts["pilot"]) != tuple(validators) or
+            tuple(validators) != ("groq", "groq_qwen", "groq_oss20") or
+            set(providers) != {"groq"} or
+            {v.model.id for v in validators.values()} != set(models)):
         raise ValidationError("historical_config_cohorts")
-    return (MappingProxyType(validators),
-            MappingProxyType({n: validators[n] for n in cohorts["legacy"]}),
-            MappingProxyType({n: validators[n] for n in cohorts["pilot"]}))
+    return MappingProxyType(validators)
 
 def historical_validators():
-    return _historical_validators()[0]
-
-
-def legacy_validators():
-    return _historical_validators()[1]
-
+    return _historical_validators()
 
 def pilot_validators():
-    return _historical_validators()[2]
-
+    return historical_validators()
 
 def baseline():
     raw = (BASE / "protocol.json").read_bytes()
@@ -106,34 +101,16 @@ def prepare(validator_id, task_id, payload, primary, evidence, scope):
 
 
 def prepare_review(validator_id, task_id, descriptions, *, public_training=False):
-    """Offline preparation; strict privacy remains default.
-
-    Explicit public_training opt-in applies only to the pinned four-task
-    CC BY subset and the two OpenRouter validators. It is not approval
-    to send data: route terms, attribution and production authorization
-    still require separate review. No caller-supplied policy for other data.
-    """
+    """Prepare a pinned Groq request offline; public-training routing is disabled."""
     if type(public_training) is not bool:
         raise ValidationError("public_training_policy")
     task = next((t for t in frozen_tasks() if t["task_id"] == task_id), None)
     if task is None:
         raise ValidationError("task_outside_pilot")
     if public_training:
-        if validator_id not in ("openrouter_nemotron", "openrouter_muse"):
-            raise ValidationError("public_training_provider")
-        for side in ("washington", "virginia"):
-            ctx = task[side]
-            for node in [ctx["node"]] + [n for group in ctx["ancestors_by_distance"] for n in group]:
-                if (node.get("license") != "https://creativecommons.org/licenses/by/4.0/"
-                        or not isinstance(node.get("attribution"), str)
-                        or not node["attribution"].strip()
-                        or node.get("source_version") != "v1.17.0"):
-                    raise ValidationError("public_training_source_rights")
+        raise ValidationError("public_training_provider")
     payload, primary, evidence = render_payload(task, descriptions)
-    p = prepare(validator_id, task_id, payload, primary, evidence, "frozen_wa_va")
-    if not public_training:
-        return p
-    return replace(p, body=public_training_body(p))
+    return prepare(validator_id, task_id, payload, primary, evidence, "frozen_wa_va")
 
 def prepare_synthetic(validator_id):
     payload = {
@@ -167,7 +144,7 @@ def normalize(prepared, raw):
 def compare(prepared, records):
     """Compare three independently prepared model responses. Never accept a label."""
     validators = {p.validator.id: p for p in prepared}
-    if len(prepared) != 3 or set(validators) not in (set(legacy_validators()), set(pilot_validators())):
+    if len(prepared) != 3 or set(validators) != set(pilot_validators()):
         raise ValidationError("validator_set")
     reference = validators["groq"]
     shared = ("scope", "task_id", "source_sha256", "tasks_sha256", "protocol_sha256",
@@ -353,12 +330,12 @@ def reconstruct(source_stream, *, groq_pilot=False):
         tid=task["task_id"]
         previous=attempts[tid]
         require(previous["state"]=="provisional" and previous["provider"]=="groq"
-            and previous["identity"]["model"]==legacy_validators()["groq"].model.name,"history_model")
+            and previous["identity"]["model"]==historical_validators()["groq"].model.name,"history_model")
         result=previous["result"]
         require(result["source_sha256"]==SOURCE_SHA and result["primary_tasks_sha256"]==TASK_SHA,
                 "history_source")
         descriptions={k:found[k] for k in groups[tid]}
-        prepared=[prepare_review(n,tid,descriptions) for n in (pilot_validators() if groq_pilot else legacy_validators())]
+        prepared=[prepare_review(n,tid,descriptions) for n in (pilot_validators() if groq_pilot else ("groq",))]
         g=prepared[0]
         if groq_pilot:
             new_prepared.extend(prepared[1:])

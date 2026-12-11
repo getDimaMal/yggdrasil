@@ -1,7 +1,7 @@
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
-from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, legacy_validators, baseline, compare, normalize, prepare_synthetic
+from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, historical_validators, baseline, compare, normalize, prepare_synthetic
 from auditor.models.integrity import encode
 from auditor.models.contracts import ValidationError
 from auditor.services.planning import validate_identity
@@ -16,7 +16,7 @@ class GroqPilotTests(unittest.TestCase):
         self.assertEqual([p.validator.model.name for p in ps],["openai/gpt-oss-120b","qwen/qwen3.8-27b","openai/gpt-oss-20b"])
         self.assertEqual(len({p.identity["request_sha256"] for p in ps}),3)
         self.assertEqual(len({p.payload_sha256 for p in ps}),1)
-        self.assertEqual(ps[0].validator,legacy_validators()["groq"])
+        self.assertEqual(ps[0].validator,historical_validators()["groq"])
         for p in ps:
             b=json.loads(p.body)
             self.assertEqual(b["response_format"],baseline()[0]["response_format"])
@@ -30,7 +30,7 @@ class GroqPilotTests(unittest.TestCase):
         self.assertTrue(r["relation_agreement"])
         self.assertIsNone(r["accepted_relation"])
         with self.assertRaisesRegex(ValidationError,"validator_set"):
-            compare([*ps[:2],prepare_synthetic("openrouter_muse")],[])
+            compare([*ps[:2],ps[0]],[])
 
     def test_shared_provider_budget(self):
         p,q=[prepare_synthetic(n) for n in ("groq_qwen","groq_oss20")]

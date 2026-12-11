@@ -4,7 +4,7 @@ import copy
 import tempfile
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
+from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode
 from auditor.services.planning import make_plan, candidate_plan
@@ -18,12 +18,11 @@ class ExecutionGateTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.p=[prepare_synthetic(n) for n in legacy_validators()]
+        self.p=[prepare_synthetic(n) for n in pilot_validators()]
         self.plan=make_plan(activation_id="fixture",approval_ref="mock",
             revision="a"*64,expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.p,reservations={p.identity["request_sha256"]:10000 for p in self.p},
-            provider_budgets={"groq":{"requests":1,"tokens":10000},
-                              "openrouter":{"requests":2,"tokens":20000}},rights_ref="mock")
+            provider_budgets={"groq":{"requests":3,"tokens":30000}},rights_ref="mock")
         self.sha="b"*64
         self.reservation="c"*64
         self.state=reserve_batch(initial(),self.plan,self.p)
@@ -41,7 +40,7 @@ class ExecutionGateTests(unittest.TestCase):
             calls.append(p.validator.id)
             return encode(envelope(p))
         r=self.simulate(mock)
-        self.assertEqual(calls,list(legacy_validators()))
+        self.assertEqual(calls,list(pilot_validators()))
         self.assertEqual(r["mode"],"offline_mock")
         self.assertEqual(r["canonical_changes"],0)
         self.assertEqual(r["binding"]["reservation_commit"],self.reservation)

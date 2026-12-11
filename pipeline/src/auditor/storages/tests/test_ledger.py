@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
+from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.storages.ledger import Ledger
 from auditor.services.planning import make_plan
@@ -15,19 +15,18 @@ class LedgerTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "attempts.sqlite3"
-        self.prepared = [prepare_synthetic(n) for n in legacy_validators()]
+        self.prepared = [prepare_synthetic(n) for n in pilot_validators()]
         self.reservations = {p.identity["request_sha256"]: 10000 for p in self.prepared}
         self.args = dict(activation_id="fixture-1", approval_ref="fixture-only",
                          revision="a"*64, expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
                          prepared=self.prepared, reservations=self.reservations,
-                         provider_budgets={"groq":{"requests":1,"tokens":10000},
-                                           "openrouter":{"requests":2,"tokens":20000}},
+                         provider_budgets={"groq":{"requests":3,"tokens":30000}},
                          rights_ref="synthetic-only")
         self.plan = make_plan(**self.args)
 
     def test_shared_provider_budget_and_zero_paid_budget(self):
         bad = copy.deepcopy(self.args["provider_budgets"])
-        bad["openrouter"]["requests"] = 1
+        bad["groq"]["requests"] = 2
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
             make_plan(**dict(self.args, provider_budgets=bad))
         with self.assertRaisesRegex(ValidationError, "paid_budget"):

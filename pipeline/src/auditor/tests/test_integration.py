@@ -2,7 +2,7 @@ from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
+from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import ACTOR, BRANCH, REPOSITORY, activation_message
 from auditor.storages.store import GitReservationStore
@@ -17,14 +17,13 @@ class FullIntegrationTests(unittest.TestCase):
         self.fixture = JournalFixture(self.addCleanup)
 
     def args(self):
-        ps=[prepare_synthetic(n) for n in legacy_validators()]
-        caps={"groq":{"requests":1,"tokens":8000},
-              "openrouter":{"requests":2,"tokens":20000}}
+        ps=[prepare_synthetic(n) for n in pilot_validators()]
+        caps={"groq":{"requests":3,"tokens":24000}}
         plan=make_plan(activation_id="full-fixture",approval_ref="fixture",
             rights_ref="fixture",revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=ps,reservations={p.identity["request_sha256"]:
-                8000 if p.validator.provider.id=="groq" else 10000 for p in ps},
+                8000 for p in ps},
             provider_budgets=caps)
         r=self.fixture.store.reserve(plan,ps,expected_head=self.fixture.genesis,publication_approved=True)
         head=r["reservation_commit"]
@@ -38,7 +37,7 @@ class FullIntegrationTests(unittest.TestCase):
     def test_three_models_complete_and_replay_rejected(self):
         a=self.args()
         r=simulate_full_batch(**a)
-        self.assertEqual(r["fixture_calls"],list(legacy_validators()))
+        self.assertEqual(r["fixture_calls"],list(pilot_validators()))
         self.assertEqual(r["inference_calls"],0)
         self.assertEqual(r["receipt"]["totals"]["provisional"],3)
         self.assertEqual(r["receipt"]["totals"]["reported_tokens"],90)

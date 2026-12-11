@@ -251,12 +251,15 @@ The active model catalog is colocated in `auditor/config/`:
 secret values); `models.json` defines model IDs and provider references.
 Adding a supported model changes catalog data, not the Provider class.
 A validator binds a model, protocol and output cap. The catalog is not a
-launch grant. The current catalog lists Groq only. The previous OpenRouter
-fixtures and completed Groq cohort are reconstructed from the pinned
+launch grant. The current catalog lists Groq only. The completed Groq cohort is reconstructed from the pinned
 `data/reviews/manifests/wa-va-math-multi-agent-v1-config.json` snapshot,
 not from the active catalog; historical IDs, request bodies and receipts
 retain their original format. The snapshot was reconstructed from the
 reviewed implementation during the refactor, not captured at execution time.
+It contains only the three validators represented in the completed research;
+unused experimental configurations are not part of the evidence snapshot.
+The read-only reconstruction without `--groq-pilot` rebuilds only the original
+Groq request; the full pilot reconstruction rebuilds all three recorded validators.
 The runner checks the exact frozen plan, current validator configuration,
 credential destination, curl support and execution window before CLAIM-READY,
 then checks mutable prerequisites and the protected claim again before reading

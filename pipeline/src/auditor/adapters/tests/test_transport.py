@@ -5,7 +5,7 @@ import subprocess
 from types import SimpleNamespace
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import legacy_validators, prepare_synthetic
+from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError, RESPONSE_LIMIT
 from auditor.models.integrity import encode
 from auditor.services.planning import make_plan
@@ -15,7 +15,7 @@ from auditor.tests.support.responses import envelope
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
-        self.ps=[prepare_synthetic(n) for n in legacy_validators()]
+        self.ps=[prepare_synthetic(n) for n in pilot_validators()]
         self.key="fixture-not-a-real-key"
     def session(self,ps,run,limits=None,clock=lambda:0):
         caps={}
@@ -97,7 +97,7 @@ class TransportTests(unittest.TestCase):
         a,b=self.ps[1:]
         f=CurlFixture(a)
         now=[0]
-        s=self.session([a,b],f,{"openrouter":{"requests":1,"tokens":10000}},lambda:now[0])
+        s=self.session([a,b],f,{"groq":{"requests":1,"tokens":10000}},lambda:now[0])
         s.send(a,self.key)
         with self.assertRaisesRegex(ValidationError,"attempt_already_reserved"):
             s.send(a,self.key)
@@ -118,7 +118,7 @@ class TransportTests(unittest.TestCase):
 
 class SafeHttpDiagnosticTests(unittest.TestCase):
     def test_numeric_status_only_no_error_body(self):
-        p=prepare_synthetic("openrouter_nemotron")
+        p=prepare_synthetic("groq_qwen")
         for status,reason in ((400,"http_error"),(401,"http_error"),
                 (403,"http_error"),(404,"http_error"),(429,"unavailable"),
                 (503,"unavailable"),(302,"http_error")):
