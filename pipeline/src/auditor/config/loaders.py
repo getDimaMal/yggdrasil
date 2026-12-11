@@ -48,7 +48,7 @@ def load_storage_configuration():
         raise ValidationError("storage_config_read") from None
 
 
-HISTORICAL_CONFIG = Path(__file__).parents[1] / "config" / "historical_wa_va_v1.json"
+HISTORICAL_CONFIG = Path(__file__).parents[4] / "data/reviews/manifests/wa-va-math-multi-agent-v1-infrastructure.json"
 HISTORICAL_SHA256 = "bf180d2d6dc60dcefd3bb4838f2282a7e44149908d8728815c60319e690889bc"
 
 def load_historical_identity():

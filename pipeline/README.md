@@ -157,7 +157,8 @@ validator conclusions and comparisons, and `assessments/` for scientific review.
 The shared filename identifies the research cohort; source, model, protocol
 and provenance metadata remain in the records and the data manifest.
 Existing v0.1 review records retain their original paths.
-All three new records are pinned in [the data manifest](../data/manifest.json).
+All three research records and both reconstructed historical configuration
+snapshots are pinned in [the data manifest](../data/manifest.json).
 
 | File | Purpose |
 |---|---|
@@ -283,7 +284,7 @@ Imports remain absolute.
 
 ```text
 pipeline/src/auditor/
-  config/       providers.json, models.json, storage.json, historical_wa_va_v1.json
+  config/       providers.json, models.json, storage.json
                 loaders.py, tests/
   models/       contracts.py, integrity.py, context.py, catalog.py,
                 reservation.py, receipts.py, wire.py, tests/
@@ -348,7 +349,9 @@ Infrastructure is separate from the scientific protocol:
   immutable `StoreConfiguration`; fetch, lease, push and readback use the same
   ref. Probe configuration is confined to offline test support. No journal
   ref, genesis, archive or history was migrated.
-- `historical_wa_va_v1.json` is a hash-pinned **reconstruction** of the retired
+- [`wa-va-math-multi-agent-v1-infrastructure.json`](../data/reviews/manifests/wa-va-math-multi-agent-v1-infrastructure.json)
+  lives beside the historical validator snapshot in `data/reviews/manifests/`,
+  not in the active auditor config. It is a hash-pinned **reconstruction** of the retired
   workflow identity from reviewed source and observed workflow metadata, not
   an original capture of launch configuration. Existing run/job IDs, revision,
   receipts and experiment manifests remain in their original historical records.
