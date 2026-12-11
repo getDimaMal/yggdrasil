@@ -30,7 +30,7 @@
   ],
   "rights": {
     "record": "data/sources/learning-commons/wa-va-lc-v1.17.0.json",
-    "scope": "Four verified WA/VA pairs for API; seven metadata-only files validated against pinned CC BY 4.0 rows and hierarchy edges; no raw text or full dataset redistribution.",
+    "scope": "Seven metadata-only files validated against pinned CC BY 4.0 rows and hierarchy edges. No raw text or full dataset redistribution. New API processing requires separately reviewed rights and authorization.",
     "license": "https://creativecommons.org/licenses/by/4.0/",
     "catalog": "https://platform.learningcommons.org/dataset-catalog",
     "publication": "retain row attribution, license, source and change notice; no raw statement export"
@@ -169,45 +169,12 @@
       "protocol": "wa-va-review-v1"
     }
   },
-  "inference": {
-    "protocol": "wa-va-groq-pilot-v1",
-    "provider": "groq",
-    "model": "openai/gpt-oss-120b",
-    "activation_commit": "06366d1d6d98342593465fe0abae545557f03d721bf6af8459859d0a4148f808",
-    "snapshot": "data/reviews/wa-va-math/ai/wa_va_groq_pilot_v1.json",
-    "prior": "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json",
-    "workflow_run": 48357800378,
-    "pairs": 4,
-    "accepted_labels": 0,
-    "relation_agreements": 1,
-    "grade_agreements": 4,
-    "total_tokens": 5883,
-    "reference_status": "prior AI judgments, not ground truth",
-    "protocol_path": "data/reviews/wa-va-math/protocol.json"
-  },
-  "evidence_runs": {
-    "frozen_sample_rebuild": 48347435643,
-    "real_source_preflight": 48355645471,
-    "real_source_pilot_and_restore": 48357800378
-  },
   "limitations": [
     "Raw inputs are not independently archived; availability of pinned external source URLs is required for clean regeneration.",
     "No canonical graph edits or independently accepted semantic labels.",
-    "Previous WA XLSX and WA/CCSS lexical experiments remain historical evidence, not required inputs of the WA/VA release rebuild.",
     "Persisted seven exact metadata outputs; full source descriptions and independent raw archive not included.",
-    "R04 compares saved AI rationales and frozen source metadata; direct source text unavailable in review session. All four cases remain unresolved, one internal label/rationale contradiction identified.",
-    "Historical commit identifiers are provenance only; current data, implementation and static inference protocol are verified directly by byte-derived hashes without Git history. No exact prior ChatGPT protocol or raw provider request replay is claimed.",
-    "Prior review audit: 31/32 records resolve to frozen tasks; one task ID is absent and quarantined. The claimed first-32 ordering is not confirmed. Historical source verification status has not been independently re-established."
+    "Development trial results are excluded from the current release snapshot; no scientific inference results have been accepted. The scientific protocol and source-rights record are retained as inputs, not authority to execute."
   ],
-  "runtime": {
-    "python": "3.12",
-    "dependencies": {
-      "openpyxl": "3.1.5",
-      "defusedxml": "0.7.1",
-      "et-xmlfile": "2.0.0",
-      "cryptography": "46.0.3"
-    }
-  },
   "metadata_publication": {
     "policy": "selected_metadata_only_v1",
     "change_notice": "Extracted metadata, hashes, hierarchy and computed candidate rankings from Learning Commons v1.17.0; not official equivalence or endorsed alignment. Source author, attribution, license and CASE links retained in framework_nodes.json and hierarchy_edges.json; candidate IDs resolve to these records.",
@@ -216,11 +183,6 @@
       "sources_pinned": 2,
       "generated_digests_pinned": 7,
       "generated_files_verified": 7,
-      "historical_blobs_verified": 21,
-      "provisional_reviews_verified": 4,
-      "relation_agreements": 1,
-      "grade_agreements": 4,
-      "total_tokens": 5883,
       "accepted_labels": 0,
       "api_calls": 0,
       "raw_archive_present": false,
@@ -238,194 +200,31 @@
       },
       "files": 7,
       "total_bytes": 15026174,
-      "source_text_exported": false
+      "source_text_exported": false,
+      "evidence_files_verified": 2
     }
-  },
-  "scientific_review": {
-    "path": "data/reviews/wa-va-math/scientific_review.json",
-    "git_blob_sha256": "97be3adea4abd6b2881b347b61c9564cbad224ca447d38071b069915e77c9482",
-    "kind": "comparison_of_saved_provisional_analyses",
-    "independent_adjudication": false,
-    "accepted_labels": 0,
-    "unresolved_pairs": 4
   },
   "current_runtime": {
     "python": "3.12",
     "dependencies": {},
-    "note": "Current release verification and source-rebuild code uses the Python standard library. Historical runtime above is retained for the frozen experiment."
+    "note": "Current release verification and source-rebuild code uses the Python standard library."
   },
   "operational_scope": {
     "workflow": ".github/workflows/knowledge-release-v01.yml",
     "live_inference": false,
-    "history_policy": "Squash merge and feature-branch deletion supported; no historical Git objects are read by release verification. Raw source rebuild remains dependent on pinned external exports.",
+    "history_policy": "No Git history or development trial data is required for release verification. Raw source rebuild remains dependent on pinned external exports.",
     "self_contained": true
-  },
-  "historical_provenance": {
-    "baseline_commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-    "original_objects": [
-      {
-        "path": "pipeline/source_rights/wa-va-lc-v1.17.0.json",
-        "git_blob_sha256": "c01eafd5ce3e2625cdbb586f38516b37d93ff433386826c0cc8e7b41327c3993",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "rights_evidence"
-      },
-      {
-        "path": "pipeline/audits/wa_va_groq_pilot_v1.json",
-        "git_blob_sha256": "4d1b72d650ce34c5ec5d8bff677242f17d4bff0acd42e7113b95cb6075c60def",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_ai_review"
-      },
-      {
-        "path": "pipeline/audits/wa_va_verified_review_batch_01.json",
-        "git_blob_sha256": "2db77255828641a3d8de9fa9b246c579734e386e969e27ddbd49ccdf93b273e6",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_ai_review"
-      },
-      {
-        "path": "pipeline/audits/wa_va_verified_review_batch_02.json",
-        "git_blob_sha256": "f1fd6655e434d61b340dfbdab9eb9ab63f107daa470bd5e98e0dde8b1b11c0aa",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_ai_review"
-      },
-      {
-        "path": "pipeline/learning_commons_probe.py",
-        "git_blob_sha256": "f353f77be3b25a4943649d24aecff9a0de125934ea0bf5c7266d7ffe4409a06d",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/learning_commons_frameworks.py",
-        "git_blob_sha256": "5077929e83621a223a5d1d44d225f754bb02cec8a246776055d27d52a4969b20",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/knowledge_models.py",
-        "git_blob_sha256": "c5519173ac4660594569715038a5ccbfcf87aaea74a2861b001aed3e0e7f657f",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_reconcile.py",
-        "git_blob_sha256": "ff0ba2359b91bf0e9370354fa21dfd2c19de538d724581bb324f93e1e09afee9",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_ccss_lexical.py",
-        "git_blob_sha256": "d3ffe0c21642157b781368a485e7cb9c8a0db25d31d25929ccd7a9e7521bca51",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_va_matching.py",
-        "git_blob_sha256": "362746eb79a7046dde14509df48fa50c2f27ab6f7e08b18542910b203707c4bf",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_va_review_packet.py",
-        "git_blob_sha256": "102534cc6209f560029c3e824aba201e0ef1e6005a81ef89d51d055a90b71878",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_va_verified_evidence.py",
-        "git_blob_sha256": "0f935812e1847adbf19ac280e27e2aa8c61ab005951a0b427b59b8b5b3d6efc4",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/ai_analytical_auditor.py",
-        "git_blob_sha256": "b1030863ea2dd7fd773e3925852dc573c018c20ae76d7323e128505d7d40b51d",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/llm_providers.py",
-        "git_blob_sha256": "c9020e2e164ff57ad47c0919cd863ea5278b44ff39f9ca3c7b54da5262e6ce9f",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_va_groq_preflight.py",
-        "git_blob_sha256": "0185df8e60a8694690a515780b248585a5d19eafc5e57d94c0e60850fed938c9",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_va_groq_pilot.py",
-        "git_blob_sha256": "39dc4a93f6d33df2ea545f8f2d1c20327aae5a93045858388dcf3311027b5479",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/attempt_journal.py",
-        "git_blob_sha256": "4e9f169ffe1a2be858d7bb218a91f9b54894a3eb97b9aedb5a2ead7e9f214a9b",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/git_checkpoint.py",
-        "git_blob_sha256": "70c85cdd5dbe85b266db8cfead17b5c1eb4f1ee8696f508dde642ada69c0f7c3",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": ".github/workflows/knowledge-rebuild-wa-va.yml",
-        "git_blob_sha256": "c9168a24cc6f6b468a078a0222da03426414c053a3838a8f0488402f593414ea",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": ".github/workflows/knowledge-wa-va-groq-pilot.yml",
-        "git_blob_sha256": "8363eb932167bffeab5ecfda7b3898907240edd4112595f26f2aadeac978bd4f",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      },
-      {
-        "path": "pipeline/wa_math_grade6.py",
-        "git_blob_sha256": "f9156dd5a3929b043e5354e8b4b84baba6400efc7df0fff412aa8ddb24501bb4",
-        "commit": "12e693d2492602fc4334d4809f2421d102d2bc028498b380ea4d377833617bf9",
-        "role": "historical_generator"
-      }
-    ],
-    "availability": "informational historical identifiers only, not required for verification"
   },
   "evidence_objects": [
     {
       "path": "data/sources/learning-commons/wa-va-lc-v1.17.0.json",
       "original_path": "pipeline/source_rights/wa-va-lc-v1.17.0.json",
-      "git_blob_sha256": "c01eafd5ce3e2625cdbb586f38516b37d93ff433386826c0cc8e7b41327c3993",
+      "git_blob_sha256": "0e94de94ff6f7934d5f687103886df7287b766fc58fda0a8cd08c8a3c77c70ac",
       "role": "rights_evidence"
     },
     {
-      "path": "data/reviews/wa-va-math/ai/wa_va_groq_pilot_v1.json",
-      "original_path": "pipeline/audits/wa_va_groq_pilot_v1.json",
-      "git_blob_sha256": "4d1b72d650ce34c5ec5d8bff677242f17d4bff0acd42e7113b95cb6075c60def",
-      "role": "historical_ai_review"
-    },
-    {
-      "path": "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json",
-      "original_path": "pipeline/audits/wa_va_verified_review_batch_01.json",
-      "git_blob_sha256": "2db77255828641a3d8de9fa9b246c579734e386e969e27ddbd49ccdf93b273e6",
-      "role": "historical_ai_review"
-    },
-    {
-      "path": "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_02.json",
-      "original_path": "pipeline/audits/wa_va_verified_review_batch_02.json",
-      "git_blob_sha256": "f1fd6655e434d61b340dfbdab9eb9ab63f107daa470bd5e98e0dde8b1b11c0aa",
-      "role": "historical_ai_review"
-    },
-    {
-      "path": "data/reviews/wa-va-math/scientific_review.json",
-      "original_path": "pipeline/releases/v0.1/scientific_review.json",
-      "git_blob_sha256": "97be3adea4abd6b2881b347b61c9564cbad224ca447d38071b069915e77c9482",
-      "role": "scientific_review"
-    },
-    {
       "path": "data/reviews/wa-va-math/protocol.json",
-      "git_blob_sha256": "57f386462b17d9a568e3b361af921068e8d237ccb0fbde897c3c369be11a560e",
+      "git_blob_sha256": "da96852f830c5ad23c1c67f7d2c42620894df94af53a41e35365ac6a111e88f0",
       "role": "inference_protocol"
     }
   ],
@@ -448,43 +247,17 @@
     },
     {
       "path": "pipeline/src/validate_manifest.py",
-      "git_blob_sha256": "d4efb08bd6ba359cd7a498d3249eff5280100c1fc04c25e18e891a118bc265fc"
+      "git_blob_sha256": "65cc96a4df51e66a7b7968ab00f0e6ce02970af562b7225234eac1b2adab651a"
     },
     {
       "path": "pipeline/src/validate_data.py",
       "git_blob_sha256": "f93deb1e15c914059f702cbfb98c78ca6b8f25705d0ee2432984f4af7fcb5215"
     }
   ],
-  "prior_review_audit": {
-    "status": "one_record_quarantined_all_provisional",
-    "diagnostic_run": 48380530602,
-    "diagnostic": {
-      "expected_first_32_order": false,
-      "findings": [
-        {
-          "batch": "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json",
-          "issues": [
-            "task_id_not_in_frozen_sample"
-          ],
-          "task_id": "wa-va-v1:2565ced75c7bb4bc11d8bc51352b2d486915f8d6c8a65c10ac9c3777b0bfca"
-        }
-      ],
-      "matching_record_count": 31,
-      "total_records": 32,
-      "unique_ids": 32
-    },
-    "dispositions": [
-      {
-        "task_id": "wa-va-v1:2565ced75c7bb4bc11d8bc51352b2d486915f8d6c8a65c10ac9c3777b0bfca",
-        "batch": "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json",
-        "wa_code": "M.5.DA.DS.3*",
-        "va_code": "DM.CM.3a",
-        "status": "quarantined_unresolved_task_identity",
-        "eligible_for_analysis": false,
-        "eligible_for_benchmark": false,
-        "eligible_for_canonical_integration": false
-      }
-    ],
-    "policy": "Retain original historical evidence bytes. Exclude quarantined records from all analysis and evaluation; do not silently repair IDs or claim the batches exactly cover tasks 1–32. The 31 linked records remain provisional, not ground truth. The four Groq pilot comparisons are not quarantined."
+  "scientific_protocol": {
+    "path": "data/reviews/wa-va-math/protocol.json",
+    "kind": "academic_alignment_method",
+    "execution_authorized": false,
+    "protocol_id": "wa-va-academic-alignment-v1"
   }
 }
