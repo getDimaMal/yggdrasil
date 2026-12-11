@@ -1,6 +1,0 @@
-id,parent_id,name,level,type,domain,prerequisite_ids,external_codes,description,notes
-MOCK-001,,Математика,,domain,Математика,,,Область знаний.,
-MOCK-002,MOCK-001,"Векторы, базис",Foundation,topic,Математика,,DEMO-1;DEMO-2,"Термин ""базис"", пример:
-вторая строка.",Дополнительное поле
-MOCK-003,,Физика,,domain,Физика,,,Область знаний.,
-MOCK-004,MOCK-003,Квантовые состояния,Bachelor,topic,Физика,MOCK-002,,Суперпозиция состояний.,
