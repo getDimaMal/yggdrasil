@@ -69,15 +69,15 @@ class WorkflowIdentity:
 @dataclass(frozen=True)
 class DeploymentTrust:
     """External trust anchors for one reviewed execution, not a catalog."""
-    storage_path: Path
-    storage_sha256: str
+    infrastructure_path: Path
+    infrastructure_sha256: str
     profile_blob: str
     credential_ref: str
 
     def __post_init__(self):
-        require(isinstance(self.storage_path, Path) and self.storage_path.is_absolute()
+        require(isinstance(self.infrastructure_path, Path) and self.infrastructure_path.is_absolute()
                 and all(isinstance(v, str) and HEX.fullmatch(v) for v in
-                        (self.storage_sha256, self.profile_blob))
+                        (self.infrastructure_sha256, self.profile_blob))
                 and isinstance(self.credential_ref, str)
                 and re.fullmatch(r"[A-Z][A-Z0-9_]{0,127}", self.credential_ref),
                 "deployment_trust")

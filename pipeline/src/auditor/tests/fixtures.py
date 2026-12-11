@@ -2,7 +2,7 @@
 from auditor.adapters import github
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.adapters.transport import _bounded_post
-from auditor.config.loaders import load_reviewed_storage
+from auditor.config.loaders import load_reviewed_infrastructure
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.models.context import StoreConfiguration, DeploymentTrust, ExecutionContext, WorkflowIdentity
 from auditor.models.integrity import digest, encode, require
@@ -14,7 +14,7 @@ from auditor.services.authorization import SCHEMA, activation_config, activation
 from auditor.services.owner import pilot_store as configured_store
 from auditor.services.owner import store_checks
 from auditor.storages.store import GitReservationStore, StoreChecks, FILE
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -109,13 +109,14 @@ REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
 # Test-only, non-existent remote; no test may fetch or write this journal.
-STORAGE_FIXTURE = PROFILE_ROOT / "storage.json"
-STORAGE_FIXTURE.write_bytes(encode({"remote": "https://github.com/" + IDENTITY.repository + ".git",
-    "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64,
-    "profile_blob": PROFILE_BLOB}))
-DEPLOYMENT = DeploymentTrust(STORAGE_FIXTURE, digest(STORAGE_FIXTURE.read_bytes()),
+INFRASTRUCTURE_FIXTURE = PROFILE_ROOT / "infrastructure.json"
+INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 1,
+    "profile_blob": PROFILE_BLOB, "workflow": asdict(IDENTITY),
+    "storage": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
+        "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64}}))
+DEPLOYMENT = DeploymentTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
-STORAGE = load_reviewed_storage(DEPLOYMENT)
+_, STORAGE = load_reviewed_infrastructure(DEPLOYMENT)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/test-only-auditor-probe"
 

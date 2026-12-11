@@ -8,14 +8,14 @@ from auditor.models.integrity import digest
 
 from auditor.models.contracts import ValidationError
 from auditor.config.loaders import (_load_validators, load_experiment_profile,
-    load_reviewed_storage)
+    load_reviewed_infrastructure)
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.context import DeploymentTrust
 from auditor.services.authorization import require_reviewed_profile
 from auditor.tests.fixtures import (PROFILE, PROFILE_ROOT, PROFILE_PATH, PROFILE_BLOB,
     profile_checkout, pilot_validators, PROTOCOL, prepare_synthetic,
     frozen_receipt_views, load_frozen_preparation, pilot_store,
-    PROVIDERS, MODELS, DEPLOYMENT, STORAGE, AcademicLiveFixture)
+    PROVIDERS, MODELS, DEPLOYMENT, STORAGE, IDENTITY, AcademicLiveFixture)
 from auditor.tests.fixtures import EXPERIMENT
 
 
@@ -66,13 +66,31 @@ class DeploymentTrustTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "deployment_trust"):
             DeploymentTrust(Path("relative"), "a"*64, "b"*64, "SECRET")
 
-    def test_storage_pin_is_independent(self):
-        self.assertEqual(load_reviewed_storage(DEPLOYMENT), STORAGE)
+    def test_infrastructure_pin_is_independent(self):
+        self.assertEqual(load_reviewed_infrastructure(DEPLOYMENT), (IDENTITY, STORAGE))
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "storage.json"
-            path.write_bytes(DEPLOYMENT.storage_path.read_bytes() + b" ")
-            with self.assertRaisesRegex(ValidationError, "storage_config_digest"):
-                load_reviewed_storage(replace(DEPLOYMENT, storage_path=path))
+            path = Path(d) / "infrastructure.json"
+            path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
+                load_reviewed_infrastructure(replace(DEPLOYMENT, infrastructure_path=path))
+
+    def test_infrastructure_binds_profile_and_distinct_journal(self):
+        doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
+        for changes, error in (
+                ({"profile_blob": "0"*64}, "infrastructure_profile"),
+                ({"version": True}, "infrastructure_schema"),
+                ({"storage": dict(doc["storage"], ref=IDENTITY.ref)}, "infrastructure_journal_ref"),
+                ({"storage": dict(doc["storage"], remote="https://github.com/other/repo.git")},
+                 "execution_storage_repository"),
+                ({"storage": dict(doc["storage"], profile_blob=DEPLOYMENT.profile_blob)},
+                 "infrastructure_schema")):
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "infrastructure.json"
+                raw = json.dumps(dict(doc, **changes)).encode()
+                path.write_bytes(raw)
+                with self.assertRaisesRegex(ValidationError, error):
+                    load_reviewed_infrastructure(replace(DEPLOYMENT, infrastructure_path=path,
+                                                        infrastructure_sha256=digest(raw)))
 
 
 class ManifestValidatorTests(unittest.TestCase):

@@ -307,11 +307,13 @@ class CurrentProfileTests(unittest.TestCase):
         from auditor.services.owner import pilot_store
         from auditor.controllers.owner import OwnerController
         from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT
-        raw = encode({"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile",
-            "genesis": "b"*64, "profile_blob": self.profile.profile_blob})
-        (self.root / "storage.json").write_bytes(raw)
-        deployment = replace(DEPLOYMENT, storage_path=self.root / "storage.json",
-            storage_sha256=digest(raw), profile_blob=self.profile.profile_blob,
+        from dataclasses import asdict
+        raw = encode({"schema": "experiment-infrastructure", "version": 1,
+            "profile_blob": self.profile.profile_blob, "workflow": asdict(IDENTITY),
+            "storage": {"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile", "genesis": "b"*64}})
+        (self.root / "infrastructure.json").write_bytes(raw)
+        deployment = replace(DEPLOYMENT, infrastructure_path=self.root / "infrastructure.json",
+            infrastructure_sha256=digest(raw), profile_blob=self.profile.profile_blob,
             credential_ref=self.profile.validators[0].provider.key_name)
         configuration = replace(STORAGE, ref="refs/heads/reviewed-profile",
             genesis="b"*64, profile_blob=self.profile.profile_blob)

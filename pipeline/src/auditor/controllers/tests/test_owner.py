@@ -30,6 +30,17 @@ class OwnerControllerTests(unittest.TestCase):
         self.assertTrue(callable(service.wait_for_claim))
 
 
+    def test_execution_context_binds_reviewed_workflow_and_storage(self):
+        from auditor import compose_execution_context
+        context = compose_execution_context(deployment=DEPLOYMENT, reviewed_revision="a"*64)
+        self.assertEqual(context, ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT))
+        store = configured_store(configuration=STORAGE, context=context, experiment=EXPERIMENT)
+        altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id+1))
+        with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
+            configured_store(configuration=STORAGE, context=altered, experiment=EXPERIMENT)
+        with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
+            OwnerController(store, context=altered, experiment=EXPERIMENT)
+
     def test_owner_rejects_modified_execution_policy(self):
         from auditor.tests.fixtures import EXPERIMENT
         from auditor.services.experiment import Experiment

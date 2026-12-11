@@ -4,7 +4,8 @@ from pathlib import Path, PurePosixPath
 
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.context import (StoreConfiguration, ExperimentProfile, ExecutionPolicy, DeploymentTrust)
+from auditor.models.context import (StoreConfiguration, ExperimentProfile, ExecutionPolicy,
+    DeploymentTrust, WorkflowIdentity)
 from auditor.models.catalog import parse_catalog, resolve_validator
 
 
@@ -17,22 +18,35 @@ def _unique_object(pairs):
     return result
 
 
-def load_storage_configuration(path, *, expected_sha256):
-    """Read the exact externally reviewed journal configuration."""
-    require(isinstance(expected_sha256, str) and HEX.fullmatch(expected_sha256),
-            "storage_config_digest")
-    raw = _pinned_bytes(Path(path), expected_sha256, "storage_config_digest",
-                        blob=False, maximum=100_000)
-    try:
-        return StoreConfiguration(**json.loads(raw))
-    except (ValueError, TypeError):
-        raise ValidationError("storage_config_read") from None
+def load_reviewed_infrastructure(deployment):
+    """Read one independently pinned execution companion; never authorize a run.
 
-
-def load_reviewed_storage(deployment):
+    The profile is frozen before journal genesis. This companion binds the
+    already-created journal and workflow to that profile without a hash cycle.
+    """
     require(type(deployment) is DeploymentTrust, "deployment_trust")
-    return load_storage_configuration(deployment.storage_path,
-                                      expected_sha256=deployment.storage_sha256)
+    raw = _pinned_bytes(deployment.infrastructure_path, deployment.infrastructure_sha256,
+                        "infrastructure_digest", blob=False, maximum=100_000)
+    try:
+        doc = _fields(json.loads(raw), "schema version profile_blob workflow storage",
+                      "infrastructure_schema")
+        require(doc["schema"] == "experiment-infrastructure"
+                and type(doc["version"]) is int and doc["version"] == 1,
+                "infrastructure_schema")
+        require(doc["profile_blob"] == deployment.profile_blob, "infrastructure_profile")
+        workflow = _fields(doc["workflow"], "repository ref actor workflow_path workflow_id "
+                            "workflow_name job_key job_name activation_path", "infrastructure_schema")
+        storage = _fields(doc["storage"], "remote ref genesis", "infrastructure_schema")
+        identity = WorkflowIdentity(**workflow)
+        configuration = StoreConfiguration(**storage, profile_blob=doc["profile_blob"])
+        require(configuration.remote == "https://github.com/" + identity.repository + ".git",
+                "execution_storage_repository")
+        require(configuration.ref != identity.ref, "infrastructure_journal_ref")
+        return identity, configuration
+    except ValidationError:
+        raise
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise ValidationError("infrastructure_schema") from None
 
 
 def _pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
