@@ -51,7 +51,7 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 self.check(**changes)
     def test_named_credentials_rejected(self):
-        for key in ("GROQ_API_KEY","OPENROUTER_API_KEY","GH_TOKEN","GITHUB_TOKEN"):
+        for key in ("GROQ_API_KEY","OTHER_API_KEY","GH_TOKEN","GITHUB_TOKEN"):
             with self.assertRaisesRegex(ValidationError,"runtime_credential_environment"):
                 self.check(env=dict(self.env,**{key:"fixture"}))
 

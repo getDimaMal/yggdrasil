@@ -17,7 +17,7 @@ def _unique_object(pairs):
     return result
 
 
-def _read_config(path, *, expected_blob=None):
+def _read_config(path, *, expected_blob=None, digest_error="historical_config_digest"):
     try:
         raw = path.read_bytes()
         if not 0 < len(raw) <= 100_000:
@@ -25,12 +25,24 @@ def _read_config(path, *, expected_blob=None):
         if expected_blob is not None:
             actual = hashlib.sha256(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
             if actual != expected_blob:
-                raise ValidationError("historical_config_digest")
+                raise ValidationError(digest_error)
         return json.loads(raw, object_pairs_hook=_unique_object)
     except ValidationError:
         raise
     except (OSError, ValueError, TypeError):
         raise ValidationError("config_read") from None
+
+
+# The provider file is the sole source of reviewed credential destinations.
+# Changing its bytes requires reviewing the new provider configuration and pin.
+PROVIDERS_CONFIG = Path(__file__).parent / "providers.json"
+PROVIDERS_BLOB = "139c472f089f4f9ae58dc483a2fee502409af1be14d39f839efefe6d5fd6d87c"
+
+
+def load_reviewed_providers():
+    """Read the exact reviewed provider catalog; never trust a caller's path."""
+    return _read_config(PROVIDERS_CONFIG, expected_blob=PROVIDERS_BLOB,
+                        digest_error="provider_config_digest")
 
 
 # Review pin for the current deployment; changing the target requires review,

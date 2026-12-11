@@ -249,6 +249,11 @@ and do not merge it into dev or initialize a replacement journal.
 The active model catalog is colocated in `auditor/config/`:
 `providers.json` defines credential destinations and secret **names** (never
 secret values); `models.json` defines model IDs and provider references.
+The provider file is the single source of reviewed credential destinations.
+Its Git blob SHA-256 pin in `config/loaders.py` is checked before catalog
+resolution, runtime credential checks and transport; a caller-supplied catalog
+cannot change the approved endpoint or key name. Provider changes require
+review of both the file and its pin, not a duplicate Python connection map.
 Adding a supported model changes catalog data, not the Provider class.
 A validator binds a model, protocol and output cap. The catalog is not a
 launch grant. The current catalog lists Groq only. The completed Groq cohort is reconstructed from the pinned
@@ -264,8 +269,8 @@ The runner checks the exact frozen plan, current validator configuration,
 credential destination, curl support and execution window before CLAIM-READY,
 then checks mutable prerequisites and the protected claim again before reading
 the key. Historical framing uses pinned provider contracts without consulting
-the current destination allowlist. Active catalogs and transport still enforce
-that allowlist; a historical snapshot never authorizes a send. A new provider,
+the current reviewed provider file. Active catalogs and transport still enforce
+its pinned destination policy; a historical snapshot never authorizes a send. A new provider,
 generic plan or new workflow requires separate review.
 
 ### Auditor architecture
@@ -312,7 +317,7 @@ Dependency direction (arrows are imports):
   retained in models/wire.py to preserve exact historical request bodies and
   normalized receipt formats. It does not grant transport authority.
 - Adapters depend on models and configuration readers. Active catalogs enforce
-  the reviewed destination allowlist; transport performs the external HTTP
+  the pinned provider destination policy; transport performs the external HTTP
   operation, and the GitHub adapter converts and checks external run/job
   metadata and checked-out Git facts. Source acquisition uses the bounded
   existing pipeline reader through adapters/sources.py. Metadata is not owner
@@ -338,7 +343,8 @@ composition is `auditor.services.owner.pilot_store(configuration=...)`.
 Storage, wire, adapter and service internals are not cross-domain APIs.
 
 Historical provider/model parsing uses only the pinned catalog. Current
-destination policy is enforced separately by adapters/catalog.py and transport.
+destination policy is read from the pinned providers.json by adapters/catalog.py
+and enforced again by transport.
 Protocol source hashes, task preparation, scientific schema, comparison and
 exact pilot policy remain in protocols/wa_va_multi_agent_v1.py. The v1
 authorization, schema, budget and timing rules remain pilot-specific. No new
@@ -373,7 +379,9 @@ Infrastructure is separate from the scientific protocol:
 - The existing v1 plan and receipt serialization, owner approval schema, wire
   marker and exact pilot budget/spacing policy are retained. The latter are
   versioned experiment rules, not universal provider limits. The transport
-  credential destination allowlist remains independent of editable catalogs.
+  credential destination policy remains independently pinned, separate from
+  editable model catalogs. Runtime rejects named credentials and other API-key
+  environment variables.
   A future live deployment requires separate reviewed composition and a
   historical verification context for any new research records.
 

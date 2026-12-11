@@ -1,34 +1,33 @@
 """Current catalog resolution and reviewed credential destination allowlist."""
 from pathlib import Path
-from types import MappingProxyType
 from auditor.models.contracts import ValidationError
 from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.config.loaders import _read_config
+from auditor.config.loaders import _read_config, load_reviewed_providers
 
 CONFIG = Path(__file__).parents[1] / "config"
 
-# Credential destinations are a security allowlist, not a model catalog.
-# A new endpoint/credential pairing requires reviewed transport support.
-_ALLOWED_CONNECTIONS = MappingProxyType({
-    "groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"),
-    "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"),
-})
+def _reviewed_providers():
+    # Parse the independently pinned file, not caller-supplied catalog rows.
+    providers, _ = parse_catalog(load_reviewed_providers(), {})
+    return providers
 
 
 def credential_names():
     """Names reserved by reviewed credential destination contracts."""
-    return tuple(pair[1] for pair in _ALLOWED_CONNECTIONS.values())
-
-
-def _check_catalog_provider(provider):
-    if _ALLOWED_CONNECTIONS.get(provider.id) != (provider.endpoint, provider.key_name):
-        raise ValidationError("config_provider")
+    return tuple(provider.key_name for provider in _reviewed_providers().values())
 
 
 def load_catalog(provider_rows, model_rows, *, historical=False):
     """Historical rows are data, never authority to execute a request."""
-    return parse_catalog(provider_rows, model_rows,
-                         provider_check=None if historical else _check_catalog_provider)
+    if historical:
+        return parse_catalog(provider_rows, model_rows)
+    reviewed = _reviewed_providers()
+
+    def check_provider(provider):
+        if reviewed.get(provider.id) != provider:
+            raise ValidationError("config_provider")
+
+    return parse_catalog(provider_rows, model_rows, provider_check=check_provider)
 
 
 def load_active_catalog(directory=None):
@@ -44,5 +43,5 @@ def configured_validator(*, validator_id, model_id, protocol_id, max_output, cat
 
 
 def check_destination(provider):
-    if _ALLOWED_CONNECTIONS.get(provider.id) != (provider.endpoint, provider.key_name):
+    if _reviewed_providers().get(provider.id) != provider:
         raise ValidationError("transport_provider")

@@ -7,6 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auditor.models.contracts import ValidationError
+from auditor.config.loaders import PROVIDERS_CONFIG, load_reviewed_providers
+from auditor.adapters.catalog import check_destination, credential_names
 from auditor.adapters.catalog import (CONFIG, configured_validator, load_catalog,
     resolve_validator, _read_config, load_active_catalog)
 from auditor.protocols.wa_va_multi_agent_v1 import (HISTORICAL_CONFIG,
@@ -24,7 +26,6 @@ class CatalogTests(unittest.TestCase):
 
     def test_current_catalog_and_historical_cohorts_are_distinct(self):
         self.assertEqual(set(self.catalog[0]), {"groq"})
-        self.assertNotIn("openrouter", self.catalog[0])
         self.assertEqual(tuple(pilot_validators()),
                          ("groq", "groq_qwen", "groq_oss20"))
         self.assertEqual(historical_validators(), pilot_validators())
@@ -64,6 +65,31 @@ class CatalogTests(unittest.TestCase):
                 load_catalog({"groq": dict(self.providers["groq"], **{field:value})}, self.models)
         with self.assertRaisesRegex(ValidationError, "config_provider"):
             load_catalog({"unknown": self.providers["groq"]}, {})
+
+    def test_provider_pin_rejects_modified_file_and_preserves_history(self):
+        before = frozen_receipt_views()
+        provider = self.catalog[0]["groq"]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "providers.json"
+            original = PROVIDERS_CONFIG.read_bytes()
+            path.write_bytes(original)
+            with patch("auditor.config.loaders.PROVIDERS_CONFIG", path):
+                self.assertEqual(load_reviewed_providers(), self.providers)
+                self.assertEqual(credential_names(), ("GROQ_API_KEY",))
+                check_destination(provider)
+                for modified in (original + b" ", json.dumps({
+                        "groq": dict(self.providers["groq"], endpoint="https://invalid.example")
+                        }).encode()):
+                    path.write_bytes(modified)
+                    for operation in (load_reviewed_providers, credential_names,
+                                      lambda: check_destination(provider),
+                                      lambda: load_catalog(self.providers, self.models)):
+                        with self.assertRaisesRegex(ValidationError, "provider_config_digest"):
+                            operation()
+                    self.assertEqual(frozen_receipt_views(), before)
+                path.unlink()
+                with self.assertRaisesRegex(ValidationError, "config_read"):
+                    check_destination(provider)
 
     def test_reject_unknown_provider_duplicate_model_and_invalid_validator(self):
         with self.assertRaisesRegex(ValidationError, "config_model"):
