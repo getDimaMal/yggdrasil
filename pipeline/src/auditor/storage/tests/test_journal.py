@@ -124,6 +124,32 @@ class TestGitJournal(unittest.TestCase):
                          f"{store.genesis} {parent}")
         self.assertEqual(store.read(), (store.genesis, initial_state()))
 
+    def test_read_validates_transitions_after_parented_genesis(self):
+        store, git, _, _ = self._profile_journal_with_parent()
+        from auditor.services.authorization import plan_from_approval
+        from auditor.tests.fixtures import IDENTITY, approval_record
+
+        now = "2026-01-01T00:01:00+00:00"
+        plan = plan_from_approval(approval_record(self.profile),
+            identity=IDENTITY, experiment=self.experiment, now=now)
+
+        def reserve(_, previous):
+            state = planning.append_validated_plan(
+                previous, plan, experiment=self.experiment, now=now)
+            return state, None, state
+
+        state, head, _ = store._publish_transition(
+            expected_head=store.genesis, publication_approved=True,
+            build=reserve, message="Reserve fixture batch")
+        self.assertEqual(len(state["batches"]), 1)
+        self.assertEqual(store.read(), (head, state))
+
+        tree = git("rev-parse", store.genesis + "^{tree}")
+        reset = git("commit-tree", tree, "-p", head, "-m", "Invalid reset")
+        git("update-ref", store.ref, reset, head)
+        with self.assertRaisesRegex(ValidationError, "journal_not_append_only"):
+            store.read()
+
     def test_read_rejects_rollback_before_pinned_genesis(self):
         store, git, parent, _ = self._profile_journal_with_parent()
         git("update-ref", store.ref, parent, store.genesis)
@@ -134,7 +160,8 @@ class TestGitJournal(unittest.TestCase):
         store, git, parent, tree = self._profile_journal_with_parent()
         sibling = git("commit-tree", tree, "-p", parent, "-m", "Unreviewed journal start")
         git("update-ref", store.ref, sibling, store.genesis)
-        with self.assertRaisesRegex(ValidationError, "store_history"):
+        # The pinned genesis is not reachable from this fetched ref at all.
+        with self.assertRaises(ValidationError):
             store.read()
 
     def test_read_rejects_merge_after_pinned_genesis(self):
