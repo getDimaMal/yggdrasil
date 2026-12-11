@@ -37,13 +37,13 @@ class ResultStoreTests(unittest.TestCase):
         self.assertEqual(b["records"],r["records"])
         self.assertEqual(b["canonical_changes"],0)
         self.assertEqual((b["schema"],b["version"],b["mode"]),("execution-results",1,"offline_mock"))
-        legacy=dict(b,schema="yggdrasil-mock-results-v1")
-        del legacy["version"]
-        original=encode(legacy)
         batch=state["batches"][-1]
-        self.assertEqual(other._validate_result(legacy,batch,batch["result"]["claim_commit"]),
+        self.assertEqual(other._validate_result(b,batch,batch["result"]["claim_commit"]),
                          receipt["totals"])
-        self.assertEqual(encode(legacy),original)
+        unsupported=dict(b,schema="unsupported-results")
+        del unsupported["version"]
+        with self.assertRaisesRegex(ValidationError,"result_schema"):
+            other._validate_result(unsupported,batch,batch["result"]["claim_commit"])
         with self.assertRaises(ValidationError):
             other._validate_result(dict(b,mode="academic_offline_rehearsal"),
                                    batch,batch["result"]["claim_commit"])
