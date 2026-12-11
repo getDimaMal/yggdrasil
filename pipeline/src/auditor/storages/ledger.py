@@ -14,6 +14,11 @@ from pathlib import Path
 from auditor.models.contracts import FAILURES
 from auditor.models.integrity import HEX, require, utc, encode, digest
 
+# Internal fail-closed contention bound for the exclusive local ledger.
+# This is not a provider, experiment or deployment timing parameter.
+SQLITE_LOCK_TIMEOUT_SECONDS = 5
+
+
 class Ledger:
     """One batch, one private persistent file; never recreate on recovery."""
 
@@ -48,7 +53,7 @@ class Ledger:
     @contextmanager
     def transaction(self, check=True):
         # mode=rw fails if storage is missing; no implicit replacement.
-        db = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True, timeout=5)
+        db = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True, timeout=SQLITE_LOCK_TIMEOUT_SECONDS)
         try:
             db.execute("PRAGMA synchronous=FULL")
             db.execute("BEGIN IMMEDIATE")

@@ -1,4 +1,4 @@
-"""Versioned academic alignment methodology using the historical WA/VA codec.
+"""Versioned academic alignment methodology for WA/VA academic requirements.
 
 No file, network, provider selection, resource or experiment dependencies.
 Historical field names and directed labels are deliberately retained.

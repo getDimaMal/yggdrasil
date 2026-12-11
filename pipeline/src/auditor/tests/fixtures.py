@@ -11,7 +11,7 @@ from auditor.models.reservation import initial
 from auditor.protocols.academic_alignment import render_payload
 from auditor.services import planning, execution, publication, authorization
 from auditor.services.authorization import SCHEMA, activation_config, activation_message
-from auditor.services.owner import pilot_store as configured_store
+from auditor.services.owner import compose_reservation_store as configured_store
 from auditor.services.owner import store_checks
 from auditor.storages.store import GitReservationStore, StoreChecks, FILE
 from dataclasses import asdict, replace
@@ -180,7 +180,8 @@ def provider_wire_fixture(prepared):
 
     provider = Provider("wire-fixture-provider", "https://example.invalid/chat", "FIXTURE_API_KEY", "chat-completions-zero-cost-v1")
     model = Model("wire-fixture", provider.id, "fixture/not-a-real-model")
-    validator = replace(prepared.validator, id="wire-fixture", model=model, provider=provider)
+    validator = replace(prepared.validator, id="wire-fixture", model=model, provider=provider,
+                        reasoning_effort=None)
     original = json.loads(prepared.body)
     raw = build_request(validator, original["messages"][0]["content"],
         original["response_format"], json.loads(original["messages"][1]["content"]),

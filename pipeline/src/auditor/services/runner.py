@@ -18,7 +18,7 @@ from auditor.services.publication import receipt_lines
 from auditor.models.receipts import result_envelope
 from auditor.services.execution import _run_batch, exact_plan
 from auditor.models.integrity import encode, require, utc
-from auditor.services.owner import pilot_store
+from auditor.services.owner import compose_reservation_store
 from auditor.services.planning import reconstruct
 from auditor.adapters.transport import _bounded_post, KEY_PATTERN, _curl_version
 
@@ -71,11 +71,11 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
     return approved
 
 def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_activation,read_event,read_key,emit,transport_run,clock,sleep):
-    # No active configuration or launch authority exists for the retired pilot.
+    # No default configuration or launch authority exists.
     # Only an independently reviewed external composition may supply context.
     require(type(context) is ExecutionContext,"execution_context_missing")
     require_reviewed_profile(experiment, context.deployment)
-    store=pilot_store(configuration=context.storage,context=context,experiment=experiment)
+    store=compose_reservation_store(configuration=context.storage,context=context,experiment=experiment)
     require_execution_context(context,store)
     identity=context.identity
     # Runtime consistency is verified using actual Git objects, not inputs.

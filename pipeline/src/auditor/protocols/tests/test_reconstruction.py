@@ -286,25 +286,25 @@ class CurrentProfileTests(unittest.TestCase):
     def test_profile_cannot_bind_another_journal(self):
         from dataclasses import replace
         from auditor.models.context import ExecutionContext
-        from auditor.services.owner import pilot_store, store_checks
+        from auditor.services.owner import compose_reservation_store, store_checks
         from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
             store_checks(self.experiment)
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
-            pilot_store(configuration=STORAGE, experiment=self.experiment)
+            compose_reservation_store(configuration=STORAGE, experiment=self.experiment)
         bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
         with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
-            pilot_store(configuration=bound, experiment=self.experiment)
+            compose_reservation_store(configuration=bound, experiment=self.experiment)
         context = ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT, RUNTIME)
         # Merely editing a configuration object cannot replace the independent pin.
         with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
-            pilot_store(configuration=bound, context=context, experiment=self.experiment)
+            compose_reservation_store(configuration=bound, context=context, experiment=self.experiment)
 
     def test_profile_bound_store_composes_with_independent_review(self):
         from dataclasses import replace
         from auditor.models.context import ExecutionContext
         from auditor.models.integrity import encode
-        from auditor.services.owner import pilot_store
+        from auditor.services.owner import compose_reservation_store
         from auditor.controllers.owner import OwnerController
         from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         from dataclasses import asdict
@@ -321,7 +321,7 @@ class CurrentProfileTests(unittest.TestCase):
             genesis="b"*64, profile_blob=self.profile.profile_blob)
         context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
-        store = pilot_store(configuration=configuration, experiment=self.experiment, context=context)
+        store = compose_reservation_store(configuration=configuration, experiment=self.experiment, context=context)
         owner = OwnerController(store, context=context, experiment=self.experiment)
         self.assertIs(owner.store, store)
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f"*64))

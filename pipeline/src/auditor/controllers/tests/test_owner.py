@@ -4,7 +4,7 @@ from auditor.models.context import ExecutionContext
 from auditor.models.contracts import ValidationError
 from auditor.storages.store import GitReservationStore
 from auditor.controllers.owner import OwnerController
-from auditor.services.owner import pilot_store as configured_store
+from auditor.services.owner import compose_reservation_store as configured_store
 from auditor.tests.fixtures import EXPERIMENT
 from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT, RUNTIME
 
@@ -49,12 +49,12 @@ class OwnerControllerTests(unittest.TestCase):
     def test_owner_rejects_modified_execution_policy(self):
         from auditor.tests.fixtures import EXPERIMENT
         from auditor.services.experiment import Experiment
-        from auditor.services.owner import pilot_store
+        from auditor.services.owner import compose_reservation_store
         context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME)
         reviewed = EXPERIMENT
         changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
-        store = pilot_store(configuration=STORAGE, context=context, experiment=unreviewed)
+        store = compose_reservation_store(configuration=STORAGE, context=context, experiment=unreviewed)
         with self.assertRaisesRegex(ValidationError, "controller_store"):
             OwnerController(store, context=context, experiment=reviewed)
 

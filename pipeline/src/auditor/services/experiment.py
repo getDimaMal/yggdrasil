@@ -94,7 +94,7 @@ class Experiment:
             raise ValidationError("public_training_policy")
         task = next((t for t in self.frozen_tasks() if t["task_id"] == task_id), None)
         if task is None:
-            raise ValidationError("task_outside_pilot")
+            raise ValidationError("task_outside_experiment")
         if public_training:
             raise ValidationError("public_training_provider")
         payload, primary, evidence = self.method.render_payload(task, descriptions)

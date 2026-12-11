@@ -1,4 +1,4 @@
-"""The recorded pilot cannot opt into an unreviewed public-training route."""
+"""An explicitly selected experiment cannot opt into an unreviewed public-training route."""
 import copy
 import json
 import unittest
@@ -25,8 +25,8 @@ class PublicTrainingPolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError,"public_training_provider"):
                 prepare_review(name,self.tid,{},public_training=True)
 
-    def test_opt_in_rejects_nonpilot_and_invalid_policy(self):
-        with self.assertRaisesRegex(ValidationError,"task_outside_pilot"):
+    def test_opt_in_rejects_outside_experiment_and_invalid_policy(self):
+        with self.assertRaisesRegex(ValidationError,"task_outside_experiment"):
             prepare_review("validator-a","other",{},public_training=True)
         with self.assertRaisesRegex(ValidationError,"public_training_policy"):
             prepare_review("validator-a",self.tid,{},public_training="yes")

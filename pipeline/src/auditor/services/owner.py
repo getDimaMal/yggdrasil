@@ -62,7 +62,7 @@ def require_profile_storage(configuration, experiment):
     require(configuration.profile_blob == expected, "execution_storage_profile")
 
 
-def pilot_store(*, configuration, experiment, context=None, deployment=None):
+def compose_reservation_store(*, configuration, experiment, context=None, deployment=None):
     require_profile_storage(configuration, experiment)
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(deployment is None or deployment == context.deployment, "execution_storage_binding")
@@ -135,7 +135,7 @@ class OwnerService:
             return candidate,None,plan
         plan,sha,state_hash=self.store._publish_transition(
             expected_head=expected_head,publication_approved=publication_approved,
-            build=transition,message="Reserve approved academic pilot")
+            build=transition,message="Reserve approved experiment")
         return plan,{"reservation_commit":sha,"state_sha256":state_hash}
 
     def claim(self,plan,*,expected_head,event,activation_sha,run,job,publication_approved=False):
@@ -148,7 +148,7 @@ class OwnerService:
             return candidate,None,binding
         binding,sha,state_hash=self.store._publish_transition(
             expected_head=expected_head,publication_approved=publication_approved,
-            build=transition,message="Claim approved academic pilot")
+            build=transition,message="Claim approved experiment")
         return {**binding,"claim_commit":sha,"state_sha256":state_hash}
 
     def close(self, *, expected_head, reason, publication_approved=False):

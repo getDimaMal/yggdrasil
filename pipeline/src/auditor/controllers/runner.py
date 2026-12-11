@@ -1,4 +1,4 @@
-"""Retired pilot entry point. No default execution authority or live workflow."""
+"""Explicit experiment entry point. No default execution authority."""
 import os
 from pathlib import Path
 import subprocess
