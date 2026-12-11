@@ -6,10 +6,20 @@ import sys
 import time
 from auditor.adapters.github import read_checkout, read_event
 from auditor.services.runner import run
+from auditor.services.authorization import MAX_CONFIG_BYTES
 from auditor.services.experiment import Experiment
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.models.context import ExecutionContext
 from auditor.models.integrity import require
+
+
+def read_activation(path):
+    path = Path(path)
+    require(path.is_file() and not path.is_symlink(), "academic_activation_config")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_CONFIG_BYTES + 1)
+    require(0 < len(raw) <= MAX_CONFIG_BYTES, "academic_activation_config")
+    return raw
 
 
 def main(*,experiment=None,context=None):
@@ -18,7 +28,7 @@ def main(*,experiment=None,context=None):
     return run(context=context,experiment=experiment,
         source_stream=stream_frozen_source,verify_node=verify_node,env=os.environ,
         read_checkout=lambda:read_checkout(timeout_seconds=context.runtime.checkout_git_timeout_seconds),
-        read_activation=lambda path:Path(path).read_bytes(),read_event=read_event,
+        read_activation=read_activation,read_event=read_event,
         read_key=lambda:sys.stdin.buffer.read(513),emit=lambda line:print(line,flush=True),
         transport_run=subprocess.run,clock=time.monotonic,sleep=time.sleep)
 

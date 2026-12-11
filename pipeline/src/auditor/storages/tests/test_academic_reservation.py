@@ -18,6 +18,15 @@ class AcademicReservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "academic_reservation_local_only"):
                 reserve_frozen_local(store, {}, [], expected_head=GENESIS)
 
+    def test_low_level_rehearsal_operations_cannot_write_remote(self):
+        store = pilot_store()
+        with patch.object(store, "_load", side_effect=AssertionError("remote read")):
+            with self.assertRaisesRegex(ValidationError, "store_reservation_local_only"):
+                store.reserve({}, [], expected_head=GENESIS, publication_approved=True)
+            with self.assertRaisesRegex(ValidationError, "store_claim_local_only"):
+                store.claim(plan={}, prepared=[], reservation_commit=GENESIS,
+                    activation_sha="b"*64, event={}, publication_approved=True)
+
     def test_empty_local_genesis_and_invalid_plan(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)/"journal.git"

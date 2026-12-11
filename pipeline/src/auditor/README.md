@@ -72,3 +72,5 @@ Each validator explicitly specifies `reasoning_effort` (`low`, `medium`, `high` 
 Execution admission re-resolves the pinned profile manifest and its pinned source-rights, method and task bytes in memory, then compares the complete resolved profile. Merely copying the old profile digest onto a changed policy or endpoint is not sufficient. This guards against inconsistent composition, not arbitrary malicious code inside the trusted process.
 
 Journal publication validates the complete newly constructed candidate tree (including exact receipt binding) locally before the compare-and-swap push, and verifies the remote head and state again after publication. Invalid candidate trees never reach the protected ref.
+
+Low-level rehearsal reservation/claim operations are local-only; remote transitions require the reviewed OwnerService path. Activation and event readers enforce bounded reads and reject symlink inputs before parsing.

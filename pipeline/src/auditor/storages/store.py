@@ -191,9 +191,12 @@ class GitReservationStore:
 
         Returns only after remote readback. On any failure or ambiguous
         outcome, stop; inspect existing history rather than retrying.
-        Publication approval is a caller assertion, not an auth mechanism.
+        This low-level rehearsal operation is local-only. Remote reservations
+        must use OwnerService's reviewed approval transition.
         """
         require(not self.read_only, "store_probe_read_only")
+        require(isinstance(self.configuration.remote, Path) and self.configuration.remote.is_dir(),
+                "store_reservation_local_only")
         require(publication_approved is True, "publication_approval")
         require(isinstance(expected_head, str) and HEX.fullmatch(expected_head),
                 "store_expected_head")
@@ -213,9 +216,12 @@ class GitReservationStore:
 
         This controller-side path has no API transport. An ambiguous write
         or a lost response burns the claim; never recover it for execution.
-        Event authentication and controller-to-runner delivery are external.
+        This operation is local-only; remote claims require the observed
+        workflow transition in OwnerService.
         """
         require(not self.read_only, "store_probe_read_only")
+        require(isinstance(self.configuration.remote, Path) and self.configuration.remote.is_dir(),
+                "store_claim_local_only")
         require(publication_approved is True, "publication_approval")
         require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
                 "store_expected_head")

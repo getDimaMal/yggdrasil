@@ -150,8 +150,11 @@ def git(*args, timeout_seconds):
 
 def read_event(path):
     path = Path(path)
-    require(path.is_file() and path.stat().st_size<=MAX_EVENT_BYTES, "runtime_event_file")
-    return json.loads(path.read_bytes())
+    require(path.is_file() and not path.is_symlink(), "runtime_event_file")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_EVENT_BYTES + 1)
+    require(0 < len(raw) <= MAX_EVENT_BYTES, "runtime_event_file")
+    return json.loads(raw)
 
 
 def read_checkout(*, timeout_seconds):

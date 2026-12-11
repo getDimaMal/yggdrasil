@@ -105,3 +105,29 @@ class ExperimentCompositionTests(unittest.TestCase):
             self.assertEqual(other.profile.experiment_id, "offline-fixture")
             self.assertEqual(other.frozen_receipt_views(), original.frozen_receipt_views())
             self.assertEqual(EXPERIMENT, original)
+
+
+class RuntimeInputBoundsTests(unittest.TestCase):
+    def test_activation_and_event_reads_are_bounded(self):
+        from pathlib import Path
+        import tempfile
+        from auditor.controllers.runner import read_activation
+        from auditor.services.authorization import MAX_CONFIG_BYTES
+        from auditor.adapters.github import read_event, MAX_EVENT_BYTES
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for reader, limit, code in (
+                    (read_activation, MAX_CONFIG_BYTES, "academic_activation_config"),
+                    (read_event, MAX_EVENT_BYTES, "runtime_event_file")):
+                path = root / "input.json"
+                path.write_bytes(b"{}")
+                self.assertEqual(reader(path), b"{}" if reader is read_activation else {})
+                link = root / "link.json"
+                link.symlink_to(path)
+                with self.assertRaisesRegex(ValidationError, code):
+                    reader(link)
+                link.unlink()
+                with path.open("wb") as stream:
+                    stream.truncate(limit+1)
+                with self.assertRaisesRegex(ValidationError, code):
+                    reader(path)
