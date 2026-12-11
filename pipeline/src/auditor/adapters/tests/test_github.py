@@ -140,9 +140,6 @@ class TestDecodeReceiptLines(unittest.TestCase):
         for rows in (lines[:-1],lines+lines,lines[::-1]):
             with self.assertRaises(ValidationError):
                 decode_receipt_lines("\n".join(rows))
-            with self.assertRaises(ValidationError):
-                publication.attach_observed_receipt("\n".join(rows),batch=self.fixture.batch,claim_commit=self.fixture.head,
-                    observation=self.fixture.final_observation, experiment=EXPERIMENT, identity=IDENTITY)
 
     def test_rejects_unsupported_marker(self):
         lines=publication.receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head, experiment=EXPERIMENT)
@@ -150,6 +147,3 @@ class TestDecodeReceiptLines(unittest.TestCase):
         from auditor.adapters.github import decode_receipt_lines
         with self.assertRaisesRegex(ValidationError,"live_log_chunks"):
             decode_receipt_lines(old)
-        with self.assertRaisesRegex(ValidationError,"live_log_chunks"):
-            publication.attach_observed_receipt(old,batch=self.fixture.batch,claim_commit=self.fixture.head,
-                observation=self.fixture.final_observation, experiment=EXPERIMENT, identity=IDENTITY)

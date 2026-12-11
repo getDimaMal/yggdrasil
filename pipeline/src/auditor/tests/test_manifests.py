@@ -91,16 +91,6 @@ class TestLoadProfile(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
                 load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
 
-    def test_rejects_modified_preparation(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = profile_checkout(directory)
-            path = root / PROFILE_PATH
-            doc = json.loads(path.read_bytes())
-            doc["preparation"]["requests"][0]["reserved_tokens"] += 1
-            path.write_text(json.dumps(doc))
-            with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
-
     def test_rejects_missing_or_modified_inputs(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
@@ -146,10 +136,15 @@ class TestLoadProfile(unittest.TestCase):
             root = profile_checkout(d)
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
-            doc["execution_policy"]["spacing_seconds"] += 1
-            path.write_text(json.dumps(doc))
-            with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+            changed_policy = json.loads(json.dumps(doc))
+            changed_policy["execution_policy"]["spacing_seconds"] += 1
+            changed_preparation = json.loads(json.dumps(doc))
+            changed_preparation["preparation"]["requests"][0]["reserved_tokens"] += 1
+            for modified in (changed_policy, changed_preparation):
+                with self.subTest(section="execution_policy" if modified == changed_policy else "preparation"):
+                    path.write_text(json.dumps(modified))
+                    with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                        load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_requires_current_schema_and_version(self):
         with tempfile.TemporaryDirectory() as d:

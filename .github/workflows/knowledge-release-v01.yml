@@ -52,6 +52,16 @@ jobs:
           python -m unittest discover -s pipeline/tests -p "test_*.py" -v
           python pipeline/src/validate_manifest.py
           python pipeline/src/validate_data.py
+      - name: Reject active execution metadata in merge or release candidates
+        if: github.event_name != 'push' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          activations=(pipeline/.*activation*.json)
+          if (( ${#activations[@]} != 0 )); then
+            echo 'Merge or release candidate contains active execution metadata.'
+            exit 1
+          fi
       - name: Rebuild seven datasets from pinned external sources
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Verify standalone v0.1 source reconstruction')
         run: |

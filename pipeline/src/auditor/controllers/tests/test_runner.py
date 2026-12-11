@@ -1,10 +1,7 @@
 import unittest
 from auditor.models.context import ExecutionContext
 from auditor.models.integrity import ValidationError
-from auditor.tests.fixtures import IDENTITY
-from auditor.tests.fixtures import STORAGE
-from auditor.tests.fixtures import DEPLOYMENT
-from auditor.tests.fixtures import RUNTIME
+from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT, RUNTIME
 
 
 class TestMain(unittest.TestCase):
@@ -21,19 +18,17 @@ class TestReadActivation(unittest.TestCase):
         import tempfile
         from auditor.controllers.runner import read_activation
         from auditor.services.authorization import MAX_CONFIG_BYTES
-        from auditor.adapters.github import read_event, MAX_EVENT_BYTES
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            reader, limit, code = read_activation, MAX_CONFIG_BYTES, "academic_activation_config"
             path = root / "input.json"
             path.write_bytes(b"{}")
-            self.assertEqual(reader(path), b"{}" if reader is read_activation else {})
+            self.assertEqual(read_activation(path), b"{}")
             link = root / "link.json"
             link.symlink_to(path)
-            with self.assertRaisesRegex(ValidationError, code):
-                reader(link)
+            with self.assertRaisesRegex(ValidationError, "academic_activation_config"):
+                read_activation(link)
             link.unlink()
             with path.open("wb") as stream:
-                stream.truncate(limit+1)
-            with self.assertRaisesRegex(ValidationError, code):
-                reader(path)
+                stream.truncate(MAX_CONFIG_BYTES + 1)
+            with self.assertRaisesRegex(ValidationError, "academic_activation_config"):
+                read_activation(path)
