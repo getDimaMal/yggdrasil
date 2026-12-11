@@ -513,3 +513,9 @@ contracts without assuming a fixed provider/model set. Historical WA/VA tests
 use the frozen cohort and an isolated fixture allowlist for fake-curl rehearsals;
 this never changes production authorization or credentials. A reviewed catalog
 replacement must not change historical receipts or require rewriting generic tests.
+
+New owner approval records use `"schema": "owner-approval", "version": 1`.
+The exact historical `yggdrasil-ygg046-owner-approval-v1` representation remains
+supported with its original field set. Approval references hash the original
+canonical record, never a converted representation; all authorization and budget
+checks apply to both. Other historical schema contracts are unchanged.

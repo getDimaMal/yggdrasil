@@ -18,6 +18,28 @@ class AcademicLiveTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             plan_from_approval(self.fixture.approval,now="2026-01-01T01:00:00+00:00")
         self.assertEqual(self.fixture.plan["approval_ref"],"owner-approval-"+digest(encode(self.fixture.approval)))
+    def test_approval_schema_version_and_legacy_hash(self):
+        current = self.fixture.approval
+        self.assertEqual(current["schema"], "owner-approval")
+        self.assertEqual(current["version"], 1)
+        legacy = dict(current, schema="yggdrasil-ygg046-owner-approval-v1")
+        del legacy["version"]
+        for record in (current, legacy):
+            original = deepcopy(record)
+            plan = plan_from_approval(record, now=self.fixture.now)
+            self.assertEqual(record, original)
+            self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(original)))
+        self.assertNotEqual(plan_from_approval(current, now=self.fixture.now)["approval_ref"],
+                            plan_from_approval(legacy, now=self.fixture.now)["approval_ref"])
+        missing = dict(current)
+        del missing["version"]
+        invalid = [missing, dict(legacy, version=1), dict(current, schema="unknown"),
+                   dict(current, extra=True)]
+        invalid += [dict(current, version=v) for v in (0, 2, True, "1", None)]
+        for record in invalid:
+            with self.subTest(record=record), self.assertRaisesRegex(ValidationError, "owner_approval"):
+                plan_from_approval(record, now=self.fixture.now)
+
     def test_verified_claim_readback_is_not_execution_authority(self):
         result=self.fixture.check_claim_readback()
         self.assertIs(result["execution_authorized"],False)

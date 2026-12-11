@@ -10,7 +10,7 @@ from auditor.tests.support.experiment import append_validated_plan, claim_batch
 
 class AcademicLiveFixture:
     def __init__(self):
-        self.approval={"schema":APPROVAL_SCHEMA,"activation_id":"unit-test-only",
+        self.approval={"schema":APPROVAL_SCHEMA,"version":1,"activation_id":"unit-test-only",
             "revision":"a"*64,"approved_at":"2026-01-01T00:00:00+00:00",
             "expires_at":"2026-01-01T01:00:00+00:00","owner":"getDimaMal",
             "rights_ref":"test-rights","account_ref":"test-account","environment_ref":"test-env",
