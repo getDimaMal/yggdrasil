@@ -6,11 +6,11 @@
     "repository": "getDimaMal/yggdrasil",
     "ref": "refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation",
     "actor": "getDimaMal",
-    "workflow_path": ".github/workflows/ygg046-alignment-v2.yml",
-    "workflow_id": 450414973,
-    "workflow_name": "YGG-046 alignment v2",
+    "workflow_path": ".github/workflows/wa-va-math-v2.yml",
+    "workflow_id": 450433757,
+    "workflow_name": "WA-VA mathematics alignment v2",
     "job_key": "alignment",
-    "job_name": "YGG-046 authorized alignment v2",
+    "job_name": "Authorized academic alignment",
     "activation_path": "pipeline/.alignment-v2-activation.json"
   },
   "journal": {

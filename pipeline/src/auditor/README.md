@@ -95,8 +95,10 @@ Reviewed provisioning order (not a provisioning command):
    constraints, credential reference and companion digest outside the activation.
 
 The current candidate is in `data/reviews/wa-va-math-v2/`. Its workflow is
-`.github/workflows/ygg046-alignment-v2.yml`; it accepts only a first owner push
-adding the exact activation file. The reviewed workflow carries the explicit
+`.github/workflows/wa-va-math-v2.yml`. Ordinary candidate changes run only
+offline metadata validation using `pipeline/src/validate_alignment.py`, without
+an environment, secret or journal access. The execution job accepts only a first
+owner push adding the exact activation file. The reviewed workflow carries the explicit
 profile and infrastructure pins, outside the auditor domain. No manually
 maintained Actions variables are needed. The GitHub event and checked-out
 parent identify a candidate revision, not authority to execute it. Before the
@@ -298,6 +300,11 @@ synthetic profiles, file-only Git, fabricated GitHub observations, source reader
 clock and fake HTTP/key. The marked offline publication adapter remains separate
 from live publication. None of these tests provides actual infrastructure or
 provider attestation.
+
+The public data inventory checks the release manifest and standard experiment
+file layout, not a particular cohort, workflow ID or budget. Candidate validation
+uses explicit reviewed pins and reports the resolved experiment metadata. It is
+separate from unit tests and from source reconstruction and live execution.
 
 Ordinary [CI](../../../.github/workflows/knowledge-release-v01.yml) verifies a
 standalone snapshot without repository history: unit/integration tests, pinned

@@ -128,7 +128,7 @@ class TestArchitecture(unittest.TestCase):
             text = path.read_text()
             self.assertIsNone(re.search(r'["\'][0-9a-f]{64}["\']', text), path)
             self.assertNotIn("getDimaMal/yggdrasil", text, path)
-            self.assertNotIn("YGG046-CLAIM-READY", text, path)
+            self.assertNotRegex(text, r"(?i)\bygg[-_]?\d+\b", path)
 
     def test_fresh_imports_do_not_open_config_or_use_network(self):
         # Interpreter/module-loader reads are unavoidable; block application I/O.
@@ -167,12 +167,11 @@ with ExitStack() as stack:
         service=importlib.import_module("auditor.services.runner")
         self.assertTrue(callable(service.wait_for_claim))
 
-    def test_retired_pilot_workflow_boundary(self):
-        # The completed pilot is historical; the active tree must not
-        # reinstall its one-shot launch configuration or activation file.
-        root=ROOT.parents[2]
-        self.assertFalse((root/".github/workflows/ygg046-academic-pilot.yml").exists())
-        self.assertFalse((root/"pipeline/.academic-activation.json").exists())
+    def test_candidate_workflow_boundary(self):
+        root = ROOT.parents[2]
+        for path in (root / ".github/workflows").glob("*.yml"):
+            self.assertNotRegex(path.stem, r"(?i)\bygg[-_]?\d+\b")
+        self.assertEqual(list((root / "pipeline").glob(".*activation*.json")), [])
 
     def test_unit_test_filenames_mirror_production_modules(self):
         exceptions = {"test_architecture.py", "test_integration.py", "test_reproducibility.py"}
