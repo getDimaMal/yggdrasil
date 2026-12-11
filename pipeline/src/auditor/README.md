@@ -7,9 +7,9 @@ a provider, a model or a default experiment. It does not automatically accept
 scientific relations or modify the canonical graph.
 
 **Current status:** the retired development pilot is historical. The active tree
-contains no reviewed live experiment/deployment or launch workflow. Local tests
-are not execution authorization. External reconstruction and the final experiment
-remain separate acceptance steps.
+contains a metadata-only alignment v2 candidate and a guarded workflow, not an
+authorized live deployment. Local tests are not execution authorization. Account,
+protected environment and external trust pins require independent owner review.
 
 ## Architecture
 
@@ -84,7 +84,7 @@ blob digest; pin task bytes by raw SHA-256. These hashes are different: the blob
 digest includes the Git blob header. The infrastructure companion is pinned by
 raw SHA-256, independently supplied by the caller.
 
-Future reviewed provisioning order (not a provisioning command):
+Reviewed provisioning order (not a provisioning command):
 
 1. Freeze the experiment profile and its source/method/task inputs.
 2. Independently create a new profile-bound journal genesis containing
@@ -93,6 +93,15 @@ Future reviewed provisioning order (not a provisioning command):
    `runtime`. The journal must be in the same repository on a distinct ref.
 4. Review the exact code revision, protected refs, workflow, provider/account
    constraints, credential reference and companion digest outside the activation.
+
+The current candidate is in `data/reviews/wa-va-math-v2/`. Its workflow is
+`.github/workflows/ygg046-alignment-v2.yml`; it accepts only a first owner push
+adding the exact activation file. Keep repository variable `AUDITOR_V2_ENABLED`
+unset or false until separate live approval. Supply `AUDITOR_V2_REVIEWED_REVISION`,
+`AUDITOR_V2_PROFILE_BLOB` and `AUDITOR_V2_INFRASTRUCTURE_SHA256` as independent
+owner-reviewed Actions variables; never calculate trust anchors from the
+activation or an unchecked companion. The `ai-auditor` environment and the
+scope of `GROQ_API_KEY` still require verification. The companion is not a grant.
 
 This avoids a circular profile/infrastructure hash. No missing-state bootstrap,
 archive reuse or automatic provisioning is provided by the auditor.
@@ -238,7 +247,7 @@ Unknown usage is not zero usage, and an overrun receipt is retained.
 
 ### Security boundaries
 
-- No live launch configuration, no fallback, automatic retries or quota bypass.
+- No live activation in the candidate tree, no fallback, automatic retries or quota bypass.
   Real inference requires separately reviewed rights, infrastructure and approval.
 - The owner has the write authority; runner must not inherit named API/GitHub
   credentials. The key is read from stdin only after durable claim checks, passed
