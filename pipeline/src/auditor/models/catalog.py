@@ -10,7 +10,7 @@ from auditor.models.wire import REASONING_WIRE, WIRE_PROTOCOLS
 class Provider:
     id: str
     endpoint: str
-    key_name: str
+    credential_ref: str
     wire_protocol: str
 
 
@@ -27,7 +27,7 @@ class Validator:
     model: Model
     provider: Provider
     protocol_id: str
-    max_output: int
+    max_output_tokens: int
     reasoning_effort: str | None
 
     def __post_init__(self):
@@ -48,15 +48,15 @@ def parse_catalog(provider_rows, model_rows, *, provider_check=None):
     providers = {}
     for ident, row in provider_rows.items():
         if (not _identifier(ident) or not isinstance(row, dict)
-                or set(row) != {"endpoint", "key_name", "wire_protocol"}
+                or set(row) != {"endpoint", "credential_ref", "wire_protocol"}
                 or not isinstance(row["wire_protocol"], str)
                 or row["wire_protocol"] not in WIRE_PROTOCOLS
                 or not isinstance(row["endpoint"], str)
                 or not re.fullmatch(r"https://[^\s/?#@]+(?:/[^\s?#]*)?", row["endpoint"])
-                or not isinstance(row["key_name"], str)
-                or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,127}", row["key_name"])):
+                or not isinstance(row["credential_ref"], str)
+                or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,127}", row["credential_ref"])):
             raise ValidationError("config_provider")
-        provider = Provider(ident, row["endpoint"], row["key_name"], row["wire_protocol"])
+        provider = Provider(ident, row["endpoint"], row["credential_ref"], row["wire_protocol"])
         if provider_check is not None:
             provider_check(provider)
         providers[ident] = provider
@@ -78,11 +78,11 @@ def parse_catalog(provider_rows, model_rows, *, provider_check=None):
     return MappingProxyType(providers), MappingProxyType(models)
 
 
-def resolve_validator(providers, models, *, validator_id, model_id, protocol_id, max_output, reasoning_effort):
+def resolve_validator(providers, models, *, validator_id, model_id, protocol_id, max_output_tokens, reasoning_effort):
     """Resolve a reviewed specification; this is not execution authority."""
     if (not _identifier(validator_id) or not _identifier(model_id)
             or model_id not in models or not _identifier(protocol_id)
-            or type(max_output) is not int or not 0 < max_output <= 32768):
+            or type(max_output_tokens) is not int or not 0 < max_output_tokens <= 32768):
         raise ValidationError("config_validator")
     model = models[model_id]
-    return Validator(validator_id, model, providers[model.provider_id], protocol_id, max_output, reasoning_effort)
+    return Validator(validator_id, model, providers[model.provider_id], protocol_id, max_output_tokens, reasoning_effort)

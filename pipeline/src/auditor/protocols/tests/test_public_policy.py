@@ -5,8 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from auditor.tests.fixtures import tasks, prepare_review, prepare_synthetic, pilot_validators
-from auditor.models.integrity import ValidationError
-from auditor.models.wire import public_training_body
+from auditor.models.integrity import ValidationError, digest
 from auditor.tests.fixtures import provider_wire_fixture
 
 class PublicTrainingPolicyTests(unittest.TestCase):
@@ -52,11 +51,10 @@ class AcademicRoutingPrivacyTests(unittest.TestCase):
         self.assertIs(r["zdr"],True)
         self.assertIs(r["allow_fallbacks"],False)
         self.assertEqual(r["max_price"],{"prompt":0,"completion":0,"request":0})
-        public=json.loads(public_training_body(p))
-        self.assertEqual(public["provider"]["data_collection"],"allow")
-        self.assertNotIn("zdr",public["provider"])
-        self.assertEqual({k:v for k,v in json.loads(p.body).items() if k!="provider"},
-                         {k:v for k,v in public.items() if k!="provider"})
+        self.assertNotEqual(r["data_collection"], "allow")
+        self.assertIs(r["require_parameters"], True)
+        self.assertEqual(p.identity["request_sha256"],
+                         digest(p.body))
         with self.assertRaisesRegex(ValidationError,"unsupported_configuration"):
             prepare_synthetic(p.validator.id)
 

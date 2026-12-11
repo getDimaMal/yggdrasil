@@ -53,7 +53,7 @@ def _bounded_post(prepared,key,*,run,approved_validator,transport,policy):
     require(type(policy) is ExecutionPolicy, "profile_size_limits")
     require(prepared.validator == approved_validator, "transport_provider")
     provider = approved_validator.provider
-    parse_catalog({provider.id: {"endpoint": provider.endpoint, "key_name": provider.key_name,
+    parse_catalog({provider.id: {"endpoint": provider.endpoint, "credential_ref": provider.credential_ref,
         "wire_protocol": provider.wire_protocol}}, {})
     require(prepared.validator.model.provider_id == prepared.validator.provider.id,
             "transport_provider")

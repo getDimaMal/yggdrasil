@@ -11,14 +11,27 @@ from auditor.models.integrity import HEX, ID, require, utc, positive, digest, en
 from auditor.models.experiment import MAX_BATCH_REQUESTS
 
 SCHEMA = "reservation-journal"
-VERSION = 1
-IDENTITY = {"protocol", "baseline_protocol_sha256", "scope", "task_id",
+VERSION = 2
+BATCH_PLAN_SCHEMA = "batch-plan"
+BATCH_PLAN_VERSION = 1
+BATCH_PLAN_FIELDS = {"schema", "version", "activation_id", "approval_ref", "rights_ref",
+    "revision", "expires_at", "paid_budget", "scope", "provider_budgets", "attempts"}
+IDENTITY = {"protocol_id", "protocol_sha256", "scope", "task_id",
             "source_sha256", "tasks_sha256", "payload_sha256", "validator_id",
             "provider", "model", "request_sha256"}
 
 OBSERVATION_FIELDS = {"repository", "workflow", "workflow_id", "workflow_name",
     "run_id", "job_id", "job", "run_attempt", "event", "branch", "head_sha",
     "activation_sha", "workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
+
+
+def validate_batch_plan_schema(plan):
+    """Validate the single current batch envelope; not execution authority."""
+    require(isinstance(plan, dict) and set(plan) == BATCH_PLAN_FIELDS
+            and plan["schema"] == BATCH_PLAN_SCHEMA
+            and type(plan["version"]) is int and plan["version"] == BATCH_PLAN_VERSION,
+            "invalid_plan")
+    return plan
 
 
 def initial_state():
@@ -29,13 +42,13 @@ def semantic_key(i):
     # Exclude activation ID, revision and transport/request parameters so
     # changing those cannot silently repeat an already reserved comparison.
     return digest(encode({k: i[k] for k in (
-        "protocol", "baseline_protocol_sha256", "scope", "task_id",
+        "protocol_id", "protocol_sha256", "scope", "task_id",
         "source_sha256", "tasks_sha256", "payload_sha256", "validator_id", "model")}))
 
 def validate_identity_shape(i):
     require(isinstance(i, dict) and set(i) == IDENTITY, "journal_identity")
     require(isinstance(i["task_id"], str) and ID.fullmatch(i["task_id"]), "journal_task")
-    for k in ("baseline_protocol_sha256", "payload_sha256", "request_sha256"):
+    for k in ("protocol_sha256", "payload_sha256", "request_sha256"):
         require(isinstance(i[k], str) and HEX.fullmatch(i[k]), "journal_digest")
 
 
@@ -52,13 +65,13 @@ def index_state(state, *, identity_check):
     activations, requests, semantic = set(), set(), set()
     run_ids, nonces, job_ids = set(), set(), set()
     for batch in state["batches"]:
-        require(isinstance(batch, dict) and set(batch) in ({"plan_hash", "activation_id",
+        require(isinstance(batch, dict) and set(batch) in ({"plan_sha256", "activation_id",
             "revision", "reserved_at", "expires_at", "attempts"},
-            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim"},
-            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "result"},
-            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "closure"},
-            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "closure"}), "journal_batch")
-        for k in ("plan_hash", "revision"):
+            {"plan_sha256", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim"},
+            {"plan_sha256", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "result"},
+            {"plan_sha256", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "closure"},
+            {"plan_sha256", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "closure"}), "journal_batch")
+        for k in ("plan_sha256", "revision"):
             require(isinstance(batch[k], str) and HEX.fullmatch(batch[k]), "journal_digest")
         aid = batch["activation_id"]
         require(isinstance(aid, str) and ID.fullmatch(aid) and aid not in activations,
@@ -152,6 +165,7 @@ def index_state(state, *, identity_check):
 
 def append_validated_plan(previous,plan,*,identity_check,now=None):
     """Metadata transition only; caller must independently validate exact plan."""
+    validate_batch_plan_schema(plan)
     activations, requests, semantic = index_state(previous, identity_check=identity_check)
     now = datetime.now(timezone.utc) if now is None else utc(now)
     require(now < utc(plan["expires_at"]), "approval_expired")
@@ -166,7 +180,7 @@ def append_validated_plan(previous,plan,*,identity_check,now=None):
     # open a second batch until the first reaches a terminal state.
     require(not previous["batches"] or is_terminal(previous["batches"][-1]),
             "journal_batch_unfinished")
-    record = {"plan_hash": digest(encode(plan)), "activation_id": plan["activation_id"],
+    record = {"plan_sha256": digest(encode(plan)), "activation_id": plan["activation_id"],
               "revision": plan["revision"], "reserved_at": now.isoformat(),
               "expires_at": plan["expires_at"], "attempts": plan["attempts"]}
     # Return detached, canonical JSON; no raw prompts, source text or credentials.
@@ -182,7 +196,7 @@ def claim_batch(previous, *, binding, nonce, identity_check, now=None, observati
             "reservation_commit", "plan_sha256"}, "claim_binding")
     batch = previous["batches"][-1]
     require(not is_terminal(batch) and "claim" not in batch, "claim_already_consumed")
-    require(binding["plan_sha256"] == batch["plan_hash"], "claim_plan")
+    require(binding["plan_sha256"] == batch["plan_sha256"], "claim_plan")
     now = datetime.now(timezone.utc) if now is None else utc(now)
     result = json.loads(encode(previous))
     result["batches"][-1]["claim"] = {

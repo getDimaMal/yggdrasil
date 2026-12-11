@@ -23,18 +23,18 @@ class ReproducibilityTests(unittest.TestCase):
                         {"role": "user", "content": encode(payload).decode()}],
                         "stream": False, "response_format": proto["response_format"]}
                     self.assertEqual(validator.provider.id, "fixture-provider")
-                    old.update(reasoning_effort="low", max_completion_tokens=validator.max_output)
+                    old.update(reasoning_effort="low", max_completion_tokens=validator.max_output_tokens)
                     p = prepare(ident, fixture.task_id, payload, fixture.primary_ids,
                                 fixture.evidence_ids, scope)
                     self.assertEqual(p.body, encode(old))
                     self.assertEqual(p.identity["request_sha256"], digest(encode(old)))
-                    self.assertEqual(p.identity["baseline_protocol_sha256"], protocol_hash)
+                    self.assertEqual(p.identity["protocol_sha256"], protocol_hash)
 
     def test_all_twelve_pinned_request_identities_remain_bound(self):
         report = validate_plan()
         views, attempts = receipt_contexts()
         self.assertEqual((len(views), len(attempts)), (12, 12))
-        for row in report["new_requests"]:
+        for row in report["requests"]:
             p = views[row["request_sha256"]]
             self.assertEqual(p.identity["task_id"], row["task_id"])
             self.assertEqual(p.identity["validator_id"], row["validator"])
@@ -64,7 +64,7 @@ class ValidatorCohortTests(unittest.TestCase):
             self.assertEqual(b["messages"],json.loads(ps[0].body)["messages"])
             self.assertEqual(b["reasoning_effort"],"low")
             self.assertEqual(b["max_completion_tokens"],500)
-            self.assertEqual(p.validator.provider.key_name,"FIXTURE_API_KEY")
+            self.assertEqual(p.validator.provider.credential_ref,"FIXTURE_API_KEY")
             validate_identity(p.identity)
             self.assertEqual(_curl_once(p,"fixture-only",run=CurlFixture(p)),encode(envelope(p)))
         r=compare(ps,[normalize(p,encode(envelope(p))) for p in ps])

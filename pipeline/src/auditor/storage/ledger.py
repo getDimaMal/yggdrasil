@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from auditor.models.wire import FAILURES
+from auditor.models.journal import validate_batch_plan_schema
 from auditor.models.integrity import HEX, require, utc, encode, digest
 
 # Internal fail-closed contention bound for the exclusive local ledger.
@@ -23,12 +24,12 @@ class AttemptLedger:
     """One batch, one private persistent file; never recreate on recovery."""
 
     def __init__(self, path, approved_plan, *, initialize=False):
+        validate_batch_plan_schema(approved_plan)
         self.path = Path(path).resolve()
-        self.plan_hash = digest(encode(approved_plan))
+        self.plan_sha256 = digest(encode(approved_plan))
         self.plan = encode(approved_plan).decode()
         self.expiry = utc(approved_plan["expires_at"])
-        require(approved_plan.get("schema") == "yggdrasil-batch-reservation-v1"
-                and type(approved_plan.get("paid_budget")) is int
+        require(type(approved_plan.get("paid_budget")) is int
                 and approved_plan["paid_budget"] == 0, "invalid_plan")
         if initialize:
             # Exclusive file creation prevents overwriting or resetting a ledger.
@@ -36,7 +37,7 @@ class AttemptLedger:
             os.close(fd)
             with self.transaction(check=False) as db:
                 db.execute("CREATE TABLE plan (hash TEXT PRIMARY KEY, body TEXT NOT NULL)")
-                db.execute("INSERT INTO plan VALUES (?, ?)", (self.plan_hash, self.plan))
+                db.execute("INSERT INTO plan VALUES (?, ?)", (self.plan_sha256, self.plan))
                 db.execute("""CREATE TABLE attempts (
                     request_hash TEXT PRIMARY KEY, identity TEXT NOT NULL,
                     provider TEXT NOT NULL, reserved_tokens INTEGER NOT NULL,
@@ -59,7 +60,7 @@ class AttemptLedger:
             db.execute("BEGIN IMMEDIATE")
             if check:
                 rows = db.execute("SELECT hash, body FROM plan").fetchall()
-                require(rows == [(self.plan_hash, self.plan)], "plan_binding")
+                require(rows == [(self.plan_sha256, self.plan)], "plan_binding")
             yield db
             db.commit()
         except BaseException:

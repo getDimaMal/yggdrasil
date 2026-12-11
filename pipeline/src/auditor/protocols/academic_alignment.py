@@ -90,7 +90,7 @@ def compare(prepared, records, *, expected_validators, schema, protocol_id):
                          "grade_agreement": results[a]["grade_comparison"] == results[b]["grade_comparison"] if comparable else None})
     relation_agreement = all(x["relation_agreement"] for x in pairwise) if complete else None
     grade_agreement = all(x["grade_agreement"] for x in pairwise) if complete else None
-    return {"protocol": protocol_id, "task_id": reference.task_id, "payload_sha256": reference.payload_sha256,
+    return {"protocol_id": protocol_id, "task_id": reference.task_id, "payload_sha256": reference.payload_sha256,
             "validators": results, "pairwise": pairwise, "relation_agreement": relation_agreement,
             "grade_agreement": grade_agreement, "accepted_relation": None,
             "status": "pending_independent_review" if complete else "incomplete",

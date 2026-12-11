@@ -58,7 +58,7 @@ def build_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
         # Caller must review input token estimate incl. provider framing.
         # Byte count + output cap is a deliberately conservative local floor,
         # not a guarantee of provider tokenizer accounting.
-        require(positive(token_bound) and token_bound >= len(p.body) + p.validator.max_output,
+        require(positive(token_bound) and token_bound >= len(p.body) + p.validator.max_output_tokens,
                 "token_reservation")
         attempts.append({"identity": identity, "reserved_tokens": token_bound})
         counter = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
@@ -75,7 +75,7 @@ def build_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
     if scope == "synthetic":
         require(len({a["identity"]["validator_id"] for a in attempts}) == len(attempts),
                 "synthetic_repeat")
-    return {"schema": "yggdrasil-batch-reservation-v1", "activation_id": activation_id,
+    return {"schema": journal.BATCH_PLAN_SCHEMA, "version": journal.BATCH_PLAN_VERSION, "activation_id": activation_id,
             "approval_ref": approval_ref, "rights_ref": rights_ref, "revision": revision,
             "expires_at": expiry, "paid_budget": 0, "scope": scope,
             "provider_budgets": provider_budgets,

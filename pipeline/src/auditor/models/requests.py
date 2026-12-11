@@ -6,8 +6,8 @@ from auditor.models.catalog import Validator
 
 
 class RequestIdentity(TypedDict):
-    protocol: str
-    baseline_protocol_sha256: str
+    protocol_id: str
+    protocol_sha256: str
     scope: str
     task_id: str
     source_sha256: str
@@ -32,7 +32,7 @@ class PreparedRequest:
     body: bytes = field(repr=False)
     @property
     def identity(self) -> RequestIdentity:
-        return {"protocol": self.validator.protocol_id, "baseline_protocol_sha256": self.protocol_sha256,
+        return {"protocol_id": self.validator.protocol_id, "protocol_sha256": self.protocol_sha256,
                 "scope": self.scope, "task_id": self.task_id, "source_sha256": self.source_sha256,
                 "tasks_sha256": self.tasks_sha256, "payload_sha256": self.payload_sha256,
                 "validator_id": self.validator.id,

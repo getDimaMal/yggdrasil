@@ -27,7 +27,7 @@ def fixture_requests():
     result = []
     for model_id in catalog[1]:
         validator = resolve_validator(*catalog, validator_id="validator-" + model_id,
-            model_id=model_id, protocol_id="fixture-protocol", max_output=500,
+            model_id=model_id, protocol_id="fixture-protocol", max_output_tokens=500,
              reasoning_effort="low" if model_id == "model-a" else None)
         body = encode({"model": validator.model.name, "fixture": True})
         result.append(PreparedRequest(validator, "fixture-task", "synthetic", "", "",
@@ -104,7 +104,7 @@ class TransportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "transport_provider"):
             _bounded_post(changed, self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
         for field, value in (("endpoint", "https://invalid.example"),
-                             ("key_name", "OTHER_API_KEY")):
+                             ("credential_ref", "OTHER_API_KEY")):
             v = replace(p.validator, provider=replace(p.validator.provider, **{field:value}))
             with self.assertRaisesRegex(ValidationError, "transport_provider"):
                 _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)

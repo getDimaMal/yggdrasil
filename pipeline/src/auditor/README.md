@@ -30,11 +30,29 @@ Provider endpoints, model names, credential references, wire protocols and valid
 - Scientific protocol: `scientific-protocol`, version 1, specifies the method identifier, instructions, response schema and payload semantics; it has no provider, model, selected task, quota or launch parameters. The source-rights record documents source evidence and cannot authorize execution. The profile binds these independently pinned inputs to its execution specification.
 
 - Approval metadata: `owner-approval`, version 2 is the only supported contract; it binds the exact profile Git blob digest and reviewed revision. Unsupported versions are rejected. Valid metadata alone is not an execution grant. Every live execution requires a separately reviewed, profile-bound journal.
-- Journal: `reservation-journal`, version 1; unsupported schemas are rejected even in read-only mode. Execution requires an independently pinned `experiment-infrastructure` companion manifest, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
+- Journal: `reservation-journal`, version 2; unsupported schemas are rejected even in read-only mode. Execution requires an independently pinned `experiment-infrastructure` companion manifest, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
 - Wire protocols select reviewed request/response semantics independently of provider ID.
-- Results: `execution-results`, version 1 is the only supported contract, with distinct validation for `offline_mock`, `academic_offline_rehearsal` and `academic_live`. Live receipts require explicit workflow identity and observed claim/job continuity; no retired envelope or unobserved provenance is accepted.
+- Results: `execution-results`, version 2 is the only supported contract, with distinct validation for `mock`, `rehearsal` and `live`. Live receipts require explicit workflow identity and observed claim/job continuity; no retired envelope or unobserved provenance is accepted.
 - Receipt framing: `AUDITOR-LIVE-RECEIPT` in the GitHub adapter.
 - Unreleased trial formats are not supported. Previous trial evidence remains available in Git history.
+
+## Current internal contract versions
+
+| Contract | Version |
+|---|---|
+| `experiment-profile` | 3 |
+| `experiment-preparation` | 2 |
+| `experiment-infrastructure` | 2 |
+| `batch-plan` | 1 |
+| `reservation-journal` | 2 |
+| `execution-results` | 2 |
+| `owner-approval` | 2 (unchanged, binds the exact profile) |
+
+Only these current internal formats are supported. Profile validator order is authoritative;
+preparation independently binds experiment, source, ordered task/validator requests and
+their exact coverage. Journal and ledger digests bind the canonical batch plan bytes.
+No historical journal is migrated or re-pinned. Source rights and scientific protocol
+documents keep their original contracts.
 
 ## Execution safety
 

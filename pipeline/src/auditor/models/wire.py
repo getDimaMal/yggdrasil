@@ -28,9 +28,9 @@ def build_request(validator, instructions, response_format, payload, *, strict_p
         {"role": "user", "content": encode(payload).decode()}],
         "stream": False, "response_format": response_format}
     if validator.provider.wire_protocol == REASONING_WIRE:
-        body.update(reasoning_effort=validator.reasoning_effort, max_completion_tokens=validator.max_output)
+        body.update(reasoning_effort=validator.reasoning_effort, max_completion_tokens=validator.max_output_tokens)
     else:
-        body.update(max_tokens=validator.max_output, provider={
+        body.update(max_tokens=validator.max_output_tokens, provider={
             "allow_fallbacks": False, "require_parameters": True,
             "max_price": {"prompt": 0, "completion": 0, "request": 0}})
         if strict_privacy:
@@ -39,18 +39,6 @@ def build_request(validator, instructions, response_format, payload, *, strict_p
     if len(raw) > REQUEST_LIMIT:
         raise ValidationError("request_size_limit")
     return raw
-
-def public_training_body(prepared):
-    """Frame an explicitly reviewed public-data option; no execution grant."""
-    require(prepared.validator.provider.wire_protocol == ZERO_COST_WIRE, "public_training_provider")
-    body = json.loads(prepared.body)
-    body["provider"]["data_collection"] = "allow"
-    body["provider"].pop("zdr")
-    raw = encode(body)
-    if len(raw) > REQUEST_LIMIT:
-        raise ValidationError("request_size_limit")
-    return raw
-
 
 def normalize(prepared, raw, *, validate_decision):
     """Return validated structured output, not the raw envelope or reasoning."""

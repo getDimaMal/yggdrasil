@@ -66,14 +66,14 @@ def _execute_prepared(ledger, prepared, *, post, experiment, before_attempt, aft
     return records
 
 
-def _execute_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock, sleep, transport, mode="academic_offline_rehearsal"):
+def _execute_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock, sleep, transport, mode="rehearsal"):
     """Internal sequential executor; caller must first consume a fresh claim.
 
     The cross-run reservation holds the entire batch even if this process
     disappears. The local ledger is exclusive and never resumed for sends.
     The post callback is supplied only by the trusted entrypoint.
     """
-    require(mode in ("academic_offline_rehearsal","academic_live"),"academic_execution_mode")
+    require(mode in ("rehearsal","live"),"academic_execution_mode")
     require(type(transport) is TransportPolicy, "runtime_transport_policy")
     policy=experiment.profile.policy
     prepared=tuple(prepared)

@@ -31,18 +31,18 @@ class ExecutionContext:
     storage configuration. Metadata alone is not execution authority.
     """
     identity: WorkflowIdentity
-    storage: JournalConfiguration
+    journal: JournalConfiguration
     reviewed_revision: str
     deployment: ExecutionTrust
     runtime: RuntimePolicy
 
     def __post_init__(self):
         require(type(self.identity) is WorkflowIdentity
-                and type(self.storage) is JournalConfiguration
+                and type(self.journal) is JournalConfiguration
                 and type(self.deployment) is ExecutionTrust
                 and type(self.runtime) is RuntimePolicy
-                and not self.storage.read_only
+                and not self.journal.read_only
                 and isinstance(self.reviewed_revision, str)
                 and HEX.fullmatch(self.reviewed_revision), "execution_context")
-        require(self.storage.remote == "https://github.com/" + self.identity.repository + ".git",
+        require(self.journal.remote == "https://github.com/" + self.identity.repository + ".git",
                 "execution_storage_repository")

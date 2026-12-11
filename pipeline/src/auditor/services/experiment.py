@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import json
 from types import MappingProxyType
-from auditor.models.experiment import ExperimentProfile
+from auditor.models.experiment import ExperimentProfile, PREPARATION_SCHEMA, PREPARATION_VERSION
 from auditor.models.infrastructure import MAX_ATTEMPT_SECONDS
 from auditor.models.requests import PreparedRequest
 from auditor.models.receipts import ReceiptContext
@@ -22,7 +22,7 @@ class Experiment:
         profile = self.profile
         # The composition loader independently verifies these anchors. Also
         # reject inconsistent immutable views passed across service boundaries.
-        require(digest(profile.primary_bytes) == profile.task_sha256, "profile_task_digest")
+        require(digest(profile.tasks_bytes) == profile.tasks_sha256, "profile_task_digest")
         pins = [(profile.protocol_bytes, profile.protocol_blob),
                 (profile.preparation_bytes, profile.preparation_blob)]
         require(isinstance(profile.profile_blob, str) and HEX.fullmatch(profile.profile_blob),
@@ -31,7 +31,7 @@ class Experiment:
             require(digest(b"blob " + str(len(raw)).encode() + b"\0" + raw) == pin,
                     "profile_evidence_digest")
         selected = self.tasks()
-        all_tasks = {t["task_id"]: t for t in json.loads(profile.primary_bytes)}
+        all_tasks = {t["task_id"]: t for t in json.loads(profile.tasks_bytes)}
         require(bool(selected) and len({t["task_id"] for t in selected}) == len(selected)
                 and all(all_tasks.get(t["task_id"]) == t for t in selected), "profile_task_selection")
         require(all(n["source_version"] == profile.source_version
@@ -88,7 +88,7 @@ class Experiment:
                             payload, strict_privacy=scope == self.profile.scope)
         require(len(raw) <= self.profile.policy.max_request_bytes, "request_size_limit")
         return PreparedRequest(validator, task_id, scope, self.profile.source_sha256 if scope == self.profile.scope else "",
-                        self.profile.task_sha256 if scope == self.profile.scope else "", protocol_sha,
+                        self.profile.tasks_sha256 if scope == self.profile.scope else "", protocol_sha,
                         digest(encode(payload)), primary, evidence, raw)
 
 
@@ -113,10 +113,10 @@ class Experiment:
         validators = self.validators()
         require(isinstance(report, dict) and set(report) == {
                     "schema", "version", "mode", "experiment_id", "source_sha256",
-                    "task_ids", "descriptor_count", "request_validators", "new_requests", "provider_calls",
+                    "task_ids", "descriptor_count", "requests", "provider_calls",
                     "canonical_changes", "execution_authorized"}
-                and report["schema"] == profile.preparation_schema == "experiment-preparation"
-                and type(report["version"]) is int and report["version"] == 1
+                and report["schema"] == PREPARATION_SCHEMA
+                and type(report["version"]) is int and report["version"] == PREPARATION_VERSION
                 and report["mode"] == "prepared_plan"
                 and report["experiment_id"] == profile.experiment_id
                 and report["source_sha256"] == profile.source_sha256
@@ -140,13 +140,11 @@ class Experiment:
                     + (policy.max_requests - 1) * policy.spacing_seconds)
                 and policy.max_batch_seconds < policy.max_approval_seconds
                 and policy.reserved_tokens <= policy.daily_tokens, "experiment_resource_policy")
-        selected = report["request_validators"]
-        require(isinstance(selected, list) and selected
-                and all(isinstance(v, str) and v in validators for v in selected)
-                and len(selected) == len(set(selected))
-                and selected == list(validators),
-                "profile_validator_binding")
-        rows = report["new_requests"]
+        # The profile's ordered validator cohort is the sole source of order.
+        # The exact task/validator product below independently checks every row.
+        selected = list(validators)
+        require(bool(selected), "profile_validator_binding")
+        rows = report["requests"]
         require(isinstance(rows, list) and all(isinstance(r, dict) and set(r) == {
                     "validator", "request_bytes", "request_sha256", "reservation_floor",
                     "task_id", "payload_sha256", "reserved_tokens"} for r in rows),
@@ -159,7 +157,7 @@ class Experiment:
                     and isinstance(r["payload_sha256"], str) and HEX.fullmatch(r["payload_sha256"])
                     and positive(r["request_bytes"]) and r["request_bytes"] <= policy.max_request_bytes
                     and positive(r["reservation_floor"])
-                    and r["reservation_floor"] == r["request_bytes"] + validators[r["validator"]].max_output
+                    and r["reservation_floor"] == r["request_bytes"] + validators[r["validator"]].max_output_tokens
                     and positive(r["reserved_tokens"])
                     and r["reserved_tokens"] == r["reservation_floor"] + policy.reservation_margin
                     and r["reserved_tokens"] <= policy.minute_tokens, "academic_reservation")
@@ -180,12 +178,12 @@ class Experiment:
         report = self.validate_plan()
         prepared = tuple(prepared)
         require(len(prepared) == self.profile.policy.max_requests, "academic_request_set")
-        expected = {(r["task_id"],r["validator"]):r for r in report["new_requests"]}
+        expected = {(r["task_id"],r["validator"]):r for r in report["requests"]}
         reservations = {}
         for p in prepared:
             r = expected.pop((p.task_id, p.validator.id), None)
             require(r is not None and p.scope == self.profile.scope
-                    and p.source_sha256 == self.profile.source_sha256 and p.tasks_sha256 == self.profile.task_sha256
+                    and p.source_sha256 == self.profile.source_sha256 and p.tasks_sha256 == self.profile.tasks_sha256
                     and p.validator == self.validators()[r["validator"]]
                     and p.protocol_sha256 == self.protocol()[1]
                     and p.payload_sha256 == r["payload_sha256"]
@@ -220,7 +218,8 @@ class Experiment:
     def reconstruct(self, source_stream, verify_node):
         """Rebuild the pinned plan from its source without inference or writes."""
         tasks, groups, found, descriptor_count = self._source_descriptions(source_stream, verify_node)
-        selected = self.validate_plan()["request_validators"]
+        self.validate_plan()
+        selected = list(self.validators())
         prepared = []
         rows = []
         policy = self.profile.policy
@@ -228,17 +227,17 @@ class Experiment:
             tid = task["task_id"]
             descriptions = {k: found[k] for k in groups[tid]}
             for p in self._prepare_requests(tid, descriptions, selected):
-                floor = len(p.body) + p.validator.max_output
+                floor = len(p.body) + p.validator.max_output_tokens
                 rows.append({"task_id": tid, "validator": p.validator.id,
                     "payload_sha256": p.payload_sha256, "request_sha256": p.identity["request_sha256"],
                     "request_bytes": len(p.body), "reservation_floor": floor,
                     "reserved_tokens": floor + policy.reservation_margin})
                 prepared.append(p)
-        report = {"schema": self.profile.preparation_schema, "version": 1,
+        report = {"schema": PREPARATION_SCHEMA, "version": PREPARATION_VERSION,
             "mode": "prepared_plan", "experiment_id": self.profile.experiment_id,
             "source_sha256": self.profile.source_sha256,
             "task_ids": [t["task_id"] for t in tasks], "descriptor_count": descriptor_count,
-            "request_validators": selected, "new_requests": rows, "provider_calls": 0,
+            "requests": rows, "provider_calls": 0,
             "canonical_changes": 0, "execution_authorized": False}
         self.verify_reconstruction(report)
         self.reservations(prepared)
@@ -249,13 +248,13 @@ class Experiment:
         protocol_hash=self.protocol()[1]
         views={}
         attempts=[]
-        for row in self.validate_plan()["new_requests"]:
+        for row in self.validate_plan()["requests"]:
             p=self.validators()[row["validator"]]
             task=tasks[row["task_id"]]
             primary,ids=self.method.evidence_ids(task)
-            identity={"protocol":self.profile.protocol_id,"baseline_protocol_sha256":protocol_hash,
+            identity={"protocol_id":self.profile.protocol_id,"protocol_sha256":protocol_hash,
                 "scope":self.profile.scope,"task_id":row["task_id"],"source_sha256":self.profile.source_sha256,
-                "tasks_sha256":self.profile.task_sha256,"payload_sha256":row["payload_sha256"],
+                "tasks_sha256":self.profile.tasks_sha256,"payload_sha256":row["payload_sha256"],
                 "validator_id":p.id,"provider":p.provider.id,"model":p.model.name,
                 "request_sha256":row["request_sha256"]}
             views[row["request_sha256"]]=ReceiptContext(identity,p,primary,tuple(sorted(ids)))

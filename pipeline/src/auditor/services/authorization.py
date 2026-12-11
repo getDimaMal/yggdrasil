@@ -4,6 +4,7 @@ Metadata checks are not independent attestation or execution authority.
 """
 from datetime import datetime, timezone
 
+from auditor.models.journal import BATCH_PLAN_SCHEMA, BATCH_PLAN_VERSION
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
 from auditor.models.context import ExecutionTrust, ExecutionContext
 from auditor.models.infrastructure import WorkflowIdentity
@@ -47,7 +48,7 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
     require(bool(state["batches"]), "gate_unreserved")
     b = state["batches"][-1]
     require("claim" not in b and "closure" not in b, "claim_already_consumed")
-    require(b["plan_hash"] == digest(encode(plan))
+    require(b["plan_sha256"] == digest(encode(plan))
             and b["activation_id"] == plan["activation_id"]
             and b["revision"] == plan["revision"]
             and b["expires_at"] == plan["expires_at"]
@@ -106,7 +107,7 @@ def plan_from_approval(record,*,identity,experiment,now=None):
     validate_approval(record,identity=identity,now=now,experiment=experiment)
     _,attempts=experiment.receipt_contexts()
     # Bind the complete validated current record, including its schema/version.
-    return {"schema":"yggdrasil-batch-reservation-v1","activation_id":record["activation_id"],
+    return {"schema":BATCH_PLAN_SCHEMA,"version":BATCH_PLAN_VERSION,"activation_id":record["activation_id"],
         "approval_ref":"owner-approval-"+digest(encode(record)),"rights_ref":record["rights_ref"],
         "revision":record["revision"],"expires_at":utc(record["expires_at"]).isoformat(),
         "paid_budget":policy.paid_budget,"scope":experiment.profile.scope,
@@ -125,7 +126,7 @@ def require_reviewed_profile(experiment, deployment):
     require(experiment.profile.profile_blob == deployment.profile_blob,
             "execution_profile_pin")
     verify_profile(experiment.profile, deployment.profile_blob)
-    require({v.provider.key_name for v in experiment.profile.validators}
+    require({v.provider.credential_ref for v in experiment.profile.validators}
             == {deployment.credential_ref}, "execution_credential_binding")
 
 
@@ -187,7 +188,7 @@ def verify_claim_readback(*, before, after, binding, nonce, experiment, now=None
     require("claim" in batch and "result" not in batch and "closure" not in batch,
             "academic_claim_missing")
     claim=batch["claim"]
-    require(batch["plan_hash"]==binding["plan_sha256"]
+    require(batch["plan_sha256"]==binding["plan_sha256"]
             and claim["run_id"]==binding["run_id"]
             and claim["activation_sha"]==binding["activation_sha"]
             and claim["reservation_commit"]==old_head and claim["nonce"]==nonce,
@@ -204,5 +205,5 @@ def verify_claim_readback(*, before, after, binding, nonce, experiment, now=None
 
 def require_execution_context(context, store):
     require(type(context) is ExecutionContext, "execution_context_missing")
-    require(store.configuration == context.storage, "execution_storage_binding")
+    require(store.configuration == context.journal, "execution_storage_binding")
     return context

@@ -32,7 +32,7 @@ class _ResultCheck:
 
     def __call__(self,bundle,batch,claim_commit):
         require(isinstance(bundle, dict) and bundle.get("schema") == RESULT_SCHEMA
-                and bundle.get("mode") == "academic_live", "result_schema")
+                and bundle.get("mode") == "live", "result_schema")
         require(type(self.identity) is WorkflowIdentity, "execution_identity_missing")
         return validate_live_bundle(bundle,batch,claim_commit,identity=self.identity,
                                     experiment=self.experiment)
@@ -67,8 +67,8 @@ def compose_journal(*, configuration, experiment, context=None, deployment=None)
     require_profile_storage(configuration, experiment)
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(deployment is None or deployment == context.deployment, "execution_storage_binding")
-    identity, storage, runtime = load_infrastructure(context.deployment)
-    require(configuration == context.storage == storage, "execution_storage_binding")
+    identity, journal, runtime = load_infrastructure(context.deployment)
+    require(configuration == context.journal == journal, "execution_storage_binding")
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
     require_reviewed_profile(experiment, context.deployment)
@@ -119,8 +119,8 @@ class OwnerService:
                 "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context=require_execution_context(context,store)
-        identity, storage, runtime = load_infrastructure(context.deployment)
-        require(store.configuration == storage, "execution_storage_binding")
+        identity, journal, runtime = load_infrastructure(context.deployment)
+        require(store.configuration == journal, "execution_storage_binding")
         require(context.identity == identity, "execution_workflow_binding")
         require(context.runtime == runtime, "execution_runtime_binding")
         require_reviewed_profile(experiment, context.deployment)

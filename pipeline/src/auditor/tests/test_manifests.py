@@ -26,7 +26,7 @@ class CatalogTests(unittest.TestCase):
         new = dict(MODELS, added={"provider_id": "provider-a", "model_name": "fixture/added"})
         p, m = parse_catalog(PROVIDERS, new)
         validator = resolve_validator(p, m, validator_id="added", model_id="added",
-                                      protocol_id="fixture", max_output=500, reasoning_effort="low")
+                                      protocol_id="fixture", max_output_tokens=500, reasoning_effort="low")
         self.assertEqual(validator.model.name, "fixture/added")
         self.assertEqual(validator.provider, providers["provider-a"])
         self.assertNotIn("added", models)
@@ -39,7 +39,7 @@ class CatalogTests(unittest.TestCase):
         providers, models = parse_catalog(PROVIDERS, MODELS)
         def resolve(model_id, effort):
             return resolve_validator(providers, models, validator_id="v",
-                model_id=model_id, protocol_id=PROTOCOL, max_output=500,
+                model_id=model_id, protocol_id=PROTOCOL, max_output_tokens=500,
                 reasoning_effort=effort)
         for effort in ("low", "medium", "high"):
             validator = resolve("model-a", effort)
@@ -56,7 +56,7 @@ class CatalogTests(unittest.TestCase):
     def test_provider_structure_and_wire_protocol(self):
         for key, value in (("endpoint", "http://invalid.example"),
                            ("endpoint", "https://user@invalid.example"),
-                           ("key_name", "bad name"), ("wire_protocol", "unknown")):
+                           ("credential_ref", "bad name"), ("wire_protocol", "unknown")):
             with self.subTest(key=key), self.assertRaisesRegex(ValidationError, "config_provider"):
                 parse_catalog(dict(PROVIDERS, **{"provider-a": dict(PROVIDERS["provider-a"], **{key:value})}), MODELS)
 
@@ -69,7 +69,7 @@ class CatalogTests(unittest.TestCase):
         for cap in (0, -1, True, 32769):
             with self.assertRaises(ValidationError):
                 resolve_validator(providers, models, validator_id="v", model_id="model-a",
-                                  protocol_id=PROTOCOL, max_output=cap, reasoning_effort="low")
+                                  protocol_id=PROTOCOL, max_output_tokens=cap, reasoning_effort="low")
 
 
 class DeploymentTrustTests(unittest.TestCase):
@@ -115,11 +115,14 @@ class DeploymentTrustTests(unittest.TestCase):
         for changes, error in (
                 ({"profile_blob": "0"*64}, "infrastructure_profile"),
                 ({"version": True}, "infrastructure_schema"),
+                ({"version": 1}, "infrastructure_schema"),
+                ({"version": 3}, "infrastructure_schema"),
+                ({"storage": doc["journal"]}, "infrastructure_schema"),
                 ({"runtime": {}}, "infrastructure_schema"),
                 ({"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)}, "runtime_git_timeout"),
                 ({"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=True)}, "runtime_git_timeout"),
-                ({"storage": dict(doc["storage"], git_timeout_seconds=46)}, "store_git_timeout"),
-                ({"storage": dict(doc["storage"], git_timeout_seconds=0)}, "store_git_timeout"),
+                ({"journal": dict(doc["journal"], git_timeout_seconds=46)}, "store_git_timeout"),
+                ({"journal": dict(doc["journal"], git_timeout_seconds=0)}, "store_git_timeout"),
                 ({"runtime": dict(doc["runtime"], transport={"connect_timeout_seconds": 11, "request_timeout_seconds": 60})}, "runtime_transport_policy"),
                 ({"runtime": dict(doc["runtime"], transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 4})}, "runtime_transport_policy"),
                 ({"runtime": dict(doc["runtime"], transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 61})}, "runtime_transport_policy"),
@@ -127,10 +130,10 @@ class DeploymentTrustTests(unittest.TestCase):
                 ({"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=6)}, "runtime_claim_policy"),
                 ({"runtime": dict(doc["runtime"], claim_wait_seconds=True, claim_poll_seconds=1)}, "runtime_claim_policy"),
                 ({"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=0)}, "runtime_claim_policy"),
-                ({"storage": dict(doc["storage"], ref=IDENTITY.ref)}, "infrastructure_journal_ref"),
-                ({"storage": dict(doc["storage"], remote="https://github.com/other/repo.git")},
+                ({"journal": dict(doc["journal"], ref=IDENTITY.ref)}, "infrastructure_journal_ref"),
+                ({"journal": dict(doc["journal"], remote="https://github.com/other/repo.git")},
                  "execution_storage_repository"),
-                ({"storage": dict(doc["storage"], profile_blob=DEPLOYMENT.profile_blob)},
+                ({"journal": dict(doc["journal"], profile_blob=DEPLOYMENT.profile_blob)},
                  "infrastructure_schema")):
             with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
                 path = Path(d) / "infrastructure.json"

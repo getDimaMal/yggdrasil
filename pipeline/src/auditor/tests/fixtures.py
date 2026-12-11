@@ -110,15 +110,15 @@ WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.a
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
 # Test-only, non-existent remote; no test may fetch or write this journal.
 INFRASTRUCTURE_FIXTURE = PROFILE_ROOT / "infrastructure.json"
-INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 1,
+INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 2,
     "profile_blob": PROFILE_BLOB, "workflow": asdict(IDENTITY),
     "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3,
         "checkout_git_timeout_seconds": 30,
         "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60}},
-    "storage": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
+    "journal": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
         "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64, "git_timeout_seconds": 45}}))
 DEPLOYMENT = ExecutionTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
-    PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
+    PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.credential_ref)
 _, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT)
 _execute_batch = partial(execution._execute_batch, experiment=EXPERIMENT, transport=RUNTIME.transport)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
@@ -151,9 +151,9 @@ def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
 
 PROVIDERS = {
     "provider-a": {"endpoint": "https://provider-a.example/v1/chat",
-                   "key_name": "PROVIDER_A_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"},
+                   "credential_ref": "PROVIDER_A_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"},
     "provider-b": {"endpoint": "https://provider-b.example/v2/chat",
-                   "key_name": "PROVIDER_B_SECRET", "wire_protocol": "chat-completions-zero-cost-v1"},
+                   "credential_ref": "PROVIDER_B_SECRET", "wire_protocol": "chat-completions-zero-cost-v1"},
 }
 MODELS = {
     "model-a": {"provider_id": "provider-a", "model_name": "fixture/model-a"},
@@ -300,7 +300,7 @@ class AcademicLiveFixture:
                              "reservation_exceeded":False})
             records.append(rec)
             rows.append(row)
-        self.runner=result_envelope({"mode":"academic_live","binding":{**self.binding,
+        self.runner=result_envelope({"mode":"live","binding":{**self.binding,
             "claim_commit":self.head},"records":records,"ledger":rows,"canonical_changes":0})
     def workflow_records(self, *, completed=False):
         # Synthetic GitHub REST records only; no network or production job.

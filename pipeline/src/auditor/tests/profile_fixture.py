@@ -74,10 +74,10 @@ class ProfileFixture:
         names = ["validator-a", "validator-b", "validator-c"]
         catalog = {
             "providers": {"fixture-provider": {"endpoint": "https://provider.example.invalid/v1/chat",
-                "key_name": "FIXTURE_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"}},
+                "credential_ref": "FIXTURE_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"}},
             "models": {v: {"provider_id": "fixture-provider", "model_name": "fixture/" + v}
                        for v in names},
-            "validators": [{"id": v, "model_id": v, "max_output": 500, "reasoning_effort": "low"} for v in names]}
+            "validators": [{"id": v, "model_id": v, "max_output_tokens": 500, "reasoning_effort": "low"} for v in names]}
         providers, models = parse_catalog(catalog["providers"], catalog["models"])
         self.rows = []
         for task in self.tasks:
@@ -87,11 +87,11 @@ class ProfileFixture:
             for row in catalog["validators"]:
                 name = row["id"]
                 validator = resolve_validator(providers, models, validator_id=name,
-                    protocol_id=self.protocol_id, model_id=row["model_id"], max_output=row["max_output"],
+                    protocol_id=self.protocol_id, model_id=row["model_id"], max_output_tokens=row["max_output_tokens"],
                      reasoning_effort=row["reasoning_effort"])
                 body = build_request(validator, self.protocol["system_instructions"],
                     self.protocol["response_format"], payload, strict_privacy=True)
-                floor = len(body) + validator.max_output
+                floor = len(body) + validator.max_output_tokens
                 self.rows.append({"validator": name, "task_id": task["task_id"],
                     "request_bytes": len(body), "request_sha256": digest(body),
                     "payload_sha256": digest(encode(payload)), "reservation_floor": floor,
@@ -108,9 +108,9 @@ class ProfileFixture:
                   "reviewed_at": "2026-01-01", "dataset": "Synthetic fixture",
                   "evidence": [], "dataset_catalog": {}, "permissions": {},
                   "decision": "source_rights_evidence_only", "note": "No real source rights or execution authority."}
-        self.document = {"schema": "experiment-profile", "version": 2,
+        self.document = {"schema": "experiment-profile", "version": 3,
             "experiment_id": self.experiment_id, "protocol_id": self.protocol_id,
-            "scope": self.scope, "preparation_schema": "experiment-preparation",
+            "scope": self.scope,
             "inputs": {"protocol": reference("protocol", self.protocol), "tasks": tasks_ref,
                        "source_rights": reference("rights", rights)},
             **catalog,
@@ -121,12 +121,12 @@ class ProfileFixture:
                 "minute_tokens": 8000, "daily_tokens": 200000,
                 "max_requests": len(self.rows), "paid_budget": 0,
                 "max_request_bytes": 6000, "max_response_bytes": 1000000, "max_result_bytes": 100000},
-            "preparation": {"schema": "experiment-preparation", "version": 1,
+            "preparation": {"schema": "experiment-preparation", "version": 2,
                 "mode": "prepared_plan", "experiment_id": self.experiment_id,
                 "source_sha256": self.source_sha,
                 "task_ids": [t["task_id"] for t in self.tasks],
-                "descriptor_count": len(self.descriptions), "request_validators": names,
-                "new_requests": self.rows, "provider_calls": 0,
+                "descriptor_count": len(self.descriptions),
+                "requests": self.rows, "provider_calls": 0,
                 "canonical_changes": 0, "execution_authorized": False}}
         path = "data/fixtures/experiment-profile.json"
         raw = write_json(root, path, self.document)

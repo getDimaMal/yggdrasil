@@ -71,7 +71,7 @@ def _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport):
     ledger = AttemptLedger(ledger_path, plan, initialize=True)
     records = _execute_prepared(ledger, tuple(prepared), post=mock_transport,
         experiment=EXPERIMENT, before_attempt=lambda _: True, after_attempt=lambda: None)
-    return {"mode":"offline_mock", "binding":binding, "records":records,
+    return {"mode":"mock", "binding":binding, "records":records,
             "ledger":ledger.snapshot(), "canonical_changes":0}
 
 
@@ -105,7 +105,7 @@ def run_local_mock(*, store, plan, prepared, reservation_commit,
     require(head == claim["claim_commit"] and digest(encode(state)) == claim["state_sha256"],
             "controller_claim_readback")
     batch = state["batches"][-1]
-    require(batch["plan_hash"] == binding["plan_sha256"]
+    require(batch["plan_sha256"] == binding["plan_sha256"]
             and batch["claim"]["reservation_commit"] == reservation_commit
             and batch["claim"]["activation_sha"] == activation_sha
             and batch["claim"]["run_id"] == event["run_id"]
@@ -155,7 +155,7 @@ def simulate_full_batch(*, store, plan, prepared, reservation_commit,
     receipt=store.finalize_mock(result,expected_head=result["binding"]["claim_commit"])
     readback=store.read_result(receipt["bundle_sha256"])
     require(readback["records"]==result["records"],"mock_result_readback")
-    return {"mode":"offline_mock","fixture_calls":requests,"inference_calls":0,
+    return {"mode":"mock","fixture_calls":requests,"inference_calls":0,
         "receipt":receipt,"records":readback["records"],"canonical_changes":0}
 
 
@@ -244,7 +244,7 @@ def verify_local_reservation(prepared, *, revision):
                 and len(state["batches"]) == 1, "academic_reservation_readback")
         batch = state["batches"][0]
         require(batch["attempts"] == approved["attempts"]
-                and batch["plan_hash"] == digest(encode(approved))
+                and batch["plan_sha256"] == digest(encode(approved))
                 and "claim" not in batch and "result" not in batch
                 and sum(a["reserved_tokens"] for a in batch["attempts"]) == RESERVED_TOKENS,
                 "academic_reservation_readback")
@@ -380,7 +380,7 @@ def verify_local_claim(prepared, *, revision, transport=False, publication=False
 
 def validate_rehearsal(bundle,plan,prepared,batch,claim_commit,*,experiment=EXPERIMENT):
     verify_plan(plan,prepared,experiment=experiment)
-    require(batch["plan_hash"]==digest(encode(plan)) and batch["attempts"]==plan["attempts"],
+    require(batch["plan_sha256"]==digest(encode(plan)) and batch["attempts"]==plan["attempts"],
             "academic_result_plan")
     return _validate_bundle(bundle,batch,claim_commit,
         academic_prepared={p.identity["request_sha256"]:p for p in prepared},experiment=experiment)
@@ -547,7 +547,7 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
     """Exercise the current profile locally; never enable its live execution."""
     # Fabricated trust anchors are used only with local fake transport.
     deployment = replace(deployment, profile_blob=experiment.profile.profile_blob,
-        credential_ref=experiment.profile.validators[0].provider.key_name)
+        credential_ref=experiment.profile.validators[0].provider.credential_ref)
     # Distinct fabricated identity and a freshly initialized local-only journal.
     identity=replace(IDENTITY, repository="fixture/rehearsal", ref="refs/heads/offline",
         actor="fixture", workflow_path=".github/workflows/offline.yml", workflow_id=1,

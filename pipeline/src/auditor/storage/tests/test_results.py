@@ -36,7 +36,7 @@ class ResultStoreTests(unittest.TestCase):
         b=other.read_result(receipt["bundle_sha256"])
         self.assertEqual(b["records"],r["records"])
         self.assertEqual(b["canonical_changes"],0)
-        self.assertEqual((b["schema"],b["version"],b["mode"]),("execution-results",1,"offline_mock"))
+        self.assertEqual((b["schema"],b["version"],b["mode"]),("execution-results",2,"mock"))
         batch=state["batches"][-1]
         self.assertEqual(other._validate_result(b,batch,batch["result"]["claim_commit"]),
                          receipt["totals"])
@@ -45,7 +45,7 @@ class ResultStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError,"result_schema"):
             other._validate_result(unsupported,batch,batch["result"]["claim_commit"])
         with self.assertRaises(ValidationError):
-            other._validate_result(dict(b,mode="academic_offline_rehearsal"),
+            other._validate_result(dict(b,mode="rehearsal"),
                                    batch,batch["result"]["claim_commit"])
         with self.assertRaisesRegex(ValidationError,"store_stale_head"):
             self.finalize(r)

@@ -15,8 +15,8 @@ from auditor.tests.fixtures import EXPERIMENT, PROFILE_ROOT, FIXTURE
 class AcademicPlanTests(unittest.TestCase):
     def test_pinned_manifest(self):
         report = validate_plan()
-        self.assertEqual(len(report["new_requests"]), 12)
-        self.assertEqual(sum(r["reserved_tokens"] for r in report["new_requests"]), RESERVED_TOKENS)
+        self.assertEqual(len(report["requests"]), 12)
+        self.assertEqual(sum(r["reserved_tokens"] for r in report["requests"]), RESERVED_TOKENS)
         self.assertEqual(verify_reconstruction(report), report)
         self.assertFalse(report["execution_authorized"])
 
@@ -25,7 +25,7 @@ class AcademicPlanTests(unittest.TestCase):
             root = profile_checkout(directory)
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
-            doc["preparation"]["new_requests"][0]["reserved_tokens"] += 1
+            doc["preparation"]["requests"][0]["reserved_tokens"] += 1
             path.write_text(json.dumps(doc))
             with self.assertRaisesRegex(ValidationError, "profile_digest"):
                 load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
@@ -33,7 +33,7 @@ class AcademicPlanTests(unittest.TestCase):
     def test_changed_reconstruction_rejected(self):
         for field in ("request_sha256", "reserved_tokens", "payload_sha256"):
             report = copy.deepcopy(validate_plan())
-            report["new_requests"][0][field] = "changed"
+            report["requests"][0][field] = "changed"
             with self.subTest(field=field):
                 with self.assertRaisesRegex(ValidationError, "academic_reconstruction_mismatch"):
                     verify_reconstruction(report)
@@ -106,8 +106,8 @@ class ProfileIntegrityTests(unittest.TestCase):
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
             self.assertEqual(doc["schema"], "experiment-profile")
-            self.assertEqual(doc["version"], 2)
-            for changes in ({"schema": "unknown"}, {"version": 1},
+            self.assertEqual(doc["version"], 3)
+            for changes in ({"schema": "unknown"}, {"version": 1}, {"version": 2}, {"version": 4},
                             {"version": True}, {"version": "1"}):
                 raw = json.dumps(dict(doc, **changes)).encode()
                 path.write_bytes(raw)
@@ -149,7 +149,7 @@ class ProfileIntegrityTests(unittest.TestCase):
         cases = (
             (dict(protocol_id="wrong"), "profile_validator_binding"),
             (dict(source_sha256="0"*64), "experiment_preparation"),
-            (dict(task_sha256="0"*64), "profile_task_digest"),
+            (dict(tasks_sha256="0"*64), "profile_task_digest"),
             (dict(validators=p.validators[:-1]), "profile_validator_binding"),
             (dict(preparation_bytes=p.preparation_bytes + b" "), "profile_evidence_digest"),
             (dict(policy=replace(p.policy, minute_tokens=1)), "academic_reservation"),
@@ -222,7 +222,7 @@ class CurrentProfileTests(unittest.TestCase):
         self.assertEqual(self.profile.selected_tasks_bytes, encode([task]))
         self.assertEqual(json.loads(self.profile.protocol_bytes), self.fixture.protocol)
         altered = copy.deepcopy(report)
-        altered["new_requests"][0]["request_sha256"] = "0"*64
+        altered["requests"][0]["request_sha256"] = "0"*64
         with self.assertRaisesRegex(ValidationError, "academic_reconstruction_mismatch"):
             self.experiment.verify_reconstruction(altered)
 
@@ -239,12 +239,44 @@ class CurrentProfileTests(unittest.TestCase):
         for field, value in (("reserved_tokens", True), ("request_bytes", 0),
                              ("payload_sha256", "invalid"), ("validator", "wrong")):
             report = self.experiment.validate_plan()
-            report["new_requests"][0][field] = value
+            report["requests"][0][field] = value
             raw = encode(report)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.subTest(field=field), self.assertRaises(ValidationError):
                 Experiment(replace(p, preparation_bytes=raw, preparation_blob=pin),
                            self.experiment.method)
+
+    def test_preparation_contract_binds_exact_order_coverage_and_source(self):
+        from dataclasses import replace
+        from auditor.models.integrity import encode
+        from auditor.services.experiment import Experiment
+
+        profile = self.profile
+        report = self.experiment.validate_plan()
+        self.assertNotIn("preparation_schema", self.fixture.document)
+        self.assertNotIn("request_validators", report)
+        self.assertEqual(report["version"], 2)
+        self.assertEqual([(r["task_id"], r["validator"]) for r in report["requests"]],
+                         [(tid, v.id) for tid in report["task_ids"] for v in profile.validators])
+        candidates = [
+            (dict(report, version=1), "experiment_preparation"),
+            (dict(report, version=True), "experiment_preparation"),
+            (dict(report, request_validators=[v.id for v in profile.validators]), "experiment_preparation"),
+            (dict(report, experiment_id="another-experiment"), "experiment_preparation"),
+            (dict(report, source_sha256="0"*64), "experiment_preparation"),
+            (dict(report, requests=list(reversed(report["requests"]))), "academic_request_set"),
+            (dict(report, requests=[report["requests"][0]] * len(report["requests"])), "academic_request_set"),
+            (dict(report, requests=report["requests"][:-1]), "academic_request_set"),
+        ]
+        for changed, error in candidates:
+            raw = encode(changed)
+            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            with self.subTest(error=error, changed=changed), self.assertRaisesRegex(ValidationError, error):
+                Experiment(replace(profile, preparation_bytes=raw, preparation_blob=pin),
+                           self.experiment.method)
+        with self.assertRaisesRegex(ValidationError, "academic_request_set"):
+            Experiment(replace(profile, validators=tuple(reversed(profile.validators))),
+                       self.experiment.method)
 
     def test_approval_metadata_binds_exact_profile(self):
         from dataclasses import replace
@@ -308,15 +340,15 @@ class CurrentProfileTests(unittest.TestCase):
         from auditor.controllers.owner import OwnerController
         from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         from dataclasses import asdict
-        raw = encode({"schema": "experiment-infrastructure", "version": 1,
+        raw = encode({"schema": "experiment-infrastructure", "version": 2,
             "profile_blob": self.profile.profile_blob, "workflow": asdict(IDENTITY),
             "runtime": asdict(RUNTIME),
-            "storage": {"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile", "genesis": "b"*64,
+            "journal": {"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile", "genesis": "b"*64,
                         "git_timeout_seconds": STORAGE.git_timeout_seconds}})
         (self.root / "infrastructure.json").write_bytes(raw)
         deployment = replace(DEPLOYMENT, infrastructure_path=self.root / "infrastructure.json",
             infrastructure_sha256=digest(raw), profile_blob=self.profile.profile_blob,
-            credential_ref=self.profile.validators[0].provider.key_name)
+            credential_ref=self.profile.validators[0].provider.credential_ref)
         configuration = replace(STORAGE, ref="refs/heads/reviewed-profile",
             genesis="b"*64, profile_blob=self.profile.profile_blob)
         context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment, RUNTIME)
@@ -334,7 +366,7 @@ class CurrentProfileTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaisesRegex(ValidationError, "journal_profile_request"):
                 store.checks.identity(dict(identity, **{key: "0"*64}))
         with self.assertRaisesRegex(ValidationError, "result_schema"):
-            store.checks.result({"mode": "offline_mock"}, {}, "a"*64)
+            store.checks.result({"mode": "mock"}, {}, "a"*64)
 
     def test_profile_bound_journal_checks_genesis_and_every_snapshot(self):
         from dataclasses import replace
@@ -392,6 +424,7 @@ class CurrentProfileTests(unittest.TestCase):
     def test_profile_rejects_external_catalog_and_duplicate_validator_specifications(self):
         from auditor.tests.profile_fixture import blob
         for changes, error in (
+                ({"preparation_schema": "experiment-preparation"}, "profile_schema"),
                 ({"inputs": dict(self.fixture.document["inputs"], validator_snapshot={})},
                  "profile_schema"),
                 ({"validators": {"cohort": "fixture", "ids": ["validator-a"]}},

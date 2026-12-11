@@ -6,6 +6,11 @@ from auditor.models.receipts import MAX_RESULT_BYTES
 
 
 # Absolute safety ceilings for the bounded auditor; not experiment defaults.
+PROFILE_SCHEMA = "experiment-profile"
+PROFILE_VERSION = 3
+PREPARATION_SCHEMA = "experiment-preparation"
+PREPARATION_VERSION = 2
+
 MAX_BATCH_REQUESTS = 12
 MIN_REQUEST_SPACING_SECONDS = 61
 
@@ -41,15 +46,14 @@ class ExperimentProfile:
     experiment_id: str
     protocol_id: str
     scope: str
-    preparation_schema: str
     source_url: str
     source_version: str
     source_sha256: str
-    task_sha256: str
+    tasks_sha256: str
     protocol_blob: str
     preparation_blob: str
     protocol_bytes: bytes
-    primary_bytes: bytes
+    tasks_bytes: bytes
     selected_tasks_bytes: bytes
     preparation_bytes: bytes
     validators: tuple

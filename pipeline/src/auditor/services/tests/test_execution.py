@@ -45,7 +45,7 @@ class ExecutionGateTests(unittest.TestCase):
             return encode(envelope(p))
         r=self.simulate(mock)
         self.assertEqual(calls,list(pilot_validators()))
-        self.assertEqual(r["mode"],"offline_mock")
+        self.assertEqual(r["mode"],"mock")
         self.assertEqual(r["canonical_changes"],0)
         self.assertEqual(r["binding"]["reservation_commit"],self.reservation)
         self.assertTrue(all(x["status"]=="provisional" for x in r["records"]))
@@ -174,7 +174,7 @@ class BatchExecutorTests(unittest.TestCase):
         self.assertEqual(self.calls, [a["identity"]["request_sha256"] for a in self.plan["attempts"]])
         self.assertEqual(self.waits, [self.experiment.profile.policy.spacing_seconds]*2)
         self.assertEqual([r["status"] for r in result["records"]], ["provisional"]*3)
-        self.assertEqual(result["mode"], "academic_offline_rehearsal")
+        self.assertEqual(result["mode"], "rehearsal")
         with self.assertRaises(FileExistsError):
             self.execute()
         self.assertEqual(len(self.calls), 3)

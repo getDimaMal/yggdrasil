@@ -13,7 +13,7 @@ class AcademicLiveTests(unittest.TestCase):
 
     def test_authenticated_delivery_format_and_pointer(self):
         bundle=self.fixture.observed()
-        self.assertEqual((bundle["schema"], bundle["version"]), ("execution-results", 1))
+        self.assertEqual((bundle["schema"], bundle["version"]), ("execution-results", 2))
         self.assertTrue(all(line.startswith("AUDITOR-LIVE-RECEIPT ")
             for line in receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)))
         totals=validate_live_bundle(bundle,self.fixture.batch,self.fixture.head)
@@ -40,7 +40,7 @@ class AcademicLiveTests(unittest.TestCase):
                 experiment=limited(len(encode(bundle))-1), identity=IDENTITY)
 
     def test_reject_untrusted_receipt_modes_and_spacing(self):
-        for mode in ("academic_offline_rehearsal","offline_mock"):
+        for mode in ("rehearsal","mock"):
             with self.assertRaises(ValidationError):
                 self.fixture.observed(dict(self.fixture.runner,mode=mode))
         altered=deepcopy(self.fixture.runner)
@@ -135,10 +135,13 @@ class AcademicLiveTests(unittest.TestCase):
         del missing["version"]
         invalid=[missing,dict(self.fixture.runner,schema="unknown"),
                  dict(self.fixture.runner,extra=True)]
-        invalid += [dict(self.fixture.runner,version=v) for v in (0,2,True,"1",None)]
+        invalid += [dict(self.fixture.runner,version=v) for v in (0,1,3,True,"2",None)]
         for runner in invalid:
             with self.subTest(version=runner.get("version")),self.assertRaisesRegex(ValidationError,"result_schema"):
                 receipt_lines(runner,self.fixture.batch,self.fixture.head)
+        for mode in ("offline_mock", "academic_offline_rehearsal", "academic_live"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValidationError, "result_mock_only"):
+                receipt_lines(dict(self.fixture.runner, mode=mode), self.fixture.batch, self.fixture.head)
         lines=receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)
         old="\n".join(line.replace("AUDITOR-LIVE-RECEIPT","YGG046-LIVE-RECEIPT") for line in lines)
         with self.assertRaisesRegex(ValidationError,"live_log_chunks"):

@@ -4,6 +4,9 @@ import re
 from pathlib import Path
 from auditor.models.integrity import HEX, require
 
+INFRASTRUCTURE_SCHEMA = "experiment-infrastructure"
+INFRASTRUCTURE_VERSION = 2
+
 MAX_STORE_GIT_TIMEOUT_SECONDS = 45
 MAX_CHECKOUT_GIT_TIMEOUT_SECONDS = 30
 

@@ -4,8 +4,10 @@ from pathlib import Path, PurePosixPath
 
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity, RuntimePolicy, TransportPolicy
-from auditor.models.experiment import ExperimentProfile, ExecutionPolicy
+from auditor.models.infrastructure import (JournalConfiguration, WorkflowIdentity, RuntimePolicy, TransportPolicy,
+    INFRASTRUCTURE_SCHEMA, INFRASTRUCTURE_VERSION)
+from auditor.models.experiment import (ExperimentProfile, ExecutionPolicy, PROFILE_SCHEMA, PROFILE_VERSION,
+    PREPARATION_SCHEMA, PREPARATION_VERSION)
 from auditor.models.context import ExecutionTrust
 from auditor.models.catalog import parse_catalog, resolve_validator
 
@@ -29,17 +31,17 @@ def load_infrastructure(deployment):
     raw = _read_pinned_bytes(deployment.infrastructure_path, deployment.infrastructure_sha256,
                         "infrastructure_digest", blob=False, maximum=100_000)
     try:
-        doc = _require_fields(json.loads(raw), "schema version profile_blob workflow storage runtime",
+        doc = _require_fields(json.loads(raw), "schema version profile_blob workflow journal runtime",
                       "infrastructure_schema")
-        require(doc["schema"] == "experiment-infrastructure"
-                and type(doc["version"]) is int and doc["version"] == 1,
+        require(doc["schema"] == INFRASTRUCTURE_SCHEMA
+                and type(doc["version"]) is int and doc["version"] == INFRASTRUCTURE_VERSION,
                 "infrastructure_schema")
         require(doc["profile_blob"] == deployment.profile_blob, "infrastructure_profile")
         workflow = _require_fields(doc["workflow"], "repository ref actor workflow_path workflow_id "
                             "workflow_name job_key job_name activation_path", "infrastructure_schema")
-        storage = _require_fields(doc["storage"], "remote ref genesis git_timeout_seconds", "infrastructure_schema")
+        journal = _require_fields(doc["journal"], "remote ref genesis git_timeout_seconds", "infrastructure_schema")
         identity = WorkflowIdentity(**workflow)
-        configuration = JournalConfiguration(**storage, profile_blob=doc["profile_blob"])
+        configuration = JournalConfiguration(**journal, profile_blob=doc["profile_blob"])
         require(configuration.remote == "https://github.com/" + identity.repository + ".git",
                 "execution_storage_repository")
         require(configuration.ref != identity.ref, "infrastructure_journal_ref")
@@ -103,9 +105,9 @@ def _resolve_validators(doc, protocol_id, provider_id):
     require(isinstance(rows, list) and bool(rows), "profile_validator_binding")
     validators = []
     for row in rows:
-        _require_fields(row, "id model_id max_output reasoning_effort", "profile_validator_binding")
+        _require_fields(row, "id model_id max_output_tokens reasoning_effort", "profile_validator_binding")
         validators.append(resolve_validator(providers, models, validator_id=row["id"],
-            model_id=row["model_id"], protocol_id=protocol_id, max_output=row["max_output"],
+            model_id=row["model_id"], protocol_id=protocol_id, max_output_tokens=row["max_output_tokens"],
             reasoning_effort=row["reasoning_effort"]))
     require(len({v.id for v in validators}) == len(validators)
             and len({v.model.id for v in validators}) == len(validators)
@@ -132,10 +134,10 @@ def load_profile(path, *, expected_blob, repository_root):
 
 def _parse_profile(manifest_bytes, profile_blob, *, read):
     doc = json.loads(manifest_bytes, object_pairs_hook=_unique_object)
-    _require_fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs "
+    _require_fields(doc, "schema version experiment_id protocol_id scope inputs "
                  "providers models validators execution_policy preparation", "profile_schema")
-    require(doc["schema"] == "experiment-profile" and type(doc["version"]) is int
-            and doc["version"] == 2 and doc["preparation_schema"] == "experiment-preparation"
+    require(doc["schema"] == PROFILE_SCHEMA and type(doc["version"]) is int
+            and doc["version"] == PROFILE_VERSION
             and all(isinstance(doc[k], str) and ID.fullmatch(doc[k])
                     for k in ("experiment_id", "protocol_id", "scope")), "profile_schema")
     inputs = _require_fields(doc["inputs"], "protocol tasks source_rights", "profile_schema")
@@ -164,8 +166,10 @@ def _parse_profile(manifest_bytes, profile_blob, *, read):
     require(rights["schema"] == "source-rights-v1" and rights["execution_authorized"] is False
             and rights["decision"] == "source_rights_evidence_only", "source_rights_schema")
     report = _require_fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
-        "descriptor_count request_validators new_requests provider_calls canonical_changes execution_authorized",
+        "descriptor_count requests provider_calls canonical_changes execution_authorized",
         "experiment_preparation")
+    require(report["schema"] == PREPARATION_SCHEMA and type(report["version"]) is int
+            and report["version"] == PREPARATION_VERSION, "experiment_preparation")
     task_sha = inputs["tasks"]["sha256"]
     source_sha = rights["nodes_sha256"]
     require(isinstance(source_sha, str) and HEX.fullmatch(source_sha)
@@ -181,11 +185,11 @@ def _parse_profile(manifest_bytes, profile_blob, *, read):
     preparation = encode(report)
     return ExperimentProfile(
         experiment_id=doc["experiment_id"], protocol_id=doc["protocol_id"], scope=doc["scope"],
-        preparation_schema=doc["preparation_schema"], source_url=rights["source_url"],
-        source_version=rights["release"], source_sha256=source_sha, task_sha256=task_sha,
+        source_url=rights["source_url"],
+        source_version=rights["release"], source_sha256=source_sha, tasks_sha256=task_sha,
         protocol_blob=inputs["protocol"]["git_blob_sha256"],
         preparation_blob=digest(b"blob " + str(len(preparation)).encode() + b"\0" + preparation),
-        protocol_bytes=baseline, primary_bytes=primary,
+        protocol_bytes=baseline, tasks_bytes=primary,
         selected_tasks_bytes=encode([by_id[tid] for tid in selected]), preparation_bytes=preparation,
         validators=validators, policy=policy, profile_blob=profile_blob,
         manifest_bytes=manifest_bytes, source_rights_bytes=rights_raw)
@@ -210,7 +214,7 @@ def verify_profile(profile, expected_blob):
     try:
         raw = checked(profile.manifest_bytes, expected_blob, "execution_profile_pin")
         values = {"baseline_protocol_digest": profile.protocol_bytes,
-                  "task_snapshot_digest": profile.primary_bytes,
+                  "task_snapshot_digest": profile.tasks_bytes,
                   "profile_rights_digest": profile.source_rights_bytes}
         def read(ref, code, *, blob=True):
             key = "git_blob_sha256" if blob else "sha256"

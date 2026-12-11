@@ -82,3 +82,18 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(r["status"], "finished")
         with self.assertRaisesRegex(ValidationError, "already_reserved"):
             ledger.reserve(self.prepared[1])
+
+    def test_invalid_batch_contract_cannot_initialize_or_reopen_ledger(self):
+        legacy = dict(self.plan, schema="yggdrasil-batch-reservation-v1")
+        del legacy["version"]
+        invalid = [legacy, dict(self.plan, version=True), dict(self.plan, version=2),
+                   dict(self.plan, extra=True)]
+        for candidate in invalid:
+            with self.subTest(candidate=candidate), self.assertRaisesRegex(ValidationError, "invalid_plan"):
+                AttemptLedger(self.path, candidate, initialize=True)
+            self.assertFalse(self.path.exists())
+        AttemptLedger(self.path, self.plan, initialize=True)
+        for candidate in invalid:
+            with self.subTest(candidate=candidate), self.assertRaisesRegex(ValidationError, "invalid_plan"):
+                AttemptLedger(self.path, candidate)
+        self.assertTrue(all(row["status"] == "pending" for row in AttemptLedger(self.path, self.plan).snapshot()))

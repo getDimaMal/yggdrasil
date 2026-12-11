@@ -12,24 +12,24 @@ from auditor.adapters.github import (verify_observation_continuity,
 def validate_mock_bundle(bundle, batch, claim_commit,*,experiment):
     return _validate_bundle(bundle,batch,claim_commit,academic_prepared=None,experiment=experiment)
 
-def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,academic_live=False):
+def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,live=False):
     policy=experiment.profile.policy
     validate_result_schema(bundle)
     require(len(encode(bundle)) <= policy.max_result_bytes, "result_size")
-    require(not academic_live or academic_prepared is not None,"result_live_scope")
+    require(not live or academic_prepared is not None,"result_live_scope")
     academic = academic_prepared is not None
     if academic:
         require(set(academic_prepared)=={a["identity"]["request_sha256"] for a in batch["attempts"]},
                 "result_coverage")
     return validate_receipt(bundle,batch,claim_commit,
-        mode="offline_mock" if not academic else "academic_live" if academic_live else "academic_offline_rehearsal",
+        mode="mock" if not academic else "live" if live else "rehearsal",
         scope=experiment.profile.scope if academic else "synthetic",
         prepared_for=(lambda identity: academic_prepared[identity["request_sha256"]]) if academic
             else (lambda identity: experiment.prepare_synthetic(identity["validator_id"])),
-        validate_decision=experiment.validate_live_decision if academic_live else experiment.validate_decision,
+        validate_decision=experiment.validate_live_decision if live else experiment.validate_decision,
         usage_counts=receipt_usage_counts, expected_count=policy.max_requests if academic else None,
-        ordered=academic, allow_initial_not_run=academic, strict_expiry=academic_live,
-        min_spacing=policy.spacing_seconds if academic_live else 0)
+        ordered=academic, allow_initial_not_run=academic, strict_expiry=live,
+        min_spacing=policy.spacing_seconds if live else 0)
 
 
 def build_bundle(result,batch,claim_commit,*,experiment):
@@ -54,7 +54,7 @@ def validate_rehearsal_bundle(bundle,batch,claim_commit,*,experiment):
 def validate_runner_bundle(bundle,batch,claim_commit,*,experiment):
     views,expected=experiment.receipt_contexts()
     require(batch["attempts"]==expected,"academic_result_frozen_set")
-    return _validate_bundle(bundle,batch,claim_commit,academic_prepared=views,academic_live=True,experiment=experiment)
+    return _validate_bundle(bundle,batch,claim_commit,academic_prepared=views,live=True,experiment=experiment)
 
 def receipt_lines(bundle,batch,claim_commit,*,experiment):
     validate_runner_bundle(bundle,batch,claim_commit,experiment=experiment)

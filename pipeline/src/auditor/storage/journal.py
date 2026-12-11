@@ -208,7 +208,7 @@ class GitJournal:
                                             "Append reserved auditor batch")
             return {"reservation_commit": sha, "previous_commit": head,
                     "state_sha256": state_hash,
-                    "plan_sha256": candidate["batches"][-1]["plan_hash"]}
+                    "plan_sha256": candidate["batches"][-1]["plan_sha256"]}
 
     def claim(self, *, plan, prepared, reservation_commit, activation_sha, event,
               publication_approved=False):

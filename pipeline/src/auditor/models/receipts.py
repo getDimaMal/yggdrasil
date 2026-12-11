@@ -13,7 +13,7 @@ class ReceiptContext:
 
 
 RESULT_SCHEMA = "execution-results"
-RESULT_VERSION = 1
+RESULT_VERSION = 2
 RESULT_FIELDS = {"mode", "binding", "records", "ledger", "canonical_changes"}
 MAX_RESULT_BYTES = 100_000
 BINDING = {"run_id","activation_sha","reservation_commit","plan_sha256","claim_commit"}
@@ -47,7 +47,7 @@ def validate_receipt(bundle,batch,claim_commit,*,mode,scope,prepared_for,
             and HEX.fullmatch(claim_commit), "result_claim")
     claim=batch["claim"]
     expected={"run_id":claim["run_id"],"activation_sha":claim["activation_sha"],
-        "reservation_commit":claim["reservation_commit"],"plan_sha256":batch["plan_hash"],
+        "reservation_commit":claim["reservation_commit"],"plan_sha256":batch["plan_sha256"],
         "claim_commit":claim_commit}
     require(bundle["binding"]==expected,"result_binding")
     attempts={a["identity"]["request_sha256"]:a for a in batch["attempts"]}

@@ -76,7 +76,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     # Only an independently reviewed external composition may supply context.
     require(type(context) is ExecutionContext,"execution_context_missing")
     require_reviewed_profile(experiment, context.deployment)
-    store=compose_journal(configuration=context.storage,context=context,experiment=experiment)
+    store=compose_journal(configuration=context.journal,context=context,experiment=experiment)
     require_execution_context(context,store)
     identity=context.identity
     # Runtime consistency is verified using actual Git objects, not inputs.
@@ -117,7 +117,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     require(KEY_PATTERN.fullmatch(key),"transport_key")
     result=_execute_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
         work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]], transport=context.runtime.transport, policy=experiment.profile.policy),
-        clock=clock,sleep=sleep,mode="academic_live",experiment=experiment,transport=context.runtime.transport)
+        clock=clock,sleep=sleep,mode="live",experiment=experiment,transport=context.runtime.transport)
     bundle=result_envelope(result)
     for line in receipt_lines(bundle,after[1]["batches"][-1],after[0],experiment=experiment):
         emit(line)
