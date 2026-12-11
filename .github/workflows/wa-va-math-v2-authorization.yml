@@ -1,7 +1,7 @@
 name: WA-VA mathematics v2 authorization preparation
 
-# Offline regression of frozen profile only. No secret, protected environment,
-# real inference, production journal mutation or live result publication.
+# Offline candidate preparation only. No environment, secret, inference,
+# activation, production journal access or approval.
 on:
   push:
     branches:
@@ -11,13 +11,13 @@ on:
 permissions:
   contents: read
 jobs:
-  rehearse:
-    name: Repeat frozen-profile rehearsal after claim race fix
+  prepare_successor:
+    name: Verify non-repeated successor cohort offline
     if: github.event_name == 'push' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout exact repaired revision
+      - name: Checkout repaired baseline
         run: |
           set -euo pipefail
           git init --object-format=sha256 .
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Rehearse delayed observed claim and exact frozen requests
+      - name: Prepare and independently reconstruct proposed cohort
         run: |
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
@@ -36,120 +36,147 @@ jobs:
           export GIT_ALLOW_PROTOCOL=file
           export GIT_TERMINAL_PROMPT=0
           python - <<'PY'
-          from dataclasses import replace
-          from datetime import datetime, timedelta, timezone
+          import base64
           import json
           from pathlib import Path
-          import tempfile
-          from unittest.mock import patch
           from auditor import compose_experiment
           from auditor.adapters.learning_commons import stream_frozen_source, verify_node
-          from auditor.models.infrastructure import JournalConfiguration
-          from auditor.models.integrity import ValidationError, digest, encode, require
-          from auditor.models.receipts import BINDING
-          from auditor.protocols import academic_alignment
-          from auditor.services import authorization, planning
-          from auditor.services.owner import journal_checks, observed_claim_candidate
-          from auditor.services.runner import wait_for_claim
-          from auditor.storage.journal import GitJournal
-          from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, init_local_journal, workflow_records
-          from auditor.tests.rehearsal import (
-              RehearsalJournal, reserve_frozen_local, rehearse_transport,
-              verify_profile_rehearsal)
+          from auditor.models.catalog import parse_catalog, resolve_validator
+          from auditor.models.integrity import digest, encode, require
+          from auditor.models.wire import build_request
+          from auditor.protocols import academic_alignment as method
+          from auditor.tests.fixtures import DEPLOYMENT
+          from auditor.tests.rehearsal import verify_profile_rehearsal
+          from prepare_alignment import project_tasks
 
           root = Path.cwd()
-          experiment = compose_experiment(
-              profile_path="data/reviews/wa-va-math-v2/profile.json",
-              expected_blob="2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f",
-              repository_root=root, method=academic_alignment)
-          report, prepared = experiment.reconstruct(stream_frozen_source, verify_node)
-          experiment.verify_reconstruction(report)
-          require(len(prepared) == 12 and report["descriptor_count"] == 35,
-              "rehearsal_scope")
-          full = verify_profile_rehearsal(experiment, prepared, deployment=DEPLOYMENT)
-          identity = replace(IDENTITY, repository="fixture/rehearsal",
-              ref="refs/heads/offline", actor="fixture", workflow_path=".github/workflows/offline.yml",
-              workflow_id=1, workflow_name="Offline rehearsal", job_key="fixture",
-              job_name="Offline fixture", activation_path="data/offline-activation.json")
-          deployment = replace(DEPLOYMENT, profile_blob=experiment.profile.profile_blob,
-              credential_ref=experiment.profile.validators[0].provider.credential_ref)
-          checks = journal_checks(experiment, identity)
-          plan = planning.experiment_plan(prepared, experiment=experiment,
-              activation_id="offline-race-rehearsal", approval_ref="not-authorized",
-              revision="a"*64, expires_at=(datetime.now(timezone.utc)+timedelta(minutes=40)).isoformat(),
-              rights_ref="not-authorized")
-          require(sum(a["reserved_tokens"] for a in plan["attempts"]) == 65915,
-              "rehearsal_budget")
-          with tempfile.TemporaryDirectory() as directory:
-              local = Path(directory)/"journal.git"
-              local.mkdir()
-              def factory(*, remote, genesis):
-                  require(remote == local and remote.is_dir(), "fixture_local_only")
-                  return GitJournal(checks=checks, configuration=JournalConfiguration(
-                      remote, "refs/heads/offline-race", genesis, 45))
-              store = init_local_journal(local, factory=factory)
-              reservation = reserve_frozen_local(store, plan, prepared,
-                  expected_head=store.genesis, experiment=experiment)["reservation_commit"]
-              before = store.read()
-              owner = factory(remote=local, genesis=store.genesis)
-              activation = "b"*64
-              event = dict(repository=identity.repository, ref=identity.ref,
-                  actor=identity.actor, event_name="push", run_attempt=1,
-                  before=plan["revision"], after=activation, run_id="123",
-                  message=authorization.activation_message(plan, reservation))
-              run_record, job_record = workflow_records(identity, activation)
-              binding = authorization.validate_reservation_binding(plan, before,
-                  reservation, activation, event, identity=identity, experiment=experiment)
-              elapsed, delays, raced = 0, [], []
-              original = store._read_head
-              def read_head(directory):
-                  if not raced:
-                      raced.append(True)
-                      def transition(head, previous):
-                          require((head, previous) == before, "fixture_snapshot")
-                          bound, candidate = observed_claim_candidate((head, previous), plan,
-                              event=event, activation_sha=activation, run=run_record,
-                              job=job_record, nonce="c"*64, identity=identity, experiment=experiment)
-                          require(bound == binding, "fixture_claim_binding")
-                          return candidate, None, None
-                      owner._publish_transition(expected_head=reservation, publication_approved=True,
-                          build=transition, message="Consume isolated fixture claim")
-                  return original(directory)
-              def sleep(seconds):
-                  global elapsed
-                  delays.append(seconds)
-                  elapsed += seconds
-              with patch.object(store, "_read_head", side_effect=read_head):
-                  after, receipt = wait_for_claim(store, before, binding, identity=identity,
-                      experiment=experiment, runtime=RUNTIME, clock=lambda: elapsed, sleep=sleep)
-              require(raced == [True] and delays == [RUNTIME.claim_poll_seconds]
-                  and receipt["execution_authorized"] is False and store.read() == after,
-                  "fixture_race_recovery")
-              result, stats = rehearse_transport(plan, prepared, {k:receipt[k] for k in BINDING},
-                  Path(directory)/"race.sqlite3", experiment=experiment, deployment=deployment)
-              require(result["mode"] == "rehearsal" and stats["fixture_calls"] == 12,
-                  "fixture_transport")
-              publication = RehearsalJournal(remote=local, genesis=store.genesis,
-                  experiment=experiment, checks=checks, ref=store.ref)
-              pointer = publication.finalize_rehearsal(result, plan, prepared, expected_head=after[0])
-              reopened = RehearsalJournal(remote=local, genesis=store.genesis,
-                  experiment=experiment, checks=checks, ref=store.ref)
-              persisted = reopened.read_result(pointer["bundle_sha256"])
-              require(reopened.read()[0] == pointer["result_commit"]
-                  and persisted["mode"] == "rehearsal"
-                  and pointer["totals"]["provisional"] == 12, "fixture_readback")
-              try:
-                  store.read()
-              except ValidationError as exc:
-                  require(str(exc) == "result_schema", "fixture_isolation")
-              else:
-                  raise ValidationError("fixture_isolation")
-              print(json.dumps({"revision": "9f3867e0c6bd1130c57cc2978b520b8efaca7583c7bca2b0633546d72490190b", "descriptors": report["descriptor_count"],
-                  "request_hashes": len(prepared), "reserved_tokens": 65915,
-                  "delayed_claim_race_recovered": True, "claim_poll_delays": delays,
-                  "fixture_calls": stats["fixture_calls"], "transport_waits": stats["waits"],
-                  "receipt_mode": persisted["mode"], "atomic_readback": True,
-                  "ordinary_store_rejected_fixture": True, "full_rehearsal": full,
-                  "provider_calls": 0, "production_journal_writes": 0,
-                  "canonical_changes": 0, "execution_authorized": False}, sort_keys=True))
+          previous = root / "data/reviews/wa-va-math-v2"
+          target = root / "data/reviews/wa-va-math-v2-batch-02"
+          old = json.loads((previous / "profile.json").read_bytes())
+          old_tasks = json.loads((previous / "tasks.json").read_bytes())
+          original = (root / "data/reviews/wa-va-math/primary_tasks.json").read_bytes()
+          require(digest(original) == "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902",
+              "historical_task_pin")
+          old_profile_raw = (previous / "profile.json").read_bytes()
+          def blob(raw):
+              return digest(b"blob " + str(len(raw)).encode() + b"\x00" + raw)
+          require(blob(old_profile_raw) ==
+              "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f",
+              "old_profile_pin")
+          require(digest((previous/"tasks.json").read_bytes()) == old["inputs"]["tasks"]["sha256"],
+              "old_tasks_pin")
+          used = {t[s]["node"]["id"] for t in old_tasks for s in ("left", "right")}
+          rows, indices = [], []
+          for i, row in enumerate(json.loads(original)):
+              primaries = {row[s]["node"]["id"] for s in ("washington","virginia")}
+              descriptors = [n for s in ("washington","virginia")
+                  for n in [row[s]["node"]] + [n for group in row[s]["ancestors_by_distance"] for n in group]]
+              if used & primaries or not all(n["license"] ==
+                  "https://creativecommons.org/licenses/by/4.0/" for n in descriptors):
+                  continue
+              rows.append(row)
+              indices.append(i)
+              used.update(primaries)
+              if len(rows) == 4:
+                  break
+          require(indices == [4,5,6,7], "successor_selection_changed")
+          tasks = project_tasks(rows, left_key="washington", right_key="virginia")
+          require(not ({t["task_id"] for t in tasks} & {t["task_id"] for t in old_tasks}),
+              "successor_task_replay")
+          nodes, per_task = method.descriptors(tasks)
+          rights = json.loads((previous/"source-rights.json").read_bytes())
+          found = {}
+          def consume(row):
+              ident = row["identifier"]
+              if ident in nodes:
+                  require(ident not in found, "source_duplicate")
+                  found[ident] = verify_node(nodes[ident], row["properties"], source_version=rights["release"])
+          stream_frozen_source(consume, rights["nodes_sha256"], url=rights["source_url"])
+          require(set(found) == set(nodes), "source_missing")
+
+          protocol_raw = (previous/"protocol.json").read_bytes()
+          require(blob(protocol_raw) == old["inputs"]["protocol"]["git_blob_sha256"], "protocol_pin")
+          protocol = json.loads(protocol_raw)
+          method.validate_protocol(protocol)
+          providers, models = parse_catalog(old["providers"], old["models"])
+          validators = [resolve_validator(providers, models,
+              validator_id=v["id"], model_id=v["model_id"], protocol_id=old["protocol_id"],
+              max_output_tokens=v["max_output_tokens"], reasoning_effort=v["reasoning_effort"])
+              for v in old["validators"]]
+          report_rows = []
+          policy = old["execution_policy"]
+          for task in tasks:
+              tid = task["task_id"]
+              payload, _, _ = method.render_payload(task, {k: found[k] for k in per_task[tid]})
+              for v in validators:
+                  body = build_request(v, protocol["system_instructions"], protocol["response_format"],
+                      payload, strict_privacy=True)
+                  floor = len(body) + v.max_output_tokens
+                  reserve = floor + policy["reservation_margin"]
+                  require(len(body) <= policy["max_request_bytes"] and reserve <= policy["minute_tokens"],
+                      "successor_request_limit")
+                  report_rows.append({"task_id": tid, "validator": v.id, "payload_sha256": digest(encode(payload)),
+                      "request_sha256": digest(body), "request_bytes": len(body),
+                      "reservation_floor": floor, "reserved_tokens": reserve})
+          old_hashes = {r["request_sha256"] for r in old["preparation"]["requests"]}
+          require(len(report_rows) == 12 and len({r["request_sha256"] for r in report_rows}) == 12
+              and not old_hashes.intersection(r["request_sha256"] for r in report_rows), "successor_request_replay")
+          total = sum(r["reserved_tokens"] for r in report_rows)
+          require(total <= policy["daily_tokens"], "successor_budget")
+          def pretty(value):
+              return (json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False, indent=2) + "\n").encode()
+          task_bytes = pretty(tasks)
+          rights["primary_tasks_sha256"] = digest(task_bytes)
+          rights["reviewed_at"] = "2026-12-12"
+          rights["evidence"] = [entry for entry in rights["evidence"] if "35 selected" not in entry["finding"]]
+          rights["evidence"].append({
+              "finding": "Fresh offline verification of all selected successor descriptors against the pinned source bytes, including row licenses, attribution, codes, grades, CASE identifiers and description hashes. Historical catalog access evidence is retained; no broader permission is inferred.",
+              "url": rights["source_url"]})
+          rights["note"] = "Candidate successor cohort only. First four eligible unused pairs in frozen historical order; all selected primary and ancestor descriptors verified. No descriptions stored or printed. Current account, rights and explicit owner approval remain required. No inference or publication is authorized."
+          rights_bytes = pretty(rights)
+          old["experiment_id"] = "wa-va-math-multi-agent-v2-batch-02"
+          old["scope"] = "wa_va_math_v2_batch_02"
+          old["execution_policy"]["reserved_tokens"] = total
+          prefix = target.relative_to(root).as_posix()
+          old["inputs"] = {"protocol":{"path":prefix+"/protocol.json","git_blob_sha256":blob(protocol_raw)},
+              "tasks":{"path":prefix+"/tasks.json","sha256":digest(task_bytes)},
+              "source_rights":{"path":prefix+"/source-rights.json","git_blob_sha256":blob(rights_bytes)}}
+          old["preparation"].update(experiment_id=old["experiment_id"], task_ids=[t["task_id"] for t in tasks],
+              descriptor_count=len(nodes), requests=report_rows)
+          profile_raw = pretty(old)
+          target.mkdir()
+          files = {"profile.json":profile_raw,"tasks.json":task_bytes,
+              "protocol.json":protocol_raw,"source-rights.json":rights_bytes}
+          for name, raw in files.items():
+              (target/name).write_bytes(raw)
+          exp = compose_experiment(profile_path=prefix+"/profile.json", expected_blob=blob(profile_raw),
+              repository_root=root, method=method)
+          rebuilt, prepared = exp.reconstruct(stream_frozen_source, verify_node)
+          exp.verify_reconstruction(rebuilt)
+          require(exp.reservations(prepared) == {r["request_sha256"]:r["reserved_tokens"] for r in report_rows},
+              "successor_reconstruction")
+          rehearsal = verify_profile_rehearsal(exp, prepared, deployment=DEPLOYMENT)
+          require(rehearsal["fixture_calls"] == 12 and rehearsal["ordinary_store_rejected_fixture"],
+              "successor_rehearsal")
+          print("AUDITOR-SUCCESSOR-SUMMARY " + json.dumps({
+              "experiment_id":old["experiment_id"],"selection_indices_zero_based":indices,
+              "pairs":[{"historical_task_id":r["task_id"],"task_id":t["task_id"],
+                  "left":t["left"]["node"]["statement_code"],"right":t["right"]["node"]["statement_code"],
+                  "grades":[t["left"]["node"]["grades"],t["right"]["node"]["grades"]]}
+                  for r,t in zip(rows,tasks)],
+              "descriptor_count":len(nodes),"requests":len(report_rows),"reserved_tokens":total,
+              "max_reservation":max(r["reserved_tokens"] for r in report_rows),
+              "max_request_bytes":max(r["request_bytes"] for r in report_rows),
+              "prior_request_hashes_disjoint":True,"profile_blob":blob(profile_raw),
+              "files":{name:{"sha256":digest(raw),"git_blob_sha256":blob(raw),"bytes":len(raw)}
+                  for name,raw in files.items()},
+              "offline_scenarios":list(rehearsal["transport_rehearsal"]["scenarios"]),
+              "provider_calls":0,"production_journal_writes":0,"execution_authorized":False,
+              "canonical_changes":0},sort_keys=True))
+          for name, raw in files.items():
+              data = base64.b64encode(raw).decode("ascii")
+              chunks = [data[i:i+4000] for i in range(0,len(data),4000)]
+              for i, chunk in enumerate(chunks):
+                  print("AUDITOR-SUCCESSOR-FILE " + name + " " + str(i) + " " +
+                      str(len(chunks)) + " " + chunk)
           PY
