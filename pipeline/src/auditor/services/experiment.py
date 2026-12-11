@@ -381,6 +381,11 @@ class Experiment:
         return views,sorted(attempts,key=lambda a:a["identity"]["request_sha256"])
 
     def validate_identity(self, i):
+        if self.profile.historical is None:
+            views, _ = self.frozen_receipt_views()
+            view = views.get(i["request_sha256"])
+            require(view is not None and i == view.identity, "journal_profile_request")
+            return
         require(i["protocol"] == self.profile.protocol_id and i["scope"] in ("synthetic", self.profile.scope),
                 "journal_scope")
         p = self.historical_validators().get(i["validator_id"])

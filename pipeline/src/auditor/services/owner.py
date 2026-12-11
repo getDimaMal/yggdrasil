@@ -20,7 +20,7 @@ from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
 from auditor.storages.store import GitReservationStore, StoreChecks
-from auditor.models.context import ExecutionContext, WorkflowIdentity
+from auditor.models.context import ExecutionContext, WorkflowIdentity, StoreConfiguration
 from auditor.services.authorization import require_execution_context
 from auditor.config.loaders import load_reviewed_storage
 
@@ -33,6 +33,10 @@ class _ResultCheck:
     def __call__(self,bundle,batch,claim_commit):
         require(isinstance(bundle, dict), "result_schema")
         current = bundle.get("schema") == RESULT_SCHEMA
+        if self.experiment.profile.historical is None:
+            require(current and bundle.get("mode") == "academic_live", "result_schema")
+            return validate_live_bundle(bundle,batch,claim_commit,identity=self.identity,
+                                        experiment=self.experiment)
         if bundle.get("mode") == "academic_live":
             identity = self.identity
             observation = batch.get("claim", {}).get("observation")
@@ -64,15 +68,25 @@ class _BoundCheck:
 
 def store_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
-    require(experiment.profile.historical is not None, "prospective_execution_disabled")
+    if experiment.profile.historical is None:
+        require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     return StoreChecks(_BoundCheck(validate_identity, experiment),
         _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_gate, experiment),
         _ResultCheck(experiment, identity), _BoundCheck(build_bundle, experiment),
         _BoundCheck(result_pointer, experiment))
 
 
+def require_profile_storage(configuration, experiment):
+    """The independently reviewed current journal belongs to exactly one profile."""
+    require(type(configuration) is StoreConfiguration, "store_configuration")
+    expected = experiment.profile.profile_blob if experiment.profile.historical is None else None
+    require(configuration.profile_blob == expected, "execution_storage_profile")
+
+
 def pilot_store(*, configuration, experiment, context=None, deployment=None):
-    require(experiment.profile.historical is not None, "prospective_execution_disabled")
+    require_profile_storage(configuration, experiment)
+    if experiment.profile.historical is None:
+        require(type(context) is ExecutionContext, "execution_context_missing")
     # Network destinations come from the reviewed deployment configuration.
     if context is not None:
         require(type(context) is ExecutionContext and (deployment is None or deployment == context.deployment),
@@ -126,9 +140,9 @@ class OwnerService:
     writes. A claim belongs only to the observed run, not to a later runner.
     """
     def __init__(self,store,*,experiment,context=None):
-        require(experiment.profile.historical is not None, "prospective_execution_disabled")
         require(type(store) is GitReservationStore and not store.read_only,
                 "controller_store")
+        require_profile_storage(store.configuration, experiment)
         self.context=require_execution_context(context,store)
         require(store.configuration==load_reviewed_storage(context.deployment),"execution_storage_binding")
         require(store.checks==store_checks(experiment,context.identity),

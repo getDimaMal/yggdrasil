@@ -320,13 +320,85 @@ class ProspectiveProfileTests(unittest.TestCase):
             plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
 
     def test_prospective_profile_cannot_bind_old_journal(self):
+        from dataclasses import replace
+        from auditor.models.context import ExecutionContext
         from auditor.services.owner import pilot_store, store_checks
-        from auditor.tests.fixtures import STORAGE
-        for call in (lambda: store_checks(self.experiment),
-                     lambda: pilot_store(configuration=STORAGE,
-                                         experiment=self.experiment)):
-            with self.assertRaisesRegex(ValidationError, "prospective_execution_disabled"):
-                call()
+        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT
+        with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
+            store_checks(self.experiment)
+        with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
+            pilot_store(configuration=STORAGE, experiment=self.experiment)
+        bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
+        with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
+            pilot_store(configuration=bound, experiment=self.experiment)
+        context = ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT)
+        # Merely editing a configuration object cannot replace the independent pin.
+        with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
+            pilot_store(configuration=bound, context=context, experiment=self.experiment)
+
+    def test_profile_bound_store_composes_with_independent_review(self):
+        from dataclasses import replace
+        from auditor.models.context import ExecutionContext
+        from auditor.models.integrity import encode
+        from auditor.services.owner import pilot_store
+        from auditor.controllers.owner import OwnerController
+        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT
+        raw = encode({"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile",
+            "genesis": "b"*64, "profile_blob": self.profile.profile_blob})
+        (self.root / "storage.json").write_bytes(raw)
+        deployment = replace(DEPLOYMENT, directory=self.root, storage_sha256=digest(raw))
+        configuration = replace(STORAGE, ref="refs/heads/reviewed-profile",
+            genesis="b"*64, profile_blob=self.profile.profile_blob)
+        context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment)
+        # Composition does not contact the remote or authorize inference.
+        store = pilot_store(configuration=configuration, experiment=self.experiment, context=context)
+        owner = OwnerController(store, context=context, experiment=self.experiment)
+        self.assertIs(owner.store, store)
+        other = replace(self.experiment, profile=replace(self.profile, profile_blob="f"*64))
+        with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
+            OwnerController(store, context=context, experiment=other)
+        _, attempts = self.experiment.frozen_receipt_views()
+        identity = attempts[0]["identity"]
+        store.checks.identity(identity)
+        for key in ("request_sha256", "payload_sha256", "source_sha256", "tasks_sha256"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValidationError, "journal_profile_request"):
+                store.checks.identity(dict(identity, **{key: "0"*64}))
+        with self.assertRaisesRegex(ValidationError, "result_schema"):
+            store.checks.result({"mode": "offline_mock"}, {}, "a"*64)
+
+    def test_profile_bound_journal_checks_genesis_and_every_snapshot(self):
+        from dataclasses import replace
+        from auditor.models.context import StoreConfiguration
+        from auditor.models.integrity import encode
+        from auditor.models.reservation import initial
+        from auditor.services.owner import store_checks
+        from auditor.storages.store import GitReservationStore, PROFILE_FILE
+        from auditor.tests.fixtures import IDENTITY, _fixture_store
+        checks = store_checks(self.experiment, IDENTITY)
+        pin = self.profile.profile_blob
+        def factory(*, remote, genesis):
+            return GitReservationStore(checks=checks, configuration=StoreConfiguration(
+                remote, "refs/heads/local-profile", genesis, profile_blob=pin))
+        root = self.root / "local-journal.git"
+        root.mkdir()
+        store = _fixture_store(root, factory=factory)
+        self.assertEqual(store.read(), (store.genesis, initial()))
+        for wrong in ("0"*64, None):
+            with self.subTest(pin=wrong), self.assertRaises(ValidationError):
+                GitReservationStore(checks=checks, configuration=replace(
+                    store.configuration, profile_blob=wrong)).read()
+        # A descendant cannot silently replace the immutable profile marker.
+        blob = store._git(root, "hash-object", "-w", "--stdin",
+            input_bytes=encode({"profile_blob": "0"*64})).decode().strip()
+        entries = [line for line in store._git(root, "ls-tree", store.genesis).decode().splitlines()
+                   if not line.endswith("\t"+PROFILE_FILE)]
+        entries.append("100644 blob "+blob+"\t"+PROFILE_FILE)
+        tree = store._git(root, "mktree", input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
+        changed = store._git(root, "commit-tree", tree, "-p", store.genesis,
+            "-m", "Tampered fixture").decode().strip()
+        store._git(root, "update-ref", store.ref, changed)
+        with self.assertRaisesRegex(ValidationError, "store_profile_binding"):
+            store.read()
 
     def test_source_reconstruction_fails_on_missing_descriptors(self):
         with self.assertRaisesRegex(ValidationError, "source_missing"):

@@ -11,6 +11,7 @@ class StoreConfiguration:
     genesis: str
     read_only: bool = False
     historical_journal: bool = False
+    profile_blob: str | None = None
 
     def __post_init__(self):
         require((isinstance(self.remote, Path) and self.remote.is_absolute())
@@ -27,6 +28,9 @@ class StoreConfiguration:
         require(type(self.read_only) is bool, "store_read_only")
         require(type(self.historical_journal) is bool
                 and (not self.historical_journal or self.read_only), "historical_journal_read_only")
+        require(self.profile_blob is None or (not self.historical_journal
+                and isinstance(self.profile_blob, str) and HEX.fullmatch(self.profile_blob)),
+                "store_profile_binding")
 
 
 @dataclass(frozen=True)

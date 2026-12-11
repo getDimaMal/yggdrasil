@@ -188,8 +188,14 @@ def _fixture_store(root, *, factory=pilot_store):
     seed._git(root, "init", "--bare", "--object-format=sha256")
     blob = seed._git(root, "hash-object", "-w", "--stdin",
                      input_bytes=encode(initial())).decode().strip()
+    entries = ["100644 blob "+blob+"\t"+FILE]
+    if seed.configuration.profile_blob is not None:
+        from auditor.storages.store import PROFILE_FILE
+        pin = seed._git(root, "hash-object", "-w", "--stdin",
+            input_bytes=encode({"profile_blob": seed.configuration.profile_blob})).decode().strip()
+        entries.append("100644 blob "+pin+"\t"+PROFILE_FILE)
     tree = seed._git(root, "mktree",
-        input_bytes=("100644 blob "+blob+"\t"+FILE+"\n").encode()).decode().strip()
+        input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
     genesis = seed._git(root, "commit-tree", tree, "-m", "Local academic rehearsal").decode().strip()
     seed._git(root, "update-ref", seed.ref, genesis)
     return factory(remote=root, genesis=genesis)

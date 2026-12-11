@@ -1,9 +1,9 @@
-"""Plan assembly for the frozen v1 pilot. No new execution scope."""
+"""Plan assembly and durable reservation validation for an explicitly selected experiment."""
 from auditor.models.contracts import REQUEST_LIMIT
 from auditor.models.integrity import HEX, ID, require, utc, positive, encode, digest
 from auditor.models import reservation as journal
 
-# Bind journal identities to the explicitly selected historical contract.
+# Bind journal identities to the explicitly selected experiment contract.
 def validate_identity(identity, *, experiment):
     journal.validate_identity_shape(identity)
     experiment.validate_identity(identity)

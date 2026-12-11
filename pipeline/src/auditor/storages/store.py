@@ -20,6 +20,7 @@ from auditor.models.reservation import initial, index, verify_extension, claim_b
 
 from auditor.models.context import StoreConfiguration
 FILE = "reservations.json"
+PROFILE_FILE = "profile.json"
 MAX_STATE_BYTES = 1_000_000
 
 @dataclass(frozen=True)
@@ -98,6 +99,10 @@ class GitReservationStore:
             require(raw == encode(value) or raw == encode(value)+b"\n", "store_encoding")
         index(value, identity_check=self.checks.identity)
         expected={FILE}
+        if self.configuration.profile_blob is not None:
+            require(PROFILE_FILE in files and self._git(directory, "show", sha + ":" + PROFILE_FILE)
+                    == encode({"profile_blob": self.configuration.profile_blob}), "store_profile_binding")
+            expected.add(PROFILE_FILE)
         for batch in value["batches"]:
             if "result" not in batch:
                 continue
@@ -129,6 +134,9 @@ class GitReservationStore:
                   self.remote, self.ref)
         head = self._git(directory, "rev-parse", "FETCH_HEAD").decode().strip()
         require(HEX.fullmatch(head) and self._head(directory) == head, "store_head_changed")
+        if self.configuration.profile_blob is not None:
+            require(self._git(directory, "rev-list", "--parents", "-n", "1", self.genesis).decode().split()
+                    == [self.genesis], "store_profile_genesis")
         base = self._state(directory, self.genesis)
         require(base == initial(), "store_genesis_state")
         history = self._git(directory, "rev-list", "--first-parent", "--reverse",
