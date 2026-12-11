@@ -36,13 +36,6 @@ def safe_path(value):
             "unsafe_manifest_path")
     return value
 
-def resolve_path(m,value):
-    safe_path(value)
-    for r in m["generated"]+m["evidence_objects"]:
-        if value in (r["path"],r.get("original_path")):
-            return r["path"]
-    raise ValueError("unknown_evidence_path:"+value)
-
 def literal(data,name):
     for node in ast.parse(data).body:
         if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id==name for t in node.targets):
@@ -82,9 +75,13 @@ def shape(m):
             old=safe_path(o["original_path"])
             require(old not in original,"duplicate_original_path")
             original.add(old)
-    for path in [m["rights"]["record"],m["inference"]["snapshot"],m["inference"]["prior"],
-                 m["inference"]["protocol_path"],m["scientific_review"]["path"]]:
-        require(path in paths,"missing_evidence_pin")
+    required_evidence = {m["rights"]["record"]: "rights_evidence",
+                         m["scientific_protocol"]["path"]: "inference_protocol"}
+    require(len(required_evidence)==2 and
+            {o["path"]: o["role"] for o in m["evidence_objects"]}==required_evidence,
+            "evidence_set")
+    require(m["scientific_protocol"]["execution_authorized"] is False
+            and m["operational_scope"]["live_inference"] is False,"execution_not_authorized")
     code_paths={o["path"] for o in m["implementation"]}
     require(code_paths=={"pipeline/src/"+n+".py" for n in
             ("common","sources","matching","review","validate_manifest","validate_data")}
@@ -118,80 +115,30 @@ def verify(root,m,*,read_file=None,generated_root=None):
     require(literal(framework,"NODES_SHA")==nodes["sha256"] and literal(framework,"REL_SHA")==rel["sha256"],"source_digest")
     expected={r["id"]:r["sha256"] for r in m["generated"]}
     packet=implementation["pipeline/src/review.py"]
+    rights=json.loads(evidence[m["rights"]["record"]])
     pins={**literal(packet,"FROZEN"),
           "hierarchy_edges.json":literal(packet,"EDGE_SHA"),
           "framework_nodes.json":literal(implementation["pipeline/src/common.py"],"CASE_EXPORT_SHA"),
-          "primary_tasks.json":json.loads(evidence[m["inference"]["protocol_path"]])["primary_tasks_sha256"]}
+          "primary_tasks.json":rights["primary_tasks_sha256"]}
     require(expected==pins,"generated_pin_mismatch")
-    rights=json.loads(evidence[m["rights"]["record"]])
+    # Retain source provenance and methodology, never a trial execution grant.
     require(rights["nodes_sha256"]==nodes["sha256"] and rights["source_url"]==nodes["url"]
             and rights["release"]==nodes["release"] and rights["primary_tasks_sha256"]==expected["primary_tasks.json"]
-            and rights["decision"]=="approved_bounded_four_pair_pilot"
-            and rights["activation"]["max_attempts"]==4,"rights_binding")
-    inf=m["inference"]
-    protocol=json.loads(evidence[inf["protocol_path"]])
-    require(protocol["schema"]=="yggdrasil-inference-protocol-v1" and protocol["protocol"]==inf["protocol"]
-            and protocol["provider"]==inf["provider"] and protocol["model"]==inf["model"]
-            and protocol["source_sha256"]==nodes["sha256"] and protocol["primary_tasks_sha256"]==expected["primary_tasks.json"]
-            and protocol["limits"]["new_calls_authorized"] is False and bool(protocol["system_instructions"]),"protocol_binding")
-    snap=json.loads(evidence[inf["snapshot"]])
-    prior=json.loads(evidence[inf["prior"]])
-    require(snap["source"]["nodes_sha256"]==prior["source_sha256"]==nodes["sha256"]
-            and snap["source"]["primary_tasks_sha256"]==prior["primary_tasks_sha256"]==expected["primary_tasks.json"],
-            "review_source_binding")
-    require(snap["lineage"]["workflow_run"]==inf["workflow_run"]
-            and snap["lineage"]["activation_commit"]==inf["activation_commit"]
-            and snap["lineage"]["prior_git_blob"]==blob_sha(evidence[inf["prior"]])
-            and resolve_path(m,snap["lineage"]["prior_path"])==inf["prior"] and resolve_path(m,snap["lineage"]["rights_path"])==m["rights"]["record"],
-            "review_run_binding")
-    refs={r["task_id"]:r for r in prior["decisions"]}
-    comparisons={r["task_id"]:r for r in snap["comparisons"]}
-    attempts=snap["attempts"]
-    ids={r["task_id"] for r in attempts}
-    require(len(attempts)==len(ids)==len(comparisons)==inf["pairs"]==4 and ids==set(comparisons) and ids<=set(refs),"review_pairs")
-    relation_matches=grade_matches=tokens=0
-    for r in attempts:
-        tid=r["task_id"]
-        i=r["identity"]
-        v=r["result"]
-        d=v["decision"]
-        c=comparisons[tid]
-        prev=refs[tid]
-        require(r["state"]=="provisional" and i["task_id"]==tid and r["attempt_id"]==digest(i)
-                and i["provider"]==r["provider"]==inf["provider"]
-                and i["model"]==inf["model"]==protocol["model"]
-                and i["protocol"]==inf["protocol"]
-                and HEX.fullmatch(i["source_sha256"]) and HEX.fullmatch(i["request_sha256"])
-                and i["request_sha256"]==r["request_sha256"],"attempt_identity")
-        require(v["source_sha256"]==nodes["sha256"] and v["source_url"]==nodes["url"]
-                and v["primary_tasks_sha256"]==expected["primary_tasks.json"]
-                and v["review_status"]=="ai_provisional_api" and bool(v["change_notice"]),"result_provenance")
-        schema=protocol["response_format"]["json_schema"]["schema"]
-        require(set(d)==set(schema["required"]) and d["relation"] in schema["properties"]["relation"]["enum"]
-                and d["grade_comparison"] in schema["properties"]["grade_comparison"]["enum"]
-                and isinstance(d["rationale"],str) and all(isinstance(d[k],list) and all(isinstance(x,str) for x in d[k])
-                    for k in ("wa_components","va_components","evidence_ids")),"response_schema_binding")
-        credits=v["attribution"]
-        require(bool(credits) and all(a["license"]==CREDIT_LICENSE and a["attribution"].strip()
-                                       for a in credits)
-                and set(d["evidence_ids"])<={a["id"] for a in credits},"attribution_binding")
-        agree=d["relation"]==prev["proposed_relation"]
-        grade=d["grade_comparison"]==prev["grade_comparison"]
-        require(c["groq_relation"]==d["relation"] and c["prior_relation"]==prev["proposed_relation"]
-                and c["groq_grade"]==d["grade_comparison"] and c["prior_grade"]==prev["grade_comparison"]
-                and c["relation_agreement"] is agree and c["grade_agreement"] is grade
-                and c["adjudication_status"]=="pending_independent_review","comparison_binding")
-        u=v["usage"]
-        require(r["actual_tokens"]==u["total_tokens"]==u["input_tokens"]+u["output_tokens"],"usage_binding")
-        relation_matches+=agree
-        grade_matches+=grade
-        tokens+=r["actual_tokens"]
-    require(relation_matches==snap["summary"]["relation_agreements"]==inf["relation_agreements"]
-            and grade_matches==snap["summary"]["grade_agreements"]==inf["grade_agreements"]
-            and tokens==snap["summary"]["actual_tokens"]==inf["total_tokens"]
-            and snap["summary"]["accepted_labels"]==inf["accepted_labels"]==0
-            and snap["summary"]["canonical_changes"]==0
-            and snap["summary"]["independent_restore_verified"] is True,"summary_binding")
+            and rights["schema"]=="source-rights-v1"
+            and rights["execution_authorized"] is False
+            and rights["decision"]=="source_rights_evidence_only"
+            and set(rights)=={"schema","reviewed_at","dataset","release","source_url",
+                "nodes_sha256","primary_tasks_sha256","evidence","dataset_catalog",
+                "permissions","decision","note","execution_authorized"},"rights_binding")
+    protocol=json.loads(evidence[m["scientific_protocol"]["path"]])
+    schema=protocol["response_format"]["json_schema"]["schema"]
+    require(set(protocol)=={"schema","version","protocol_id","system_instructions","response_format","payload"}
+            and protocol["schema"]=="scientific-protocol" and type(protocol["version"]) is int
+            and protocol["version"]==1 and protocol["protocol_id"]==m["scientific_protocol"]["protocol_id"]
+            and bool(protocol["system_instructions"].strip())
+            and set(schema["properties"]["relation"]["enum"])==set(literal(packet,"LABELS"))
+            and set(schema["properties"]["grade_comparison"]["enum"])==set(literal(packet,"GRADE_LABELS")),
+            "protocol_binding")
     checked=0
     for r in m["generated"]:
         path=(generated_root/r["stage"]/r["file"] if generated_root is not None
@@ -201,9 +148,8 @@ def verify(root,m,*,read_file=None,generated_root=None):
             checked+=1
     return {"release":m["release"],"sources_pinned":len(src),
             "generated_digests_pinned":len(expected),"generated_files_verified":checked,
-            "evidence_files_verified":len(evidence),"implementation_files_verified":len(implementation),"git_history_required":False,"provisional_reviews_verified":len(attempts),
-            "relation_agreements":relation_matches,"grade_agreements":grade_matches,
-            "total_tokens":tokens,"accepted_labels":0,"api_calls":0,
+            "evidence_files_verified":len(evidence),"implementation_files_verified":len(implementation),
+            "git_history_required":False,"accepted_labels":0,"api_calls":0,
             "raw_archive_present":False,"canonical_graph_modified":False}
 
 def main():
