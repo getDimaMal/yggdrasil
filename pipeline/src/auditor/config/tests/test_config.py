@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auditor.models.contracts import ValidationError
-from auditor.config.loaders import PROVIDERS_CONFIG, load_reviewed_providers
+from auditor.config.loaders import PROVIDERS_CONFIG, load_reviewed_providers, _load_validator_snapshot
 from auditor.adapters.catalog import check_destination, credential_names
 from auditor.adapters.catalog import (CONFIG, configured_validator, load_catalog,
     resolve_validator, _read_config, load_active_catalog)
@@ -111,6 +111,25 @@ class CatalogTests(unittest.TestCase):
             path.write_text('{"groq": {}, "groq": {}}')
             with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
                 _read_config(path)
+
+    def test_validator_snapshot_schema_compatibility(self):
+        snapshot = json.loads(HISTORICAL_CONFIG.read_bytes())
+        expected = tuple(historical_validators())
+
+        def load(doc):
+            return _load_validator_snapshot(doc, PROTOCOL, "pilot", expected, "groq")
+
+        legacy = load(snapshot)
+        current = dict(snapshot, schema="validator-config-snapshot", version=1)
+        self.assertEqual(load(current), legacy)
+        for version in (0, 2, True, "1", None):
+            with self.subTest(version=version), self.assertRaisesRegex(
+                    ValidationError, "historical_config_schema"):
+                load(dict(current, version=version))
+        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
+            load(dict(snapshot, version=1))
+        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
+            load(dict(current, schema="unknown"))
 
     def test_history_and_receipts_ignore_missing_or_corrupt_active_catalog(self):
         before = frozen_receipt_views()

@@ -101,10 +101,17 @@ def _reference(root, ref, code, *, blob=True):
 
 
 def _load_validator_snapshot(snapshot, protocol_id, cohort, expected, provider_id):
-    _fields(snapshot, "schema protocol_id providers models validators cohorts",
-            "historical_config_schema")
-    require(snapshot["schema"] == "yggdrasil-validator-config-snapshot-v1"
-            and snapshot["protocol_id"] == protocol_id, "historical_config_schema")
+    # The original snapshot is immutable historical evidence. Accept its exact
+    # legacy identifier without rewriting the document or relaxing its pin.
+    fields = "schema protocol_id providers models validators cohorts"
+    if isinstance(snapshot, dict) and snapshot.get("schema") == "yggdrasil-validator-config-snapshot-v1":
+        _fields(snapshot, fields, "historical_config_schema")
+    else:
+        _fields(snapshot, fields + " version", "historical_config_schema")
+        require(snapshot["schema"] == "validator-config-snapshot"
+                and type(snapshot["version"]) is int and snapshot["version"] == 1,
+                "historical_config_schema")
+    require(snapshot["protocol_id"] == protocol_id, "historical_config_schema")
     providers, models = parse_catalog(snapshot["providers"], snapshot["models"])
     validators = {ident: resolve_validator(providers, models, validator_id=ident,
                     protocol_id=protocol_id, **row)
@@ -129,9 +136,10 @@ def load_experiment_profile(path, *, expected_blob, repository_root):
         root = Path(repository_root).resolve()
         doc = json.loads(_pinned_bytes(_profile_file(root, path), expected_blob,
                                       "profile_digest"))
-        _fields(doc, "schema experiment_id protocol_id scope preparation_schema inputs evidence "
+        _fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs evidence "
                      "validators execution_policy", "profile_schema")
-        require(doc["schema"] == "yggdrasil-experiment-profile-v1"
+        require(doc["schema"] == "experiment-profile"
+                and type(doc["version"]) is int and doc["version"] == 1
                 and all(isinstance(doc[k], str) and doc[k] for k in
                         ("experiment_id", "protocol_id", "scope", "preparation_schema")),
                 "profile_schema")

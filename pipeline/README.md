@@ -366,7 +366,13 @@ Protocol and experiment are distinct:
   validator selection. The loader constructs an immutable `ExperimentProfile`
   (models/context.py) with the original verified bytes and source provenance.
   The profile is not execution authority; the v1 journal codec retains its
-  existing bound of 12 attempts. The original release evidence is unchanged.
+  existing bound of 12 attempts. New profile and validator snapshot schemas use
+  a neutral schema name and a separate integer version (for example
+  `"schema": "experiment-profile", "version": 1`). The original validator
+  snapshot retains its exact legacy schema identifier and bytes; the loader
+  supports both explicitly defined v1 representations, rejecting unknown versions.
+  The new profile is registered in the release inventory, whose other evidence
+  entries and original historical artifacts are unchanged.
 - **Execution:** `services/experiment.py::Experiment` combines the explicitly
   passed profile and method, builds the preserved wire requests, reconstructs
   inputs with an injected bounded reader/verifier and binds receipt identities.

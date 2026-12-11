@@ -77,6 +77,23 @@ class ProfileIntegrityTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValidationError, "profile_digest"):
                     historical_experiment()
 
+    def test_profile_schema_and_version_are_explicit(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = profile_checkout(d)
+            path = root / PROFILE_PATH
+            doc = json.loads(path.read_bytes())
+            self.assertEqual(doc["schema"], "experiment-profile")
+            self.assertEqual(doc["version"], 1)
+            for changes in ({"schema": "unknown"}, {"version": 2},
+                            {"version": True}, {"version": "1"}):
+                raw = json.dumps(dict(doc, **changes)).encode()
+                path.write_bytes(raw)
+                pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+                with self.subTest(changes=changes), self.assertRaisesRegex(
+                        ValidationError, "profile_schema"):
+                    load_experiment_profile(PROFILE_PATH, expected_blob=pin,
+                                            repository_root=root)
+
     def test_explicit_profile_selection_and_safe_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)

@@ -11,7 +11,7 @@ from auditor.services.research import verify_research as verify_evidence
 # Updating the historical profile requires code review; it grants no live authority.
 ROOT = Path(__file__).parents[4]
 PROFILE_PATH = "data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json"
-PROFILE_BLOB = "641403e07a7b5b037d80b593e43857754929e61c85f75b266ec0cafc73496817"
+PROFILE_BLOB = "ba5ae7e57550db797f6c527785afacdb0d7ce3642f09008f4268e79ecb12fb17"
 
 
 def historical_experiment():

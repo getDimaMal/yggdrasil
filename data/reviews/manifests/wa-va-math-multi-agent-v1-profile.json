@@ -1,5 +1,6 @@
 {
-  "schema": "yggdrasil-experiment-profile-v1",
+  "schema": "experiment-profile",
+  "version": 1,
   "experiment_id": "wa-va-math-multi-agent-v1",
   "protocol_id": "wa-va-multi-agent-v1",
   "scope": "frozen_wa_va",
