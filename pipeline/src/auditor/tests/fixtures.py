@@ -2,18 +2,17 @@
 from auditor.adapters import github
 from auditor.adapters.transport import _bounded_post
 from auditor.manifests import load_infrastructure
-from auditor.tests.profile_fixture import ProfileFixture
+from auditor.tests.profile_fixture import ProfileFixture, digest as fixture_digest, encode as fixture_encode
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.context import ExecutionTrust, ExecutionContext
 from auditor.models.integrity import digest, encode, require
-from auditor.models.receipts import result_envelope
 from auditor.models.journal import initial_state
 from auditor.services import planning, publication, authorization
 from auditor.services.experiment import Experiment
-from auditor.models.approval import OWNER_APPROVAL_SCHEMA
 from auditor.services.owner import compose_journal
 from auditor.services.owner import journal_checks
 from auditor.storage.journal import GitJournal, JournalChecks, FILE
+from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -235,72 +234,161 @@ class JournalFixture:
                     activation_sha="b"*64,event=event,publication_approved=True)
 
 
-class ExecutionFixture:
-    def __init__(self):
-        self.approval={"schema":OWNER_APPROVAL_SCHEMA,"version":2,"profile_blob":PROFILE_BLOB,
-            "activation_id":"unit-test-only",
-            "revision":"a"*64,"approved_at":"2026-01-01T00:00:00+00:00",
-            "expires_at":"2026-01-01T01:00:00+00:00","owner":ACTOR,
-            "rights_ref":"test-rights","account_ref":"test-account","environment_ref":"test-env",
-            "paid_budget":0,"requests":EXPERIMENT.profile.policy.max_requests,
-            "reserved_tokens":RESERVED_TOKENS,"minute_tokens":EXPERIMENT.profile.policy.minute_tokens,
-            "daily_tokens_available":RESERVED_TOKENS,
-            "daily_requests_available":EXPERIMENT.profile.policy.max_requests,
-            "exclusive_account_window":True,"public_subset_only":True,"publish_normalized_results":True}
-        self.now="2026-01-01T00:01:00+00:00"
-        self.plan=authorization.plan_from_approval(self.approval,now=self.now, experiment=EXPERIMENT, identity=IDENTITY)
-        self.reserved=planning.append_validated_plan(initial_state(),self.plan,now=self.now, experiment=EXPERIMENT)
-        self.binding={"run_id":"123","activation_sha":"b"*64,"reservation_commit":"c"*64,
-                      "plan_sha256":digest(encode(self.plan))}
-        self.run,self.job=self.workflow_records()
-        observation=github.observe_workflow(self.run,self.job,run_id=self.binding["run_id"],
-            activation_sha=self.binding["activation_sha"],phase="claim", identity=IDENTITY)
-        self.claimed=planning.claim_batch(self.reserved,binding=self.binding,nonce="d"*64,
-            now="2026-01-01T00:02:00+00:00",observation=observation, experiment=EXPERIMENT)
-        self.final_run,self.final_job=self.workflow_records(completed=True)
-        self.final_observation=github.observe_workflow(self.final_run,self.final_job,
-            run_id=self.binding["run_id"],activation_sha=self.binding["activation_sha"],
-            phase="finalize", identity=IDENTITY)
-        self.batch=self.claimed["batches"][-1]
-        self.head="e"*64
-        views,_=EXPERIMENT.receipt_contexts()
-        records=[]
-        rows=[]
-        for n,a in enumerate(self.plan["attempts"]):
-            i=a["identity"]
-            rec={"identity":i,"status":"not_run"}
-            row={"request_sha256":i["request_sha256"],"provider":i["provider"],
-                 "reserved_tokens":a["reserved_tokens"],"status":"pending",
-                 "reserved_at":None,"finished_at":None,"receipt":None}
-            if n<2:
-                usage={"prompt_tokens":10,"completion_tokens":20,"total_tokens":30}
-                p=views[i["request_sha256"]]
-                rec.update(status="provisional",decision={"relation":"equivalent",
-                    "grade_comparison":"same_or_overlapping","rationale":"Unit test data only.",
-                    "left_components":["test"],"right_components":["test"],"evidence_ids":list(p.primary_ids)},
-                    usage=usage,response_sha256="f"*64)
-                row.update(status="finished",reserved_at=["2026-01-01T00:03:00+00:00","2026-01-01T00:04:03+00:00"][n],
-                    finished_at=["2026-01-01T00:03:02+00:00","2026-01-01T00:04:05+00:00"][n],
-                    receipt={"status":"provisional","usage":usage,"response_sha256":"f"*64,
-                             "reservation_exceeded":False})
-            records.append(rec)
-            rows.append(row)
-        self.runner=result_envelope({"mode":"live","binding":{**self.binding,
-            "claim_commit":self.head},"records":records,"ledger":rows,"canonical_changes":0})
-    def workflow_records(self, *, completed=False):
-        return workflow_records(IDENTITY, self.binding["activation_sha"], completed=completed)
+def approval_record(profile, *, owner=ACTOR):
+    """Plain approval input. Creating it does not invoke authorization."""
+    policy = profile.policy
+    return {
+        "schema": "owner-approval", "version": 2, "profile_blob": profile.profile_blob,
+        "activation_id": "unit-test-only", "revision": "a" * 64,
+        "approved_at": "2026-01-01T00:00:00+00:00",
+        "expires_at": "2026-01-01T01:00:00+00:00", "owner": owner,
+        "rights_ref": "test-rights", "account_ref": "test-account",
+        "environment_ref": "test-env", "paid_budget": 0,
+        "requests": policy.max_requests, "reserved_tokens": policy.reserved_tokens,
+        "minute_tokens": policy.minute_tokens, "daily_tokens_available": policy.reserved_tokens,
+        "daily_requests_available": policy.max_requests,
+        "exclusive_account_window": True, "public_subset_only": True,
+        "publish_normalized_results": True,
+    }
 
-    def observed(self,runner=None):
-        lines=publication.receipt_lines(self.runner if runner is None else runner,self.batch,self.head, experiment=EXPERIMENT)
-        logs="\n".join("2026-01-01T00:10:00.000Z "+line for line in lines)
-        return publication.attach_observed_receipt(logs,batch=self.batch,claim_commit=self.head,
-            observation=self.final_observation, experiment=EXPERIMENT, identity=IDENTITY)
+
+class ExecutionFixture:
+    """Known input snapshots for authorization and publication unit tests.
+
+    Do not execute planning, claim, observation or publication validators to
+    construct their own inputs. Live-shaped integration tests separately
+    exercise the real transitions against disposable local infrastructure.
+    """
+
+    def __init__(self):
+        self.approval = approval_record(EXPERIMENT.profile)
+        self.now = "2026-01-01T00:01:00+00:00"
+        self.plan = {
+            "schema": "batch-plan", "version": 1,
+            "activation_id": "unit-test-only",
+            "approval_ref": "owner-approval-" + fixture_digest(fixture_encode(self.approval)),
+            "rights_ref": "test-rights", "revision": "a" * 64,
+            "expires_at": "2026-01-01T01:00:00+00:00", "paid_budget": 0,
+            "scope": "fixture_alignment",
+            "provider_budgets": {"fixture-provider": {"requests": 12, "tokens": 37848}},
+            "attempts": _PROFILE_FIXTURE.expected_attempts(),
+        }
+        self.binding = {
+            "run_id": "123", "activation_sha": "b" * 64,
+            "reservation_commit": "c" * 64,
+            "plan_sha256": fixture_digest(fixture_encode(self.plan)),
+        }
+        self.reserved = {
+            "schema": "reservation-journal", "version": 2,
+            "batches": [{
+                "plan_sha256": self.binding["plan_sha256"],
+                "activation_id": self.plan["activation_id"],
+                "revision": self.plan["revision"],
+                "reserved_at": self.now, "expires_at": self.plan["expires_at"],
+                "attempts": deepcopy(self.plan["attempts"]),
+            }],
+        }
+        self.run, self.job = workflow_records(IDENTITY, self.binding["activation_sha"])
+        self.final_run, self.final_job = workflow_records(
+            IDENTITY, self.binding["activation_sha"], completed=True
+        )
+        observation = {
+            "repository": IDENTITY.repository, "workflow": IDENTITY.workflow,
+            "workflow_id": 1, "workflow_name": IDENTITY.workflow_name,
+            "run_id": "123", "job_id": "456", "job": IDENTITY.job_name,
+            "run_attempt": 1, "event": "push", "branch": IDENTITY.ref,
+            "head_sha": "b" * 64, "activation_sha": "b" * 64,
+            "workflow_status": "in_progress", "job_status": "in_progress",
+            "workflow_conclusion": None, "job_conclusion": None,
+        }
+        self.claimed = deepcopy(self.reserved)
+        self.batch = self.claimed["batches"][0]
+        self.batch["claim"] = {
+            "run_id": "123", "activation_sha": "b" * 64,
+            "reservation_commit": "c" * 64, "nonce": "d" * 64,
+            "claimed_at": "2026-01-01T00:02:00+00:00", "observation": observation,
+        }
+        self.final_observation = dict(
+            observation, workflow_status="completed", job_status="completed",
+            workflow_conclusion="success", job_conclusion="success",
+        )
+        self.head = "e" * 64
+        self.runner = self._runner_receipt()
+
+    def _runner_receipt(self):
+        # A known receipt: two successful attempts, then ten unattempted.
+        evidence = {
+            task["task_id"]: [task["left"]["node"]["id"], task["right"]["node"]["id"]]
+            for task in _PROFILE_FIXTURE.tasks
+        }
+        records, ledger = [], []
+        for attempt in self.plan["attempts"]:
+            identity = deepcopy(attempt["identity"])
+            records.append({"identity": identity, "status": "not_run"})
+            ledger.append({
+                "request_sha256": identity["request_sha256"],
+                "provider": identity["provider"], "reserved_tokens": attempt["reserved_tokens"],
+                "status": "pending", "reserved_at": None, "finished_at": None, "receipt": None,
+            })
+        for index, (reserved_at, finished_at) in enumerate((
+            ("2026-01-01T00:03:00+00:00", "2026-01-01T00:03:02+00:00"),
+            ("2026-01-01T00:04:03+00:00", "2026-01-01T00:04:05+00:00"),
+        )):
+            record = records[index]
+            usage = {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
+            record.update(
+                status="provisional",
+                decision={
+                    "relation": "equivalent", "grade_comparison": "same_or_overlapping",
+                    "rationale": "Unit test data only.",
+                    "left_components": ["test"], "right_components": ["test"],
+                    "evidence_ids": evidence[record["identity"]["task_id"]],
+                },
+                usage=usage, response_sha256="f" * 64,
+            )
+            ledger[index].update(
+                status="finished", reserved_at=reserved_at, finished_at=finished_at,
+                receipt={
+                    "status": "provisional", "usage": dict(usage),
+                    "response_sha256": "f" * 64, "reservation_exceeded": False,
+                },
+            )
+        return {
+            "schema": "execution-results", "version": 2, "mode": "live",
+            "binding": {**self.binding, "claim_commit": self.head},
+            "records": records, "ledger": ledger, "canonical_changes": 0,
+        }
+
+    def observed(self):
+        """Known input bundle, assembled without publication code."""
+        return {
+            **deepcopy(self.runner),
+            "origin": {
+                **self.final_observation,
+                "receipt_sha256": fixture_digest(fixture_encode(self.runner)),
+            },
+        }
+
+    def observe_runner(self, runner):
+        """Explicitly exercise receipt framing and observed publication."""
+        lines = publication.receipt_lines(
+            runner, self.batch, self.head, experiment=EXPERIMENT
+        )
+        logs = "\n".join("2026-01-01T00:10:00.000Z " + line for line in lines)
+        return publication.attach_observed_receipt(
+            logs, batch=self.batch, claim_commit=self.head,
+            observation=self.final_observation, experiment=EXPERIMENT, identity=IDENTITY,
+        )
 
     def check_claim_readback(self, **changes):
-        args=dict(before=(self.binding["reservation_commit"],self.reserved),
-                  after=(self.head,self.claimed),binding=self.binding,
-                  nonce="d"*64,now="2026-01-01T00:02:01+00:00",observed_required=True)
-        return authorization.verify_claim_readback(**{**args,**changes}, experiment=EXPERIMENT, identity=IDENTITY)
+        args = dict(
+            before=(self.binding["reservation_commit"], self.reserved),
+            after=(self.head, self.claimed), binding=self.binding,
+            nonce="d" * 64, now="2026-01-01T00:02:01+00:00", observed_required=True,
+        )
+        return authorization.verify_claim_readback(
+            **{**args, **changes}, experiment=EXPERIMENT, identity=IDENTITY
+        )
 
 
 def post_synthetic(prepared, key, *, run):

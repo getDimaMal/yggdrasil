@@ -70,14 +70,17 @@ class TestExperiment(unittest.TestCase):
                     EXPERIMENT.verify_reconstruction(report)
 
     def test_receipt_contexts_bind_exact_metadata(self):
-        views,attempts=EXPERIMENT.receipt_contexts()
-        self.assertEqual(len(views),12)
-        self.assertEqual(sum(a["reserved_tokens"] for a in attempts),RESERVED_TOKENS)
-        for a in attempts:
-            p=views[a["identity"]["request_sha256"]]
-            self.assertEqual(p.identity,a["identity"])
-            self.assertTrue(set(p.primary_ids)<=set(p.evidence_ids))
-            self.assertFalse(hasattr(p,"body"))
+        contexts, attempts = EXPERIMENT.receipt_contexts()
+
+        self.assertEqual(len(contexts), 12)
+        self.assertEqual(sum(attempt["reserved_tokens"] for attempt in attempts), 37848)
+        for attempt in attempts:
+            identity = attempt["identity"]
+            context = contexts[identity["request_sha256"]]
+
+            self.assertEqual(context.identity, identity)
+            self.assertTrue(set(context.primary_ids) <= set(context.evidence_ids))
+            self.assertFalse(hasattr(context, "body"))
 
     def test_init_rejects_mismatched_inputs_and_policy(self):
         from dataclasses import replace
@@ -121,7 +124,7 @@ class TestExperiment(unittest.TestCase):
         self.assertEqual(max(r["reserved_tokens"] for r in attempts),
                          max(r["reservation_floor"] for r in rows) + p.reservation_margin)
         self.assertEqual(p.paid_budget, 0)
-        self.assertEqual(report["descriptor_count"], len(self.experiment.method.descriptors([task])[0]))
+        self.assertEqual(report["descriptor_count"], 2)
         self.assertIs(report["execution_authorized"], False)
         self.assertEqual(set(views), {r["request_sha256"] for r in rows})
         self.assertEqual(self.profile.selected_tasks_bytes, encode([task]))

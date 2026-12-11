@@ -86,23 +86,18 @@ class TestPlanFromApproval(unittest.TestCase):
         from dataclasses import replace
         from auditor.models.integrity import encode
         from auditor.services.authorization import plan_from_approval
-        from auditor.tests.fixtures import ExecutionFixture, IDENTITY
-        fixture = ExecutionFixture()
+        from auditor.tests.fixtures import approval_record, IDENTITY
         policy = self.profile.policy
         identity = replace(IDENTITY, actor="reviewer", workflow_id=1,
                            workflow_path=".github/workflows/test.yml")
-        record = dict(fixture.approval, version=2, profile_blob=self.profile.profile_blob,
-                      owner=identity.actor, requests=policy.max_requests,
-                      reserved_tokens=policy.reserved_tokens, minute_tokens=policy.minute_tokens,
-                      daily_tokens_available=policy.reserved_tokens,
-                      daily_requests_available=policy.max_requests)
-        kwargs = dict(identity=identity, experiment=self.experiment, now=fixture.now)
+        record = approval_record(self.profile, owner=identity.actor)
+        kwargs = dict(identity=identity, experiment=self.experiment, now="2026-01-01T00:01:00+00:00")
         plan = plan_from_approval(record, **kwargs)
-        self.assertEqual(plan["attempts"], self.experiment.receipt_contexts()[1])
+        self.assertEqual(plan["attempts"], self.fixture.expected_attempts())
         self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(record)))
         self.assertEqual(plan["paid_budget"], 0)
         self.assertEqual(plan["provider_budgets"][policy.provider_id],
-                         {"requests": policy.max_requests, "tokens": policy.reserved_tokens})
+                         {"requests": 3, "tokens": 9462})
         unbound = dict(record, version=1)
         del unbound["profile_blob"]
         invalid = [unbound, dict(record, profile_blob="0"*64),

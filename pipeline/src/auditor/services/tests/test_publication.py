@@ -22,7 +22,9 @@ class TestBuildPublication(unittest.TestCase):
         self.fixture = ExecutionFixture()
 
     def test_binds_authenticated_delivery_and_pointer(self):
-        bundle=self.fixture.observed()
+        bundle = self.fixture.observe_runner(self.fixture.runner)
+
+        self.assertEqual(bundle, self.fixture.observed())
         self.assertEqual((bundle["schema"], bundle["version"]), ("execution-results", 2))
         self.assertTrue(all(line.startswith("AUDITOR-LIVE-RECEIPT ")
             for line in publication.receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head, experiment=EXPERIMENT)))
@@ -58,15 +60,15 @@ class TestValidateLiveBundle(unittest.TestCase):
     def test_rejects_untrusted_modes_and_spacing(self):
         for mode in ("rehearsal","mock"):
             with self.assertRaises(ValidationError):
-                self.fixture.observed(dict(self.fixture.runner,mode=mode))
+                self.fixture.observe_runner(dict(self.fixture.runner,mode=mode))
         altered=deepcopy(self.fixture.runner)
         altered["ledger"][1]["reserved_at"]="2026-01-01T00:04:02+00:00"
         with self.assertRaisesRegex(ValidationError,"result_live_spacing"):
-            self.fixture.observed(altered)
+            self.fixture.observe_runner(altered)
         altered=deepcopy(self.fixture.runner)
         altered["records"][0]["decision"]["rationale"]="OFFLINE FIXTURE ONLY"
         with self.assertRaisesRegex(ValidationError,"result_fixture_marker"):
-            self.fixture.observed(altered)
+            self.fixture.observe_runner(altered)
 
     def test_requires_completion_before_expiry(self):
         # The final attempted request may start within the window but finish
@@ -77,7 +79,7 @@ class TestValidateLiveBundle(unittest.TestCase):
                 altered=deepcopy(self.fixture.runner)
                 altered["ledger"][1]["finished_at"]=finished_at
                 with self.assertRaisesRegex(ValidationError,"result_live_expiry"):
-                    self.fixture.observed(altered)
+                    self.fixture.observe_runner(altered)
                 # Unknown outcomes must not bypass the deadline either.
                 altered["records"][1]={"identity":altered["records"][1]["identity"],
                     "status":"transport_unknown_outcome"}
@@ -85,10 +87,10 @@ class TestValidateLiveBundle(unittest.TestCase):
                     "status":"transport_unknown_outcome","usage":None,
                     "response_sha256":None,"reservation_exceeded":False})
                 with self.assertRaisesRegex(ValidationError,"result_live_expiry"):
-                    self.fixture.observed(altered)
+                    self.fixture.observe_runner(altered)
         valid=deepcopy(self.fixture.runner)
         valid["ledger"][1]["finished_at"]="2026-01-01T00:59:59.999999+00:00"
-        self.assertEqual(publication.validate_live_bundle(self.fixture.observed(valid),self.fixture.batch,self.fixture.head, experiment=EXPERIMENT, identity=IDENTITY)["provisional"],2)
+        self.assertEqual(publication.validate_live_bundle(self.fixture.observe_runner(valid),self.fixture.batch,self.fixture.head, experiment=EXPERIMENT, identity=IDENTITY)["provisional"],2)
 
     def test_rejects_untrusted_origin_fields(self):
         for key,value in (("workflow","other"),("job","verify"),
