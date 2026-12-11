@@ -54,7 +54,7 @@ jobs:
               return store.read(), experiment.validate_plan()
           old, old_plan = read("wa-va-math-v2",
               "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f",
-              "72a1483f086fd9f46b90a9311020f96d7b7ec4d22b7e66c5b54967be992df9",
+              "72a1483f086fd9f46b90a9311020f96d7b9b7ec4d22b7e66c5b54967be992df9",
               "4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e")
           new, new_plan = read("wa-va-math-v2-batch-02",
               "a3f2674f4018e4186ae3858ff117d060532acf39d114c2020a4847e4fcb94c68",
