@@ -1,0 +1,239 @@
+"""Offline append-only batch reservation state for a trusted Git controller.
+
+The controller must read the current protected remote ref and publish the
+next snapshot via an atomic compare-and-swap before authorizing one run.
+No network, GitHub secrets, live execution or automatic retries here.
+"""
+from datetime import datetime, timezone
+import json
+
+from auditor.models.integrity import HEX, ID, require, utc, positive, digest, encode
+from auditor.models.contracts import MAX_BATCH_REQUESTS
+
+SCHEMA = "reservation-journal"
+VERSION = 1
+IDENTITY = {"protocol", "baseline_protocol_sha256", "scope", "task_id",
+            "source_sha256", "tasks_sha256", "payload_sha256", "validator_id",
+            "provider", "model", "request_sha256"}
+
+OBSERVATION_FIELDS = {"repository", "workflow", "workflow_id", "workflow_name",
+    "run_id", "job_id", "job", "run_attempt", "event", "branch", "head_sha",
+    "activation_sha", "workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
+
+
+def initial():
+    """Only for explicit first-time initialization, never missing-state recovery."""
+    return {"schema": SCHEMA, "version": VERSION, "batches": []}
+
+def semantic_key(i):
+    # Exclude activation ID, revision and transport/request parameters so
+    # changing those cannot silently repeat an already reserved comparison.
+    return digest(encode({k: i[k] for k in (
+        "protocol", "baseline_protocol_sha256", "scope", "task_id",
+        "source_sha256", "tasks_sha256", "payload_sha256", "validator_id", "model")}))
+
+def validate_identity_shape(i):
+    require(isinstance(i, dict) and set(i) == IDENTITY, "journal_identity")
+    require(isinstance(i["task_id"], str) and ID.fullmatch(i["task_id"]), "journal_task")
+    for k in ("baseline_protocol_sha256", "payload_sha256", "request_sha256"):
+        require(isinstance(i[k], str) and HEX.fullmatch(i[k]), "journal_digest")
+
+
+def terminal(batch):
+    return "result" in batch or "closure" in batch
+
+
+def index(state, *, identity_check):
+    """Validate metadata-only snapshots; reject duplicate and malformed history."""
+    require(isinstance(state, dict) and set(state) == {"schema", "version", "batches"}
+            and state["schema"] == SCHEMA and type(state["version"]) is int
+            and state["version"] == VERSION and isinstance(state["batches"], list),
+            "journal_schema")
+    activations, requests, semantic = set(), set(), set()
+    run_ids, nonces, job_ids = set(), set(), set()
+    for batch in state["batches"]:
+        require(isinstance(batch, dict) and set(batch) in ({"plan_hash", "activation_id",
+            "revision", "reserved_at", "expires_at", "attempts"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "result"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "closure"},
+            {"plan_hash", "activation_id", "revision", "reserved_at", "expires_at", "attempts", "claim", "closure"}), "journal_batch")
+        for k in ("plan_hash", "revision"):
+            require(isinstance(batch[k], str) and HEX.fullmatch(batch[k]), "journal_digest")
+        aid = batch["activation_id"]
+        require(isinstance(aid, str) and ID.fullmatch(aid) and aid not in activations,
+                "activation_reused")
+        activations.add(aid)
+        require(utc(batch["reserved_at"]) < utc(batch["expires_at"]), "journal_expiry")
+        if "claim" in batch:
+            c = batch["claim"]
+            fields = {"reservation_commit", "activation_sha", "run_id", "nonce", "claimed_at"}
+            require(isinstance(c, dict) and set(c) in (fields, fields | {"observation"}),
+                    "claim_schema")
+            for k in ("reservation_commit", "activation_sha", "nonce"):
+                require(isinstance(c[k], str) and HEX.fullmatch(c[k]), "claim_digest")
+            run = c["run_id"]
+            require(isinstance(run, str) and run.isascii() and run.isdigit()
+                    and 0 < len(run) <= 24 and run[0] != "0" and run not in run_ids,
+                    "claim_run_id")
+            require(c["nonce"] not in nonces and c["activation_sha"] != batch["revision"],
+                    "claim_reused")
+            require(utc(batch["reserved_at"]) <= utc(c["claimed_at"]) < utc(batch["expires_at"]),
+                    "claim_expiry")
+            run_ids.add(run)
+            nonces.add(c["nonce"])
+            if "observation" in c:
+                o = c["observation"]
+                require(isinstance(o, dict) and set(o) == OBSERVATION_FIELDS
+                        and o["run_id"] == run and o["head_sha"] == o["activation_sha"] == c["activation_sha"]
+                        and all(isinstance(o[k], str) and bool(o[k]) for k in OBSERVATION_FIELDS
+                                - {"workflow_id", "run_attempt", "workflow_conclusion", "job_conclusion"})
+                        and positive(o["workflow_id"]) and type(o["run_attempt"]) is int
+                        and o["run_attempt"] == 1 and o["workflow_status"] == o["job_status"] == "in_progress"
+                        and o["workflow_conclusion"] is None and o["job_conclusion"] is None,
+                        "claim_observation")
+                job = o["job_id"]
+                require(job.isascii() and job.isdigit() and 0 < len(job) <= 24
+                        and job[0] != "0" and job not in job_ids, "claim_job_id")
+                job_ids.add(job)
+        require(isinstance(batch["attempts"], list) and 0 < len(batch["attempts"]) <= MAX_BATCH_REQUESTS,
+                "journal_attempts")
+        for attempt in batch["attempts"]:
+            require(isinstance(attempt, dict) and set(attempt) == {"identity", "reserved_tokens"}
+                    and positive(attempt["reserved_tokens"]), "journal_attempt")
+            i = attempt["identity"]
+            validate_identity_shape(i)
+            identity_check(i)
+            key = semantic_key(i)
+            require(i["request_sha256"] not in requests and key not in semantic,
+                    "cross_activation_duplicate")
+            requests.add(i["request_sha256"])
+            semantic.add(key)
+        if "closure" in batch:
+            c = batch["closure"]
+            require(isinstance(c, dict) and set(c) == {"reason", "closed_at"}
+                    and c["reason"] in ("expired", "interrupted", "unknown_outcome"),
+                    "journal_closure")
+            closed = utc(c["closed_at"])
+            require(closed >= utc(batch["reserved_at"]), "journal_closure_time")
+            if "claim" in batch:
+                # Do not permit another batch while a claimed runner could
+                # still be executing within its authorized window.
+                require(c["reason"] in ("interrupted", "unknown_outcome")
+                        and closed >= utc(batch["expires_at"]), "journal_closure_claim")
+            else:
+                require(c["reason"] != "unknown_outcome", "journal_closure_unclaimed")
+                if c["reason"] == "expired":
+                    require(closed >= utc(batch["expires_at"]), "journal_closure_expiry")
+        if "result" in batch:
+            r=batch["result"]
+            require(isinstance(r,dict) and set(r)=={"claim_commit","bundle_sha256",
+                "recorded_at","totals"} and "claim" in batch,"journal_result")
+            require(all(isinstance(r[k],str) and HEX.fullmatch(r[k])
+                for k in ("claim_commit","bundle_sha256")),"journal_result")
+            require(utc(r["recorded_at"])>=utc(batch["claim"]["claimed_at"])
+                and len({a["identity"]["scope"] for a in batch["attempts"]})==1,
+                "journal_result")
+            totals=r["totals"]
+            require(isinstance(totals,dict) and set(totals)=={"attempts","attempted",
+                "provisional","not_run","usage_unknown","reported_tokens","reserved_tokens","overruns"}
+                and all(type(n) is int and n>=0 for n in totals.values())
+                and totals["attempts"]==len(batch["attempts"])
+                and totals["attempted"]+totals["not_run"]==totals["attempts"]
+                and totals["provisional"]+totals["usage_unknown"]==totals["attempted"]
+                and totals["reserved_tokens"]==sum(a["reserved_tokens"] for a in batch["attempts"])
+                and totals["overruns"]<=totals["provisional"],"journal_result_totals")
+    for previous, following in zip(state["batches"], state["batches"][1:]):
+        require(terminal(previous), "journal_batch_unfinished")
+        ended = (previous["result"]["recorded_at"] if "result" in previous
+                 else previous["closure"]["closed_at"])
+        require(utc(following["reserved_at"]) >= utc(ended), "journal_batch_order")
+    return activations, requests, semantic
+
+def append_validated_plan(previous,plan,*,identity_check,now=None):
+    """Metadata transition only; caller must independently validate exact plan."""
+    activations, requests, semantic = index(previous, identity_check=identity_check)
+    now = datetime.now(timezone.utc) if now is None else utc(now)
+    require(now < utc(plan["expires_at"]), "approval_expired")
+    require(plan["activation_id"] not in activations, "activation_reused")
+    for a in plan["attempts"]:
+        i = a["identity"]
+        validate_identity_shape(i)
+        identity_check(i)
+        require(i["request_sha256"] not in requests and semantic_key(i) not in semantic,
+                "cross_activation_duplicate")
+    # Replay diagnostics remain precise; a different request still cannot
+    # open a second batch until the first reaches a terminal state.
+    require(not previous["batches"] or terminal(previous["batches"][-1]),
+            "journal_batch_unfinished")
+    record = {"plan_hash": digest(encode(plan)), "activation_id": plan["activation_id"],
+              "revision": plan["revision"], "reserved_at": now.isoformat(),
+              "expires_at": plan["expires_at"], "attempts": plan["attempts"]}
+    # Return detached, canonical JSON; no raw prompts, source text or credentials.
+    result = json.loads(encode({"schema": SCHEMA, "version": VERSION, "batches": previous["batches"] + [record]}))
+    index(result, identity_check=identity_check)
+    return result
+
+def claim_batch(previous, *, binding, nonce, identity_check, now=None, observation=None):
+    """Consume the latest reservation exactly once, without refund or reset."""
+    index(previous, identity_check=identity_check)
+    require(bool(previous["batches"]), "claim_unreserved")
+    require(isinstance(binding, dict) and set(binding) == {"run_id", "activation_sha",
+            "reservation_commit", "plan_sha256"}, "claim_binding")
+    batch = previous["batches"][-1]
+    require(not terminal(batch) and "claim" not in batch, "claim_already_consumed")
+    require(binding["plan_sha256"] == batch["plan_hash"], "claim_plan")
+    now = datetime.now(timezone.utc) if now is None else utc(now)
+    result = json.loads(encode(previous))
+    result["batches"][-1]["claim"] = {
+        "run_id": binding["run_id"], "activation_sha": binding["activation_sha"],
+        "reservation_commit": binding["reservation_commit"], "nonce": nonce,
+        "claimed_at": now.isoformat()}
+    if observation is not None:
+        result["batches"][-1]["claim"]["observation"] = json.loads(encode(observation))
+    index(result, identity_check=identity_check)
+    return result
+
+def close_batch(previous, *, reason, identity_check, now=None):
+    """Explicit terminal metadata; every reserved identity and token stays held."""
+    index(previous, identity_check=identity_check)
+    require(bool(previous["batches"]) and not terminal(previous["batches"][-1]),
+            "journal_batch_terminal")
+    now = datetime.now(timezone.utc) if now is None else utc(now)
+    candidate = json.loads(encode(previous))
+    candidate["batches"][-1]["closure"] = {"reason": reason, "closed_at": now.isoformat()}
+    index(candidate, identity_check=identity_check)
+    return candidate
+
+
+def verify_extension(previous, candidate, *, identity_check, previous_commit=None):
+    index(previous, identity_check=identity_check)
+    index(candidate, identity_check=identity_check)
+    a, b = previous["batches"], candidate["batches"]
+    if len(b) == len(a) + 1:
+        require((not a or terminal(a[-1])) and encode(b[:-1]) == encode(a)
+                and "claim" not in b[-1] and not terminal(b[-1]),
+                "journal_not_append_only")
+    elif a and len(b) == len(a) and not terminal(a[-1]) and "closure" in b[-1]:
+        require(encode(b[:-1]) == encode(a[:-1])
+                and encode({k:v for k,v in b[-1].items() if k != "closure"}) == encode(a[-1]),
+                "journal_not_append_only")
+        require(previous_commit is not None and HEX.fullmatch(previous_commit),
+                "closure_parent_binding")
+    elif a and len(b)==len(a) and "claim" in a[-1] and not terminal(a[-1]) and "result" in b[-1]:
+        require(encode(b[:-1])==encode(a[:-1])
+                and encode({k:v for k,v in b[-1].items() if k!="result"})==encode(a[-1]),
+                "journal_not_append_only")
+        require(previous_commit is not None and b[-1]["result"]["claim_commit"]==previous_commit,
+                "result_parent_binding")
+    else:
+        require(bool(a) and len(b) == len(a)
+                and encode(b[:-1]) == encode(a[:-1]) and "claim" not in a[-1]
+                and not terminal(a[-1]) and "claim" in b[-1] and not terminal(b[-1]),
+                "journal_not_append_only")
+        require(encode({k:v for k,v in b[-1].items() if k != "claim"}) == encode(a[-1]),
+                "journal_not_append_only")
+        require(previous_commit is not None
+                and b[-1]["claim"]["reservation_commit"] == previous_commit,
+                "claim_parent_binding")
+    return digest(encode(candidate))
