@@ -714,6 +714,37 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertIsNone(self.ready)
         self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
 
+    def test_claim_published_during_journal_read(self):
+        # Defer the real owner transition until after the runner has fetched
+        # the reserved head but before its independent remote-head check.
+        original = GitJournal._read_head
+        raced = False
+
+        def emit(line):
+            if line.startswith("AUDITOR-CLAIM-READY "):
+                self.ready = json.loads(line.split(" ", 1)[1])
+            else:
+                self.emit(line)
+
+        def read_head(store, directory):
+            nonlocal raced
+            if self.ready is not None and not raced:
+                raced = True
+                self.owner.claim(self.plan, expected_head=self.reservation,
+                    event=self.event, activation_sha=self.activation, run=self.run_record,
+                    job=self.job_record, publication_approved=True)
+            return original(store, directory)
+
+        with patch.object(GitJournal, "_read_head", read_head):
+            with self.assertRaisesRegex(ValidationError, "^store_head_changed$"):
+                self.run_job(emit=emit)
+
+        self.assertTrue(raced)
+        self.assertIn("claim", self.store.read()[1]["batches"][-1])
+        self.assertEqual(self.diagnostics[-1],
+                         "AUDITOR-RUNNER-PHASE claim_wait failed store_head_changed")
+        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+
     def test_rejects_invalid_key_after_claim_without_transport(self):
         with self.assertRaisesRegex(ValidationError, "transport_key"):
             self.run_job(read_key=lambda: b"invalid key with spaces")
