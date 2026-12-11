@@ -55,7 +55,7 @@ class ProfileFixture:
                             for ident, value in self.descriptions.items()]
         self.source_sha = digest(encode(self.source_rows))
         # Exercise the actual current scientific document, not a parallel test schema.
-        template = Path(__file__).resolve().parents[3] / "protocols" / "academic_alignment.json"
+        template = Path(__file__).resolve().parents[1] / "protocols" / "academic_alignment.json"
         protocol_raw = template.read_bytes()
         self.protocol = json.loads(protocol_raw)
         academic_alignment.validate_protocol(self.protocol)

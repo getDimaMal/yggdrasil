@@ -45,7 +45,7 @@ python pipeline/src/validate_manifest.py --generated-root "$out"
 
 The release v0.1 generator `src/review.py` and its WA/VA scientific document are
 historically pinned; do not modify them to prepare a new experiment. The current
-method uses the [academic alignment v2 document](protocols/academic_alignment.json)
+method uses the [academic alignment v2 document](src/auditor/protocols/academic_alignment.json)
 and ordered `left` / `right` descriptor contexts. New pair IDs are derived from
 canonical ordered context bytes. Old release IDs, labels and hashes are not reused.
 

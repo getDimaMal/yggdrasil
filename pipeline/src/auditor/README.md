@@ -42,7 +42,9 @@ introduce dependency cycles. The architecture tests enforce these boundaries.
 
 Keep scientific method, experiment profile and execution infrastructure distinct.
 
-The current scientific document is [academic alignment v2](../../protocols/academic_alignment.json).
+The current scientific document is [academic alignment v2](protocols/academic_alignment.json),
+co-located with its pure Python method. This is a scientific definition, not an
+experiment or infrastructure manifest.
 It defines ordered `left` / `right` requirement contexts, `left_components` /
 `right_components` and directional `left_broader` / `left_narrower` labels.
 The protocol does not select frameworks or sources. A newly reviewed profile must

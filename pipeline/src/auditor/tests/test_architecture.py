@@ -116,7 +116,14 @@ class TestArchitecture(unittest.TestCase):
 
     def test_no_deployment_pins_in_domain(self):
         import re
-        self.assertEqual(list(ROOT.rglob("*.json")), [], "No deployment JSON in auditor")
+        import json
+        from auditor.protocols import academic_alignment
+        # Only the reviewed scientific method document may live in the domain.
+        # Experiment profiles, infrastructure and activation JSON remain external.
+        document = ROOT / "protocols" / "academic_alignment.json"
+        self.assertEqual(set(ROOT.rglob("*.json")), {document},
+                         "Only scientific protocol JSON is allowed in auditor")
+        academic_alignment.validate_protocol(json.loads(document.read_bytes()))
         for path in production_modules().values():
             text = path.read_text()
             self.assertIsNone(re.search(r'["\'][0-9a-f]{64}["\']', text), path)
