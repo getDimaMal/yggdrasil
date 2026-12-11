@@ -268,7 +268,7 @@ class ProspectiveProfileTests(unittest.TestCase):
         from auditor.services.experiment import Experiment
         p = self.profile
         for changes in (dict(max_batch_seconds=1), dict(spacing_seconds=1),
-                        dict(max_requests=p.max_requests+1), dict(reserved_tokens=p.reserved_tokens+1),
+                        dict(max_requests=p.policy.max_requests+1), dict(reserved_tokens=p.policy.reserved_tokens+1),
                         dict(minute_tokens=1), dict(paid_budget=1)):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
                 Experiment(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
