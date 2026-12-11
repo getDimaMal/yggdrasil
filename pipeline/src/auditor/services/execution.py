@@ -11,7 +11,7 @@ from auditor.models.contracts import ValidationError, FAILURES
 from auditor.models.integrity import encode, digest, require, utc
 from auditor.models.wire import failure, receipt_usage_counts
 from auditor.storages.ledger import Ledger
-from auditor.adapters.transport import TOTAL_SECONDS
+from auditor.models.context import TransportPolicy
 
 # Conservative spacing from completion, not start, avoids overlapping
 # provider rolling windows even when the prior request takes time.
@@ -65,7 +65,7 @@ def _execute_prepared(ledger, prepared, *, post, experiment, before_attempt, aft
     return records
 
 
-def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock, sleep, mode="academic_offline_rehearsal"):
+def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock, sleep, transport, mode="academic_offline_rehearsal"):
     """Internal sequential executor; caller must first consume a fresh claim.
 
     The cross-run reservation holds the entire batch even if this process
@@ -73,6 +73,7 @@ def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock,
     The post callback is supplied only by the trusted entrypoint.
     """
     require(mode in ("academic_offline_rehearsal","academic_live"),"academic_execution_mode")
+    require(type(transport) is TransportPolicy, "runtime_transport_policy")
     policy=experiment.profile.policy
     prepared=tuple(prepared)
     exact_plan(plan,prepared,experiment=experiment)
@@ -96,8 +97,8 @@ def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock,
             if not math.isfinite(after) or after<now+policy.spacing_seconds:
                 return False
             now=after
-        return not (now+TOTAL_SECONDS+10>deadline or (
-            utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()<TOTAL_SECONDS+10)
+        return not (now+transport.attempt_seconds>deadline or (
+            utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()<transport.attempt_seconds)
 
     def after_attempt():
         nonlocal last

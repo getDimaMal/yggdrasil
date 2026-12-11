@@ -5,7 +5,8 @@ import subprocess
 from types import SimpleNamespace
 import unittest
 
-from auditor.tests.fixtures import pilot_validators, prepare_synthetic
+from auditor.tests.fixtures import pilot_validators, prepare_synthetic, RUNTIME
+from auditor.models.context import TransportPolicy
 from auditor.models.contracts import ValidationError, RESPONSE_LIMIT, PreparedRequest
 from auditor.models.integrity import encode
 from auditor.tests.fixtures import make_plan
@@ -38,7 +39,7 @@ class TransportTests(unittest.TestCase):
         self.key = "fixture-not-a-real-key"
 
     def post(self, prepared, key, *, run):
-        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator)
+        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator, transport=RUNTIME.transport)
 
     def test_exact_post_secret_isolation_and_cleanup(self):
         for p in self.ps:
@@ -58,6 +59,16 @@ class TransportTests(unittest.TestCase):
             self.assertFalse(f.response.exists())
             for flag in ("--no-location","--globoff","--noproxy","--max-filesize","--max-time","--retry"):
                 self.assertIn(flag,args)
+    def test_reviewed_timeout_values_reach_curl(self):
+        p = self.ps[0]
+        fake = CurlFixture(p)
+        _bounded_post(p, self.key, run=fake, approved_validator=p.validator,
+                      transport=TransportPolicy(2, 17))
+        args, kwargs = fake.calls[0]
+        self.assertEqual(args[args.index("--connect-timeout")+1], "2")
+        self.assertEqual(args[args.index("--max-time")+1], "17")
+        self.assertEqual(kwargs["timeout"], 22)
+
     def test_old_curl_or_key_injection_blocked(self):
         p=self.ps[0]
         f=CurlFixture(p,version=b"curl 8.3.0")
@@ -72,12 +83,12 @@ class TransportTests(unittest.TestCase):
         changed = replace(p, validator=replace(p.validator,
             model=replace(p.validator.model, name="unreviewed/model")))
         with self.assertRaisesRegex(ValidationError, "transport_provider"):
-            _bounded_post(changed, self.key, run=f, approved_validator=p.validator)
+            _bounded_post(changed, self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport)
         for field, value in (("endpoint", "https://invalid.example"),
                              ("key_name", "OTHER_API_KEY")):
             v = replace(p.validator, provider=replace(p.validator.provider, **{field:value}))
             with self.assertRaisesRegex(ValidationError, "transport_provider"):
-                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=p.validator)
+                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport)
         self.assertEqual(f.calls, [])
 
 
@@ -164,7 +175,7 @@ class SafeHttpDiagnosticTests(unittest.TestCase):
                 (503,"unavailable"),(302,"http_error")):
             fixture=CurlFixture(p,status=str(status).encode(),body=b"private error text")
             with self.assertRaises(TransportHTTPError) as caught:
-                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator)
+                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator, transport=RUNTIME.transport)
             self.assertEqual(str(caught.exception),reason)
             self.assertEqual(caught.exception.http_status,status)
             self.assertNotIn("private error text",repr(caught.exception))

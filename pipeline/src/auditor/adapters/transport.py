@@ -11,10 +11,9 @@ import tempfile
 from auditor.models.contracts import REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
 from auditor.models.integrity import require
 from auditor.models.catalog import parse_catalog
+from auditor.models.context import TransportPolicy, CURL_VERSION_TIMEOUT_SECONDS, PROCESS_EXIT_GRACE_SECONDS
 
 CURL = "/usr/bin/curl"
-CONNECT_SECONDS = 10
-TOTAL_SECONDS = 60
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}
 KEY_PATTERN = re.compile(r"[A-Za-z0-9_.-]{1,512}")
 
@@ -40,14 +39,15 @@ def _call(run, args, *, input_bytes=b"", timeout):
         raise ValidationError("transport_unknown_outcome") from None
 
 def _curl_version(run):
-    p = _call(run,[CURL,"--disable","--version"],timeout=5)
+    p = _call(run,[CURL,"--disable","--version"],timeout=CURL_VERSION_TIMEOUT_SECONDS)
     m = re.match(rb"curl (\d+)\.(\d+)\.(\d+)\b",p.stdout or b"")
     require(p.returncode == 0 and m is not None
             and tuple(map(int,m.groups())) >= (8,4,0), "curl_version")
     # 8.4+ limits unknown-length downloads too. No automatic decompression.
 
-def _bounded_post(prepared,key,*,run,approved_validator):
+def _bounded_post(prepared,key,*,run,approved_validator,transport):
     """Internal wire primitive; caller must validate scope and authorization."""
+    require(type(transport) is TransportPolicy, "runtime_transport_policy")
     require(prepared.validator == approved_validator, "transport_provider")
     provider = approved_validator.provider
     parse_catalog({provider.id: {"endpoint": provider.endpoint, "key_name": provider.key_name,
@@ -69,13 +69,13 @@ def _bounded_post(prepared,key,*,run,approved_validator):
         args=[CURL,"--disable","--config","-","--silent","--no-location","--globoff",
               "--retry","0","--noproxy","*","--proto","=https",
               "--proto-redir","=https","--tlsv1.2","--http1.1",
-              "--connect-timeout",str(CONNECT_SECONDS),"--max-time",str(TOTAL_SECONDS),
+              "--connect-timeout",str(transport.connect_timeout_seconds),"--max-time",str(transport.request_timeout_seconds),
               "--max-filesize",str(RESPONSE_LIMIT),"--request","POST",
               "--header","Content-Type: application/json",
               "--header","Accept: application/json","--header","Accept-Encoding: identity",
               "--data-binary","@"+str(request),"--output",str(response),
               "--write-out","%{http_code}",prepared.validator.provider.endpoint]
-        p=_call(run,args,input_bytes=config,timeout=TOTAL_SECONDS+5)
+        p=_call(run,args,input_bytes=config,timeout=transport.request_timeout_seconds+PROCESS_EXIT_GRACE_SECONDS)
         if p.returncode==63:
             raise ValidationError("response_size")
         require(p.returncode==0,"transport_unknown_outcome")

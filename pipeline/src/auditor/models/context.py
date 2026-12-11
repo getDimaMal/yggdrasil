@@ -88,10 +88,37 @@ MAX_CLAIM_WAIT_SECONDS = 150
 MAX_CLAIM_POLL_SECONDS = 30
 
 
+# Transport safety ceilings, not runtime defaults.
+MAX_CONNECT_TIMEOUT_SECONDS = 10
+MAX_REQUEST_TIMEOUT_SECONDS = 60
+CURL_VERSION_TIMEOUT_SECONDS = 5
+PROCESS_EXIT_GRACE_SECONDS = 5
+MAX_ATTEMPT_SECONDS = MAX_REQUEST_TIMEOUT_SECONDS + CURL_VERSION_TIMEOUT_SECONDS + PROCESS_EXIT_GRACE_SECONDS
+
+
+@dataclass(frozen=True)
+class TransportPolicy:
+    connect_timeout_seconds: int
+    request_timeout_seconds: int
+
+    def __post_init__(self):
+        require(type(self.request_timeout_seconds) is int
+                and 0 < self.request_timeout_seconds <= MAX_REQUEST_TIMEOUT_SECONDS
+                and type(self.connect_timeout_seconds) is int
+                and 0 < self.connect_timeout_seconds <= min(
+                    self.request_timeout_seconds, MAX_CONNECT_TIMEOUT_SECONDS),
+                "runtime_transport_policy")
+
+    @property
+    def attempt_seconds(self):
+        return self.request_timeout_seconds + CURL_VERSION_TIMEOUT_SECONDS + PROCESS_EXIT_GRACE_SECONDS
+
+
 @dataclass(frozen=True)
 class RuntimePolicy:
     claim_wait_seconds: int
     claim_poll_seconds: int
+    transport: TransportPolicy
 
     def __post_init__(self):
         require(type(self.claim_wait_seconds) is int
@@ -100,6 +127,7 @@ class RuntimePolicy:
                 and 0 < self.claim_poll_seconds <= min(
                     self.claim_wait_seconds, MAX_CLAIM_POLL_SECONDS),
                 "runtime_claim_policy")
+        require(type(self.transport) is TransportPolicy, "runtime_transport_policy")
 
 
 @dataclass(frozen=True)

@@ -97,7 +97,6 @@ verify_extension = partial(planning.verify_extension, experiment=MOCK_EXPERIMENT
 append_validated_plan = partial(planning.append_validated_plan, experiment=MOCK_EXPERIMENT)
 claim_batch = partial(planning.claim_batch, experiment=MOCK_EXPERIMENT)
 exact_plan = partial(execution.exact_plan, experiment=EXPERIMENT)
-_run_batch = partial(execution._run_batch, experiment=EXPERIMENT)
 _validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)
 validate_frozen_offline_bundle = partial(publication.validate_frozen_offline_bundle, experiment=EXPERIMENT)
 validate_live_bundle = partial(publication.validate_live_bundle, experiment=EXPERIMENT,
@@ -112,12 +111,14 @@ WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_n
 INFRASTRUCTURE_FIXTURE = PROFILE_ROOT / "infrastructure.json"
 INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 1,
     "profile_blob": PROFILE_BLOB, "workflow": asdict(IDENTITY),
-    "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3},
+    "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3,
+        "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60}},
     "storage": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
         "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64}}))
 DEPLOYMENT = DeploymentTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
 _, STORAGE, RUNTIME = load_reviewed_infrastructure(DEPLOYMENT)
+_run_batch = partial(execution._run_batch, experiment=EXPERIMENT, transport=RUNTIME.transport)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/test-only-auditor-probe"
 
@@ -336,7 +337,7 @@ def _curl_once(prepared, key, *, run):
     require(prepared.validator == pilot_validators().get(prepared.validator.id)
             and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    return _bounded_post(prepared,key,run=run,approved_validator=pilot_validators()[prepared.validator.id])
+    return _bounded_post(prepared,key,run=run,approved_validator=pilot_validators()[prepared.validator.id], transport=RUNTIME.transport)
 
 class CurlFixture:
     def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):

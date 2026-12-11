@@ -5,7 +5,7 @@ from pathlib import Path, PurePosixPath
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
 from auditor.models.context import (StoreConfiguration, ExperimentProfile, ExecutionPolicy,
-    DeploymentTrust, WorkflowIdentity, RuntimePolicy)
+    DeploymentTrust, WorkflowIdentity, RuntimePolicy, TransportPolicy)
 from auditor.models.catalog import parse_catalog, resolve_validator
 
 
@@ -42,8 +42,12 @@ def load_reviewed_infrastructure(deployment):
         require(configuration.remote == "https://github.com/" + identity.repository + ".git",
                 "execution_storage_repository")
         require(configuration.ref != identity.ref, "infrastructure_journal_ref")
-        runtime = RuntimePolicy(**_fields(doc["runtime"],
-            "claim_wait_seconds claim_poll_seconds", "infrastructure_schema"))
+        runtime_fields = _fields(doc["runtime"],
+            "claim_wait_seconds claim_poll_seconds transport", "infrastructure_schema")
+        transport = TransportPolicy(**_fields(runtime_fields["transport"],
+            "connect_timeout_seconds request_timeout_seconds", "infrastructure_schema"))
+        runtime = RuntimePolicy(runtime_fields["claim_wait_seconds"],
+                                runtime_fields["claim_poll_seconds"], transport)
         return identity, configuration, runtime
     except ValidationError:
         raise

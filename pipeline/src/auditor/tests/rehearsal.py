@@ -1,5 +1,6 @@
 """Isolated integration and reconstruction scenarios; never live authority."""
 from auditor.adapters.transport import _bounded_post
+from auditor.tests.fixtures import RUNTIME
 from auditor.models.context import StoreConfiguration
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import HEX, digest, encode, require, utc
@@ -201,7 +202,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
         preflight(plan,prepared,experiment=experiment,transport_run=fixture,
                   deployment=deployment)
     result=_run_batch(plan,prepared,binding,ledger_path,experiment=experiment,
-        post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=validators[p.validator.id]),
+        post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=validators[p.validator.id], transport=RUNTIME.transport),
         clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
                    "provider_calls":0,"execution_authorized":False}

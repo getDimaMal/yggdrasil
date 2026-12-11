@@ -16,6 +16,7 @@ from auditor.tests.fixtures import activation_message, validate_gate, REPOSITORY
 from auditor.tests.rehearsal import simulate_batch
 from auditor.tests.fixtures import envelope, EXPERIMENT
 from auditor.services.execution import _run_batch
+from auditor.tests.fixtures import RUNTIME
 
 class ExecutionGateTests(unittest.TestCase):
     def setUp(self):
@@ -166,7 +167,7 @@ class BatchExecutorTests(unittest.TestCase):
 
         return _run_batch(self.plan, self.prepared, self.binding,
             Path(self.tmp.name)/"batch.sqlite3", experiment=self.experiment,
-            post=post, clock=lambda: self.clock, sleep=sleep)
+            post=post, clock=lambda: self.clock, sleep=sleep, transport=RUNTIME.transport)
 
     def test_real_batch_orders_and_spaces_requests(self):
         result = self.execute()

@@ -2,11 +2,10 @@
 from dataclasses import dataclass
 import json
 from types import MappingProxyType
-from auditor.models.context import ExperimentProfile
+from auditor.models.context import ExperimentProfile, MAX_ATTEMPT_SECONDS
 from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError, REQUEST_LIMIT
 from auditor.models.integrity import encode, digest, HEX, require, positive
 from auditor.models.wire import build_request, normalize as normalize_response
-from auditor.adapters.transport import TOTAL_SECONDS
 
 
 @dataclass(frozen=True)
@@ -130,7 +129,7 @@ class Experiment:
                 and 0 < policy.max_requests <= min(12, policy.max_daily_requests)
                 and policy.spacing_seconds >= 61
                 and policy.max_batch_seconds >= (
-                    policy.max_requests * (TOTAL_SECONDS + 10)
+                    policy.max_requests * MAX_ATTEMPT_SECONDS
                     + (policy.max_requests - 1) * policy.spacing_seconds)
                 and policy.max_batch_seconds < policy.max_approval_seconds
                 and policy.reserved_tokens <= policy.daily_tokens, "experiment_resource_policy")
