@@ -1,0 +1,63 @@
+name: WA-VA mathematics v2 authorization preparation
+
+# Offline final review; no protected environment, credential, provider or journal write.
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/wa-va-math-v2-authorization'
+    paths:
+      - '.github/workflows/wa-va-math-v2-authorization.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    name: Reconstruct both profiles and verify activation-independent tests
+    if: github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact review revision
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/getDimaMal/yggdrasil.git
+          git fetch --no-tags --depth=1 origin '56b45eac03a7092167e80178af1b4e1736d68668bfbd5983eb67f040cb5a545f'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = '56b45eac03a7092167e80178af1b4e1736d68668bfbd5983eb67f040cb5a545f'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reconstruct both exact profiles and exercise isolated transports
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          export GIT_ALLOW_PROTOCOL=file
+          export GIT_TERMINAL_PROMPT=0
+          python -m auditor.tests.readiness_cli --verify-profile data/reviews/wa-va-math-v2/profile.json 2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f
+          python -m auditor.tests.readiness_cli --verify-profile data/reviews/wa-va-math-v2-batch-02/profile.json a3f2674f4018e4186ae3858ff117d060532acf39d114c2020a4847e4fcb94c68
+      - name: Exercise standalone unit suite with non-authorizing fixture metadata
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          snapshot="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$snapshot"
+          cd "$snapshot"
+          test ! -e .git
+          export PYTHONPATH="$PWD/pipeline/src"
+          printf '%s\n' '{"fixture_only":true}' > pipeline/.offline-activation.json
+          python -m unittest discover -s pipeline/tests -p 'test_*.py'
+          python pipeline/src/validate_manifest.py
+          python pipeline/src/validate_data.py
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          text = Path(".github/workflows/knowledge-release-v01.yml").read_text()
+          step = text.split("      - name: Reject active execution metadata in merge or release candidates\n", 1)[1]
+          lines = step.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0].splitlines()
+          script = "\n".join(line[10:] for line in lines)
+          assert subprocess.run(["bash", "-c", script]).returncode == 1
+          Path("pipeline/.offline-activation.json").unlink()
+          assert subprocess.run(["bash", "-c", script]).returncode == 0
+          print("OFFLINE-RELEASE-BOUNDARY: unit tests independent; merge guard rejects fixture; clean candidate passes")
+          PY
