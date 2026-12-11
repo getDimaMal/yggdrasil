@@ -1,14 +1,14 @@
 """Isolated integration and reconstruction scenarios; never live authority."""
 from auditor.adapters.transport import _bounded_post
 from auditor.tests.fixtures import RUNTIME
-from auditor.models.context import StoreConfiguration
-from auditor.models.contracts import ValidationError
+from auditor.models.infrastructure import StoreConfiguration
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import HEX, digest, encode, require, utc
 from auditor.models.receipts import BINDING, result_envelope
-from auditor.models.reservation import initial
+from auditor.models.journal import initial
 from auditor.services.execution import _execute_prepared
-from auditor.storages.ledger import Ledger
-from auditor.storages.store import GitReservationStore, StoreChecks
+from auditor.storage.ledger import Ledger
+from auditor.storage.journal import GitReservationStore, StoreChecks
 from auditor.services import authorization, planning, publication
 from auditor.services.runner import preflight
 from auditor.tests.fixtures import (

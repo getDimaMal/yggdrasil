@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 from auditor.tests.fixtures import WORKFLOW, JOB, observe_workflow, attach_observed_receipt, candidate_publication, pilot_store
 from auditor.tests.fixtures import receipt_lines, validate_live_bundle
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.tests.fixtures import AcademicLiveFixture
 

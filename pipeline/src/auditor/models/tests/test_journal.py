@@ -5,9 +5,9 @@ import json
 import unittest
 
 from auditor.tests.fixtures import pilot_validators, prepare_synthetic, prepare
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import make_plan
-from auditor.models.reservation import initial, close_batch
+from auditor.models.journal import initial, close_batch
 from auditor.tests.fixtures import validate_identity
 from auditor.tests.fixtures import reserve_batch, verify_extension
 

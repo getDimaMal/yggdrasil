@@ -6,10 +6,10 @@ import tempfile
 import unittest
 
 from auditor.tests.fixtures import prepare_synthetic
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode
 from auditor.tests.fixtures import make_plan
-from auditor.models.reservation import initial
+from auditor.models.journal import initial
 from auditor.tests.fixtures import GitReservationStore, REF
 from auditor.tests.fixtures import pilot_store
 
@@ -21,14 +21,14 @@ class GitStoreTests(unittest.TestCase):
 
     def test_git_subprocess_uses_reviewed_timeout(self):
         from unittest.mock import patch
-        from auditor.storages.store import GitReservationStore
+        from auditor.storage.journal import GitReservationStore
         config = replace(self.fixture.store.configuration, git_timeout_seconds=17)
         store = GitReservationStore(checks=self.fixture.store.checks, configuration=config)
-        with patch("auditor.storages.store.subprocess.run",
+        with patch("auditor.storage.journal.subprocess.run",
                    return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b"")) as run:
             self.assertEqual(store._git(self.fixture.remote, "status"), b"ok")
             self.assertEqual(run.call_args.kwargs["timeout"], 17)
-        with patch("auditor.storages.store.subprocess.run",
+        with patch("auditor.storage.journal.subprocess.run",
                    side_effect=subprocess.TimeoutExpired("git", 17)):
             with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
                 store._git(self.fixture.remote, "status")

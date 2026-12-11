@@ -6,8 +6,8 @@ from dataclasses import replace
 from pathlib import Path
 from auditor.models.integrity import digest
 
-from auditor.models.contracts import ValidationError
-from auditor.config.loaders import (_load_validators, load_experiment_profile,
+from auditor.models.integrity import ValidationError
+from auditor.manifests import (_load_validators, load_experiment_profile,
     load_reviewed_infrastructure)
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.context import DeploymentTrust

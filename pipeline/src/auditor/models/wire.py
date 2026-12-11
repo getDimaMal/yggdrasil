@@ -4,8 +4,22 @@ No network, credentials, destination policy or execution authority. The
 adapter and the versioned scientific protocol share these exact encodings.
 """
 import json
-from auditor.models.contracts import ValidationError, REQUEST_LIMIT, RESPONSE_LIMIT, FAILURES, REASONING_WIRE, ZERO_COST_WIRE, WIRE_PROTOCOLS
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode, digest, require
+
+REASONING_WIRE = "chat-completions-reasoning-v1"
+ZERO_COST_WIRE = "chat-completions-zero-cost-v1"
+WIRE_PROTOCOLS = frozenset((REASONING_WIRE, ZERO_COST_WIRE))
+
+FAILURES = frozenset(("http_error", "transport_unknown_outcome", "invalid_response",
+                      "unavailable", "not_run", "response_size", "provider_error",
+                      "model_identity", "choice_count", "incomplete_response", "unexpected_response",
+                      "response_schema", "response_label", "response_rationale",
+                      "evidence_binding", "usage_binding", "zero_cost_not_confirmed"))
+
+REQUEST_LIMIT = 6000
+RESPONSE_LIMIT = 1_000_000
+
 
 def build_request(validator, instructions, response_format, payload, *, strict_privacy=False):
     require(validator.provider.wire_protocol in WIRE_PROTOCOLS, "request_provider_contract")

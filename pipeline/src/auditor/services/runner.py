@@ -12,7 +12,8 @@ import time
 
 from auditor.services.authorization import validate_approval, plan_from_approval
 from auditor.services.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
-from auditor.models.context import ExecutionContext, RuntimePolicy
+from auditor.models.context import ExecutionContext
+from auditor.models.infrastructure import RuntimePolicy
 from auditor.services.authorization import require_execution_context, require_reviewed_profile
 from auditor.services.publication import receipt_lines
 from auditor.models.receipts import result_envelope

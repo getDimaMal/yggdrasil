@@ -9,7 +9,7 @@ def verify_profile(profile_path, expected_blob):
     from auditor.protocols import academic_alignment
     from pathlib import Path
     ROOT = Path(__file__).resolve().parents[4]
-    from auditor.adapters.sources import stream_frozen_source, verify_node
+    from auditor.adapters.learning_commons import stream_frozen_source, verify_node
     from auditor.services.planning import candidate_plan
     experiment = compose_experiment(profile_path=profile_path, expected_blob=expected_blob,
                                     repository_root=ROOT, method=academic_alignment)

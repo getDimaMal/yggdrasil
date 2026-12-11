@@ -5,11 +5,11 @@ from unittest.mock import patch
 
 from auditor.tests.rehearsal import reserve_frozen_local
 from auditor.tests.fixtures import _fixture_store
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import GitReservationStore, GENESIS, REMOTE
 from auditor.tests.rehearsal import AcademicFixtureStore
 from auditor.tests.fixtures import pilot_store
-from auditor.models.reservation import initial
+from auditor.models.journal import initial
 
 class AcademicReservationTests(unittest.TestCase):
     def test_production_remote_rejected_before_plan_or_io(self):

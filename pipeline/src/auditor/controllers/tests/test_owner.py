@@ -1,8 +1,8 @@
 from dataclasses import replace
 import unittest
 from auditor.models.context import ExecutionContext
-from auditor.models.contracts import ValidationError
-from auditor.storages.store import GitReservationStore
+from auditor.models.integrity import ValidationError
+from auditor.storage.journal import GitReservationStore
 from auditor.controllers.owner import OwnerController
 from auditor.services.owner import compose_reservation_store as configured_store
 from auditor.tests.fixtures import EXPERIMENT

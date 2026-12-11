@@ -6,8 +6,8 @@ import tempfile
 import unittest
 
 from auditor.tests.fixtures import pilot_validators, prepare_synthetic
-from auditor.models.contracts import ValidationError
-from auditor.storages.ledger import Ledger
+from auditor.models.integrity import ValidationError
+from auditor.storage.ledger import Ledger
 from auditor.tests.fixtures import make_plan
 
 class LedgerTests(unittest.TestCase):

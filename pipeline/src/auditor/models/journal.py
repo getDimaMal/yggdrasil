@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import json
 
 from auditor.models.integrity import HEX, ID, require, utc, positive, digest, encode
-from auditor.models.contracts import MAX_BATCH_REQUESTS
+from auditor.models.experiment import MAX_BATCH_REQUESTS
 
 SCHEMA = "reservation-journal"
 VERSION = 1

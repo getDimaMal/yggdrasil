@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from auditor.models.contracts import FAILURES
+from auditor.models.wire import FAILURES
 from auditor.models.integrity import HEX, require, utc, encode, digest
 
 # Internal fail-closed contention bound for the exclusive local ledger.

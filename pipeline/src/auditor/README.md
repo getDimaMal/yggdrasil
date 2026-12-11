@@ -4,20 +4,20 @@ Domain of the [Knowledge Pipeline](../../README.md) for bounded scientific revie
 
 ## Architecture
 
-Domain-oriented modular monolith; MVC with necessary services, storages, adapters and protocols.
+Domain-oriented modular monolith; MVC with necessary services, storage, adapters and protocols.
 
 | Subsystem | Responsibility |
 |---|---|
-| `models/` | Contracts, integrity, reservation and receipt validation |
-| `config/` | Reviewed current-format configuration |
+| `models/` | Pure catalog, request, receipt, journal, experiment, infrastructure, context, approval, integrity and wire contracts |
+| `manifests.py` | Reviewed current-format configuration |
 | `protocols/` | Pure scientific methods |
-| `adapters/` | External providers, GitHub and sources |
-| `storages/` | Git journal and SQLite accounting |
+| `adapters/` | External providers, GitHub and Learning Commons |
+| `storage/` | Git journal and SQLite accounting |
 | `services/` | Preparation, planning, authorization, execution, publication and verification |
 | `controllers/` | Composition and public operations |
 | `tests/` | Cross-component tests and shared fixtures |
 
-Models and protocols are pure; infrastructure depends on models/config as appropriate, services orchestrate, controllers compose. No dependency cycles or import-time application I/O. Tests are colocated; shared fixtures and integration rehearsals live directly under tests/ (no separate support hierarchy). No unnecessary package markers. Architecture tests enforce dependency directions.
+Models and protocols are pure; infrastructure depends on models/manifests as appropriate, services orchestrate, controllers compose. No dependency cycles or import-time application I/O. Tests are colocated; shared fixtures and integration rehearsals live directly under tests/ (no separate support hierarchy). No unnecessary package markers. Architecture tests enforce dependency directions.
 
 ## Configuration and entry points
 

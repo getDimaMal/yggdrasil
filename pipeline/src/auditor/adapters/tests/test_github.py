@@ -3,7 +3,7 @@ import copy
 from dataclasses import replace
 import unittest
 
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import REPOSITORY, BRANCH, ACTOR
 from auditor.tests.fixtures import verify_context, IDENTITY, observe_workflow
 from auditor.tests.fixtures import AcademicLiveFixture

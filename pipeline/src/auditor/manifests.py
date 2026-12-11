@@ -2,10 +2,11 @@
 import json
 from pathlib import Path, PurePosixPath
 
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.context import (StoreConfiguration, ExperimentProfile, ExecutionPolicy,
-    DeploymentTrust, WorkflowIdentity, RuntimePolicy, TransportPolicy)
+from auditor.models.infrastructure import StoreConfiguration, WorkflowIdentity, RuntimePolicy, TransportPolicy
+from auditor.models.experiment import ExperimentProfile, ExecutionPolicy
+from auditor.models.context import DeploymentTrust
 from auditor.models.catalog import parse_catalog, resolve_validator
 
 

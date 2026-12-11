@@ -1,19 +1,20 @@
 """Shared current-format synthetic experiment and isolated external dependencies."""
 from auditor.adapters import github
-from auditor.adapters.sources import stream_frozen_source, verify_node
+from auditor.adapters.learning_commons import stream_frozen_source, verify_node
 from auditor.adapters.transport import _bounded_post
-from auditor.config.loaders import load_reviewed_infrastructure
+from auditor.manifests import load_reviewed_infrastructure
 from auditor.tests.profile_fixture import ProfileFixture
-from auditor.models.context import StoreConfiguration, DeploymentTrust, ExecutionContext, WorkflowIdentity
+from auditor.models.infrastructure import StoreConfiguration, WorkflowIdentity
+from auditor.models.context import DeploymentTrust, ExecutionContext
 from auditor.models.integrity import digest, encode, require
 from auditor.models.receipts import result_envelope
-from auditor.models.reservation import initial
+from auditor.models.journal import initial
 from auditor.protocols.academic_alignment import render_payload
 from auditor.services import planning, execution, publication, authorization
 from auditor.services.authorization import SCHEMA, activation_config, activation_message
 from auditor.services.owner import compose_reservation_store as configured_store
 from auditor.services.owner import store_checks
-from auditor.storages.store import GitReservationStore, StoreChecks, FILE
+from auditor.storage.journal import GitReservationStore, StoreChecks, FILE
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -175,7 +176,7 @@ def provider_wire_fixture(prepared):
     """Fabricate an offline alternate-provider wire contract, never a pilot model."""
     from dataclasses import replace
     import json
-    from auditor.models.contracts import Provider, Model
+    from auditor.models.catalog import Provider, Model
     from auditor.models.wire import build_request
 
     provider = Provider("wire-fixture-provider", "https://example.invalid/chat", "FIXTURE_API_KEY", "chat-completions-zero-cost-v1")
@@ -198,7 +199,7 @@ def _fixture_store(root, *, factory=pilot_store):
                      input_bytes=encode(initial())).decode().strip()
     entries = ["100644 blob "+blob+"\t"+FILE]
     if seed.configuration.profile_blob is not None:
-        from auditor.storages.store import PROFILE_FILE
+        from auditor.storage.journal import PROFILE_FILE
         pin = seed._git(root, "hash-object", "-w", "--stdin",
             input_bytes=encode({"profile_blob": seed.configuration.profile_blob})).decode().strip()
         entries.append("100644 blob "+pin+"\t"+PROFILE_FILE)

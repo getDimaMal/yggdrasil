@@ -1,7 +1,41 @@
 """Pure provider/model catalog and validator resolution contracts."""
 import re
 from types import MappingProxyType
-from auditor.models.contracts import Provider, Model, Validator, ValidationError, WIRE_PROTOCOLS
+from dataclasses import dataclass
+from auditor.models.integrity import ValidationError
+from auditor.models.wire import REASONING_WIRE, WIRE_PROTOCOLS
+
+
+@dataclass(frozen=True)
+class Provider:
+    id: str
+    endpoint: str
+    key_name: str
+    wire_protocol: str
+
+
+@dataclass(frozen=True)
+class Model:
+    id: str
+    provider_id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Validator:
+    id: str
+    model: Model
+    provider: Provider
+    protocol_id: str
+    max_output: int
+    reasoning_effort: str | None
+
+    def __post_init__(self):
+        if self.provider.wire_protocol == REASONING_WIRE:
+            if not isinstance(self.reasoning_effort, str) or self.reasoning_effort not in ("low", "medium", "high"):
+                raise ValidationError("config_reasoning_effort")
+        elif self.reasoning_effort is not None:
+            raise ValidationError("config_reasoning_effort")
 
 def _identifier(value):
     return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", value)

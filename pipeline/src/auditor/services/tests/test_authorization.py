@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 from auditor.tests.fixtures import plan_from_approval
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.tests.fixtures import AcademicLiveFixture
 

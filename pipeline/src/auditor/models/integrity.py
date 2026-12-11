@@ -4,7 +4,8 @@ import json
 import re
 from datetime import datetime, timezone
 
-from auditor.models.contracts import ValidationError
+class ValidationError(ValueError):
+    """Fixed diagnostic, not provider data."""
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")

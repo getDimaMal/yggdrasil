@@ -7,12 +7,13 @@ import json
 import re
 from pathlib import Path
 import subprocess
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import HEX, require, digest, encode
-from auditor.models.context import WorkflowIdentity
-from auditor.models.reservation import OBSERVATION_FIELDS
+from auditor.models.infrastructure import WorkflowIdentity
+from auditor.models.journal import OBSERVATION_FIELDS
 from auditor.models.receipts import MAX_RESULT_BYTES
-from auditor.models.context import DeploymentTrust, MAX_CHECKOUT_GIT_TIMEOUT_SECONDS
+from auditor.models.context import DeploymentTrust
+from auditor.models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS
 
 _STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
 

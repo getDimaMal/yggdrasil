@@ -8,7 +8,7 @@ from auditor.adapters.github import read_checkout, read_event
 from auditor.services.runner import run
 from auditor.services.authorization import MAX_CONFIG_BYTES
 from auditor.services.experiment import Experiment
-from auditor.adapters.sources import stream_frozen_source, verify_node
+from auditor.adapters.learning_commons import stream_frozen_source, verify_node
 from auditor.models.context import ExecutionContext
 from auditor.models.integrity import require
 

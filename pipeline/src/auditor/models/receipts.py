@@ -1,6 +1,16 @@
 """Provider-neutral validation of receipt integrity and accounting."""
-from auditor.models.contracts import FAILURES
+from dataclasses import dataclass
+from auditor.models.catalog import Validator
+from auditor.models.wire import FAILURES
 from auditor.models.integrity import HEX, require, utc, encode
+
+@dataclass(frozen=True)
+class ReceiptIdentity:
+    identity: dict
+    validator: Validator
+    primary_ids: tuple
+    evidence_ids: tuple
+
 
 RESULT_SCHEMA = "execution-results"
 RESULT_VERSION = 1

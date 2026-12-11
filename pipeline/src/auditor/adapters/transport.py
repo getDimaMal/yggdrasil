@@ -8,10 +8,12 @@ import re
 import subprocess
 import tempfile
 
-from auditor.models.contracts import REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
+from auditor.models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import require
 from auditor.models.catalog import parse_catalog
-from auditor.models.context import ExecutionPolicy, TransportPolicy, CURL_VERSION_TIMEOUT_SECONDS, PROCESS_EXIT_GRACE_SECONDS
+from auditor.models.experiment import ExecutionPolicy
+from auditor.models.infrastructure import TransportPolicy, CURL_VERSION_TIMEOUT_SECONDS, PROCESS_EXIT_GRACE_SECONDS
 
 CURL = "/usr/bin/curl"
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}

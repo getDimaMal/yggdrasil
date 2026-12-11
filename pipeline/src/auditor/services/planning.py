@@ -1,7 +1,8 @@
 """Plan assembly and durable reservation validation for an explicitly selected experiment."""
-from auditor.models.contracts import REQUEST_LIMIT, MAX_BATCH_REQUESTS
+from auditor.models.wire import REQUEST_LIMIT
+from auditor.models.experiment import MAX_BATCH_REQUESTS
 from auditor.models.integrity import HEX, ID, require, utc, positive, encode, digest
-from auditor.models import reservation as journal
+from auditor.models import journal
 
 # Bind journal identities to the explicitly selected experiment contract.
 def validate_identity(identity, *, experiment):

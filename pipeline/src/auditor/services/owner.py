@@ -18,10 +18,11 @@ from auditor.services.planning import append_validated_plan, verify_extension, c
 from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
-from auditor.storages.store import GitReservationStore, StoreChecks
-from auditor.models.context import ExecutionContext, WorkflowIdentity, StoreConfiguration
+from auditor.storage.journal import GitReservationStore, StoreChecks
+from auditor.models.context import ExecutionContext
+from auditor.models.infrastructure import WorkflowIdentity, StoreConfiguration
 from auditor.services.authorization import require_execution_context, require_reviewed_profile
-from auditor.config.loaders import load_reviewed_infrastructure
+from auditor.manifests import load_reviewed_infrastructure
 
 
 @dataclass(frozen=True)

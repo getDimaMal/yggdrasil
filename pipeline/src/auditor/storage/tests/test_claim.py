@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Barrier
 import unittest
 
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.tests.fixtures import GitReservationStore, REF
 from auditor.tests.fixtures import pilot_store

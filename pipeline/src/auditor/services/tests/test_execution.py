@@ -7,10 +7,10 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 from auditor.tests.fixtures import pilot_validators, prepare_synthetic
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode
 from auditor.tests.fixtures import make_plan, candidate_plan
-from auditor.models.reservation import initial
+from auditor.models.journal import initial
 from auditor.tests.fixtures import reserve_batch
 from auditor.tests.fixtures import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
 from auditor.tests.rehearsal import simulate_batch

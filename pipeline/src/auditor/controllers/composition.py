@@ -1,5 +1,5 @@
 """Compose an explicitly supplied profile and scientific method."""
-from auditor.config.loaders import load_experiment_profile, load_reviewed_infrastructure
+from auditor.manifests import load_experiment_profile, load_reviewed_infrastructure
 from auditor.models.context import ExecutionContext
 from auditor.services.experiment import Experiment
 

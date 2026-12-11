@@ -13,12 +13,12 @@ from pathlib import Path
 
 from dataclasses import dataclass
 from typing import Callable
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode, digest, require, HEX, utc
 from auditor.models.receipts import MAX_RESULT_BYTES
-from auditor.models.reservation import initial, index, verify_extension, claim_batch, close_batch, terminal
+from auditor.models.journal import initial, index, verify_extension, claim_batch, close_batch, terminal
 
-from auditor.models.context import StoreConfiguration
+from auditor.models.infrastructure import StoreConfiguration
 FILE = "reservations.json"
 PROFILE_FILE = "profile.json"
 MAX_STATE_BYTES = 1_000_000

@@ -1,8 +1,8 @@
 """Claim polling obeys the reviewed runtime policy without real waiting."""
 import unittest
 from types import SimpleNamespace
-from auditor.models.context import RuntimePolicy, TransportPolicy
-from auditor.models.contracts import ValidationError
+from auditor.models.infrastructure import RuntimePolicy, TransportPolicy
+from auditor.models.integrity import ValidationError
 from auditor.services.runner import wait_for_claim
 
 

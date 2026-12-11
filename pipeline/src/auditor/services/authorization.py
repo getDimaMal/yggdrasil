@@ -5,10 +5,11 @@ Metadata checks are not independent attestation or execution authority.
 from datetime import datetime, timezone
 
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
-from auditor.models.context import (DeploymentTrust, ExecutionContext, WorkflowIdentity,
-    OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema)
+from auditor.models.context import DeploymentTrust, ExecutionContext
+from auditor.models.infrastructure import WorkflowIdentity
+from auditor.models.approval import OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
-from auditor.config.loaders import require_pinned_profile
+from auditor.manifests import require_pinned_profile
 from auditor.adapters.github import validate_observation, verify_context
 
 EVENT_FIELDS = {"repository", "ref", "actor", "event_name", "run_attempt",

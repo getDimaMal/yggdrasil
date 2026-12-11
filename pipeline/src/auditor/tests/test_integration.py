@@ -3,9 +3,9 @@ from pathlib import Path
 import unittest
 
 from auditor.tests.fixtures import pilot_validators, prepare_synthetic
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import ACTOR, BRANCH, REPOSITORY, activation_message
-from auditor.storages.store import GitReservationStore
+from auditor.storage.journal import GitReservationStore
 from auditor.tests.fixtures import pilot_store
 from auditor.tests.fixtures import make_plan
 from auditor.tests.rehearsal import simulate_full_batch

@@ -7,9 +7,9 @@ from unittest.mock import patch
 from auditor.tests.fixtures import load_frozen_preparation, verify_reconstruction, RESERVED_TOKENS
 from auditor.tests.fixtures import (frozen_receipt_views, profile_checkout,
     PROFILE, PROFILE_PATH, PROFILE_BLOB)
-from auditor.config.loaders import load_experiment_profile
+from auditor.manifests import load_experiment_profile
 from auditor.models.integrity import digest
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import EXPERIMENT, PROFILE_ROOT, FIXTURE
 
 class AcademicPlanTests(unittest.TestCase):
@@ -188,7 +188,7 @@ class CurrentProfileTests(unittest.TestCase):
         from shutil import copyfile
         from auditor import compose_experiment
         from auditor.protocols import academic_alignment
-        from auditor.models.context import ExperimentProfile
+        from auditor.models.experiment import ExperimentProfile
         entry = self.entry
         doc = json.loads((self.root / entry["profile"]).read_bytes())
         self.assertIs(type(self.profile), ExperimentProfile)
@@ -338,11 +338,11 @@ class CurrentProfileTests(unittest.TestCase):
 
     def test_profile_bound_journal_checks_genesis_and_every_snapshot(self):
         from dataclasses import replace
-        from auditor.models.context import StoreConfiguration
+        from auditor.models.infrastructure import StoreConfiguration
         from auditor.models.integrity import encode
-        from auditor.models.reservation import initial
+        from auditor.models.journal import initial
         from auditor.services.owner import store_checks
-        from auditor.storages.store import GitReservationStore, PROFILE_FILE
+        from auditor.storage.journal import GitReservationStore, PROFILE_FILE
         from auditor.tests.fixtures import IDENTITY, _fixture_store
         checks = store_checks(self.experiment, IDENTITY)
         pin = self.profile.profile_blob

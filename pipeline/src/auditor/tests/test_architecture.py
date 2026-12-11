@@ -21,12 +21,12 @@ class ArchitectureTests(unittest.TestCase):
         graph = {}
         allowed = {
             "models": {"models"},
-            "config": {"models", "config"},
-            "adapters": {"models", "config", "adapters"},
+            "manifests": {"models", "manifests"},
+            "adapters": {"models", "manifests", "adapters"},
             "protocols": {"models", "protocols"},
-            "storages": {"models", "storages"},
-            "services": {"models", "config", "adapters", "storages", "services"},
-            "controllers": {"models", "config", "protocols", "adapters", "services", "controllers"},
+            "storage": {"models", "storage"},
+            "services": {"models", "manifests", "adapters", "storage", "services"},
+            "controllers": {"models", "manifests", "protocols", "adapters", "services", "controllers"},
         }
         # Include the public package boundary in the test-import prohibition,
         # without treating its intentional service export as a subsystem edge.
@@ -55,7 +55,7 @@ class ArchitectureTests(unittest.TestCase):
                         if alias.name.startswith("auditor."):
                             self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
                             if name.startswith("auditor.protocols."):
-                                self.assertFalse(alias.name.startswith("auditor.config"), (name, alias.name))
+                                self.assertFalse(alias.name.startswith("auditor.manifests"), (name, alias.name))
                     deps.update(a.name for a in node.names if a.name.startswith("auditor."))
             owner = name.split(".")[1]
             for dep in deps:
@@ -94,7 +94,7 @@ class ArchitectureTests(unittest.TestCase):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
                         self.assertNotIn("load_wa_va_profile", {a.name for a in node.names})
-        adapter = ROOT / "adapters" / "sources.py"
+        adapter = ROOT / "adapters" / "learning_commons.py"
         self.assertNotIn("from common import RELEASE", adapter.read_text())
         self.assertNotIn("from common import URL", adapter.read_text())
 

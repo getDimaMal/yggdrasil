@@ -7,11 +7,12 @@ from datetime import datetime, timezone
 import math
 
 from auditor.services.planning import candidate_plan
-from auditor.models.contracts import ValidationError, FAILURES
+from auditor.models.integrity import ValidationError
+from auditor.models.wire import FAILURES
 from auditor.models.integrity import encode, digest, require, utc
 from auditor.models.wire import failure, receipt_usage_counts
-from auditor.storages.ledger import Ledger
-from auditor.models.context import TransportPolicy
+from auditor.storage.ledger import Ledger
+from auditor.models.infrastructure import TransportPolicy
 
 # Conservative spacing from completion, not start, avoids overlapping
 # provider rolling windows even when the prior request takes time.

@@ -2,7 +2,7 @@ import copy
 from pathlib import Path
 import unittest
 
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode
 from auditor.tests.fixtures import GitReservationStore, REF
 from auditor.tests.fixtures import pilot_store

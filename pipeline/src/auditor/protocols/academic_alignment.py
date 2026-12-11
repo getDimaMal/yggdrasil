@@ -4,7 +4,8 @@ No file, network, provider selection, resource or experiment dependencies.
 Historical field names and directed labels are deliberately retained.
 """
 from itertools import combinations
-from auditor.models.contracts import ValidationError, FAILURES
+from auditor.models.integrity import ValidationError
+from auditor.models.wire import FAILURES
 from auditor.models.integrity import digest, require
 
 def render_payload(task, descriptions):

@@ -44,7 +44,7 @@ class ReproducibilityTests(unittest.TestCase):
 
 from datetime import datetime, timedelta, timezone
 from auditor.tests.fixtures import pilot_validators, baseline, compare, normalize, prepare_synthetic
-from auditor.models.contracts import ValidationError
+from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import validate_identity
 from auditor.tests.fixtures import make_plan
 from auditor.tests.fixtures import _curl_once
