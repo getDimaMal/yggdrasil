@@ -19,18 +19,30 @@ class AcademicLiveTests(unittest.TestCase):
             plan_from_approval(self.fixture.approval,now="2026-01-01T01:00:00+00:00")
         self.assertEqual(self.fixture.plan["approval_ref"],"owner-approval-"+digest(encode(self.fixture.approval)))
     def test_approval_schema_version_and_legacy_hash(self):
+        from auditor.services.research import reconstruct_historical_approval_plan
+        from auditor.tests.support.experiment import EXPERIMENT
         current = self.fixture.approval
         self.assertEqual(current["schema"], "owner-approval")
         self.assertEqual(current["version"], 1)
         legacy = dict(current, schema="yggdrasil-ygg046-owner-approval-v1")
         del legacy["version"]
-        for record in (current, legacy):
-            original = deepcopy(record)
-            plan = plan_from_approval(record, now=self.fixture.now)
-            self.assertEqual(record, original)
-            self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(original)))
+        original = deepcopy(legacy)
+        plan = reconstruct_historical_approval_plan(legacy, experiment=EXPERIMENT,
+                                                     now=self.fixture.now)
+        self.assertEqual(legacy, original)
+        self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(original)))
         self.assertNotEqual(plan_from_approval(current, now=self.fixture.now)["approval_ref"],
-                            plan_from_approval(legacy, now=self.fixture.now)["approval_ref"])
+                            plan["approval_ref"])
+        # Legacy metadata is not accepted by the live approval boundary.
+        with self.assertRaisesRegex(ValidationError, "owner_approval"):
+            plan_from_approval(legacy, now=self.fixture.now)
+        for record in (current, dict(legacy, version=1), dict(legacy, extra=True)):
+            with self.assertRaisesRegex(ValidationError, "historical_owner_approval"):
+                reconstruct_historical_approval_plan(record, experiment=EXPERIMENT,
+                                                    now=self.fixture.now)
+        with self.assertRaises(ValidationError):
+            reconstruct_historical_approval_plan(dict(legacy, paid_budget=1),
+                                                experiment=EXPERIMENT, now=self.fixture.now)
         missing = dict(current)
         del missing["version"]
         invalid = [missing, dict(legacy, version=1), dict(current, schema="unknown"),

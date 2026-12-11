@@ -52,7 +52,8 @@ class ReproducibilityTests(unittest.TestCase):
     def test_archived_owner_plan_hash_is_preserved(self):
         # Actual archived activation metadata (not a new authorization).
         # Source: b0298aa8ede1b834fe469cb44ea92b8fd3ca7956c7eab374f35770962ede5202
-        from auditor.tests.support.deployment import plan_from_approval
+        from auditor.services.research import reconstruct_historical_approval_plan
+        from auditor.tests.support.experiment import EXPERIMENT
         approval = {
             "account_ref": "owner-confirmed-free-quota-exclusive-20261210",
             "activation_id": "ygg046-academic-20261210-150500",
@@ -67,7 +68,8 @@ class ReproducibilityTests(unittest.TestCase):
             "rights_ref": "cc-by-35-descriptors-owner-approved-20261210",
             "schema": "yggdrasil-ygg046-owner-approval-v1",
         }
-        plan = plan_from_approval(approval, now="2026-12-10T15:06:00+00:00")
+        plan = reconstruct_historical_approval_plan(approval, experiment=EXPERIMENT,
+                                                  now="2026-12-10T15:06:00+00:00")
         self.assertEqual(digest(encode(plan)),
             "6fea96a77454d4a72153a27d1e5a266e19e23ab1f48dfd07d8c8e6fad46919cb")
         self.assertEqual(len(plan["attempts"]), 8)

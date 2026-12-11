@@ -6,7 +6,8 @@ Metadata checks are not independent attestation or execution authority.
 from datetime import datetime, timezone
 
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
-from auditor.models.context import ExecutionContext, WorkflowIdentity
+from auditor.models.context import (ExecutionContext, WorkflowIdentity,
+    OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema)
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
 from auditor.adapters.github import validate_observation, verify_context
 
@@ -71,26 +72,10 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
             "gate_request_set")
     return binding
 
-SCHEMA = "owner-approval"
-VERSION = 1
-# Exact legacy representation is retained for historical approval/plan hashes.
-LEGACY_SCHEMA = "yggdrasil-ygg046-owner-approval-v1"
-FIELDS={"schema","activation_id","revision","approved_at","expires_at","owner",
-        "rights_ref","account_ref","environment_ref","paid_budget","requests",
-        "reserved_tokens","minute_tokens","daily_tokens_available",
-        "daily_requests_available","exclusive_account_window","public_subset_only","publish_normalized_results"}
-
 def validate_approval(record,*,identity,experiment,now=None):
     policy=experiment.profile.policy
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    require(isinstance(record, dict), "owner_approval")
-    if record.get("schema") == LEGACY_SCHEMA:
-        require(set(record) == FIELDS, "owner_approval")
-    else:
-        require(set(record) == FIELDS | {"version"}
-                and record.get("schema") == SCHEMA
-                and type(record.get("version")) is int
-                and record["version"] == VERSION, "owner_approval")
+    validate_owner_approval_schema(record)
     require(record["owner"] == identity.actor, "owner_approval")
     require(all(isinstance(record[k],str) and ID.fullmatch(record[k])
         and not any(x in record[k].lower() for x in ("fixture","not-authorized","rehearsal","offline"))
@@ -117,7 +102,7 @@ def plan_from_approval(record,*,identity,experiment,now=None):
     policy=experiment.profile.policy
     validate_approval(record,identity=identity,now=now,experiment=experiment)
     _,attempts=experiment.frozen_receipt_views()
-    # Hash the original representation; never normalize historical approvals.
+    # Bind the complete validated current record, including its schema/version.
     return {"schema":"yggdrasil-batch-reservation-v1","activation_id":record["activation_id"],
         "approval_ref":"owner-approval-"+digest(encode(record)),"rights_ref":record["rights_ref"],
         "revision":record["revision"],"expires_at":utc(record["expires_at"]).isoformat(),

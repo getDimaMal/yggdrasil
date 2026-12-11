@@ -251,3 +251,17 @@ def verify_research(*, experiment, manifest, task_id):
             "request_hashes_linked": len(request_hashes), "historical_tokens": historical_tokens,
             "live_reported_tokens": live_tokens, "canonical_changes": 0, "provider_calls": 0,
             "source_text_reconstructed": False, "remote_receipt_reverified": False}
+
+
+def reconstruct_historical_approval_plan(record, *, experiment, now):
+    """Reconstruct archived plan metadata only, never grant execution.
+
+    Validate the decoded fields at the explicitly supplied historical time,
+    but bind the plan to the unmodified archived approval representation.
+    """
+    from auditor.config.loaders import decode_historical_owner_approval
+    from auditor.services.authorization import plan_from_approval
+    decoded, original_hash = decode_historical_owner_approval(record)
+    plan = plan_from_approval(decoded, identity=experiment.profile.historical_identity,
+                              experiment=experiment, now=now)
+    return dict(plan, approval_ref="owner-approval-" + original_hash)

@@ -5,7 +5,8 @@ from pathlib import Path, PurePosixPath
 
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.context import StoreConfiguration, WorkflowIdentity, ExperimentProfile, ExecutionPolicy
+from auditor.models.context import (StoreConfiguration, WorkflowIdentity, ExperimentProfile, ExecutionPolicy,
+    OWNER_APPROVAL_FIELDS, OWNER_APPROVAL_SCHEMA, OWNER_APPROVAL_VERSION, validate_owner_approval_schema)
 from auditor.models.catalog import parse_catalog, resolve_validator
 
 
@@ -237,3 +238,18 @@ def load_experiment_profile(path, *, expected_blob, repository_root):
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         raise ValidationError("profile_schema") from None
+
+
+def decode_historical_owner_approval(record):
+    """Decode only the retired approval format for read-only historical replay.
+
+    Return the original canonical hash separately. Never use a converted
+    historical record as a new activation or execution authorization.
+    """
+    require(isinstance(record, dict) and set(record) == OWNER_APPROVAL_FIELDS
+            and record.get("schema") == "yggdrasil-ygg046-owner-approval-v1",
+            "historical_owner_approval")
+    original_hash = digest(encode(record))
+    decoded = dict(record, schema=OWNER_APPROVAL_SCHEMA, version=OWNER_APPROVAL_VERSION)
+    validate_owner_approval_schema(decoded)
+    return decoded, original_hash

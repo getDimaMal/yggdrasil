@@ -515,7 +515,14 @@ this never changes production authorization or credentials. A reviewed catalog
 replacement must not change historical receipts or require rewriting generic tests.
 
 New owner approval records use `"schema": "owner-approval", "version": 1`.
-The exact historical `yggdrasil-ygg046-owner-approval-v1` representation remains
-supported with its original field set. Approval references hash the original
-canonical record, never a converted representation; all authorization and budget
-checks apply to both. Other historical schema contracts are unchanged.
+The exact historical `yggdrasil-ygg046-owner-approval-v1` representation is
+handled by the historical decoder in config/loaders.py and the read-only
+research replay helper, not the current authorization service. Replay retains
+the original approval hash and validates the decoded fields at the archived
+time. Current authorization accepts only the versioned neutral contract.
+Other historical schema contracts are unchanged.
+
+The explicit full source reconstruction workflow also reconstructs historical
+request identities, exercises isolated fake-transport publication, and reads
+the actual historical journal and bundle with a read-only store. No model calls,
+production writes, new activation, or canonical changes are performed.

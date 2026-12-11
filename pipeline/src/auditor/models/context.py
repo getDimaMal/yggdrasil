@@ -130,3 +130,21 @@ class ExperimentProfile:
     new_validators: tuple
     policy: ExecutionPolicy
     historical_identity: WorkflowIdentity
+
+
+OWNER_APPROVAL_SCHEMA = "owner-approval"
+OWNER_APPROVAL_VERSION = 1
+OWNER_APPROVAL_FIELDS = {"schema","activation_id","revision","approved_at","expires_at","owner",
+        "rights_ref","account_ref","environment_ref","paid_budget","requests",
+        "reserved_tokens","minute_tokens","daily_tokens_available",
+        "daily_requests_available","exclusive_account_window","public_subset_only","publish_normalized_results"}
+
+
+def validate_owner_approval_schema(record):
+    """Strict current approval contract, independent of historical codecs."""
+    require(isinstance(record, dict)
+            and set(record) == OWNER_APPROVAL_FIELDS | {"version"}
+            and record.get("schema") == OWNER_APPROVAL_SCHEMA
+            and type(record.get("version")) is int
+            and record["version"] == OWNER_APPROVAL_VERSION, "owner_approval")
+    return record
