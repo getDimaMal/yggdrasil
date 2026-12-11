@@ -13,7 +13,8 @@ from auditor.services.authorization import validate_approval, plan_from_approval
 from auditor.services.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
 from auditor.models.context import ExecutionContext
 from auditor.services.authorization import require_execution_context
-from auditor.services.publication import LIVE_SCHEMA as SCHEMA, receipt_lines
+from auditor.services.publication import receipt_lines
+from auditor.models.receipts import result_envelope
 from auditor.services.execution import _run_batch, exact_plan
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode, require, utc
@@ -104,6 +105,6 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
         work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]]),
         clock=clock,sleep=sleep,mode="academic_live",experiment=experiment)
-    bundle={"schema":SCHEMA,**result}
+    bundle=result_envelope(result)
     for line in receipt_lines(bundle,after[1]["batches"][-1],after[0],experiment=experiment):
         emit(line)

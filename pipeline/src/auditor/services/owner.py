@@ -12,7 +12,9 @@ from auditor.services.authorization import (plan_from_approval, validate_reserva
     validate_gate)
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.services.publication import (candidate_publication, attach_observed_receipt,
-    LIVE_SCHEMA, validate_live_bundle, validate_bundle, build_bundle, result_pointer)
+    validate_live_bundle, validate_historical_live_bundle, validate_bundle, build_bundle, result_pointer)
+from auditor.models.receipts import RESULT_SCHEMA
+from auditor.config.loaders import decode_historical_result
 from auditor.services.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
 from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
@@ -29,7 +31,9 @@ class _ResultCheck:
     identity: WorkflowIdentity | None = None
 
     def __call__(self,bundle,batch,claim_commit):
-        if bundle.get("schema")==LIVE_SCHEMA:
+        require(isinstance(bundle, dict), "result_schema")
+        current = bundle.get("schema") == RESULT_SCHEMA
+        if bundle.get("mode") == "academic_live":
             identity = self.identity
             observation = batch.get("claim", {}).get("observation")
             if identity is not None and isinstance(observation, dict):
@@ -42,7 +46,10 @@ class _ResultCheck:
                     ("workflow_id", historical.workflow_id), ("workflow_name", historical.workflow_name),
                     ("job", historical.job_name), ("branch", historical.ref))):
                     identity = historical
-            return validate_live_bundle(bundle,batch,claim_commit,identity=identity,experiment=self.experiment)
+            validator = validate_live_bundle if current else validate_historical_live_bundle
+            return validator(bundle,batch,claim_commit,identity=identity,experiment=self.experiment)
+        if not current:
+            bundle = decode_historical_result(bundle, mode="offline_mock")
         return validate_bundle(bundle,batch,claim_commit,experiment=self.experiment)
 
 

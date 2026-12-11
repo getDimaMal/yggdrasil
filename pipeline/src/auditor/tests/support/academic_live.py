@@ -3,7 +3,8 @@ from auditor.tests.support.deployment import (SCHEMA as APPROVAL_SCHEMA, plan_fr
     REPOSITORY, BRANCH, WORKFLOW, WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME,
     observe_workflow, attach_observed_receipt, verify_claim_readback)
 from auditor.tests.support.experiment import frozen_receipt_views
-from auditor.tests.support.experiment import LIVE_SCHEMA as SCHEMA, receipt_lines
+from auditor.tests.support.experiment import receipt_lines
+from auditor.models.receipts import result_envelope
 from auditor.models.integrity import digest, encode
 from auditor.models.reservation import initial
 from auditor.tests.support.experiment import append_validated_plan, claim_batch
@@ -55,8 +56,8 @@ class AcademicLiveFixture:
                              "reservation_exceeded":False})
             records.append(rec)
             rows.append(row)
-        self.runner={"schema":SCHEMA,"mode":"academic_live","binding":{**self.binding,
-            "claim_commit":self.head},"records":records,"ledger":rows,"canonical_changes":0}
+        self.runner=result_envelope({"mode":"academic_live","binding":{**self.binding,
+            "claim_commit":self.head},"records":records,"ledger":rows,"canonical_changes":0})
     def workflow_records(self, *, completed=False):
         # Synthetic GitHub REST records only; no network or production job.
         status,conclusion=("completed","success") if completed else ("in_progress",None)

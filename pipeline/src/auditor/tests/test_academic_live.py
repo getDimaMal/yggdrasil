@@ -13,6 +13,9 @@ class AcademicLiveTests(unittest.TestCase):
 
     def test_authenticated_delivery_format_and_pointer(self):
         bundle=self.fixture.observed()
+        self.assertEqual((bundle["schema"], bundle["version"]), ("execution-results", 1))
+        self.assertTrue(all(line.startswith("AUDITOR-LIVE-RECEIPT ")
+            for line in receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)))
         totals=validate_live_bundle(bundle,self.fixture.batch,self.fixture.head)
         self.assertEqual((totals["provisional"],totals["not_run"]),(2,6))
         state,pointer=candidate_publication(self.fixture.claimed,self.fixture.head,bundle,
@@ -84,14 +87,62 @@ class AcademicLiveTests(unittest.TestCase):
         state=deepcopy(self.fixture.claimed)
         batch=state["batches"][-1]
         del batch["claim"]["observation"]
-        bundle={**self.fixture.runner,"origin":{"run_id":"123","job_id":"456",
+        runner=dict(self.fixture.runner, schema="yggdrasil-academic-live-results-v1")
+        del runner["version"]
+        bundle={**runner,"origin":{"run_id":"123","job_id":"456",
             "workflow":WORKFLOW,"job":JOB,"run_attempt":1,
-            "receipt_sha256":digest(encode(self.fixture.runner))}}
-        self.assertEqual(validate_live_bundle(bundle,batch,self.fixture.head)["provisional"],2)
+            "receipt_sha256":digest(encode(runner))}}
+        before=encode(bundle)
+        self.assertEqual(pilot_store()._validate_result(bundle,batch,self.fixture.head)["provisional"],2)
+        self.assertEqual(encode(bundle),before)
+        with self.assertRaisesRegex(ValidationError,"controller_observation"):
+            validate_live_bundle(bundle,batch,self.fixture.head)
+        # Current results may not claim the old, unobserved provenance shape.
+        current={**self.fixture.runner,"origin":dict(bundle["origin"],
+            receipt_sha256=digest(encode(self.fixture.runner)))}
+        with self.assertRaisesRegex(ValidationError,"controller_observation"):
+            pilot_store()._validate_result(current,batch,self.fixture.head)
         with self.assertRaisesRegex(ValidationError,"controller_observation"):
             candidate_publication(state,self.fixture.head,bundle,now="2026-01-01T00:10:00+00:00")
         with self.assertRaisesRegex(ValidationError,"controller_observation"):
             self.fixture.check_claim_readback(after=(self.fixture.head,state))
+
+    def test_legacy_observed_result_is_read_only_even_with_current_observation(self):
+        original=self.fixture.observed()
+        runner={k:v for k,v in original.items() if k not in ("origin","version")}
+        runner["schema"]="yggdrasil-academic-live-results-v1"
+        legacy={**runner,"origin":dict(original["origin"],receipt_sha256=digest(encode(runner)))}
+        before=encode(legacy)
+        self.assertEqual(pilot_store()._validate_result(legacy,self.fixture.batch,self.fixture.head)["provisional"],2)
+        self.assertEqual(encode(legacy),before)
+        with self.assertRaisesRegex(ValidationError,"result_schema"):
+            candidate_publication(self.fixture.claimed,self.fixture.head,legacy,
+                                  now="2026-01-01T00:10:00+00:00")
+        with self.assertRaisesRegex(ValidationError,"result_schema"):
+            receipt_lines(runner,self.fixture.batch,self.fixture.head)
+        from auditor.adapters.github import encode_receipt_lines
+        with self.assertRaisesRegex(ValidationError,"result_schema"):
+            attach_observed_receipt("\n".join(encode_receipt_lines(runner)),
+                batch=self.fixture.batch,claim_commit=self.fixture.head,
+                observation=self.fixture.final_observation)
+        legacy["origin"]["receipt_sha256"]=original["origin"]["receipt_sha256"]
+        with self.assertRaisesRegex(ValidationError,"live_result_origin"):
+            pilot_store()._validate_result(legacy,self.fixture.batch,self.fixture.head)
+
+    def test_current_schema_is_strict_and_old_marker_cannot_publish(self):
+        missing=dict(self.fixture.runner)
+        del missing["version"]
+        invalid=[missing,dict(self.fixture.runner,schema="unknown"),
+                 dict(self.fixture.runner,extra=True)]
+        invalid += [dict(self.fixture.runner,version=v) for v in (0,2,True,"1",None)]
+        for runner in invalid:
+            with self.subTest(version=runner.get("version")),self.assertRaisesRegex(ValidationError,"result_schema"):
+                receipt_lines(runner,self.fixture.batch,self.fixture.head)
+        lines=receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)
+        old="\n".join(line.replace("AUDITOR-LIVE-RECEIPT","YGG046-LIVE-RECEIPT") for line in lines)
+        with self.assertRaisesRegex(ValidationError,"live_log_chunks"):
+            attach_observed_receipt(old,batch=self.fixture.batch,claim_commit=self.fixture.head,
+                observation=self.fixture.final_observation)
 
     def test_retired_pilot_workflow_boundary(self):
         # The completed pilot is historical; the active tree must not

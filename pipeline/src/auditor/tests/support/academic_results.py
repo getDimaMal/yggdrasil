@@ -14,9 +14,7 @@ from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.models.integrity import require
 from auditor.tests.support.experiment import _validate_bundle
-from auditor.models.receipts import BINDING
-
-SCHEMA="yggdrasil-academic-offline-results-v1"
+from auditor.models.receipts import BINDING, result_envelope
 
 def validate_rehearsal(bundle,plan,prepared,batch,claim_commit):
     exact_plan(plan,prepared)
@@ -26,7 +24,7 @@ def validate_rehearsal(bundle,plan,prepared,batch,claim_commit):
         academic_prepared={p.identity["request_sha256"]:p for p in prepared})
 
 def save_rehearsal(result,plan,prepared,batch,claim_commit,root):
-    bundle=json.loads(encode({"schema":SCHEMA,**result}))
+    bundle=json.loads(encode(result_envelope(result)))
     totals=validate_rehearsal(bundle,plan,prepared,batch,claim_commit)
     raw=encode(bundle)
     key=digest(raw)

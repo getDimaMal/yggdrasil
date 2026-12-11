@@ -2,13 +2,16 @@
 
 These checks are consistency/provenance checks, not execution authority.
 """
+import base64
 import json
+import re
 from pathlib import Path
 import subprocess
 from auditor.models.contracts import ValidationError
-from auditor.models.integrity import HEX, require
+from auditor.models.integrity import HEX, require, digest, encode
 from auditor.models.context import WorkflowIdentity
 from auditor.models.reservation import OBSERVATION_FIELDS
+from auditor.models.receipts import MAX_RESULT_BYTES
 from auditor.adapters.catalog import credential_names
 
 _STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
@@ -155,3 +158,38 @@ def read_checkout():
     return {"head":lineage[0],"parents":lineage[1:],
         "changes":git("diff-tree","--no-commit-id","--name-status","-r",lineage[1],lineage[0]).splitlines(),
         "message":git("show","-s","--format=%B","HEAD")}
+
+
+RECEIPT_MARKER = "AUDITOR-LIVE-RECEIPT"
+RECEIPT_CHUNK = 1800
+
+
+def encode_receipt_lines(bundle):
+    """Transport a validated receipt as bounded canonical JSON chunks."""
+    raw = encode(bundle)
+    require(len(raw) <= MAX_RESULT_BYTES, "result_size")
+    b64 = base64.b64encode(raw).decode("ascii")
+    parts = [b64[i:i+RECEIPT_CHUNK] for i in range(0, len(b64), RECEIPT_CHUNK)]
+    return [f"{RECEIPT_MARKER} {i+1}/{len(parts)} {digest(raw)} {p}"
+            for i, p in enumerate(parts)]
+
+
+def decode_receipt_lines(logs, *, marker=RECEIPT_MARKER):
+    """Verify transport ordering, size, hash and canonical representation only."""
+    require(isinstance(logs, str) and len(logs) <= 4_000_000, "live_log_size")
+    rows = [line[line.index(marker):] for line in logs.splitlines() if marker in line]
+    require(0 < len(rows) <= 80, "live_log_chunks")
+    parts = []
+    sha = None
+    for i, row in enumerate(rows, 1):
+        m = re.fullmatch(re.escape(marker) + r" (\d+)/(\d+) ([0-9a-f]{64}) ([A-Za-z0-9+/=]{1,1800})", row)
+        require(m is not None, "live_log_format")
+        require(int(m[1]) == i and int(m[2]) == len(rows)
+                and (sha is None or sha == m[3]), "live_log_order")
+        sha = m[3]
+        parts.append(m[4])
+    raw = base64.b64decode("".join(parts), validate=True)
+    require(len(raw) <= MAX_RESULT_BYTES and digest(raw) == sha, "live_log_digest")
+    bundle = json.loads(raw)
+    require(raw == encode(bundle), "live_log_encoding")
+    return bundle, sha

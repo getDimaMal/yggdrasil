@@ -526,3 +526,14 @@ The explicit full source reconstruction workflow also reconstructs historical
 request identities, exercises isolated fake-transport publication, and reads
 the actual historical journal and bundle with a read-only store. No model calls,
 production writes, new activation, or canonical changes are performed.
+
+Current execution results use one strict `execution-results` schema with integer
+`version: 1`. The mode remains mandatory: `offline_mock`,
+`academic_offline_rehearsal`, or `academic_live`; sharing an envelope does not
+make their validation or publication permissions interchangeable. The current
+GitHub receipt transport uses the neutral `AUDITOR-LIVE-RECEIPT` marker, with
+canonical JSON, bounded chunks and hash checks in the GitHub adapter. Legacy
+result envelopes are decoded only by historical readback, after verification
+of the original receipt/bundle hashes. Legacy envelopes and log markers cannot
+be used for new live publication. Archived bytes and recorded hashes are not
+rewritten.

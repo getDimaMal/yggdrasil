@@ -66,6 +66,5 @@ _validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)
 validate_frozen_offline_bundle = partial(publication.validate_frozen_offline_bundle, experiment=EXPERIMENT)
 validate_live_bundle = partial(publication.validate_live_bundle, experiment=EXPERIMENT)
 receipt_lines = partial(publication.receipt_lines, experiment=EXPERIMENT)
-LIVE_SCHEMA = publication.LIVE_SCHEMA
 candidate_claim = partial(authorization.candidate_claim, experiment=EXPERIMENT)
 PILOT_STORE_CHECKS = store_checks(EXPERIMENT)

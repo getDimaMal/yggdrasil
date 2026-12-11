@@ -1,15 +1,14 @@
 """Versioned v1 receipt policy and publication metadata; not an execution grant."""
-import base64
 import json
-import re
 from datetime import datetime, timezone
 from auditor.models.integrity import digest, encode, HEX, require, utc
 from auditor.models.wire import receipt_usage_counts
-from auditor.models.receipts import validate_receipt, MAX_RESULT_BYTES, BINDING
+from auditor.models.receipts import (validate_receipt, validate_result_schema,
+    result_envelope, MAX_RESULT_BYTES, BINDING)
+from auditor.config.loaders import decode_historical_result
 from auditor.services.planning import verify_extension
-from auditor.adapters.github import verify_observation_continuity
-
-SCHEMA = "yggdrasil-mock-results-v1"
+from auditor.adapters.github import (verify_observation_continuity,
+    encode_receipt_lines, decode_receipt_lines)
 
 def validate_bundle(bundle, batch, claim_commit,*,experiment):
     return _validate_bundle(bundle,batch,claim_commit,academic_prepared=None,experiment=experiment)
@@ -22,7 +21,6 @@ def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,ac
         require(set(academic_prepared)=={a["identity"]["request_sha256"] for a in batch["attempts"]},
                 "result_coverage")
     return validate_receipt(bundle,batch,claim_commit,
-        schema=SCHEMA if not academic else LIVE_SCHEMA if academic_live else "yggdrasil-academic-offline-results-v1",
         mode="offline_mock" if not academic else "academic_live" if academic_live else "academic_offline_rehearsal",
         scope=experiment.profile.scope if academic else "synthetic",
         prepared_for=(lambda identity: academic_prepared[identity["request_sha256"]]) if academic
@@ -34,9 +32,7 @@ def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,ac
 
 
 def build_bundle(result,batch,claim_commit,*,experiment):
-    require(isinstance(result,dict) and set(result)=={"mode","binding","records",
-        "ledger","canonical_changes"},"result_schema")
-    bundle=json.loads(encode({"schema":SCHEMA,**result}))
+    bundle=json.loads(encode(result_envelope(result)))
     validate_bundle(bundle,batch,claim_commit,experiment=experiment)
     return bundle
 
@@ -54,10 +50,6 @@ def validate_frozen_offline_bundle(bundle,batch,claim_commit,*,experiment):
     require(batch["attempts"]==expected,"academic_result_frozen_set")
     return _validate_bundle(bundle,batch,claim_commit,academic_prepared=views,experiment=experiment)
 
-LIVE_SCHEMA="yggdrasil-academic-live-results-v1"
-MARKER="YGG046-LIVE-RECEIPT"
-CHUNK=1800
-
 def validate_runner_bundle(bundle,batch,claim_commit,*,experiment):
     views,expected=experiment.frozen_receipt_views()
     require(batch["attempts"]==expected,"academic_result_frozen_set")
@@ -65,35 +57,26 @@ def validate_runner_bundle(bundle,batch,claim_commit,*,experiment):
 
 def receipt_lines(bundle,batch,claim_commit,*,experiment):
     validate_runner_bundle(bundle,batch,claim_commit,experiment=experiment)
-    raw=encode(bundle)
-    require(len(raw)<=MAX_RESULT_BYTES,"result_size")
-    b64=base64.b64encode(raw).decode("ascii")
-    parts=[b64[i:i+CHUNK] for i in range(0,len(b64),CHUNK)]
-    return [f"{MARKER} {i+1}/{len(parts)} {digest(raw)} {p}" for i,p in enumerate(parts)]
+    return encode_receipt_lines(bundle)
 
 def attach_observed_receipt(logs,*,batch,claim_commit,observation,identity,experiment):
     """Attach the verified job metadata to logs fetched by the trusted controller."""
     verify_observation_continuity(batch["claim"],observation,identity=identity)
-    require(isinstance(logs,str) and len(logs)<=4_000_000,"live_log_size")
-    rows=[line[line.index(MARKER):] for line in logs.splitlines() if MARKER in line]
-    require(0<len(rows)<=80,"live_log_chunks")
-    parts=[]
-    sha=None
-    for i,row in enumerate(rows,1):
-        m=re.fullmatch(re.escape(MARKER)+r" (\d+)/(\d+) ([0-9a-f]{64}) ([A-Za-z0-9+/=]{1,1800})",row)
-        require(m is not None,"live_log_format")
-        require(int(m[1])==i and int(m[2])==len(rows)
-                and (sha is None or sha==m[3]),"live_log_order")
-        sha=m[3]
-        parts.append(m[4])
-    raw=base64.b64decode("".join(parts),validate=True)
-    require(len(raw)<=MAX_RESULT_BYTES and digest(raw)==sha,"live_log_digest")
-    runner=json.loads(raw)
-    require(raw==encode(runner),"live_log_encoding")
+    runner,sha=decode_receipt_lines(logs)
     validate_runner_bundle(runner,batch,claim_commit,experiment=experiment)
     return {**runner,"origin":{**observation,"receipt_sha256":sha}}
 
 def validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity=None):
+    return _validate_live_bundle(bundle,batch,claim_commit,experiment=experiment,identity=identity)
+
+
+def validate_historical_live_bundle(bundle,batch,claim_commit,*,experiment,identity=None):
+    """Read-only legacy verification; never a candidate publication path."""
+    return _validate_live_bundle(bundle,batch,claim_commit,experiment=experiment,
+                                 identity=identity,historical=True)
+
+
+def _validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity,historical=False):
     require(isinstance(bundle,dict) and "origin" in bundle,"live_result_origin")
     o=bundle["origin"]
     runner={k:v for k,v in bundle.items() if k!="origin"}
@@ -104,16 +87,19 @@ def validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity=None):
             {k:v for k,v in o.items() if k!="receipt_sha256"},
             identity=experiment.profile.historical_identity if identity is None else identity)
     else:
-        # Legacy receipts retain their exact shape and historical values.
-        # This is a read/verification contract, not permission to publish.
-        historical = experiment.profile.historical_identity
+        # Only the historical reader may validate the retired provenance shape.
+        require(historical, "controller_observation")
+        historical_identity = experiment.profile.historical_identity
         require(set(o)=={"run_id","job_id","workflow","job","run_attempt","receipt_sha256"}
             and o["run_id"]==batch["claim"]["run_id"]
-            and o["workflow"]==historical.workflow and o["job"]==historical.job_key
+            and o["workflow"]==historical_identity.workflow and o["job"]==historical_identity.job_key
             and type(o["run_attempt"]) is int and o["run_attempt"]==1
             and isinstance(o["job_id"],str) and o["job_id"].isascii() and o["job_id"].isdigit()
             and 0<len(o["job_id"])<=24 and o["job_id"][0]!="0","live_result_origin")
     require(len(encode(bundle))<=MAX_RESULT_BYTES,"result_size")
+    # Verify origin against the ORIGINAL bytes before interpreting legacy fields.
+    if historical:
+        runner=decode_historical_result(runner,mode="academic_live")
     return validate_runner_bundle(runner,batch,claim_commit,experiment=experiment)
 
 def candidate_publication(previous,head,bundle,*,identity,experiment,now=None):

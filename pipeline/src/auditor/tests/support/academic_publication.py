@@ -11,7 +11,7 @@ import tempfile
 from copy import deepcopy
 
 from auditor.tests.support.experiment import validate_frozen_offline_bundle
-from auditor.tests.support.academic_results import SCHEMA, validate_rehearsal
+from auditor.tests.support.academic_results import validate_rehearsal
 from auditor.tests.support.transport import rehearse_transport
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
@@ -20,7 +20,7 @@ from auditor.models.context import StoreConfiguration
 from auditor.tests.support.deployment import REF
 from auditor.tests.support.experiment import PILOT_STORE_CHECKS
 from auditor.models.integrity import HEX, require, utc
-from auditor.models.receipts import BINDING
+from auditor.models.receipts import BINDING, result_envelope
 
 class AcademicFixtureStore(GitReservationStore):
     def __init__(self, *, remote, genesis):
@@ -45,7 +45,7 @@ class AcademicFixtureStore(GitReservationStore):
             require(bool(previous["batches"]),"result_claim")
             batch=previous["batches"][-1]
             require("claim" in batch and "result" not in batch,"result_already_finalized")
-            bundle=json.loads(encode({"schema":SCHEMA,**result}))
+            bundle=json.loads(encode(result_envelope(result)))
             totals=validate_rehearsal(bundle,plan,prepared,batch,head)
             require(self._validate_result(bundle,batch,head)==totals,"academic_result_metadata")
             now=datetime.now(timezone.utc)
@@ -84,7 +84,7 @@ def verify_atomic_publication(store,plan,prepared,claim,root):
     require(new==receipt["result_commit"] and digest(encode(after))==receipt["state_sha256"],
             "academic_atomic_readback")
     persisted=reopened.read_result(receipt["bundle_sha256"])
-    require(persisted=={"schema":SCHEMA,**result}
+    require(persisted==result_envelope(result)
             and receipt["totals"]["provisional"]==stats["fixture_calls"]==8,
             "academic_atomic_readback")
     try:

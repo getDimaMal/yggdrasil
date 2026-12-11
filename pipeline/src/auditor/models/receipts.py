@@ -2,18 +2,35 @@
 from auditor.models.contracts import FAILURES
 from auditor.models.integrity import HEX, require, utc, encode
 
+RESULT_SCHEMA = "execution-results"
+RESULT_VERSION = 1
+RESULT_FIELDS = {"mode", "binding", "records", "ledger", "canonical_changes"}
 MAX_RESULT_BYTES = 100_000
 BINDING = {"run_id","activation_sha","reservation_commit","plan_sha256","claim_commit"}
 LEDGER_FIELDS = {"request_sha256","provider","reserved_tokens","status",
                  "reserved_at","finished_at","receipt"}
 COUNTS = {"prompt_tokens","completion_tokens","total_tokens"}
 
-def validate_receipt(bundle,batch,claim_commit,*,schema,mode,scope,prepared_for,
+def result_envelope(result):
+    """Build the current envelope; the caller must validate the execution mode."""
+    require(isinstance(result, dict) and set(result) == RESULT_FIELDS, "result_schema")
+    return {"schema": RESULT_SCHEMA, "version": RESULT_VERSION, **result}
+
+
+def validate_result_schema(bundle):
+    require(isinstance(bundle, dict)
+            and set(bundle) == RESULT_FIELDS | {"schema", "version"}
+            and bundle.get("schema") == RESULT_SCHEMA
+            and type(bundle.get("version")) is int
+            and bundle["version"] == RESULT_VERSION, "result_schema")
+    return bundle
+
+
+def validate_receipt(bundle,batch,claim_commit,*,mode,scope,prepared_for,
                      validate_decision,usage_counts,expected_count=None,ordered=False,
                      allow_initial_not_run=False,strict_expiry=False,min_spacing=0):
-    require(isinstance(bundle,dict) and set(bundle)=={"schema","mode","binding",
-        "records","ledger","canonical_changes"}, "result_schema")
-    require(bundle["schema"]==schema and bundle["mode"]==mode
+    validate_result_schema(bundle)
+    require(bundle["mode"]==mode
             and type(bundle["canonical_changes"]) is int and bundle["canonical_changes"]==0,
             "result_mock_only")
     require("claim" in batch and isinstance(claim_commit,str)
