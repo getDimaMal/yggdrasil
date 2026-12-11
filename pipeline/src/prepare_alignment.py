@@ -7,7 +7,7 @@ import argparse
 import json
 from pathlib import Path
 
-from auditor.models.integrity import HEX, digest, encode, require
+from auditor.models.integrity import HEX, digest, require
 from auditor.protocols.academic_alignment import build_task, descriptors
 
 
@@ -48,7 +48,9 @@ def prepare(input_path, output_path, *, expected_sha256, left_key, right_key):
     require(0 < len(raw) <= 2_000_000 and digest(raw) == expected_sha256,
             "alignment_input_digest")
     rows = json.loads(raw, object_pairs_hook=_unique_object)
-    result = encode(project_tasks(rows, left_key=left_key, right_key=right_key))
+    tasks = project_tasks(rows, left_key=left_key, right_key=right_key)
+    result = (json.dumps(tasks, ensure_ascii=False, sort_keys=True, allow_nan=False, indent=2)
+              + "\n").encode("utf-8")
     # Never overwrite existing release inputs, profiles or prepared tasks.
     with Path(output_path).open("xb") as stream:
         stream.write(result)

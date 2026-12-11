@@ -8,7 +8,7 @@ from auditor.protocols import academic_alignment
 EXPERIMENT_DIR = "data/reviews/wa-va-math-v2"
 EXPERIMENT_FILES = {f"{EXPERIMENT_DIR}/{name}" for name in (
     "protocol.json", "tasks.json", "source-rights.json", "profile.json")}
-EXPERIMENT_PROFILE_BLOB = "a8e076f1b5c84cb4afaaae9d1fd133228e6f4b025aa8bd8d732aa73290c45b99"
+EXPERIMENT_PROFILE_BLOB = "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f"
 
 class DataInventoryTests(unittest.TestCase):
     def test_public_data_inventory(self):

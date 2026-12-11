@@ -47,6 +47,8 @@ class TestPrepare(unittest.TestCase):
             report = prepare(src, dst, expected_sha256=digest(raw), left_key="a", right_key="b")
             self.assertEqual(src.read_bytes(), raw)
             self.assertEqual(report["tasks_sha256"], digest(dst.read_bytes()))
+            self.assertTrue(dst.read_bytes().startswith(b"[\n  {\n"))
+            self.assertTrue(dst.read_bytes().endswith(b"\n]\n"))
             self.assertEqual(json.loads(dst.read_bytes())[0]["left"], context("A"))
             self.assertIs(report["execution_authorized"], False)
             with self.assertRaises(FileExistsError):
