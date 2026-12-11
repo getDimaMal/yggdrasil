@@ -94,7 +94,9 @@ Reviewed provisioning order (not a provisioning command):
 4. Review the exact code revision, protected refs, workflow, provider/account
    constraints, credential reference and companion digest outside the activation.
 
-The current candidate is in `data/reviews/wa-va-math-v2/`. Its workflow is
+The current candidate is in `data/reviews/wa-va-math-v2-batch-02/`.
+The original `data/reviews/wa-va-math-v2/` profile and its closed journal
+remain historical evidence; they are not reused for new attempts. The active workflow is
 `.github/workflows/wa-va-math-v2.yml`. Ordinary candidate changes run only
 offline metadata validation using `pipeline/src/validate_alignment.py`, without
 an environment, secret or journal access. The execution job accepts only a first
