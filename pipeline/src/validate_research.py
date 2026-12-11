@@ -1,7 +1,6 @@
 """Verify the independently pinned historical research in the release snapshot."""
 import json
 from collections import Counter
-from dataclasses import replace
 from pathlib import Path
 from auditor import compose_experiment, read_historical_evidence
 from auditor.models.integrity import require
@@ -10,14 +9,6 @@ from auditor.protocols import academic_alignment
 ROOT = Path(__file__).parents[2]
 PROFILE_PATH = "data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json"
 PROFILE_BLOB = "ba5ae7e57550db797f6c527785afacdb0d7ce3642f09008f4268e79ecb12fb17"
-
-
-def historical_storage():
-    """Read the exact archived journal configuration for verification only."""
-    from auditor.config.loaders import load_storage_configuration
-    config = load_storage_configuration(ROOT / "pipeline/config/auditor/storage.json",
-        expected_sha256="4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5")
-    return replace(config, read_only=True, historical_journal=True)
 
 
 def historical_experiment():

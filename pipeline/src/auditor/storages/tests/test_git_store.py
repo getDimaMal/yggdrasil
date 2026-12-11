@@ -60,24 +60,16 @@ class GitStoreTests(unittest.TestCase):
         self.assertEqual(self.fixture.git("rev-parse",REF),winner)
 
 
-    def test_historical_journal_is_explicitly_read_only_and_cannot_mix_formats(self):
-        from auditor.models.reservation import decode_historical_journal
-        legacy = {"schema": "yggdrasil-cross-run-reservations-v1", "batches": []}
-        old_genesis = self.fixture.commit(legacy)
+    def test_unsupported_journal_schema_rejected_even_read_only(self):
+        unsupported = {"schema": "unsupported-reservation-journal", "batches": []}
+        old_genesis = self.fixture.commit(unsupported)
         self.fixture.git("update-ref", REF, old_genesis, self.fixture.genesis)
         ordinary = pilot_store(remote=self.fixture.remote, genesis=old_genesis)
-        with self.assertRaisesRegex(ValidationError, "journal_schema"):
-            ordinary.read()
-        with self.assertRaisesRegex(ValidationError, "historical_journal_read_only"):
-            replace(ordinary.configuration, historical_journal=True)
-        archived = GitReservationStore(checks=ordinary.checks,
-            configuration=replace(ordinary.configuration, read_only=True, historical_journal=True))
-        self.assertEqual(archived.read(), (old_genesis, initial()))
-        self.assertEqual(decode_historical_journal(legacy), initial())
+        readonly = GitReservationStore(checks=ordinary.checks,
+            configuration=replace(ordinary.configuration, read_only=True))
+        for store in (ordinary, readonly):
+            with self.assertRaisesRegex(ValidationError, "journal_schema"):
+                store.read()
         with self.assertRaisesRegex(ValidationError, "store_probe_read_only"):
-            archived.close(expected_head=old_genesis, reason="interrupted", publication_approved=True)
+            readonly.close(expected_head=old_genesis, reason="interrupted", publication_approved=True)
         self.assertEqual(self.fixture.git("rev-parse", REF), old_genesis)
-        mixed = self.fixture.commit(initial(), old_genesis)
-        self.fixture.git("update-ref", REF, mixed, old_genesis)
-        with self.assertRaisesRegex(ValidationError, "historical_journal_schema"):
-            archived.read()

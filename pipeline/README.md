@@ -36,7 +36,7 @@ python pipeline/src/review.py --case "$out/frameworks/framework_nodes.json" --ed
 python pipeline/src/validate_manifest.py --generated-root "$out"
 ```
 
-[CI](../.github/workflows/knowledge-release-v01.yml) verifies standalone snapshots. Manual dispatch or the explicit reconstruction push trigger additionally checks byte-identical data, historical requests and receipts. No inference or production journal writes. Source availability is required; exports are not independently archived.
+[CI](../.github/workflows/knowledge-release-v01.yml) verifies standalone snapshots. Manual dispatch or the explicit reconstruction push trigger additionally checks byte-identical source-derived datasets. Retired development journals are no longer part of CI; the final experiment will have its own execution verification. No inference or production journal writes. Source availability is required; exports are not independently archived.
 
 ## Data and boundaries
 

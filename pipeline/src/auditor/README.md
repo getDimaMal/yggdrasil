@@ -21,18 +21,18 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 
 ## Configuration and entry points
 
-Provider endpoints, model names, credential references, wire protocols and validators come only from the pinned experiment manifest. No active provider/model catalog or deployment JSON lives inside the auditor. The existing journal configuration is retained outside the domain at [pipeline/config/auditor/storage.json](../../config/auditor/storage.json).
+Provider endpoints, model names, credential references, wire protocols and validators come only from the pinned experiment manifest. No active provider/model catalog or deployment JSON lives inside the auditor. No active journal configuration exists: the retired development journal is not a dependency of the first release. Offline tests use fabricated configuration metadata under `pipeline/tests/fixtures/` and local Git repositories. The final experiment will supply its own journal configuration.
 
 `compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (explicit storage path and independent storage/profile pins and one credential reference); the auditor has no default deployment pins. These anchors must be supplied by independently protected composition, never inferred from an editable activation. The exact manifest validator is passed to the bounded transport. Historical profiles cannot enter the live runner. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; project-specific historical comparison verification lives in the external `validate_research.py` entry point. New profiles require explicit wire protocols in the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
 
 ## Contracts
 
 - Approval metadata: `owner-approval`, version 2 binds a new profile by its exact Git blob digest and the reviewed revision. Version 1 is retained for historical plan reconstruction and compatibility. Valid metadata alone is not an execution grant. New profiles require a separately reviewed, profile-bound journal; they cannot access the historical journal.
-- New journal: `reservation-journal`, version 1; historical format is explicitly read-only. New profiles require an independent storage pin, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
+- Journal: `reservation-journal`, version 1; unsupported schemas are rejected even in read-only mode. New profiles require an independent storage pin, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
 - Wire protocols select reviewed request/response semantics independently of provider ID.
 - New results: `execution-results`, version 1, with distinct validation for `offline_mock`, `academic_offline_rehearsal` and `academic_live`.
 - Receipt framing: `AUDITOR-LIVE-RECEIPT` in the GitHub adapter.
-- Legacy formats are read-only compatibility contracts. Preserve original bytes, hashes and provenance; they do not authorize new execution/publication.
+- Unreleased trial formats are being removed. Remaining trial evidence readers are transitional, not first-release compatibility contracts. Previous trial evidence remains available in Git history.
 
 ## Execution safety
 
@@ -42,7 +42,7 @@ No active live launch configuration. Never reuse the retired workflow or consume
 - Verify protected infrastructure and pinned destinations; no runner write credentials, secrets in arguments/logs or inherited API keys. Read the key only after preflight and claim verification.
 - Reserve before execution; bind a single-use claim to the exact observed first owner push. CAS/readback, one open batch, reviewed limits and spacing, fail closed on expiry, overrun or uncertain outcome.
 - Finalize against the exact successful run/job, with normalized receipts, provenance, usage and digest checks; atomic pointer/bundle publication. Closures are terminal, retain reservations, and claimed abandoned batches may close only after expiry.
-- No raw prompt/response publication or automatic canonical acceptance. Preserve the journal configured in storage.json and the archive ref `archive/ygg-046-pilot-history`; no deletion, reinitialization or merge into dev before verified archival arrangements.
+- No raw prompt/response publication or automatic canonical acceptance. Do not delete or reinitialize the retired development journal or the archive ref `archive/ygg-046-pilot-history`. Neither grants authority for new execution.
 
 ## Testing
 
@@ -52,7 +52,7 @@ PYTHONPATH=pipeline/src:pipeline/tests python -m unittest test_auditor -v
 PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --verify-frozen-publication
 ```
 
-Ordinary tests are offline; the [full CI verification](../../../.github/workflows/knowledge-release-v01.yml) also reads the historical journal when explicitly requested. Test fixtures never grant live authority.
+Ordinary tests are offline; the [full CI verification](../../../.github/workflows/knowledge-release-v01.yml) reconstructs the seven source-derived datasets without reading retired remote journals. The old local rehearsal CLI is transitional and does not grant live authority.
 
 ## Evidence
 

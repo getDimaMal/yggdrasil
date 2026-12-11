@@ -16,7 +16,7 @@ from typing import Callable
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode, digest, require, HEX, utc
 from auditor.models.receipts import MAX_RESULT_BYTES
-from auditor.models.reservation import initial, index, verify_extension, claim_batch, close_batch, terminal, decode_historical_journal
+from auditor.models.reservation import initial, index, verify_extension, claim_batch, close_batch, terminal
 
 from auditor.models.context import StoreConfiguration
 FILE = "reservations.json"
@@ -88,15 +88,7 @@ class GitReservationStore:
             value = json.loads(raw)
         except (ValueError, UnicodeError):
             raise ValidationError("store_json") from None
-        # Check the original bytes before converting a legacy envelope.
-        # The trusted configuration selects one format for the entire chain.
-        if self.configuration.historical_journal:
-            legacy_empty = b'{"batches":[],"schema":"yggdrasil-cross-run-reservations-v1"}\n'
-            require(raw == encode(value) or raw == encode(value)+b"\n"
-                    or (sha == self.genesis and raw == legacy_empty), "store_encoding")
-            value = decode_historical_journal(value)
-        else:
-            require(raw == encode(value) or raw == encode(value)+b"\n", "store_encoding")
+        require(raw == encode(value) or raw == encode(value)+b"\n", "store_encoding")
         index(value, identity_check=self.checks.identity)
         expected={FILE}
         if self.configuration.profile_blob is not None:

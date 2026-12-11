@@ -85,12 +85,15 @@ IDENTITY = EXPERIMENT.profile.historical.identity
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
-DEPLOYMENT = DeploymentTrust(ROOT / "pipeline/config/auditor/storage.json",
-    "4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5",
+# Synthetic metadata for offline configuration and remote-rejection tests.
+# The historical workflow identity still supplies the repository name for
+# context fixtures; no test may fetch or write this fabricated journal.
+STORAGE_FIXTURE = ROOT / "pipeline/tests/fixtures/auditor-storage.json"
+DEPLOYMENT = DeploymentTrust(STORAGE_FIXTURE, digest(STORAGE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
 STORAGE = load_reviewed_storage(DEPLOYMENT)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
-PROBE_REF = "refs/heads/feature/ai-auditor/reservation-journal-probe-ygg-046"
+PROBE_REF = "refs/heads/test-only-auditor-probe"
 
 validate_gate = partial(authorization.validate_gate, identity=IDENTITY, experiment=EXPERIMENT)
 verify_context = partial(github.verify_context, identity=IDENTITY, deployment=DEPLOYMENT)

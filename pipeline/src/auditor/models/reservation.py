@@ -24,14 +24,6 @@ def initial():
     """Only for explicit first-time initialization, never missing-state recovery."""
     return {"schema": SCHEMA, "version": VERSION, "batches": []}
 
-def decode_historical_journal(state):
-    """Normalize an archived envelope for read-only validation of its transitions."""
-    require(isinstance(state, dict) and set(state) == {"schema", "batches"}
-            and state["schema"] == "yggdrasil-cross-run-reservations-v1"
-            and isinstance(state["batches"], list), "historical_journal_schema")
-    return {"schema": SCHEMA, "version": VERSION, "batches": state["batches"]}
-
-
 def semantic_key(i):
     # Exclude activation ID, revision and transport/request parameters so
     # changing those cannot silently repeat an already reserved comparison.
