@@ -77,7 +77,7 @@ class ProfileFixture:
                 "key_name": "FIXTURE_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"}},
             "models": {v: {"provider_id": "fixture-provider", "model_name": "fixture/" + v}
                        for v in names},
-            "validators": [{"id": v, "model_id": v, "max_output": 500} for v in names]}
+            "validators": [{"id": v, "model_id": v, "max_output": 500, "reasoning_effort": "low"} for v in names]}
         providers, models = parse_catalog(catalog["providers"], catalog["models"])
         self.rows = []
         for task in self.tasks:
@@ -87,7 +87,8 @@ class ProfileFixture:
             for row in catalog["validators"]:
                 name = row["id"]
                 validator = resolve_validator(providers, models, validator_id=name,
-                    protocol_id=self.protocol_id, model_id=row["model_id"], max_output=row["max_output"])
+                    protocol_id=self.protocol_id, model_id=row["model_id"], max_output=row["max_output"],
+                     reasoning_effort=row["reasoning_effort"])
                 body = build_request(validator, self.protocol["system_instructions"],
                     self.protocol["response_format"], payload, strict_privacy=True)
                 floor = len(body) + validator.max_output

@@ -44,11 +44,11 @@ def parse_catalog(provider_rows, model_rows, *, provider_check=None):
     return MappingProxyType(providers), MappingProxyType(models)
 
 
-def resolve_validator(providers, models, *, validator_id, model_id, protocol_id, max_output):
+def resolve_validator(providers, models, *, validator_id, model_id, protocol_id, max_output, reasoning_effort):
     """Resolve a reviewed specification; this is not execution authority."""
     if (not _identifier(validator_id) or not _identifier(model_id)
             or model_id not in models or not _identifier(protocol_id)
             or type(max_output) is not int or not 0 < max_output <= 32768):
         raise ValidationError("config_validator")
     model = models[model_id]
-    return Validator(validator_id, model, providers[model.provider_id], protocol_id, max_output)
+    return Validator(validator_id, model, providers[model.provider_id], protocol_id, max_output, reasoning_effort)

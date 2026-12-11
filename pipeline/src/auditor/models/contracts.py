@@ -33,6 +33,15 @@ class Validator:
     provider: Provider
     protocol_id: str
     max_output: int
+    reasoning_effort: str | None
+
+    def __post_init__(self):
+        if self.provider.wire_protocol == REASONING_WIRE:
+            if not isinstance(self.reasoning_effort, str) or self.reasoning_effort not in ("low", "medium", "high"):
+                raise ValidationError("config_reasoning_effort")
+        elif self.reasoning_effort is not None:
+            raise ValidationError("config_reasoning_effort")
+
 
 class RequestIdentity(TypedDict):
     protocol: str
@@ -74,7 +83,9 @@ FAILURES = frozenset(("http_error", "transport_unknown_outcome", "invalid_respon
                       "response_schema", "response_label", "response_rationale",
                       "evidence_binding", "usage_binding", "zero_cost_not_confirmed"))
 
-# Existing wire size limits; not a scientific protocol.
+# Absolute safety ceilings for the bounded auditor; not experiment defaults.
+MAX_BATCH_REQUESTS = 12
+MIN_REQUEST_SPACING_SECONDS = 61
 REQUEST_LIMIT = 6000
 RESPONSE_LIMIT = 1_000_000
 

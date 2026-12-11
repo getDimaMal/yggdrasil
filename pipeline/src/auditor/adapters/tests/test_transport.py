@@ -25,7 +25,8 @@ def fixture_requests():
     result = []
     for model_id in catalog[1]:
         validator = resolve_validator(*catalog, validator_id="validator-" + model_id,
-            model_id=model_id, protocol_id="fixture-protocol", max_output=500)
+            model_id=model_id, protocol_id="fixture-protocol", max_output=500,
+             reasoning_effort="low" if model_id == "model-a" else None)
         body = encode({"model": validator.model.name, "fixture": True})
         result.append(PreparedRequest(validator, "fixture-task", "synthetic", "", "",
             digest(b"fixture-protocol"), digest(b"fixture-payload"), ("A", "B"),

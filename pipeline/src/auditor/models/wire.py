@@ -1,4 +1,4 @@
-"""Pure, historically reproducible OpenAI-compatible wire contracts.
+"""Pure, deterministic OpenAI-compatible wire contracts.
 
 No network, credentials, destination policy or execution authority. The
 adapter and the versioned scientific protocol share these exact encodings.
@@ -14,7 +14,7 @@ def build_request(validator, instructions, response_format, payload, *, strict_p
         {"role": "user", "content": encode(payload).decode()}],
         "stream": False, "response_format": response_format}
     if validator.provider.wire_protocol == REASONING_WIRE:
-        body.update(reasoning_effort="low", max_completion_tokens=validator.max_output)
+        body.update(reasoning_effort=validator.reasoning_effort, max_completion_tokens=validator.max_output)
     else:
         body.update(max_tokens=validator.max_output, provider={
             "allow_fallbacks": False, "require_parameters": True,
@@ -81,7 +81,7 @@ def failure(prepared, reason):
     return {"identity": prepared.identity, "status": reason}
 
 def receipt_usage_counts(prepared, usage):
-    """Validate technical usage for the historical normalized wire format."""
+    """Validate technical usage for the normalized wire format."""
     require(prepared.validator.provider.wire_protocol in WIRE_PROTOCOLS, "request_provider_contract")
     keys = {"prompt_tokens", "completion_tokens", "total_tokens"}
     extra = {"reported_zero_cost"} if prepared.validator.provider.wire_protocol == ZERO_COST_WIRE else set()

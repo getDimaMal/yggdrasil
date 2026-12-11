@@ -167,7 +167,7 @@ class ProtocolIndependenceTests(unittest.TestCase):
             prepared = []
             for i in range(count):
                 v = Validator("validator-" + str(i), Model("model-" + str(i), provider.id,
-                    "fixture/model-" + str(i)), provider, "alignment-test-v1", 50)
+                    "fixture/model-" + str(i)), provider, "alignment-test-v1", 50, "low")
                 cohort[v.id] = v
                 prepared.append(PreparedRequest(v, task_id, "synthetic", "", "", "a"*64,
                     digest(encode(payload)), primary, evidence, encode({"model": v.model.name, "payload": payload})))

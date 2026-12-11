@@ -26,13 +26,32 @@ class CatalogTests(unittest.TestCase):
         new = dict(MODELS, added={"provider_id": "provider-a", "model_name": "fixture/added"})
         p, m = parse_catalog(PROVIDERS, new)
         validator = resolve_validator(p, m, validator_id="added", model_id="added",
-                                      protocol_id="fixture", max_output=500)
+                                      protocol_id="fixture", max_output=500, reasoning_effort="low")
         self.assertEqual(validator.model.name, "fixture/added")
         self.assertEqual(validator.provider, providers["provider-a"])
         self.assertNotIn("added", models)
         self.assertEqual(frozen_receipt_views(), before)
         with self.assertRaises(TypeError):
             models["added"] = validator.model
+
+    def test_reasoning_effort_is_explicit_and_wire_specific(self):
+        from auditor.models.wire import build_request
+        providers, models = parse_catalog(PROVIDERS, MODELS)
+        def resolve(model_id, effort):
+            return resolve_validator(providers, models, validator_id="v",
+                model_id=model_id, protocol_id=PROTOCOL, max_output=500,
+                reasoning_effort=effort)
+        for effort in ("low", "medium", "high"):
+            validator = resolve("model-a", effort)
+            body = json.loads(build_request(validator, "fixture", {}, {}))
+            self.assertEqual(body["reasoning_effort"], effort)
+        for model, effort in (("model-a", None), ("model-a", True),
+                              ("model-a", []), ("model-a", "unknown"), ("model-b", "low")):
+            with self.subTest(model=model, effort=effort), self.assertRaisesRegex(
+                    ValidationError, "config_reasoning_effort"):
+                resolve(model, effort)
+        body = json.loads(build_request(resolve("model-b", None), "fixture", {}, {}))
+        self.assertNotIn("reasoning_effort", body)
 
     def test_provider_structure_and_wire_protocol(self):
         for key, value in (("endpoint", "http://invalid.example"),
@@ -50,7 +69,7 @@ class CatalogTests(unittest.TestCase):
         for cap in (0, -1, True, 32769):
             with self.assertRaises(ValidationError):
                 resolve_validator(providers, models, validator_id="v", model_id="model-a",
-                                  protocol_id=PROTOCOL, max_output=cap)
+                                  protocol_id=PROTOCOL, max_output=cap, reasoning_effort="low")
 
 
 class DeploymentTrustTests(unittest.TestCase):

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import json
 from types import MappingProxyType
 from auditor.models.context import ExperimentProfile, MAX_ATTEMPT_SECONDS
-from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError
+from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError, MAX_BATCH_REQUESTS, MIN_REQUEST_SPACING_SECONDS
 from auditor.models.integrity import encode, digest, HEX, require, positive
 from auditor.models.wire import build_request, normalize as normalize_response
 
@@ -129,8 +129,8 @@ class Experiment:
                     "max_batch_seconds", "max_requests", "reservation_margin",
                     "max_daily_requests", "max_approval_seconds"))
                 and type(policy.paid_budget) is int and policy.paid_budget == 0
-                and 0 < policy.max_requests <= min(12, policy.max_daily_requests)
-                and policy.spacing_seconds >= 61
+                and 0 < policy.max_requests <= min(MAX_BATCH_REQUESTS, policy.max_daily_requests)
+                and policy.spacing_seconds >= MIN_REQUEST_SPACING_SECONDS
                 and policy.max_batch_seconds >= (
                     policy.max_requests * MAX_ATTEMPT_SECONDS
                     + (policy.max_requests - 1) * policy.spacing_seconds)

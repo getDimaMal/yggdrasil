@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import json
 
 from auditor.models.integrity import HEX, ID, require, utc, positive, digest, encode
+from auditor.models.contracts import MAX_BATCH_REQUESTS
 
 SCHEMA = "reservation-journal"
 VERSION = 1
@@ -95,7 +96,7 @@ def index(state, *, identity_check):
                 require(job.isascii() and job.isdigit() and 0 < len(job) <= 24
                         and job[0] != "0" and job not in job_ids, "claim_job_id")
                 job_ids.add(job)
-        require(isinstance(batch["attempts"], list) and 0 < len(batch["attempts"]) <= 12,
+        require(isinstance(batch["attempts"], list) and 0 < len(batch["attempts"]) <= MAX_BATCH_REQUESTS,
                 "journal_attempts")
         for attempt in batch["attempts"]:
             require(isinstance(attempt, dict) and set(attempt) == {"identity", "reserved_tokens"}

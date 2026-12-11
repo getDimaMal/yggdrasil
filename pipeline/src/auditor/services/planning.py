@@ -1,5 +1,5 @@
 """Plan assembly and durable reservation validation for an explicitly selected experiment."""
-from auditor.models.contracts import REQUEST_LIMIT
+from auditor.models.contracts import REQUEST_LIMIT, MAX_BATCH_REQUESTS
 from auditor.models.integrity import HEX, ID, require, utc, positive, encode, digest
 from auditor.models import reservation as journal
 
@@ -39,7 +39,7 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
     require(isinstance(revision, str) and HEX.fullmatch(revision), "revision")
     require(type(paid_budget) is int and paid_budget == 0, "paid_budget")
     expiry = utc(expires_at).isoformat()
-    require(0 < len(prepared) <= 12, "batch_size")
+    require(0 < len(prepared) <= MAX_BATCH_REQUESTS, "batch_size")
     attempts = []
     seen = set()
     totals = {}

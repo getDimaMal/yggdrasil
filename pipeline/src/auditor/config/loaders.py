@@ -102,9 +102,10 @@ def _load_validators(doc, protocol_id, provider_id):
     require(isinstance(rows, list) and bool(rows), "profile_validator_binding")
     validators = []
     for row in rows:
-        _fields(row, "id model_id max_output", "profile_validator_binding")
+        _fields(row, "id model_id max_output reasoning_effort", "profile_validator_binding")
         validators.append(resolve_validator(providers, models, validator_id=row["id"],
-            model_id=row["model_id"], protocol_id=protocol_id, max_output=row["max_output"]))
+            model_id=row["model_id"], protocol_id=protocol_id, max_output=row["max_output"],
+            reasoning_effort=row["reasoning_effort"]))
     require(len({v.id for v in validators}) == len(validators)
             and len({v.model.id for v in validators}) == len(validators)
             and set(providers) == {provider_id}

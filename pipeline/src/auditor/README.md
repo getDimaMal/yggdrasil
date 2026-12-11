@@ -66,3 +66,5 @@ Ordinary tests are offline; the [full CI verification](../../../.github/workflow
 The infrastructure manifest also specifies `runtime.checkout_git_timeout_seconds` for checkout inspection and `storage.git_timeout_seconds` for journal Git operations. Both are required and bounded by code-level safety ceilings.
 
 The experiment `execution_policy` requires `max_request_bytes`, `max_response_bytes` and `max_result_bytes`. These profile limits apply to request preparation and planning, bounded HTTP transport, response normalization and result validation (including observed provenance). They cannot exceed the absolute parser and resource safety ceilings in code.
+
+Each validator explicitly specifies `reasoning_effort` (`low`, `medium`, `high` for the reasoning wire contract, `null` for the zero-cost wire contract). The exact provider/model combination must be reviewed before a live experiment. Maximum batch size and minimum spacing are hard safety limits shared by the planner, journal and profile validation; the actual request count and spacing remain explicit profile settings.
