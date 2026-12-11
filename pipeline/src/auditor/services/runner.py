@@ -61,7 +61,6 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     # No active configuration or launch authority exists for the retired pilot.
     # Only an independently reviewed external composition may supply context.
     require(type(context) is ExecutionContext,"execution_context_missing")
-    require(experiment.profile.historical is None, "historical_execution_disabled")
     require_reviewed_profile(experiment, context.deployment)
     store=pilot_store(configuration=context.storage,context=context,experiment=experiment)
     require_execution_context(context,store)

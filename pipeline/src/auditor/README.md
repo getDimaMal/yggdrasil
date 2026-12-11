@@ -9,7 +9,7 @@ Domain-oriented modular monolith; MVC with necessary services, storages, adapter
 | Subsystem | Responsibility |
 |---|---|
 | `models/` | Contracts, integrity, reservation and receipt validation |
-| `config/` | Reviewed configuration and historical codecs |
+| `config/` | Reviewed current-format configuration |
 | `protocols/` | Pure scientific methods |
 | `adapters/` | External providers, GitHub and sources |
 | `storages/` | Git journal and SQLite accounting |
@@ -23,16 +23,16 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 
 Provider endpoints, model names, credential references, wire protocols and validators come only from the pinned experiment manifest. No active provider/model catalog or deployment JSON lives inside the auditor. No active journal configuration exists: the retired development journal is not a dependency of the first release. Offline tests use fabricated configuration metadata under `pipeline/tests/fixtures/` and local Git repositories. The final experiment will supply its own journal configuration.
 
-`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (explicit storage path and independent storage/profile pins and one credential reference); the auditor has no default deployment pins. These anchors must be supplied by independently protected composition, never inferred from an editable activation. The exact manifest validator is passed to the bounded transport. Historical profiles cannot enter the live runner. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; project-specific historical comparison verification lives in the external `validate_research.py` entry point. New profiles require explicit wire protocols in the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
+`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (explicit storage path and independent storage/profile pins and one credential reference); the auditor has no default deployment pins. These anchors must be supplied by independently protected composition, never inferred from an editable activation. The exact manifest validator is passed to the bounded transport. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Profiles require explicit wire protocols in the validator snapshot. The loader accepts only the current profile format; completed outcomes are not profile inputs. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
 
 ## Contracts
 
-- Approval metadata: `owner-approval`, version 2 is the only supported contract; it binds the exact profile Git blob digest and reviewed revision. Unsupported versions are rejected. Valid metadata alone is not an execution grant. New profiles require a separately reviewed, profile-bound journal; they cannot access the historical journal.
-- Journal: `reservation-journal`, version 1; unsupported schemas are rejected even in read-only mode. New profiles require an independent storage pin, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
+- Approval metadata: `owner-approval`, version 2 is the only supported contract; it binds the exact profile Git blob digest and reviewed revision. Unsupported versions are rejected. Valid metadata alone is not an execution grant. Every live execution requires a separately reviewed, profile-bound journal.
+- Journal: `reservation-journal`, version 1; unsupported schemas are rejected even in read-only mode. Execution requires an independent storage pin, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
 - Wire protocols select reviewed request/response semantics independently of provider ID.
 - Results: `execution-results`, version 1 is the only supported contract, with distinct validation for `offline_mock`, `academic_offline_rehearsal` and `academic_live`. Live receipts require explicit workflow identity and observed claim/job continuity; no retired envelope or unobserved provenance is accepted.
 - Receipt framing: `AUDITOR-LIVE-RECEIPT` in the GitHub adapter.
-- Unreleased trial formats are being removed. Remaining trial evidence readers are transitional, not first-release compatibility contracts. Previous trial evidence remains available in Git history.
+- Unreleased trial formats are not supported. Previous trial evidence remains available in Git history.
 
 ## Execution safety
 
@@ -57,6 +57,6 @@ Ordinary tests are offline; the [full CI verification](../../../.github/workflow
 
 ## Evidence
 
-[Historical profile](../../../data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json) · [Data manifest](../../../data/manifest.json) · [Archived evidence](https://github.com/getDimaMal/yggdrasil/tree/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2) · [Full verification](https://github.com/getDimaMal/yggdrasil/actions/runs/48774109877).
+[Data manifest](../../../data/manifest.json) · [Archived evidence](https://github.com/getDimaMal/yggdrasil/tree/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2) · [Full verification](https://github.com/getDimaMal/yggdrasil/actions/runs/48774109877).
 
 [Detailed previous documentation](https://github.com/getDimaMal/yggdrasil/blob/2ae4fba3cdbe6e26b5bb31e810cf1f06621a421ab0dec119ab8ced3ecd06c161/pipeline/src/auditor/README.md), including execution constraints and historical evidence links. Preserve historical records separately from current instructions.

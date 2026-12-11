@@ -26,7 +26,7 @@ class MultiAgentTests(unittest.TestCase):
         self.assertFalse(g["stream"])
         self.assertEqual(g["reasoning_effort"], "low")
         self.assertEqual(o["reasoning_effort"], "low")
-        self.assertEqual(o["max_completion_tokens"], 1200)
+        self.assertEqual(o["max_completion_tokens"], 500)
         self.assertNotIn("provider", o)
         m = json.loads(self.s.body)
         self.assertEqual(m["messages"], g["messages"])
@@ -114,7 +114,7 @@ class MultiAgentTests(unittest.TestCase):
     def test_same_provider_cannot_alias_models(self):
         a = normalize(self.q, encode(envelope(self.q)))
         b = normalize(self.s, encode(envelope(self.s)))
-        self.assertEqual(compare(self.all, [a, b])["validators"]["groq_oss20"]["status"], "provisional")
+        self.assertEqual(compare(self.all, [a, b])["validators"]["validator-c"]["status"], "provisional")
         tampered = copy.deepcopy(a)
         tampered["identity"]["validator_id"] = self.s.validator.id
         with self.assertRaisesRegex(ValidationError, "receipt_binding"):
@@ -142,9 +142,9 @@ class MultiAgentTests(unittest.TestCase):
             render_payload(task, dict(descriptions, D="extra"))
         self.assertEqual(len(frozen_tasks()), 4)
         with self.assertRaisesRegex(ValidationError, "task_outside_pilot"):
-            prepare_review("groq", "unknown", {})
+            prepare_review("validator-a", "unknown", {})
         with self.assertRaisesRegex(ValidationError, "description_digest"):
-            prepare_review("groq", frozen_tasks()[0]["task_id"], {})
+            prepare_review("validator-a", frozen_tasks()[0]["task_id"], {})
 
 
 class ProtocolIndependenceTests(unittest.TestCase):

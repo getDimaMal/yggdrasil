@@ -30,16 +30,11 @@ class _ResultCheck:
     identity: WorkflowIdentity | None = None
 
     def __call__(self,bundle,batch,claim_commit):
-        require(isinstance(bundle, dict) and bundle.get("schema") == RESULT_SCHEMA,
-                "result_schema")
-        if bundle.get("mode") == "academic_live":
-            require(type(self.identity) is WorkflowIdentity, "execution_identity_missing")
-            return validate_live_bundle(bundle,batch,claim_commit,identity=self.identity,
-                                        experiment=self.experiment)
-        # Transitional synthetic fixtures only. A reviewed execution profile
-        # may publish only current, observed academic receipts.
-        require(self.experiment.profile.historical is not None, "result_schema")
-        return validate_bundle(bundle,batch,claim_commit,experiment=self.experiment)
+        require(isinstance(bundle, dict) and bundle.get("schema") == RESULT_SCHEMA
+                and bundle.get("mode") == "academic_live", "result_schema")
+        require(type(self.identity) is WorkflowIdentity, "execution_identity_missing")
+        return validate_live_bundle(bundle,batch,claim_commit,identity=self.identity,
+                                    experiment=self.experiment)
 
 
 @dataclass(frozen=True)
@@ -53,9 +48,6 @@ class _BoundCheck:
 
 def store_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
-    if identity is None and experiment.profile.historical is not None:
-        # Temporary fixture composition until the old experiment profile is removed.
-        identity = experiment.profile.historical.identity
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     return StoreChecks(_BoundCheck(validate_identity, experiment),
         _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_gate, experiment),
@@ -66,27 +58,19 @@ def store_checks(experiment, identity=None):
 def require_profile_storage(configuration, experiment):
     """The independently reviewed current journal belongs to exactly one profile."""
     require(type(configuration) is StoreConfiguration, "store_configuration")
-    expected = experiment.profile.profile_blob if experiment.profile.historical is None else None
+    expected = experiment.profile.profile_blob
     require(configuration.profile_blob == expected, "execution_storage_profile")
 
 
 def pilot_store(*, configuration, experiment, context=None, deployment=None):
     require_profile_storage(configuration, experiment)
-    if experiment.profile.historical is None:
-        require(type(context) is ExecutionContext, "execution_context_missing")
-    # Network destinations come from the reviewed deployment configuration.
-    if context is not None:
-        require(type(context) is ExecutionContext and (deployment is None or deployment == context.deployment),
-                "execution_storage_binding")
-        deployment = context.deployment
-    if not isinstance(configuration.remote, Path):
-        require(configuration==load_reviewed_storage(deployment),"execution_storage_binding")
-    if context is not None:
-        require(type(context) is ExecutionContext and configuration==context.storage,
-                "execution_storage_binding")
-        require_reviewed_profile(experiment, context.deployment)
-    checks=store_checks(experiment, None if context is None else context.identity)
-    return GitReservationStore(checks=checks, configuration=configuration)
+    require(type(context) is ExecutionContext, "execution_context_missing")
+    require(deployment is None or deployment == context.deployment, "execution_storage_binding")
+    require(configuration == context.storage == load_reviewed_storage(context.deployment),
+            "execution_storage_binding")
+    require_reviewed_profile(experiment, context.deployment)
+    return GitReservationStore(checks=store_checks(experiment, context.identity),
+                               configuration=configuration)
 
 
 def reservation_candidate(previous,approval,*,identity,experiment):

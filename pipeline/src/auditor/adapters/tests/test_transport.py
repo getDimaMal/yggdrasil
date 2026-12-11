@@ -120,7 +120,7 @@ class HistoricalTransportTests(unittest.TestCase):
         p = self.ps[0]
         f = CurlFixture(p)
         for changed in (replace(p,body=p.body+b" "),
-                        replace(p,scope="frozen_wa_va"),
+                        replace(p,scope="fixture_alignment"),
                         replace(p,validator=replace(p.validator,provider=replace(p.validator.provider,endpoint="https://invalid.example")))):
             with self.assertRaisesRegex(ValidationError,"transport_synthetic_only"):
                 _curl_once(changed,self.key,run=f)

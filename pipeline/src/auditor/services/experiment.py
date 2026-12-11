@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import json
 from types import MappingProxyType
-from auditor.models.context import ExperimentProfile, HistoricalEvidence
+from auditor.models.context import ExperimentProfile
 from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError, REQUEST_LIMIT
 from auditor.models.integrity import encode, digest, HEX, require, positive
 from auditor.models.wire import build_request, normalize as normalize_response
@@ -24,13 +24,6 @@ class Experiment:
                 (profile.preparation_bytes, profile.preparation_blob)]
         require(isinstance(profile.profile_blob, str) and HEX.fullmatch(profile.profile_blob),
                 "profile_digest")
-        historical = profile.historical
-        if historical is not None:
-            require(type(historical) is HistoricalEvidence, "profile_evidence_digest")
-            pins.extend(((historical.preparation_bytes, historical.preparation_blob),
-                         (historical.history_bytes, historical.history_blob),
-                         (historical.comparison_bytes, historical.comparison_blob),
-                         (historical.assessment_bytes, historical.assessment_blob)))
         for raw, pin in pins:
             require(digest(b"blob " + str(len(raw)).encode() + b"\0" + raw) == pin,
                     "profile_evidence_digest")
@@ -46,12 +39,8 @@ class Experiment:
                 "profile_resource_policy")
         validators = self.validators()
         require(len(validators) == len(self.profile.validators)
-                and (historical is None
-                    or tuple(validators) == (historical.baseline_validator, *historical.new_validators))
                 and all(v.protocol_id == self.profile.protocol_id for v in validators.values()),
                 "profile_validator_binding")
-        if historical is not None:
-            self.historical_preparation()
         self.load_frozen_preparation()
 
     def validators(self):
@@ -109,45 +98,6 @@ class Experiment:
         payload, primary, evidence = self.method.render_payload(task, descriptions)
         return self.prepare(validator_id, task_id, payload, primary, evidence, self.profile.scope)
 
-    def historical_preparation(self):
-        """Check the original archived preparation record without rewriting it."""
-        historical = self.profile.historical
-        require(historical is not None, "historical_evidence_required")
-        report = json.loads(historical.preparation_bytes)
-        policy = self.profile.policy
-        require(report["schema"] == historical.preparation_schema
-                and report["cohort"] == policy.provider_id + "_only"
-                and report["source_sha256"] == self.profile.source_sha256
-                and report["mode"] == "source_reconstruction_only"
-                and report["verified_descriptors"] == len(self.method.descriptors(self.frozen_tasks())[0])
-                and report["historical_matches"] == len(self.frozen_tasks())
-                and report["provider_calls"] == report["canonical_changes"] == report["paid_budget"] == policy.paid_budget == 0
-                and report["execution_authorized"] is False
-                and report["allocated_requests"] == policy.max_requests
-                and report["allocated_tokens"] == policy.reserved_tokens
-                and report["local_minute_tokens"] == policy.minute_tokens
-                and report["local_daily_tokens"] == policy.daily_tokens, "academic_evidence_scope")
-        ids = [t["task_id"] for t in self.frozen_tasks()]
-        require([t["task_id"] for t in report["tasks"]] == ids
-                and all(t["historical_request_matches"] is True for t in report["tasks"]),
-                "academic_task_set")
-        rows = report["new_requests"]
-        require([(r["task_id"], r["validator"]) for r in rows] ==
-                [(tid, v) for tid in ids for v in historical.new_validators], "academic_request_set")
-        require(len({r["request_sha256"] for r in rows}) == policy.max_requests
-                and sum(r["reserved_tokens"] for r in rows) == policy.reserved_tokens,
-                "academic_reservation")
-        for task in report["tasks"]:
-            require([r["validator"] for r in task["requests"]] == list(self.validators()),
-                    "academic_task_cohort")
-            for r in task["requests"][1:]:
-                expected = dict(r, task_id=task["task_id"],
-                    payload_sha256=task["payload_sha256"], reserved_tokens=r["reservation_floor"]+policy.reservation_margin)
-                require(expected in rows and HEX.fullmatch(r["request_sha256"])
-                        and r["reservation_floor"] == r["request_bytes"]+self.validators()[r["validator"]].max_output
-                        and expected["reserved_tokens"] <= policy.minute_tokens, "academic_reservation")
-        return report
-
     def load_frozen_preparation(self):
         """Check exact request coverage and conservative bounds without outcomes."""
         profile = self.profile
@@ -188,8 +138,7 @@ class Experiment:
         require(isinstance(selected, list) and selected
                 and all(isinstance(v, str) and v in validators for v in selected)
                 and len(selected) == len(set(selected))
-                and selected == (list(validators) if profile.historical is None
-                                 else list(profile.historical.new_validators)),
+                and selected == list(validators),
                 "profile_validator_binding")
         rows = report["new_requests"]
         require(isinstance(rows, list) and all(isinstance(r, dict) and set(r) == {
@@ -212,26 +161,12 @@ class Experiment:
                 and sum(r["reserved_tokens"] for r in rows) == policy.reserved_tokens
                 and all(len({r["payload_sha256"] for r in rows if r["task_id"] == tid}) == 1
                         for tid in ids), "academic_reservation")
-        if profile.historical is not None:
-            original = json.loads(profile.historical.preparation_bytes)
-            require(encode(rows) == encode(original["new_requests"]),
-                    "academic_reconstruction_mismatch")
         return report
 
     def verify_reconstruction(self, report):
         """Check the live source reconstruction metadata against pinned evidence."""
         frozen = self.load_frozen_preparation()
         require(encode(report) == encode(frozen), "academic_reconstruction_mismatch")
-        return frozen
-
-    def verify_historical_reconstruction(self, report):
-        frozen = self.historical_preparation()
-        require(all(encode(report.get(k)) == encode(frozen[k]) for k in (
-            "mode", "cohort", "source_sha256", "verified_descriptors",
-            "historical_matches", "tasks", "new_requests", "allocated_requests",
-            "allocated_tokens", "local_minute_tokens", "local_daily_tokens",
-            "paid_budget", "provider_calls", "canonical_changes", "execution_authorized")),
-            "academic_reconstruction_mismatch")
         return frozen
 
     def frozen_reservations(self, prepared):
@@ -322,16 +257,7 @@ class Experiment:
         return views,sorted(attempts,key=lambda a:a["identity"]["request_sha256"])
 
     def validate_identity(self, i):
-        if self.profile.historical is None:
-            views, _ = self.frozen_receipt_views()
-            view = views.get(i["request_sha256"])
-            require(view is not None and i == view.identity, "journal_profile_request")
-            return
-        require(i["protocol"] == self.profile.protocol_id and i["scope"] in ("synthetic", self.profile.scope),
-                "journal_scope")
-        p = self.validators().get(i["validator_id"])
-        require(p is not None and (i["provider"], i["model"]) == (p.provider.id, p.model.name),
-                "journal_model")
-        for k in ("source_sha256", "tasks_sha256"):
-            require(isinstance(i[k], str) and (bool(HEX.fullmatch(i[k]))
-                    if i["scope"] == self.profile.scope else i[k] == ""), "journal_digest")
+        """A production journal may contain only the exact pinned request identities."""
+        views, _ = self.frozen_receipt_views()
+        view = views.get(i["request_sha256"])
+        require(view is not None and i == view.identity, "journal_profile_request")

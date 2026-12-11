@@ -18,7 +18,7 @@ class FullIntegrationTests(unittest.TestCase):
 
     def args(self):
         ps=[prepare_synthetic(n) for n in pilot_validators()]
-        caps={"groq":{"requests":3,"tokens":24000}}
+        caps={"fixture-provider":{"requests":3,"tokens":24000}}
         plan=make_plan(activation_id="full-fixture",approval_ref="fixture",
             rights_ref="fixture",revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
@@ -99,11 +99,11 @@ class MockLifecycleTests(unittest.TestCase):
         self.assertEqual(r["records"][0]["status"],"provisional")
         self.assertEqual(r["canonical_changes"],0)
         self.assertEqual(r["binding"]["claim_commit"],self.fixture.store.read()[0])
-        self.assertEqual(calls,["groq"])
+        self.assertEqual(calls,["validator-a"])
         other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
         with self.assertRaises(ValidationError):
             self.invoke(a,"second",other,mock)
-        self.assertEqual(calls,["groq"])
+        self.assertEqual(calls,["validator-a"])
         self.assertFalse((Path(self.fixture.tmp.name)/"second.sqlite3").exists())
 
     def test_concurrent_controllers_only_one_calls_mock(self):

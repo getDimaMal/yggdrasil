@@ -1,10 +1,10 @@
-"""Shared test data, pinned historical context and isolated external dependencies."""
+"""Shared current-format synthetic experiment and isolated external dependencies."""
 from auditor.adapters import github
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.adapters.transport import _bounded_post
 from auditor.config.loaders import load_reviewed_storage
-from validate_research import historical_experiment, ROOT, PROFILE_PATH, PROFILE_BLOB
-from auditor.models.context import StoreConfiguration, DeploymentTrust
+from auditor.tests.profile_fixture import ProfileFixture
+from auditor.models.context import StoreConfiguration, DeploymentTrust, ExecutionContext, WorkflowIdentity
 from auditor.models.integrity import digest, encode, require
 from auditor.models.receipts import result_envelope
 from auditor.models.reservation import initial
@@ -13,7 +13,7 @@ from auditor.services import planning, execution, publication, authorization
 from auditor.services.authorization import SCHEMA, activation_config, activation_message
 from auditor.services.owner import pilot_store as configured_store
 from auditor.services.owner import store_checks
-from auditor.storages.store import GitReservationStore, FILE
+from auditor.storages.store import GitReservationStore, StoreChecks, FILE
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -25,28 +25,58 @@ import json
 import subprocess
 import tempfile
 
-EXPERIMENT = historical_experiment()
-PROFILE = json.loads((ROOT / PROFILE_PATH).read_bytes())
-BASE = (ROOT / PROFILE["inputs"]["tasks"]["path"]).parent
+# All shared execution tests use fabricated data, never a repository experiment.
+_PROFILE_DIRECTORY = tempfile.TemporaryDirectory()
+PROFILE_ROOT = Path(_PROFILE_DIRECTORY.name)
+FIXTURE = ProfileFixture(PROFILE_ROOT, task_count=4)
+EXPERIMENT = FIXTURE.experiment
+PROFILE = FIXTURE.document
+PROFILE_PATH = FIXTURE.entry["profile"]
+PROFILE_BLOB = FIXTURE.entry["git_blob_sha256"]
 PROTOCOL = EXPERIMENT.profile.protocol_id
-EVIDENCE = ROOT / PROFILE["evidence"]["preparation"]["path"]
-HISTORICAL_CONFIG = ROOT / PROFILE["inputs"]["validator_snapshot"]["path"]
-HISTORICAL_CONFIG_BLOB = PROFILE["inputs"]["validator_snapshot"]["git_blob_sha256"]
+VALIDATOR_CONFIG = PROFILE_ROOT / PROFILE["inputs"]["validator_snapshot"]["path"]
+VALIDATOR_CONFIG_BLOB = PROFILE["inputs"]["validator_snapshot"]["git_blob_sha256"]
+
+IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/test-only",
+    actor="fixture-owner", workflow_path=".github/workflows/test-fixture.yml",
+    workflow_id=1, workflow_name="Fixture workflow", job_key="fixture-job",
+    job_name="Fixture job", activation_path="data/fixture-activation.json")
 
 
 def profile_checkout(directory):
-    """Copy only the pinned profile and its inputs into a temporary checkout."""
     root = Path(directory)
-    paths = [PROFILE_PATH] + [ref["path"] for group in ("inputs", "evidence")
-                              for ref in PROFILE[group].values()]
+    paths = [PROFILE_PATH] + [ref["path"] for ref in PROFILE["inputs"].values()]
     for path in paths:
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        copyfile(ROOT / path, target)
+        copyfile(PROFILE_ROOT / path, target)
     return root
 
 
-historical_validators = pilot_validators = EXPERIMENT.validators
+class LocalMockExperiment:
+    """Only local unit tests allow synthetic requests or altered request bytes.
+
+    Production Experiment.validate_identity remains exact and profile-bound.
+    """
+    def __getattr__(self, name):
+        return getattr(EXPERIMENT, name)
+
+    def validate_identity(self, identity):
+        if identity["scope"] != "synthetic":
+            return EXPERIMENT.validate_identity(identity)
+        validator = EXPERIMENT.validators().get(identity["validator_id"])
+        require(validator is not None
+                and (identity["provider"], identity["model"]) == (validator.provider.id, validator.model.name),
+                "journal_model")
+        expected = EXPERIMENT.prepare_synthetic(validator.id).identity
+        require(all(identity[k] == v for k, v in expected.items() if k != "request_sha256"),
+                "journal_identity")
+
+
+MOCK_EXPERIMENT = LocalMockExperiment()
+
+
+pilot_validators = EXPERIMENT.validators
 baseline = EXPERIMENT.baseline
 frozen_tasks = EXPERIMENT.frozen_tasks
 prepare = EXPERIMENT.prepare
@@ -54,9 +84,9 @@ prepare_review = EXPERIMENT.prepare_review
 prepare_synthetic = EXPERIMENT.prepare_synthetic
 normalize = EXPERIMENT.normalize
 compare = EXPERIMENT.compare
-validate_identity = partial(planning.validate_identity, experiment=EXPERIMENT)
-load_frozen_preparation = EXPERIMENT.historical_preparation
-verify_reconstruction = EXPERIMENT.verify_historical_reconstruction
+validate_identity = partial(planning.validate_identity, experiment=MOCK_EXPERIMENT)
+load_frozen_preparation = EXPERIMENT.load_frozen_preparation
+verify_reconstruction = EXPERIMENT.verify_reconstruction
 frozen_receipt_views = EXPERIMENT.frozen_receipt_views
 
 RESERVED_TOKENS = EXPERIMENT.profile.policy.reserved_tokens
@@ -64,39 +94,37 @@ SPACING_SECONDS = EXPERIMENT.profile.policy.spacing_seconds
 
 make_plan = partial(planning.make_plan, experiment=EXPERIMENT)
 candidate_plan = partial(planning.candidate_plan, experiment=EXPERIMENT)
-reserve_batch = partial(planning.reserve_batch, experiment=EXPERIMENT)
-verify_extension = partial(planning.verify_extension, experiment=EXPERIMENT)
-append_validated_plan = partial(planning.append_validated_plan, experiment=EXPERIMENT)
-claim_batch = partial(planning.claim_batch, experiment=EXPERIMENT)
+reserve_batch = partial(planning.reserve_batch, experiment=MOCK_EXPERIMENT)
+verify_extension = partial(planning.verify_extension, experiment=MOCK_EXPERIMENT)
+append_validated_plan = partial(planning.append_validated_plan, experiment=MOCK_EXPERIMENT)
+claim_batch = partial(planning.claim_batch, experiment=MOCK_EXPERIMENT)
 exact_plan = partial(execution.exact_plan, experiment=EXPERIMENT)
 _run_batch = partial(execution._run_batch, experiment=EXPERIMENT)
 _validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)
 validate_frozen_offline_bundle = partial(publication.validate_frozen_offline_bundle, experiment=EXPERIMENT)
 validate_live_bundle = partial(publication.validate_live_bundle, experiment=EXPERIMENT,
-    identity=EXPERIMENT.profile.historical.identity)
+    identity=IDENTITY)
 receipt_lines = partial(publication.receipt_lines, experiment=EXPERIMENT)
-candidate_claim = partial(authorization.candidate_claim, experiment=EXPERIMENT)
-PILOT_STORE_CHECKS = store_checks(EXPERIMENT)
-
-
-IDENTITY = EXPERIMENT.profile.historical.identity
+candidate_claim = partial(authorization.candidate_claim, experiment=MOCK_EXPERIMENT)
+PILOT_STORE_CHECKS = store_checks(EXPERIMENT, IDENTITY)
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
-# Synthetic metadata for offline configuration and remote-rejection tests.
-# The historical workflow identity still supplies the repository name for
-# context fixtures; no test may fetch or write this fabricated journal.
-STORAGE_FIXTURE = ROOT / "pipeline/tests/fixtures/auditor-storage.json"
+# Test-only, non-existent remote; no test may fetch or write this journal.
+STORAGE_FIXTURE = PROFILE_ROOT / "storage.json"
+STORAGE_FIXTURE.write_bytes(encode({"remote": "https://github.com/" + IDENTITY.repository + ".git",
+    "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64,
+    "profile_blob": PROFILE_BLOB}))
 DEPLOYMENT = DeploymentTrust(STORAGE_FIXTURE, digest(STORAGE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
 STORAGE = load_reviewed_storage(DEPLOYMENT)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/test-only-auditor-probe"
 
-validate_gate = partial(authorization.validate_gate, identity=IDENTITY, experiment=EXPERIMENT)
+validate_gate = partial(authorization.validate_gate, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
 verify_context = partial(github.verify_context, identity=IDENTITY, deployment=DEPLOYMENT)
 verify_activation = partial(authorization.verify_activation, identity=IDENTITY, experiment=EXPERIMENT, deployment=DEPLOYMENT)
-verify_claim_readback = partial(authorization.verify_claim_readback, identity=IDENTITY, experiment=EXPERIMENT)
+verify_claim_readback = partial(authorization.verify_claim_readback, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
 plan_from_approval = partial(authorization.plan_from_approval, identity=IDENTITY, experiment=EXPERIMENT)
 observe_workflow = partial(github.observe_workflow, identity=IDENTITY)
 attach_observed_receipt = partial(publication.attach_observed_receipt, identity=IDENTITY, experiment=EXPERIMENT)
@@ -108,9 +136,14 @@ def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
         return GitReservationStore(checks=PILOT_STORE_CHECKS,
             configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
     if remote == REMOTE:
-        return configured_store(configuration=STORAGE, experiment=EXPERIMENT, deployment=DEPLOYMENT)
-    return GitReservationStore(checks=replace(PILOT_STORE_CHECKS, gate=validate_gate),
-        configuration=StoreConfiguration(remote, REF, genesis))
+        return configured_store(configuration=STORAGE, experiment=EXPERIMENT,
+            context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT))
+    require(isinstance(remote, Path) and remote.is_absolute(), "local_mock_only")
+    checks = StoreChecks(validate_identity, reserve_batch, validate_gate,
+        partial(publication.validate_bundle, experiment=EXPERIMENT),
+        partial(publication.build_bundle, experiment=EXPERIMENT),
+        partial(publication.result_pointer, experiment=EXPERIMENT))
+    return GitReservationStore(checks=checks, configuration=StoreConfiguration(remote, REF, genesis))
 
 
 PROVIDERS = {
@@ -181,7 +214,7 @@ class JournalFixture:
         self.remote.mkdir()
         self.store = _fixture_store(self.remote)
         self.genesis = self.store.genesis
-        self.p = prepare_synthetic("groq")
+        self.p = prepare_synthetic("validator-a")
     def git(self,*args,data=None):
         return subprocess.run(["git","-C",str(self.remote),"-c","user.name=fixture",
             "-c","user.email=fixture@example.invalid",*args],input=data,
@@ -194,7 +227,7 @@ class JournalFixture:
         return make_plan(activation_id=activation,approval_ref="fixture",revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=[self.p],reservations={self.p.identity["request_sha256"]:10000},
-            provider_budgets={"groq":{"requests":1,"tokens":10000}},rights_ref="fixture")
+            provider_budgets={"fixture-provider":{"requests":1,"tokens":10000}},rights_ref="fixture")
     def reserve(self,head,activation="a",approved=True):
         return self.store.reserve(self.plan(activation),[self.p],
                                   expected_head=head,publication_approved=approved)
@@ -218,10 +251,12 @@ class AcademicLiveFixture:
         self.approval={"schema":APPROVAL_SCHEMA,"version":2,"profile_blob":PROFILE_BLOB,
             "activation_id":"unit-test-only",
             "revision":"a"*64,"approved_at":"2026-01-01T00:00:00+00:00",
-            "expires_at":"2026-01-01T01:00:00+00:00","owner":"getDimaMal",
+            "expires_at":"2026-01-01T01:00:00+00:00","owner":ACTOR,
             "rights_ref":"test-rights","account_ref":"test-account","environment_ref":"test-env",
-            "paid_budget":0,"requests":8,"reserved_tokens":43362,"minute_tokens":8000,
-            "daily_tokens_available":43362,"daily_requests_available":8,
+            "paid_budget":0,"requests":EXPERIMENT.profile.policy.max_requests,
+            "reserved_tokens":RESERVED_TOKENS,"minute_tokens":EXPERIMENT.profile.policy.minute_tokens,
+            "daily_tokens_available":RESERVED_TOKENS,
+            "daily_requests_available":EXPERIMENT.profile.policy.max_requests,
             "exclusive_account_window":True,"public_subset_only":True,"publish_normalized_results":True}
         self.now="2026-01-01T00:01:00+00:00"
         self.plan=plan_from_approval(self.approval,now=self.now)
@@ -245,7 +280,7 @@ class AcademicLiveFixture:
         for n,a in enumerate(self.plan["attempts"]):
             i=a["identity"]
             rec={"identity":i,"status":"not_run"}
-            row={"request_sha256":i["request_sha256"],"provider":"groq",
+            row={"request_sha256":i["request_sha256"],"provider":i["provider"],
                  "reserved_tokens":a["reserved_tokens"],"status":"pending",
                  "reserved_at":None,"finished_at":None,"receipt":None}
             if n<2:
@@ -298,10 +333,10 @@ def _curl_once(prepared, key, *, run):
     independently authorize the actual execution context; a test fixture
     callback is not that authority.
     """
-    require(prepared.validator == historical_validators().get(prepared.validator.id)
+    require(prepared.validator == pilot_validators().get(prepared.validator.id)
             and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id])
+    return _bounded_post(prepared,key,run=run,approved_validator=pilot_validators()[prepared.validator.id])
 
 class CurlFixture:
     def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):

@@ -3,9 +3,9 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 
-from auditor.models.contracts import ValidationError, REASONING_WIRE, ZERO_COST_WIRE
+from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.context import (StoreConfiguration, WorkflowIdentity, ExperimentProfile, HistoricalEvidence, ExecutionPolicy, DeploymentTrust)
+from auditor.models.context import (StoreConfiguration, ExperimentProfile, ExecutionPolicy, DeploymentTrust)
 from auditor.models.catalog import parse_catalog, resolve_validator
 
 
@@ -18,7 +18,7 @@ def _unique_object(pairs):
     return result
 
 
-def _read_config(path, *, expected_blob=None, digest_error="historical_config_digest"):
+def _read_config(path, *, expected_blob=None, digest_error="validator_config_digest"):
     try:
         with path.open("rb") as stream:
             raw = stream.read(100_001)
@@ -92,28 +92,12 @@ def _reference(root, ref, code, *, blob=True):
     return _pinned_bytes(_profile_file(root, ref["path"]), ref[key], code, blob=blob)
 
 
-def decode_historical_validator_snapshot(snapshot):
-    """Translate the exact archived schema after verifying its original pin."""
-    _fields(snapshot, "schema protocol_id providers models validators cohorts", "historical_config_schema")
-    require(snapshot["schema"] == "yggdrasil-validator-config-snapshot-v1",
-            "historical_config_schema")
-    rows = snapshot["providers"]
-    contracts = {"groq": REASONING_WIRE, "openrouter": ZERO_COST_WIRE}
-    require(isinstance(rows, dict), "historical_config_schema")
-    providers = {}
-    for ident, row in rows.items():
-        _fields(row, "endpoint key_name", "historical_config_schema")
-        require(ident in contracts, "historical_config_schema")
-        providers[ident] = dict(row, wire_protocol=contracts[ident])
-    return dict(snapshot, schema="validator-config-snapshot", version=1, providers=providers)
-
-
 def _load_validator_snapshot(snapshot, protocol_id, cohort, expected, provider_id):
     _fields(snapshot, "schema version protocol_id providers models validators cohorts",
-            "historical_config_schema")
+            "validator_config_schema")
     require(snapshot["schema"] == "validator-config-snapshot"
             and type(snapshot["version"]) is int and snapshot["version"] == 1
-            and snapshot["protocol_id"] == protocol_id, "historical_config_schema")
+            and snapshot["protocol_id"] == protocol_id, "validator_config_schema")
     providers, models = parse_catalog(snapshot["providers"], snapshot["models"])
     validators = {ident: resolve_validator(providers, models, validator_id=ident,
                     protocol_id=protocol_id, **row)
@@ -122,54 +106,8 @@ def _load_validator_snapshot(snapshot, protocol_id, cohort, expected, provider_i
     require(set(cohorts) == {cohort} and tuple(cohorts[cohort]) == tuple(validators)
             and tuple(validators) == expected and set(providers) == {provider_id}
             and {v.model.id for v in validators.values()} == set(models),
-            "historical_config_cohorts")
+            "validator_config_cohorts")
     return tuple(validators.values())
-
-
-def _decode_historical_profile(root, doc):
-    """Read immutable legacy evidence and normalize its inputs to the current contract."""
-    _fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs evidence "
-                 "validators execution_policy", "profile_schema")
-    inputs = _fields(doc["inputs"], "protocol tasks source_rights validator_snapshot infrastructure",
-                     "profile_schema")
-    evidence = _fields(doc["evidence"], "preparation history comparison assessment", "profile_schema")
-    cohort = _fields(doc["validators"], "cohort baseline additional", "profile_schema")
-    require(isinstance(cohort["baseline"], str) and cohort["baseline"]
-            and isinstance(cohort["additional"], list) and cohort["additional"],
-            "profile_validator_binding")
-    limits = _fields(doc["execution_policy"], "provider_id spacing_seconds max_batch_seconds "
-                     "reservation_margin max_daily_requests max_approval_seconds", "profile_schema")
-    preparation = _reference(root, evidence["preparation"], "academic_evidence_digest")
-    report = json.loads(preparation)
-    historical = HistoricalEvidence(
-        preparation_schema=doc["preparation_schema"],
-        preparation_blob=evidence["preparation"]["git_blob_sha256"], preparation_bytes=preparation,
-        history_blob=evidence["history"]["git_blob_sha256"],
-        comparison_blob=evidence["comparison"]["git_blob_sha256"],
-        assessment_blob=evidence["assessment"]["git_blob_sha256"],
-        history_path=evidence["history"]["path"], comparison_path=evidence["comparison"]["path"],
-        assessment_path=evidence["assessment"]["path"],
-        history_bytes=_reference(root, evidence["history"], "history_digest"),
-        comparison_bytes=_reference(root, evidence["comparison"], "research_comparison_digest"),
-        assessment_bytes=_reference(root, evidence["assessment"], "research_assessment_digest"),
-        baseline_validator=cohort["baseline"], new_validators=tuple(cohort["additional"]),
-        identity=WorkflowIdentity(**json.loads(_reference(
-            root, inputs["infrastructure"], "historical_infrastructure_digest", blob=False))))
-    normalized = dict(doc, version=2, preparation_schema="experiment-preparation",
-        inputs={k: v for k, v in inputs.items() if k != "infrastructure"},
-        validators={"cohort": cohort["cohort"], "ids": [cohort["baseline"], *cohort["additional"]]},
-        execution_policy=dict(limits, reserved_tokens=report["allocated_tokens"],
-            minute_tokens=report["local_minute_tokens"], daily_tokens=report["local_daily_tokens"],
-            max_requests=report["allocated_requests"], paid_budget=report["paid_budget"]),
-        preparation={"schema": "experiment-preparation", "version": 1, "mode": "prepared_plan",
-            "experiment_id": doc["experiment_id"], "source_sha256": report["source_sha256"],
-            "task_ids": [t["task_id"] for t in report["tasks"]],
-            "descriptor_count": report["verified_descriptors"],
-            "request_validators": cohort["additional"], "new_requests": report["new_requests"],
-            "provider_calls": report["provider_calls"], "canonical_changes": report["canonical_changes"],
-            "execution_authorized": report["execution_authorized"]})
-    del normalized["evidence"]
-    return normalized, historical
 
 
 def load_experiment_profile(path, *, expected_blob, repository_root):
@@ -179,21 +117,15 @@ def load_experiment_profile(path, *, expected_blob, repository_root):
         root = Path(repository_root).resolve()
         doc = json.loads(_pinned_bytes(_profile_file(root, path), expected_blob, "profile_digest"))
         require(isinstance(doc, dict) and doc.get("schema") == "experiment-profile"
-                and type(doc.get("version")) is int and doc["version"] in (1, 2), "profile_schema")
-        historical = None
-        snapshot = None
-        if doc["version"] == 1:
-            doc, historical = _decode_historical_profile(root, doc)
-            snapshot = decode_historical_validator_snapshot(json.loads(_reference(
-                root, doc["inputs"]["validator_snapshot"], "historical_config_digest")))
-        return _read_profile(root, doc, expected_blob, historical, snapshot=snapshot)
+                and type(doc.get("version")) is int and doc["version"] == 2, "profile_schema")
+        return _read_profile(root, doc, expected_blob)
     except ValidationError:
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         raise ValidationError("profile_schema") from None
 
 
-def _read_profile(root, doc, profile_blob, historical, *, snapshot=None):
+def _read_profile(root, doc, profile_blob):
     _fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs "
                  "validators execution_policy preparation", "profile_schema")
     require(doc["schema"] == "experiment-profile" and type(doc["version"]) is int
@@ -218,8 +150,7 @@ def _read_profile(root, doc, profile_blob, historical, *, snapshot=None):
     baseline = _reference(root, inputs["protocol"], "baseline_protocol_digest")
     primary = _reference(root, inputs["tasks"], "task_snapshot_digest", blob=False)
     rights = json.loads(_reference(root, inputs["source_rights"], "profile_rights_digest"))
-    if snapshot is None:
-        snapshot = json.loads(_reference(root, inputs["validator_snapshot"], "historical_config_digest"))
+    snapshot = json.loads(_reference(root, inputs["validator_snapshot"], "validator_config_digest"))
     report = _fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
         "descriptor_count request_validators new_requests provider_calls canonical_changes execution_authorized",
         "experiment_preparation")
@@ -245,5 +176,5 @@ def _read_profile(root, doc, profile_blob, historical, *, snapshot=None):
         preparation_blob=digest(b"blob " + str(len(preparation)).encode() + b"\0" + preparation),
         protocol_bytes=baseline, primary_bytes=primary,
         selected_tasks_bytes=encode([by_id[tid] for tid in selected]), preparation_bytes=preparation,
-        validators=validators, policy=policy, profile_blob=profile_blob, historical=historical)
+        validators=validators, policy=policy, profile_blob=profile_blob)
 

@@ -22,7 +22,6 @@ export PYTHONPATH="$PWD/pipeline/src"
 python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
 python pipeline/src/validate_manifest.py
 python pipeline/src/validate_data.py
-python pipeline/src/validate_research.py
 python pipeline/tests/test_scientific_review.py
 ```
 

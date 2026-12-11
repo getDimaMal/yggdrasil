@@ -1,6 +1,0 @@
-{
-  "genesis": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "read_only": false,
-  "ref": "refs/heads/test-only-auditor-fixture",
-  "remote": "https://github.com/getDimaMal/yggdrasil.git"
-}

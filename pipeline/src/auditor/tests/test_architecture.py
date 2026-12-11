@@ -106,6 +106,11 @@ class ArchitectureTests(unittest.TestCase):
         self.assertNotIn("def reconstruct_historical", experiment)
         self.assertNotIn("def historical_validators", experiment)
         self.assertNotIn("def pilot_validators", experiment)
+        for path in production_modules().values():
+            source = path.read_text()
+            self.assertNotIn("HistoricalEvidence", source, path)
+            self.assertNotIn(".historical", source, path)
+            self.assertNotIn("decode_historical_", source, path)
 
     def test_no_deployment_pins_in_domain(self):
         import re

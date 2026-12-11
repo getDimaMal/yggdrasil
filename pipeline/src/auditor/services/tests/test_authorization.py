@@ -10,8 +10,8 @@ class AcademicLiveTests(unittest.TestCase):
         self.fixture = AcademicLiveFixture()
 
     def test_approval_rejects_missing_rights_and_budget(self):
-        for k,v in (("rights_ref","not-authorized"),("paid_budget",1),("daily_tokens_available",43361),
-                    ("daily_requests_available",7),("exclusive_account_window",False),
+        for k,v in (("rights_ref","not-authorized"),("paid_budget",1),("daily_tokens_available",self.fixture.approval["reserved_tokens"]-1),
+                    ("daily_requests_available",self.fixture.approval["requests"]-1),("exclusive_account_window",False),
                     ("publish_normalized_results",False),("public_subset_only",False)):
             with self.subTest(k=k),self.assertRaises(ValidationError):
                 plan_from_approval(dict(self.fixture.approval,**{k:v}),now=self.fixture.now)

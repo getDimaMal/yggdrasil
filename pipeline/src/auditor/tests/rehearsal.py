@@ -1,4 +1,4 @@
-"""Isolated integration and historical reconstruction scenarios; never live authority."""
+"""Isolated integration and reconstruction scenarios; never live authority."""
 from auditor.adapters.transport import _bounded_post
 from auditor.models.context import StoreConfiguration
 from auditor.models.contracts import ValidationError
@@ -34,7 +34,6 @@ from auditor.tests.fixtures import (
     candidate_plan,
     envelope,
     exact_plan,
-    historical_validators,
     make_plan,
     pilot_store,
     prepare_synthetic,
@@ -196,7 +195,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
         response["usage"].update(prompt_tokens=n, total_tokens=n+20)
         out.write_bytes(b"invalid" if fault=="invalid_response" else encode(response))
         return SimpleNamespace(returncode=0,stdout=b"200")
-    # Historical replay uses the frozen manifest; prospective rehearsals
+    # Rehearsals use the frozen manifest; reviewed rehearsals
     # additionally exercise the independently pinned admission context.
     if deployment is not None:
         preflight(plan,prepared,experiment=experiment,transport_run=fixture,
@@ -256,7 +255,7 @@ def verify_local_reservation(prepared, *, revision):
         else:
             raise ValidationError("academic_replay_not_rejected")
         require(reopened.read() == (new_head,state), "academic_replay_mutated_state")
-        return {"mode":"isolated_local_git_rehearsal", "attempts":8,
+        return {"mode":"isolated_local_git_rehearsal", "attempts":len(prepared),
                 "reserved_tokens":RESERVED_TOKENS, "readback_verified":True,
                 "cross_activation_replay_rejected":True, "claim_created":False,
                 "provider_calls":0, "production_journal_writes":0,
@@ -545,7 +544,6 @@ def verify_atomic_publication(store,plan,prepared,claim,root,*,experiment=EXPERI
 
 def verify_profile_rehearsal(experiment, prepared, *, deployment):
     """Exercise the current profile locally; never enable its live execution."""
-    require(experiment.profile.historical is None, "prospective_profile_required")
     # Fabricated trust anchors are used only with local fake transport.
     deployment = replace(deployment, profile_blob=experiment.profile.profile_blob,
         credential_ref=experiment.profile.validators[0].provider.key_name)

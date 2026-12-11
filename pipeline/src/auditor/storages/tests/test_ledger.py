@@ -20,13 +20,13 @@ class LedgerTests(unittest.TestCase):
         self.args = dict(activation_id="fixture-1", approval_ref="fixture-only",
                          revision="a"*64, expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
                          prepared=self.prepared, reservations=self.reservations,
-                         provider_budgets={"groq":{"requests":3,"tokens":30000}},
+                         provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},
                          rights_ref="synthetic-only")
         self.plan = make_plan(**self.args)
 
     def test_shared_provider_budget_and_zero_paid_budget(self):
         bad = copy.deepcopy(self.args["provider_budgets"])
-        bad["groq"]["requests"] = 2
+        bad["fixture-provider"]["requests"] = 2
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
             make_plan(**dict(self.args, provider_budgets=bad))
         with self.assertRaisesRegex(ValidationError, "paid_budget"):

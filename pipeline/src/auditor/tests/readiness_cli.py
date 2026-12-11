@@ -7,12 +7,12 @@ def verify_profile(profile_path, expected_blob):
     """Reconstruct source and exercise the isolated fake-transport lifecycle."""
     from auditor import compose_experiment
     from auditor.protocols import academic_alignment
-    from validate_research import ROOT
+    from pathlib import Path
+    ROOT = Path(__file__).resolve().parents[4]
     from auditor.adapters.sources import stream_frozen_source, verify_node
     from auditor.services.planning import candidate_plan
     experiment = compose_experiment(profile_path=profile_path, expected_blob=expected_blob,
                                     repository_root=ROOT, method=academic_alignment)
-    require(experiment.profile.historical is None, "prospective_profile_required")
     report, prepared = experiment.reconstruct(stream_frozen_source, verify_node)
     plan = candidate_plan(prepared, experiment=experiment,
         activation_id="offline-check", approval_ref="not-authorized",

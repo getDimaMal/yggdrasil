@@ -25,7 +25,7 @@ class ExecutionGateTests(unittest.TestCase):
         self.plan=make_plan(activation_id="fixture",approval_ref="mock",
             revision="a"*64,expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.p,reservations={p.identity["request_sha256"]:10000 for p in self.p},
-            provider_budgets={"groq":{"requests":3,"tokens":30000}},rights_ref="mock")
+            provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},rights_ref="mock")
         self.sha="b"*64
         self.reservation="c"*64
         self.state=reserve_batch(initial(),self.plan,self.p)
@@ -110,14 +110,14 @@ class ExecutionGateTests(unittest.TestCase):
 
 class AcademicPlanTests(unittest.TestCase):
     def test_missing_or_synthetic_requests_rejected(self):
-        p = prepare_synthetic("groq_qwen")
+        p = prepare_synthetic("validator-b")
         kwargs = dict(activation_id="offline-fixture", approval_ref="fixture",
                       rights_ref="fixture", revision="a"*64,
                       expires_at="2099-01-01T00:00:00+00:00")
         with self.assertRaisesRegex(ValidationError, "academic_request_set"):
             candidate_plan([p], **kwargs)
         with self.assertRaisesRegex(ValidationError, "academic_request_binding"):
-            candidate_plan([p]*8, **kwargs)
+            candidate_plan([p]*12, **kwargs)
 
 
 class BatchExecutorTests(unittest.TestCase):

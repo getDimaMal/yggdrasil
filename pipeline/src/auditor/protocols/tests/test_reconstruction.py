@@ -10,24 +10,25 @@ from auditor.tests.fixtures import (frozen_receipt_views, profile_checkout,
 from auditor.config.loaders import load_experiment_profile
 from auditor.models.integrity import digest
 from auditor.models.contracts import ValidationError
-from validate_research import historical_experiment
+from auditor.tests.fixtures import EXPERIMENT, PROFILE_ROOT, FIXTURE
 
 class AcademicPlanTests(unittest.TestCase):
     def test_pinned_manifest(self):
         report = load_frozen_preparation()
-        self.assertEqual(len(report["new_requests"]), 8)
+        self.assertEqual(len(report["new_requests"]), 12)
         self.assertEqual(sum(r["reserved_tokens"] for r in report["new_requests"]), RESERVED_TOKENS)
         self.assertEqual(verify_reconstruction(report), report)
         self.assertFalse(report["execution_authorized"])
 
-    def test_modified_evidence_rejected(self):
+    def test_modified_preparation_rejected_by_profile_pin(self):
         with tempfile.TemporaryDirectory() as directory:
             root = profile_checkout(directory)
-            path = root / PROFILE["evidence"]["preparation"]["path"]
-            path.write_bytes(path.read_bytes() + b" ")
-            with patch("validate_research.ROOT", root):
-                with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
-                    historical_experiment()
+            path = root / PROFILE_PATH
+            doc = json.loads(path.read_bytes())
+            doc["preparation"]["new_requests"][0]["reserved_tokens"] += 1
+            path.write_text(json.dumps(doc))
+            with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_changed_reconstruction_rejected(self):
         for field in ("request_sha256", "reserved_tokens", "payload_sha256"):
@@ -41,7 +42,7 @@ class AcademicPlanTests(unittest.TestCase):
 class AcademicReceiptTests(unittest.TestCase):
     def test_exact_frozen_metadata(self):
         views,attempts=frozen_receipt_views()
-        self.assertEqual(len(views),8)
+        self.assertEqual(len(views),12)
         self.assertEqual(sum(a["reserved_tokens"] for a in attempts),RESERVED_TOKENS)
         for a in attempts:
             p=views[a["identity"]["request_sha256"]]
@@ -54,17 +55,16 @@ class ProfileIntegrityTests(unittest.TestCase):
     def test_missing_and_modified_profile_inputs_fail_closed(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
-            evidence = root / PROFILE["evidence"]["preparation"]["path"]
-            original = evidence.read_bytes()
-            evidence.unlink()
-            with patch("validate_research.ROOT", root):
-                with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
-                    historical_experiment()
-                evidence.write_bytes(original)
-                snapshot = root / PROFILE["inputs"]["validator_snapshot"]["path"]
-                snapshot.write_bytes(snapshot.read_bytes() + b" ")
-                with self.assertRaisesRegex(ValidationError, "historical_config_digest"):
-                    historical_experiment()
+            protocol = root / PROFILE["inputs"]["protocol"]["path"]
+            original = protocol.read_bytes()
+            protocol.unlink()
+            with self.assertRaisesRegex(ValidationError, "baseline_protocol_digest"):
+                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+            protocol.write_bytes(original)
+            snapshot = root / PROFILE["inputs"]["validator_snapshot"]["path"]
+            snapshot.write_bytes(snapshot.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValidationError, "validator_config_digest"):
+                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_profile_pin_is_independent_of_subordinate_hashes(self):
         with tempfile.TemporaryDirectory() as d:
@@ -73,9 +73,8 @@ class ProfileIntegrityTests(unittest.TestCase):
             doc = json.loads(path.read_bytes())
             doc["execution_policy"]["spacing_seconds"] += 1
             path.write_text(json.dumps(doc))
-            with patch("validate_research.ROOT", root):
-                with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                    historical_experiment()
+            with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_profile_schema_and_version_are_explicit(self):
         with tempfile.TemporaryDirectory() as d:
@@ -83,8 +82,8 @@ class ProfileIntegrityTests(unittest.TestCase):
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
             self.assertEqual(doc["schema"], "experiment-profile")
-            self.assertEqual(doc["version"], 1)
-            for changes in ({"schema": "unknown"}, {"version": 2},
+            self.assertEqual(doc["version"], 2)
+            for changes in ({"schema": "unknown"}, {"version": 1},
                             {"version": True}, {"version": "1"}):
                 raw = json.dumps(dict(doc, **changes)).encode()
                 path.write_bytes(raw)
@@ -100,9 +99,9 @@ class ProfileIntegrityTests(unittest.TestCase):
             path = root / PROFILE_PATH
             profile = load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
                                               repository_root=root)
-            self.assertEqual(profile, historical_experiment().profile)
+            self.assertEqual(profile, EXPERIMENT.profile)
             doc = json.loads(path.read_bytes())
-            doc["experiment_id"] = "offline-fixture"
+            doc["experiment_id"] = doc["preparation"]["experiment_id"] = "offline-fixture"
             raw = json.dumps(doc).encode()
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
@@ -121,16 +120,15 @@ class ProfileIntegrityTests(unittest.TestCase):
     def test_mismatched_profile_inputs_and_policy_are_rejected(self):
         from dataclasses import replace
         from auditor.services.experiment import Experiment
-        experiment = historical_experiment()
+        experiment = EXPERIMENT
         p = experiment.profile
         cases = (
             (dict(protocol_id="wrong"), "profile_validator_binding"),
-            (dict(source_sha256="0"*64), "academic_evidence_scope"),
+            (dict(source_sha256="0"*64), "experiment_preparation"),
             (dict(task_sha256="0"*64), "profile_task_digest"),
             (dict(validators=p.validators[:-1]), "profile_validator_binding"),
             (dict(preparation_bytes=p.preparation_bytes + b" "), "profile_evidence_digest"),
-            (dict(historical=replace(p.historical, history_bytes=p.historical.history_bytes + b" ")), "profile_evidence_digest"),
-            (dict(policy=replace(p.policy, minute_tokens=p.policy.minute_tokens+1)), "academic_evidence_scope"),
+            (dict(policy=replace(p.policy, minute_tokens=1)), "academic_reservation"),
             (dict(source_version="other"), "profile_source_version"),
         )
         for changes, error in cases:
@@ -138,7 +136,7 @@ class ProfileIntegrityTests(unittest.TestCase):
                 Experiment(replace(p, **changes), experiment.method)
 
     def test_explicit_source_reader_uses_pinned_version_and_url(self):
-        experiment = historical_experiment()
+        experiment = EXPERIMENT
         profile = experiment.profile
         def reader(consume, sha, *, url):
             self.assertEqual(sha, profile.source_sha256)
@@ -148,7 +146,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             experiment.reconstruct(reader, lambda node, props, **kw: self.fail("unexpected record"))
 
 
-class ProspectiveProfileTests(unittest.TestCase):
+class CurrentProfileTests(unittest.TestCase):
     def setUp(self):
         from pathlib import Path
         from auditor.tests.profile_fixture import ProfileFixture
@@ -171,7 +169,6 @@ class ProspectiveProfileTests(unittest.TestCase):
         doc = json.loads((self.root / entry["profile"]).read_bytes())
         self.assertIs(type(self.profile), ExperimentProfile)
         self.assertNotIn("evidence", doc)
-        self.assertIsNone(self.profile.historical)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for path in [entry["profile"], *(r["path"] for r in doc["inputs"].values())]:
@@ -205,7 +202,7 @@ class ProspectiveProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "academic_reconstruction_mismatch"):
             self.experiment.verify_reconstruction(altered)
 
-    def test_invalid_prospective_policy_and_request_metadata(self):
+    def test_invalid_profile_policy_and_request_metadata(self):
         from dataclasses import replace
         from auditor.models.integrity import encode
         from auditor.services.experiment import Experiment
@@ -225,7 +222,7 @@ class ProspectiveProfileTests(unittest.TestCase):
                 Experiment(replace(p, preparation_bytes=raw, preparation_blob=pin),
                            self.experiment.method)
 
-    def test_prospective_approval_metadata_binds_exact_profile(self):
+    def test_approval_metadata_binds_exact_profile(self):
         from dataclasses import replace
         from auditor.models.integrity import encode
         from auditor.services.authorization import plan_from_approval
@@ -262,7 +259,7 @@ class ProspectiveProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "owner_approval_window"):
             plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
 
-    def test_prospective_profile_cannot_bind_old_journal(self):
+    def test_profile_cannot_bind_another_journal(self):
         from dataclasses import replace
         from auditor.models.context import ExecutionContext
         from auditor.services.owner import pilot_store, store_checks
@@ -388,7 +385,7 @@ class ProspectiveProfileTests(unittest.TestCase):
             profile_path = root / entry["profile"]
             profile_path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
+            with self.assertRaisesRegex(ValidationError, "validator_config_schema"):
                 load_experiment_profile(entry["profile"], expected_blob=pin, repository_root=root)
 
     def test_additional_current_profile_requires_only_explicit_reviewed_inputs(self):
@@ -417,5 +414,4 @@ class ProspectiveProfileTests(unittest.TestCase):
             other = compose_experiment(profile_path=path.relative_to(root).as_posix(),
                 expected_blob=blob(raw), repository_root=root, method=academic_alignment)
             self.assertEqual(other.profile.experiment_id, ident)
-            self.assertIsNone(other.profile.historical)
             self.assertEqual(other.frozen_receipt_views(), self.experiment.frozen_receipt_views())

@@ -5,17 +5,17 @@ from auditor.models.contracts import ValidationError
 from auditor.storages.store import GitReservationStore
 from auditor.controllers.owner import OwnerController
 from auditor.services.owner import pilot_store as configured_store
-from validate_research import historical_experiment
+from auditor.tests.fixtures import EXPERIMENT
 from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT
 
 class OwnerControllerTests(unittest.TestCase):
     def test_owner_controller_requires_reviewed_store_policy(self):
         context=ExecutionContext(IDENTITY,STORAGE,"a"*64,DEPLOYMENT)
-        store = configured_store(configuration=STORAGE,context=context,experiment=historical_experiment())
-        self.assertIs(OwnerController(store,context=context,experiment=historical_experiment()).store, store)
+        store = configured_store(configuration=STORAGE,context=context,experiment=EXPERIMENT)
+        self.assertIs(OwnerController(store,context=context,experiment=EXPERIMENT).store, store)
         modified = replace(store.checks, gate=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
-            OwnerController(GitReservationStore(checks=modified,configuration=STORAGE),context=context,experiment=historical_experiment())
+            OwnerController(GitReservationStore(checks=modified,configuration=STORAGE),context=context,experiment=EXPERIMENT)
 
     def test_controller_and_runner_import_without_io(self):
         # Both trust-boundary modules must remain importable after refactoring.
@@ -30,12 +30,12 @@ class OwnerControllerTests(unittest.TestCase):
         self.assertTrue(callable(service.wait_for_claim))
 
 
-    def test_owner_rejects_modified_historical_execution_policy(self):
-        from validate_research import historical_experiment
+    def test_owner_rejects_modified_execution_policy(self):
+        from auditor.tests.fixtures import EXPERIMENT
         from auditor.services.experiment import Experiment
         from auditor.services.owner import pilot_store
         context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT)
-        reviewed = historical_experiment()
+        reviewed = EXPERIMENT
         changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
         store = pilot_store(configuration=STORAGE, context=context, experiment=unreviewed)
@@ -47,8 +47,8 @@ class ExperimentCompositionTests(unittest.TestCase):
     def test_explicit_profile_composition(self):
         from auditor import compose_experiment
         from auditor.protocols import academic_alignment
-        from validate_research import ROOT, PROFILE_PATH, PROFILE_BLOB
-        original = historical_experiment()
+        from auditor.tests.fixtures import PROFILE_ROOT as ROOT, PROFILE_PATH, PROFILE_BLOB
+        original = EXPERIMENT
         self.assertEqual(compose_experiment(profile_path=PROFILE_PATH,
             expected_blob=PROFILE_BLOB, repository_root=ROOT, method=academic_alignment), original)
         with self.assertRaisesRegex(ValidationError, "profile_digest"):
@@ -70,12 +70,12 @@ class ExperimentCompositionTests(unittest.TestCase):
         from auditor.protocols import academic_alignment
         from auditor.models.integrity import digest
         from auditor.tests.fixtures import profile_checkout, PROFILE_PATH, PROFILE_BLOB
-        original = historical_experiment()
+        original = EXPERIMENT
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
-            doc["experiment_id"] = "offline-fixture"
+            doc["experiment_id"] = doc["preparation"]["experiment_id"] = "offline-fixture"
             raw = json.dumps(doc).encode()
             path.write_bytes(raw)
             with self.assertRaisesRegex(ValidationError, "profile_digest"):
@@ -86,4 +86,4 @@ class ExperimentCompositionTests(unittest.TestCase):
                 repository_root=root, method=academic_alignment)
             self.assertEqual(other.profile.experiment_id, "offline-fixture")
             self.assertEqual(other.frozen_receipt_views(), original.frozen_receipt_views())
-            self.assertEqual(historical_experiment(), original)
+            self.assertEqual(EXPERIMENT, original)

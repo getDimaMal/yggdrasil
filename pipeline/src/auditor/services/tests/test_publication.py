@@ -17,7 +17,7 @@ class AcademicLiveTests(unittest.TestCase):
         self.assertTrue(all(line.startswith("AUDITOR-LIVE-RECEIPT ")
             for line in receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)))
         totals=validate_live_bundle(bundle,self.fixture.batch,self.fixture.head)
-        self.assertEqual((totals["provisional"],totals["not_run"]),(2,6))
+        self.assertEqual((totals["provisional"],totals["not_run"]),(2,10))
         state,pointer=candidate_publication(self.fixture.claimed,self.fixture.head,bundle,
             now="2026-01-01T00:10:00+00:00")
         self.assertEqual(state["batches"][-1]["result"],pointer)
@@ -135,10 +135,3 @@ class AcademicLiveTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[5]
         self.assertFalse((root/".github/workflows/ygg046-academic-pilot.yml").exists())
         self.assertFalse((root/"pipeline/.academic-activation.json").exists())
-        # Preserve the exact historical workflow identity: old receipts
-        # must remain verifiable even after the executable YAML is removed.
-        from auditor.tests.fixtures import WORKFLOW, JOB
-        self.assertEqual(WORKFLOW,
-            "getDimaMal/yggdrasil/.github/workflows/ygg046-academic-pilot.yml"
-            "@refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation")
-        self.assertEqual(JOB,"academic_pilot")

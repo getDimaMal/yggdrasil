@@ -27,26 +27,26 @@ class PublicTrainingPolicyTests(unittest.TestCase):
 
     def test_opt_in_rejects_nonpilot_and_invalid_policy(self):
         with self.assertRaisesRegex(ValidationError,"task_outside_pilot"):
-            prepare_review("groq","other",{},public_training=True)
+            prepare_review("validator-a","other",{},public_training=True)
         with self.assertRaisesRegex(ValidationError,"public_training_policy"):
-            prepare_review("groq",self.tid,{},public_training="yes")
+            prepare_review("validator-a",self.tid,{},public_training="yes")
         with self.assertRaisesRegex(ValidationError,"unsupported_configuration"):
             prepare_review("unknown-model",self.tid,{})
 
     def test_source_rights_do_not_grant_public_training(self):
         for key,value in (("license","unknown"),("attribution",""),("source_version","other")):
             tasks=copy.deepcopy(self.tasks)
-            tasks[0]["washington"]["ancestors_by_distance"][0][0][key]=value
+            tasks[0]["washington"]["node"][key]=value
             with patch("auditor.services.experiment.Experiment.frozen_tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_provider"):
-                    prepare_review("groq",self.tid,{},public_training=True)
+                    prepare_review("validator-a",self.tid,{},public_training=True)
         self.render_mock.assert_not_called()
 
 
 class AcademicRoutingPrivacyTests(unittest.TestCase):
     def test_academic_routing_privacy(self):
         # A fabricated wire-only provider fixture is not a scientific validator.
-        p=provider_wire_fixture(prepare_synthetic("groq"))
+        p=provider_wire_fixture(prepare_synthetic("validator-a"))
         r=json.loads(p.body)["provider"]
         self.assertEqual(r["data_collection"],"deny")
         self.assertIs(r["zdr"],True)
@@ -67,7 +67,7 @@ class AcademicRoutingPrivacyTests(unittest.TestCase):
         from auditor.tests.fixtures import envelope
         from auditor.models.integrity import encode
 
-        for p in (prepare_synthetic("groq"), provider_wire_fixture(prepare_synthetic("groq"))):
+        for p in (prepare_synthetic("validator-a"), provider_wire_fixture(prepare_synthetic("validator-a"))):
             original = json.loads(p.body)
             provider = replace(p.validator.provider, id="independent-provider")
             validator = replace(p.validator, provider=provider,

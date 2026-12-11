@@ -7,15 +7,15 @@ from pathlib import Path
 
 from auditor.models.contracts import ValidationError
 from auditor.config.loaders import (_read_config, _load_validator_snapshot,
-    decode_historical_validator_snapshot, load_reviewed_storage)
+    load_reviewed_storage)
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.context import DeploymentTrust
 from auditor.services.authorization import require_reviewed_profile
-from auditor.tests.fixtures import (HISTORICAL_CONFIG, HISTORICAL_CONFIG_BLOB,
-    historical_validators, pilot_validators, PROTOCOL, prepare_synthetic,
+from auditor.tests.fixtures import (VALIDATOR_CONFIG, VALIDATOR_CONFIG_BLOB,
+    pilot_validators, PROTOCOL, prepare_synthetic,
     frozen_receipt_views, load_frozen_preparation, pilot_store,
     PROVIDERS, MODELS, DEPLOYMENT, STORAGE, AcademicLiveFixture)
-from validate_research import historical_experiment
+from auditor.tests.fixtures import EXPERIMENT
 
 
 class CatalogTests(unittest.TestCase):
@@ -54,7 +54,7 @@ class CatalogTests(unittest.TestCase):
 
 class DeploymentTrustTests(unittest.TestCase):
     def test_profile_and_secret_reference_require_external_review(self):
-        experiment = historical_experiment()
+        experiment = EXPERIMENT
         require_reviewed_profile(experiment, DEPLOYMENT)
         for changes, error in (({"profile_blob": "0"*64}, "execution_profile_pin"),
                                ({"credential_ref": "OTHER_API_KEY"}, "execution_credential_binding")):
@@ -74,46 +74,38 @@ class DeploymentTrustTests(unittest.TestCase):
                 load_reviewed_storage(replace(DEPLOYMENT, storage_path=path))
 
 
-class HistoricalCatalogTests(unittest.TestCase):
+class ValidatorSnapshotTests(unittest.TestCase):
     def test_frozen_snapshot_digest_and_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "config.json"
-            path.write_bytes(HISTORICAL_CONFIG.read_bytes() + b" ")
-            with self.assertRaisesRegex(ValidationError, "historical_config_digest"):
-                _read_config(path, expected_blob=HISTORICAL_CONFIG_BLOB)
+            path.write_bytes(VALIDATOR_CONFIG.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValidationError, "validator_config_digest"):
+                _read_config(path, expected_blob=VALIDATOR_CONFIG_BLOB)
             path.write_text('{"groq": {}, "groq": {}}')
             with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
                 _read_config(path)
 
-    def test_validator_snapshot_schema_compatibility(self):
-        snapshot = json.loads(HISTORICAL_CONFIG.read_bytes())
-        expected = tuple(historical_validators())
+    def test_validator_snapshot_accepts_only_current_schema(self):
+        snapshot = json.loads(VALIDATOR_CONFIG.read_bytes())
+        expected = tuple(pilot_validators())
 
         def load(doc):
-            return _load_validator_snapshot(doc, PROTOCOL, "pilot", expected, "groq")
+            return _load_validator_snapshot(doc, PROTOCOL, "fixture", expected, "fixture-provider")
 
-        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
-            load(snapshot)
-        legacy = load(decode_historical_validator_snapshot(snapshot))
-        current = decode_historical_validator_snapshot(snapshot)
-        self.assertEqual(load(current), legacy)
-        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
-            decode_historical_validator_snapshot(dict(snapshot, version=1))
+        self.assertEqual(load(snapshot), EXPERIMENT.profile.validators)
         for version in (0, 2, True, "1", None):
             with self.subTest(version=version), self.assertRaisesRegex(
-                    ValidationError, "historical_config_schema"):
-                load(dict(current, version=version))
-        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
-            load(dict(snapshot, version=1))
-        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
-            load(dict(current, schema="unknown"))
+                    ValidationError, "validator_config_schema"):
+                load(dict(snapshot, version=version))
+        with self.assertRaisesRegex(ValidationError, "validator_config_schema"):
+            load(dict(snapshot, schema="unsupported"))
 
-    def test_historical_receipts_depend_only_on_frozen_inputs(self):
+    def test_receipts_depend_only_on_frozen_inputs(self):
         before = frozen_receipt_views()
         manifest = load_frozen_preparation()
         fixture = AcademicLiveFixture()
         bundle = fixture.observed()
         expected = pilot_store()._validate_result(bundle, fixture.batch, fixture.head)
-        self.assertEqual(historical_experiment().frozen_receipt_views(), before)
+        self.assertEqual(EXPERIMENT.frozen_receipt_views(), before)
         self.assertEqual(load_frozen_preparation(), manifest)
         self.assertEqual(pilot_store()._validate_result(bundle, fixture.batch, fixture.head), expected)

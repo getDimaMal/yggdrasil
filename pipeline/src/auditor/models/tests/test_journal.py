@@ -51,7 +51,7 @@ class CrossRunJournalTests(unittest.TestCase):
             self.reserve(s,self.plan("c",changed),changed)
     def test_tampered_plan_and_expiry(self):
         plan = self.plan()
-        plan["provider_budgets"]["groq"]["requests"] = 2
+        plan["provider_budgets"]["fixture-provider"]["requests"] = 2
         with self.assertRaisesRegex(ValidationError,"provider_budget"):
             self.reserve(initial(),plan)
         with self.assertRaisesRegex(ValidationError,"approval_expired"):
