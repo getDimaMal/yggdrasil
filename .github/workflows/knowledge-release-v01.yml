@@ -55,7 +55,8 @@ jobs:
           python pipeline/src/validate_data.py
           python pipeline/tests/test_scientific_review.py
       - name: Read-only historical experiment reconstruction and archive verification
-        if: github.event_name == 'push' && github.event.head_commit.message == 'test(auditor): read-only historical reconstruction diagnostic'
+        if: >-
+          github.event_name == 'push' && github.event.head_commit.message == 'test(auditor): read-only historical reconstruction diagnostic'
         run: |
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
