@@ -181,18 +181,18 @@ def provider_wire_fixture(prepared):
     return replace(prepared, validator=validator, body=raw)
 
 
-def _fixture_store(root):
+def _fixture_store(root, *, factory=pilot_store):
     # Git commands use the existing bounded, silent store helper, never a
     # real remote, credentials, checkout, or hooks.
-    seed = pilot_store(remote=root, genesis="a"*64)
+    seed = factory(remote=root, genesis="a"*64)
     seed._git(root, "init", "--bare", "--object-format=sha256")
     blob = seed._git(root, "hash-object", "-w", "--stdin",
                      input_bytes=encode(initial())).decode().strip()
     tree = seed._git(root, "mktree",
         input_bytes=("100644 blob "+blob+"\t"+FILE+"\n").encode()).decode().strip()
     genesis = seed._git(root, "commit-tree", tree, "-m", "Local academic rehearsal").decode().strip()
-    seed._git(root, "update-ref", REF, genesis)
-    return pilot_store(remote=root, genesis=genesis)
+    seed._git(root, "update-ref", seed.ref, genesis)
+    return factory(remote=root, genesis=genesis)
 
 
 class JournalFixture:

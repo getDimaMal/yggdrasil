@@ -7,11 +7,15 @@ from auditor.models.receipts import BINDING, result_envelope
 from auditor.models.reservation import initial
 from auditor.services.execution import _execute_prepared
 from auditor.storages.ledger import Ledger
-from auditor.storages.store import GitReservationStore
+from auditor.storages.store import GitReservationStore, StoreChecks
+from auditor.services import authorization, planning, publication
+from auditor.services.runner import preflight
 from auditor.tests.fixtures import (
     ACTOR,
     BRANCH,
     EXPERIMENT,
+    DEPLOYMENT,
+    IDENTITY,
     FILE_ACTIVATION as ACTIVATION_FILE,
     JOB,
     PILOT_STORE_CHECKS,
@@ -41,6 +45,9 @@ from auditor.tests.fixtures import (
     verify_claim_readback,
 )
 from copy import deepcopy
+from contextlib import nullcontext
+from dataclasses import replace
+from functools import partial
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -154,12 +161,14 @@ def simulate_full_batch(*, store, plan, prepared, reservation_commit,
         "receipt":receipt,"records":readback["records"],"canonical_changes":0}
 
 
-def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
+def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
+                       experiment=EXPERIMENT, deployment=None):
     """Hardcoded fake curl subprocess, no external callbacks or network."""
     require(fault in (None,"unavailable","unknown","invalid_response","overrun","short_wait"),
             "academic_fixture_fault")
     prepared=tuple(prepared)
-    exact_plan(plan,prepared)
+    exact_plan(plan,prepared,experiment=experiment)
+    validators=experiment.historical_validators()
     calls=[]
     waits=[]
     simulated=[0.0]
@@ -171,7 +180,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
             return SimpleNamespace(returncode=0,stdout=b"curl 8.4.0")
         raw=Path(args[args.index("--data-binary")+1][1:]).read_bytes()
         p=next(p for p in prepared if p.body==raw and p.validator.provider.endpoint==args[-1])
-        require(args[-1]==historical_validators()[p.validator.id].provider.endpoint,
+        require(args[-1]==validators[p.validator.id].provider.endpoint,
                 "academic_fixture_endpoint")
         calls.append(p.identity["request_sha256"])
         simulated[0]+=2
@@ -189,15 +198,21 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None):
         response["usage"].update(prompt_tokens=n, total_tokens=n+20)
         out.write_bytes(b"invalid" if fault=="invalid_response" else encode(response))
         return SimpleNamespace(returncode=0,stdout=b"200")
-    with historical_catalog() as deployment:
-        result=_run_batch(plan,prepared,binding,ledger_path,
-            post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=historical_validators()[p.validator.id],deployment=deployment),
+    catalog = historical_catalog() if deployment is None else nullcontext(deployment)
+    with catalog as reviewed:
+        # Only the prospective check uses the current reviewed catalog and
+        # admission window. Historical replay retains its frozen catalog.
+        if deployment is not None:
+            preflight(plan,prepared,experiment=experiment,transport_run=fixture,
+                      deployment=reviewed)
+        result=_run_batch(plan,prepared,binding,ledger_path,experiment=experiment,
+            post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=validators[p.validator.id],deployment=reviewed),
             clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
                    "provider_calls":0,"execution_authorized":False}
 
 
-def reserve_frozen_local(store, plan, prepared, *, expected_head):
+def reserve_frozen_local(store, plan, prepared, *, expected_head, experiment=EXPERIMENT):
     """Recompute the exact candidate plan before writing to a fixture only."""
     require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir() and not store.read_only,
@@ -205,7 +220,7 @@ def reserve_frozen_local(store, plan, prepared, *, expected_head):
     prepared = tuple(prepared)
     expected = candidate_plan(prepared, activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"], revision=plan["revision"],
-        expires_at=plan["expires_at"], rights_ref=plan["rights_ref"])
+        expires_at=plan["expires_at"], rights_ref=plan["rights_ref"], experiment=experiment)
     require(encode(expected) == encode(plan), "academic_plan_binding")
     return store.reserve(expected, prepared, expected_head=expected_head,
                          publication_approved=True)
@@ -252,7 +267,8 @@ def verify_local_reservation(prepared, *, revision):
                 "canonical_changes":0, "execution_authorized":False}
 
 def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
-                       head, parents, message, changes):
+                       head, parents, message, changes, experiment=EXPERIMENT,
+                       identity=IDENTITY, deployment=DEPLOYMENT):
     """Exercise the exact claim CAS on a local fixture only."""
     require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir() and not store.read_only,
@@ -260,51 +276,70 @@ def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
     before=store.read()
     binding=verify_activation(plan=plan, prepared=prepared, snapshot=before,
         config=config, env=env, raw_event=raw_event, head=head, parents=parents,
-        message=message, changes=changes)
+        message=message, changes=changes, experiment=experiment, identity=identity,
+        deployment=deployment)
     nonce=secrets.token_hex(32)
     def transition(current, previous):
         require((current,previous)==before,"store_stale_head")
-        candidate=candidate_claim(previous,binding=binding,nonce=nonce)
+        candidate=candidate_claim(previous,binding=binding,nonce=nonce,experiment=experiment)
         return candidate,None,None
     _,sha,state_hash=store._publish_transition(expected_head=before[0],
         publication_approved=True,build=transition,message="Consume local academic rehearsal claim")
-    result=verify_claim_readback(before=before,after=store.read(),binding=binding,nonce=nonce)
+    result=verify_claim_readback(before=before,after=store.read(),binding=binding,nonce=nonce,
+                                 experiment=experiment,identity=identity)
     require(result["claim_commit"]==sha and result["state_sha256"]==state_hash,
             "academic_claim_readback")
     return result
 
-def verify_local_claim(prepared, *, revision, transport=False, publication=False):
+def verify_local_claim(prepared, *, revision, transport=False, publication=False,
+                       experiment=EXPERIMENT, identity=IDENTITY, deployment=DEPLOYMENT,
+                       factory=pilot_store, review_active_catalog=False):
     """Use real frozen request identities with explicitly fabricated runner facts."""
     prepared=tuple(prepared)
+    count=experiment.profile.policy.max_requests
+    window=experiment.profile.policy.max_batch_seconds+300 if review_active_catalog else 600
     plan=candidate_plan(prepared,activation_id="academic-local-claim-rehearsal",
         approval_ref="offline-rehearsal-not-authorized", revision=revision,
-        expires_at=(datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat(),
-        rights_ref="offline-rehearsal-not-authorized")
+        expires_at=(datetime.now(timezone.utc)+timedelta(seconds=window)).isoformat(),
+        rights_ref="offline-rehearsal-not-authorized",experiment=experiment)
     with tempfile.TemporaryDirectory(prefix="ygg-academic-claim-") as directory:
         root=Path(directory)/"journal.git"
         root.mkdir()
-        store=_fixture_store(root)
-        reservation=reserve_frozen_local(store,plan,prepared,expected_head=store.genesis)["reservation_commit"]
+        store=_fixture_store(root,factory=factory)
+        reservation=reserve_frozen_local(store,plan,prepared,expected_head=store.genesis,
+            experiment=experiment)["reservation_commit"]
         activation="b"*64
         message=activation_message(plan,reservation)
         env=dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
-            GITHUB_REPOSITORY=REPOSITORY,GITHUB_REF=BRANCH,GITHUB_EVENT_NAME="push",
-            GITHUB_ACTOR=ACTOR,GITHUB_TRIGGERING_ACTOR=ACTOR,GITHUB_RUN_ATTEMPT="1",
-            GITHUB_WORKFLOW_REF=WORKFLOW,GITHUB_WORKFLOW_SHA=activation,
-            GITHUB_SHA=activation,GITHUB_RUN_ID="123",GITHUB_JOB=JOB)
-        event=dict(ref=BRANCH,repository={"full_name":REPOSITORY},sender={"login":ACTOR},
+            GITHUB_REPOSITORY=identity.repository,GITHUB_REF=identity.ref,GITHUB_EVENT_NAME="push",
+            GITHUB_ACTOR=identity.actor,GITHUB_TRIGGERING_ACTOR=identity.actor,GITHUB_RUN_ATTEMPT="1",
+            GITHUB_WORKFLOW_REF=identity.workflow,GITHUB_WORKFLOW_SHA=activation,
+            GITHUB_SHA=activation,GITHUB_RUN_ID="123",GITHUB_JOB=identity.job_key)
+        event=dict(ref=identity.ref,repository={"full_name":identity.repository},sender={"login":identity.actor},
             created=False,deleted=False,forced=False,before=revision,after=activation,
             head_commit={"id":activation,"message":message})
         args=dict(plan=plan,prepared=prepared,config=activation_config(plan,reservation),
             env=env,raw_event=event,head=activation,parents=[revision],message=message,
-            changes=["A\t"+ACTIVATION_FILE])
+            changes=["A\t"+identity.activation_path],experiment=experiment,
+            identity=identity,deployment=deployment)
         before=store.read()
+        # A second activation must not reserve the identical requests.
+        if review_active_catalog:
+            replay=dict(plan,activation_id="academic-local-duplicate-rehearsal")
+            try:
+                reserve_frozen_local(store,replay,prepared,
+                    expected_head=before[0],experiment=experiment)
+            except ValidationError as exc:
+                require(str(exc)=="cross_activation_duplicate","academic_replay_failure")
+            else:
+                raise ValidationError("academic_replay_not_rejected")
+            require(store.read()==before,"academic_replay_mutated_state")
         rejected=0
         for mutation in (
             dict(env=dict(env,GITHUB_RUN_ATTEMPT="2")),
             dict(env=dict(env,GITHUB_JOB="verify")),
             dict(env=dict(env,GITHUB_WORKFLOW_REF="other")),
-            dict(changes=["A\t"+ACTIVATION_FILE,"M\tpipeline/src/auditor/transport.py"]),
+            dict(changes=["A\t"+identity.activation_path,"M\tpipeline/src/auditor/transport.py"]),
             dict(config=args["config"]+b" ")):
             try:
                 claim_frozen_local(store,**{**args,**mutation})
@@ -314,7 +349,7 @@ def verify_local_claim(prepared, *, revision, transport=False, publication=False
                 raise ValidationError("academic_invalid_activation_accepted")
             require(store.read()==before,"academic_rejection_mutated_state")
         receipt=claim_frozen_local(store,**args)
-        reopened=pilot_store(remote=root,genesis=store.genesis)
+        reopened=factory(remote=root,genesis=store.genesis)
         after=reopened.read()
         require(receipt["claim_commit"]==after[0]
                 and receipt["execution_authorized"] is False,"academic_claim_readback")
@@ -324,29 +359,39 @@ def verify_local_claim(prepared, *, revision, transport=False, publication=False
             require(reopened.read()==after,"academic_replay_mutated_state")
         else:
             raise ValidationError("academic_claim_replay")
-        if publication:
-            return verify_atomic_publication(store,plan,prepared,receipt,directory)
-        if transport:
-            result=verify_transport_rehearsal(plan,prepared,after,receipt,directory)
+        reviewed = deployment if review_active_catalog else None
+        if transport and (not publication or review_active_catalog):
+            result=verify_transport_rehearsal(plan,prepared,after,receipt,directory,
+                experiment=experiment,deployment=reviewed)
             require(reopened.read()==after,"academic_fixture_journal_mutation")
-            return result
-        return {"mode":"isolated_local_claim_rehearsal","attempts":8,
+            if not publication:
+                return result
+        if publication:
+            report=verify_atomic_publication(store,plan,prepared,receipt,directory,
+                experiment=experiment,deployment=reviewed)
+            if review_active_catalog and transport:
+                report["transport_rehearsal"]=result
+                report["invalid_activations_rejected"]=rejected
+                report["claim_replay_rejected"]=True
+                report["cross_activation_replay_rejected"]=True
+            return report
+        return {"mode":"isolated_local_claim_rehearsal","attempts":count,
             "claim_readback_verified":True,"invalid_activations_rejected":rejected,
             "claim_replay_rejected":True,"runner_metadata":"fabricated_fixture",
             "provider_calls":0,"production_journal_writes":0,
             "canonical_changes":0,"execution_authorized":False}
 
 
-def validate_rehearsal(bundle,plan,prepared,batch,claim_commit):
-    exact_plan(plan,prepared)
+def validate_rehearsal(bundle,plan,prepared,batch,claim_commit,*,experiment=EXPERIMENT):
+    exact_plan(plan,prepared,experiment=experiment)
     require(batch["plan_hash"]==digest(encode(plan)) and batch["attempts"]==plan["attempts"],
             "academic_result_plan")
     return _validate_bundle(bundle,batch,claim_commit,
-        academic_prepared={p.identity["request_sha256"]:p for p in prepared})
+        academic_prepared={p.identity["request_sha256"]:p for p in prepared},experiment=experiment)
 
-def save_rehearsal(result,plan,prepared,batch,claim_commit,root):
+def save_rehearsal(result,plan,prepared,batch,claim_commit,root,*,experiment=EXPERIMENT):
     bundle=json.loads(encode(result_envelope(result)))
-    totals=validate_rehearsal(bundle,plan,prepared,batch,claim_commit)
+    totals=validate_rehearsal(bundle,plan,prepared,batch,claim_commit,experiment=experiment)
     raw=encode(bundle)
     key=digest(raw)
     path=Path(root)/("offline-result-"+key+".json")
@@ -358,27 +403,30 @@ def save_rehearsal(result,plan,prepared,batch,claim_commit,root):
         os.fsync(stream.fileno())
     readback=path.read_bytes()
     require(digest(readback)==key and readback==raw
-            and validate_rehearsal(json.loads(readback),plan,prepared,batch,claim_commit)==totals,
+            and validate_rehearsal(json.loads(readback),plan,prepared,batch,claim_commit,experiment=experiment)==totals,
             "academic_result_readback")
     return bundle,totals
 
-def verify_transport_rehearsal(plan,prepared,snapshot,claim,root):
+def verify_transport_rehearsal(plan,prepared,snapshot,claim,root,*,experiment=EXPERIMENT,deployment=None):
     head,state=snapshot
     batch=state["batches"][-1]
     binding={k:claim[k] for k in BINDING}
     require(head==binding["claim_commit"] and claim["execution_authorized"] is False,
             "academic_fixture_claim")
+    count=experiment.profile.policy.max_requests
+    spacing=experiment.profile.policy.spacing_seconds
     scenarios={}
     for fault in (None,"unavailable","unknown","invalid_response","overrun","short_wait"):
         name=fault or "success"
-        result,stats=rehearse_transport(plan,prepared,binding,Path(root)/(name+".sqlite3"),fault=fault)
-        bundle,totals=save_rehearsal(result,plan,prepared,batch,head,root)
-        expected=8 if fault is None else 1
+        result,stats=rehearse_transport(plan,prepared,binding,Path(root)/(name+".sqlite3"),fault=fault,
+                                        experiment=experiment,deployment=deployment)
+        bundle,totals=save_rehearsal(result,plan,prepared,batch,head,root,experiment=experiment)
+        expected=count if fault is None else 1
         require(stats["fixture_calls"]==expected and totals["attempted"]==expected
-                and totals["not_run"]==8-expected,"academic_fixture_stop")
-        require(stats["waits"]==([SPACING_SECONDS]*7 if fault is None else
-                [SPACING_SECONDS] if fault=="short_wait" else []),"academic_fixture_pacing")
-        require(totals["provisional"]==(8 if fault is None else int(fault in ("overrun","short_wait")))
+                and totals["not_run"]==count-expected,"academic_fixture_stop")
+        require(stats["waits"]==([spacing]*(count-1) if fault is None else
+                [spacing] if fault=="short_wait" else []),"academic_fixture_pacing")
+        require(totals["provisional"]==(count if fault is None else int(fault in ("overrun","short_wait")))
                 and totals["usage_unknown"]==int(fault in ("unavailable","unknown","invalid_response"))
                 and totals["overruns"]==int(fault=="overrun"),"academic_fixture_accounting")
         scenarios[name]={**stats,**totals,"receipt_readback":True}
@@ -397,7 +445,7 @@ def verify_transport_rehearsal(plan,prepared,snapshot,claim,root):
                 else:
                     altered["binding"]["run_id"]="999"
                 try:
-                    validate_rehearsal(altered,plan,prepared,batch,head)
+                    validate_rehearsal(altered,plan,prepared,batch,head,experiment=experiment)
                 except ValidationError:
                     rejected+=1
                 else:
@@ -409,16 +457,17 @@ def verify_transport_rehearsal(plan,prepared,snapshot,claim,root):
 
 
 class AcademicFixtureStore(GitReservationStore):
-    def __init__(self, *, remote, genesis):
+    def __init__(self, *, remote, genesis, experiment=EXPERIMENT, checks=PILOT_STORE_CHECKS, ref=REF):
         require(isinstance(remote,Path) and remote.is_absolute() and remote.is_dir(),
                 "academic_publication_local_only")
-        super().__init__(checks=PILOT_STORE_CHECKS,
-            configuration=StoreConfiguration(remote,REF,genesis))
+        self.experiment=experiment
+        super().__init__(checks=checks,
+            configuration=StoreConfiguration(remote,ref,genesis))
 
     def _validate_result(self,bundle,batch,claim_commit):
         require(Path(self.remote).is_absolute() and Path(self.remote).is_dir(),
                 "academic_publication_local_only")
-        return validate_frozen_offline_bundle(bundle,batch,claim_commit)
+        return validate_frozen_offline_bundle(bundle,batch,claim_commit,experiment=self.experiment)
 
     def finalize_rehearsal(self,result,plan,prepared,*,expected_head):
         require(Path(self.remote).is_absolute() and Path(self.remote).is_dir()
@@ -430,7 +479,7 @@ class AcademicFixtureStore(GitReservationStore):
             batch=previous["batches"][-1]
             require("claim" in batch and "result" not in batch,"result_already_finalized")
             bundle=json.loads(encode(result_envelope(result)))
-            totals=validate_rehearsal(bundle,plan,prepared,batch,head)
+            totals=validate_rehearsal(bundle,plan,prepared,batch,head,experiment=self.experiment)
             require(self._validate_result(bundle,batch,head)==totals,"academic_result_metadata")
             now=datetime.now(timezone.utc)
             require(now>=utc(batch["claim"]["claimed_at"])
@@ -445,7 +494,7 @@ class AcademicFixtureStore(GitReservationStore):
             publication_approved=True,build=transition,message="Finalize OFFLINE academic fixture only")
         return {"result_commit":sha,"state_sha256":state_hash,**pointer}
 
-def verify_atomic_publication(store,plan,prepared,claim,root):
+def verify_atomic_publication(store,plan,prepared,claim,root,*,experiment=EXPERIMENT,deployment=None):
     require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir(),"academic_publication_local_only")
     root=Path(root)
@@ -453,8 +502,11 @@ def verify_atomic_publication(store,plan,prepared,claim,root):
     binding={k:claim[k] for k in BINDING}
     require(head==binding["claim_commit"] and claim["execution_authorized"] is False,
             "academic_fixture_claim")
-    result,stats=rehearse_transport(plan,prepared,binding,root/"atomic.sqlite3")
-    fixture=AcademicFixtureStore(remote=Path(store.remote),genesis=store.genesis)
+    count=experiment.profile.policy.max_requests
+    result,stats=rehearse_transport(plan,prepared,binding,root/"atomic.sqlite3",
+        experiment=experiment,deployment=deployment)
+    fixture=AcademicFixtureStore(remote=Path(store.remote),genesis=store.genesis,
+        experiment=experiment,checks=store.checks,ref=store.ref)
     altered=deepcopy(result)
     altered["records"][0]["identity"]["request_sha256"]="0"*64
     try:
@@ -464,13 +516,14 @@ def verify_atomic_publication(store,plan,prepared,claim,root):
     else:
         raise ValidationError("academic_invalid_result_accepted")
     receipt=fixture.finalize_rehearsal(result,plan,prepared,expected_head=head)
-    reopened=AcademicFixtureStore(remote=Path(store.remote),genesis=store.genesis)
+    reopened=AcademicFixtureStore(remote=Path(store.remote),genesis=store.genesis,
+        experiment=experiment,checks=store.checks,ref=store.ref)
     new,after=reopened.read()
     require(new==receipt["result_commit"] and digest(encode(after))==receipt["state_sha256"],
             "academic_atomic_readback")
     persisted=reopened.read_result(receipt["bundle_sha256"])
     require(persisted==result_envelope(result)
-            and receipt["totals"]["provisional"]==stats["fixture_calls"]==8,
+            and receipt["totals"]["provisional"]==stats["fixture_calls"]==count,
             "academic_atomic_readback")
     try:
         reopened.finalize_rehearsal(result,plan,prepared,expected_head=head)
@@ -487,8 +540,33 @@ def verify_atomic_publication(store,plan,prepared,claim,root):
         require(str(exc)=="result_mock_only","academic_fixture_isolation")
     else:
         raise ValidationError("academic_fixture_isolation")
-    return {"mode":"isolated_atomic_academic_publication","attempts":8,
-        "fixture_calls":8,"atomic_pointer_and_bundle":True,"fresh_reader_verified":True,
+    return {"mode":"isolated_atomic_academic_publication","attempts":count,
+        "fixture_calls":count,"atomic_pointer_and_bundle":True,"fresh_reader_verified":True,
         "tampered_result_rejected":True,"publication_replay_rejected":True,
         "ordinary_store_rejected_fixture":True,"provider_calls":0,
         "production_journal_writes":0,"canonical_changes":0,"execution_authorized":False}
+
+
+def verify_prospective_rehearsal(experiment, prepared, *, deployment):
+    """Exercise the current profile locally; never enable its live execution."""
+    require(experiment.profile.historical is None, "prospective_profile_required")
+    # Distinct fabricated identity and a freshly initialized local-only journal.
+    identity=replace(IDENTITY, repository="fixture/rehearsal", ref="refs/heads/offline",
+        actor="fixture", workflow_path=".github/workflows/offline.yml", workflow_id=1,
+        workflow_name="Offline rehearsal", job_key="fixture", job_name="Offline fixture",
+        activation_path="data/offline-activation.json")
+    checks=StoreChecks(
+        partial(planning.validate_identity,experiment=experiment),
+        partial(planning.reserve_batch,experiment=experiment),
+        partial(authorization.validate_gate,experiment=experiment,identity=identity),
+        partial(publication.validate_bundle,experiment=experiment),
+        partial(publication.build_bundle,experiment=experiment),
+        partial(publication.result_pointer,experiment=experiment))
+    def factory(*,remote,genesis):
+        require(isinstance(remote,Path) and remote.is_absolute() and remote.is_dir(),
+                "academic_fixture_local_only")
+        return GitReservationStore(checks=checks,
+            configuration=StoreConfiguration(remote,"refs/heads/offline-rehearsal",genesis))
+    return verify_local_claim(prepared,revision="a"*64,transport=True,publication=True,
+        experiment=experiment,identity=identity,deployment=deployment,
+        factory=factory,review_active_catalog=True)

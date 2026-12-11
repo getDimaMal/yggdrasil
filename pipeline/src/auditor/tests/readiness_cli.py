@@ -29,7 +29,7 @@ def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, ver
     print(json.dumps(report,sort_keys=True))
 
 def verify_prospective(profile_path, expected_blob):
-    """Network-enabled source verification only; never authorize or execute."""
+    """Reconstruct source and exercise the isolated fake-transport lifecycle."""
     from auditor import compose_experiment
     from auditor.protocols import academic_alignment
     from validate_research import ROOT
@@ -42,7 +42,11 @@ def verify_prospective(profile_path, expected_blob):
     plan = candidate_plan(prepared, experiment=experiment,
         activation_id="offline-check", approval_ref="not-authorized",
         revision="0"*64, expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")
+    from auditor.tests.fixtures import DEPLOYMENT
+    from auditor.tests.rehearsal import verify_prospective_rehearsal
+    rehearsal=verify_prospective_rehearsal(experiment,prepared,deployment=DEPLOYMENT)
     print(json.dumps({"experiment_id": experiment.profile.experiment_id,
+        "offline_rehearsal": rehearsal,
         "verified_descriptors": report["descriptor_count"], "request_hashes_verified": len(prepared),
         "reserved_tokens": experiment.profile.policy.reserved_tokens,
         "candidate_plan_sha256": digest(encode(plan)), "provider_calls": 0,
