@@ -1,13 +1,13 @@
 """Explicit historical composition; no implicit selection inside application services."""
 from auditor.config.loaders import load_wa_va_profile
-from auditor.protocols import wa_va_multi_agent_v1
+from auditor.protocols import academic_alignment
 from auditor.services.experiment import Experiment
 from auditor.services.owner import pilot_store as configured_store
 from auditor.services.research import verify_research as verify_evidence
 
 
 def historical_experiment():
-    return Experiment(load_wa_va_profile(), wa_va_multi_agent_v1)
+    return Experiment(load_wa_va_profile(), academic_alignment)
 
 
 def pilot_store(*, configuration, context=None):

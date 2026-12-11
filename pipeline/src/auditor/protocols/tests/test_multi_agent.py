@@ -149,7 +149,7 @@ class MultiAgentTests(unittest.TestCase):
 
 class ProtocolIndependenceTests(unittest.TestCase):
     def test_other_inputs_and_variable_validator_cohort(self):
-        from auditor.protocols import wa_va_multi_agent_v1 as method
+        from auditor.protocols import academic_alignment as method
         from auditor.models.contracts import Provider, Model, Validator, PreparedRequest
         # Same codec, unrelated synthetic data, provider and protocol identity.
         def node(i, description):

@@ -3,7 +3,7 @@ from functools import partial
 from auditor.controllers.composition import historical_experiment
 from auditor.config.loaders import (BASE, PROTOCOL, EVIDENCE,
     VALIDATOR_CONFIG as HISTORICAL_CONFIG, VALIDATOR_CONFIG_BLOB as HISTORICAL_CONFIG_BLOB)
-from auditor.protocols.wa_va_multi_agent_v1 import render_payload
+from auditor.protocols.academic_alignment import render_payload
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.services import planning, execution, publication, authorization
 from auditor.services.owner import store_checks

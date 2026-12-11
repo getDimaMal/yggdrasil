@@ -301,7 +301,7 @@ pipeline/src/auditor/
                 execution.py, runner.py, publication.py, research.py, tests/
   storages/     store.py, ledger.py, tests/
   adapters/     catalog.py, transport.py, github.py, sources.py, tests/
-  protocols/    wa_va_multi_agent_v1.py, tests/
+  protocols/    academic_alignment.py, tests/
   tests/        cross-component tests and shared support
 ```
 
@@ -350,7 +350,7 @@ Historical provider/model parsing uses only the pinned catalog. Current
 destination policy is read from the pinned providers.json by adapters/catalog.py
 and enforced again by transport.
 Protocol and experiment are distinct:
-- **Protocol:** `protocols/wa_va_multi_agent_v1.py` is the pure versioned
+- **Protocol:** `protocols/academic_alignment.py` is the pure versioned
   academic alignment methodology with the historical WA/VA field and label
   codec. It renders context, validates decisions/evidence and compares an
   explicitly supplied cohort without fixed task IDs, provider, model count

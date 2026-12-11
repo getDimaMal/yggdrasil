@@ -13,7 +13,7 @@ class PublicTrainingPolicyTests(unittest.TestCase):
     def setUp(self):
         self.tasks=frozen_tasks()
         self.tid=self.tasks[0]["task_id"]
-        self.render=patch("auditor.protocols.wa_va_multi_agent_v1.render_payload",
+        self.render=patch("auditor.protocols.academic_alignment.render_payload",
             return_value=({"fixture":True},("A","B"),("A","B")))
         self.render_mock=self.render.start()
         self.addCleanup(self.render.stop)
