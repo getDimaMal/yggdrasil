@@ -355,16 +355,18 @@ Protocol and experiment are distinct:
   codec. It renders context, validates decisions/evidence and compares an
   explicitly supplied cohort without fixed task IDs, provider, model count
   or a privileged reference validator. No I/O occurs in the method.
-- **Experiment:** `config/loaders.py::load_wa_va_profile()` explicitly resolves
-  existing paths, verifies independent reviewed blob/file pins and the source
-  rights record, parses the historical validator catalog and constructs an
-  immutable `ExperimentProfile` (models/context.py). The profile stores original
-  verified bytes and the selected task subset, model identities, source URL and
-  version, preparation/history/comparison/assessment references and provenance.
-  The existing preparation manifest supplies pinned resource values; reviewed
-  execution-only constraints (61 seconds, 1100 seconds, margin and approval
-  limits) form its `ExecutionPolicy`. No new data file or editable trust index
-  is needed. The v1 journal codec retains its existing bound of 12 attempts.
+- **Experiment:** `config/loaders.py::load_experiment_profile()` accepts an
+  explicitly selected profile path, independently reviewed blob pin and repository
+  root. `controllers/composition.py` selects and pins the historical profile at
+  `data/reviews/manifests/wa-va-math-multi-agent-v1-profile.json`. Its references
+  preserve all existing evidence bytes and pins; the loader resolves only paths
+  within data/, checks bounded reads and rejects duplicate keys or digest
+  mismatches. The pinned preparation manifest supplies the ordered task IDs and
+  resource values; the profile supplies the remaining execution-only limits and
+  validator selection. The loader constructs an immutable `ExperimentProfile`
+  (models/context.py) with the original verified bytes and source provenance.
+  The profile is not execution authority; the v1 journal codec retains its
+  existing bound of 12 attempts. The original release evidence is unchanged.
 - **Execution:** `services/experiment.py::Experiment` combines the explicitly
   passed profile and method, builds the preserved wire requests, reconstructs
   inputs with an injected bounded reader/verifier and binds receipt identities.

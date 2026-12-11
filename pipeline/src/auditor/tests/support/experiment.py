@@ -1,14 +1,34 @@
 """Explicit, immutable historical experiment fixture for offline tests only."""
 from functools import partial
-from auditor.controllers.composition import historical_experiment
-from auditor.config.loaders import (BASE, PROTOCOL, EVIDENCE,
-    VALIDATOR_CONFIG as HISTORICAL_CONFIG, VALIDATOR_CONFIG_BLOB as HISTORICAL_CONFIG_BLOB)
+import json
+from pathlib import Path
+from shutil import copyfile
+from auditor.controllers.composition import historical_experiment, ROOT, PROFILE_PATH, PROFILE_BLOB
 from auditor.protocols.academic_alignment import render_payload
 from auditor.adapters.sources import stream_frozen_source, verify_node
 from auditor.services import planning, execution, publication, authorization
 from auditor.services.owner import store_checks
 
 EXPERIMENT = historical_experiment()
+PROFILE = json.loads((ROOT / PROFILE_PATH).read_bytes())
+BASE = (ROOT / PROFILE["inputs"]["tasks"]["path"]).parent
+PROTOCOL = EXPERIMENT.profile.protocol_id
+EVIDENCE = ROOT / PROFILE["evidence"]["preparation"]["path"]
+HISTORICAL_CONFIG = ROOT / PROFILE["inputs"]["validator_snapshot"]["path"]
+HISTORICAL_CONFIG_BLOB = PROFILE["inputs"]["validator_snapshot"]["git_blob_sha256"]
+
+
+def profile_checkout(directory):
+    """Copy only the pinned profile and its inputs into a temporary checkout."""
+    root = Path(directory)
+    paths = [PROFILE_PATH] + [ref["path"] for group in ("inputs", "evidence")
+                              for ref in PROFILE[group].values()]
+    for path in paths:
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(ROOT / path, target)
+    return root
+
 
 historical_validators = EXPERIMENT.historical_validators
 pilot_validators = EXPERIMENT.pilot_validators

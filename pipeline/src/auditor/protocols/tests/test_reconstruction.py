@@ -1,11 +1,14 @@
 import copy
+import json
 import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-from auditor.tests.support.experiment import load_frozen_preparation, verify_reconstruction, EVIDENCE, RESERVED_TOKENS
-from auditor.tests.support.experiment import frozen_receipt_views
+from auditor.tests.support.experiment import load_frozen_preparation, verify_reconstruction, RESERVED_TOKENS
+from auditor.tests.support.experiment import (frozen_receipt_views, profile_checkout,
+    PROFILE, PROFILE_PATH, PROFILE_BLOB)
+from auditor.config.loaders import load_experiment_profile
+from auditor.models.integrity import digest
 from auditor.models.contracts import ValidationError
 from auditor.controllers.composition import historical_experiment
 
@@ -19,9 +22,10 @@ class AcademicPlanTests(unittest.TestCase):
 
     def test_modified_evidence_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "changed.json"
-            path.write_bytes(EVIDENCE.read_bytes() + b" ")
-            with patch("auditor.config.loaders.EVIDENCE", path):
+            root = profile_checkout(directory)
+            path = root / PROFILE["evidence"]["preparation"]["path"]
+            path.write_bytes(path.read_bytes() + b" ")
+            with patch("auditor.controllers.composition.ROOT", root):
                 with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
                     historical_experiment()
 
@@ -48,16 +52,54 @@ class AcademicReceiptTests(unittest.TestCase):
 
 class ProfileIntegrityTests(unittest.TestCase):
     def test_missing_and_modified_profile_inputs_fail_closed(self):
-        from auditor.config import loaders
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "missing.json"
-            with patch.object(loaders, "EVIDENCE", path):
+            root = profile_checkout(d)
+            evidence = root / PROFILE["evidence"]["preparation"]["path"]
+            original = evidence.read_bytes()
+            evidence.unlink()
+            with patch("auditor.controllers.composition.ROOT", root):
                 with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
                     historical_experiment()
-            path.write_bytes(loaders.VALIDATOR_CONFIG.read_bytes() + b" ")
-            with patch.object(loaders, "VALIDATOR_CONFIG", path):
+                evidence.write_bytes(original)
+                snapshot = root / PROFILE["inputs"]["validator_snapshot"]["path"]
+                snapshot.write_bytes(snapshot.read_bytes() + b" ")
                 with self.assertRaisesRegex(ValidationError, "historical_config_digest"):
                     historical_experiment()
+
+    def test_profile_pin_is_independent_of_subordinate_hashes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = profile_checkout(d)
+            path = root / PROFILE_PATH
+            doc = json.loads(path.read_bytes())
+            doc["execution_policy"]["spacing_seconds"] += 1
+            path.write_text(json.dumps(doc))
+            with patch("auditor.controllers.composition.ROOT", root):
+                with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                    historical_experiment()
+
+    def test_explicit_profile_selection_and_safe_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = profile_checkout(d)
+            path = root / PROFILE_PATH
+            profile = load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
+                                              repository_root=root)
+            self.assertEqual(profile, historical_experiment().profile)
+            doc = json.loads(path.read_bytes())
+            doc["experiment_id"] = "offline-fixture"
+            raw = json.dumps(doc).encode()
+            path.write_bytes(raw)
+            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            other = load_experiment_profile(PROFILE_PATH, expected_blob=pin,
+                                            repository_root=root)
+            self.assertEqual(other.experiment_id, "offline-fixture")
+            self.assertEqual(other.selected_tasks_bytes, profile.selected_tasks_bytes)
+            doc["inputs"]["tasks"]["path"] = "data/../outside.json"
+            raw = json.dumps(doc).encode()
+            path.write_bytes(raw)
+            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            with self.assertRaisesRegex(ValidationError, "profile_path"):
+                load_experiment_profile(PROFILE_PATH, expected_blob=pin,
+                                        repository_root=root)
 
     def test_mismatched_profile_inputs_and_policy_are_rejected(self):
         from dataclasses import replace
