@@ -3,16 +3,19 @@ from pathlib import Path
 import copy
 import tempfile
 import unittest
+from dataclasses import replace
+from types import SimpleNamespace
 
-from auditor.tests.support.experiment import pilot_validators, prepare_synthetic
+from auditor.tests.fixtures import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode
-from auditor.tests.support.experiment import make_plan, candidate_plan
+from auditor.tests.fixtures import make_plan, candidate_plan
 from auditor.models.reservation import initial
-from auditor.tests.support.experiment import reserve_batch
-from auditor.tests.support.deployment import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
-from auditor.tests.support.execution import simulate_batch
-from auditor.tests.support.responses import envelope
+from auditor.tests.fixtures import reserve_batch
+from auditor.tests.fixtures import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
+from auditor.tests.rehearsal import simulate_batch
+from auditor.tests.fixtures import envelope, EXPERIMENT
+from auditor.services.execution import _run_batch
 
 class ExecutionGateTests(unittest.TestCase):
     def setUp(self):
@@ -115,3 +118,82 @@ class AcademicPlanTests(unittest.TestCase):
             candidate_plan([p], **kwargs)
         with self.assertRaisesRegex(ValidationError, "academic_request_binding"):
             candidate_plan([p]*8, **kwargs)
+
+
+class BatchExecutorTests(unittest.TestCase):
+    """Use the production executor with explicitly synthetic inputs and timing."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.pilot_validators()]
+        self.reservations = {p.identity["request_sha256"]: 8000 for p in self.prepared}
+        n = len(self.prepared)
+        policy = replace(EXPERIMENT.profile.policy, max_requests=n,
+                         reserved_tokens=sum(self.reservations.values()))
+        # Only the historical source identity lookup is replaced. Planning,
+        # request accounting, timing, normalization and stop logic are real.
+        self.experiment = SimpleNamespace(
+            profile=SimpleNamespace(policy=policy, scope=EXPERIMENT.profile.scope),
+            historical_validators=EXPERIMENT.historical_validators,
+            frozen_reservations=lambda _: dict(self.reservations),
+            normalize=EXPERIMENT.normalize)
+        self.plan = make_plan(activation_id="batch-unit-test", approval_ref="fixture",
+            rights_ref="fixture", revision="a"*64,
+            expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
+            prepared=self.prepared, reservations=self.reservations,
+            provider_budgets={policy.provider_id: {"requests": n, "tokens": policy.reserved_tokens}})
+        from auditor.models.integrity import digest
+        self.binding = {"plan_sha256": digest(encode(self.plan))}
+        self.clock = 0.0
+        self.calls = []
+        self.waits = []
+
+    def execute(self, *, fault=None):
+        def post(p):
+            self.calls.append(p.identity["request_sha256"])
+            self.clock += 2
+            if fault == "unknown":
+                raise TimeoutError("synthetic")
+            response = envelope(p)
+            if fault == "overrun":
+                response["usage"].update(prompt_tokens=8001, total_tokens=8021)
+            return b"not-json" if fault == "invalid" else encode(response)
+
+        def sleep(seconds):
+            self.waits.append(seconds)
+            self.clock += seconds-1 if fault == "short_wait" else seconds
+
+        return _run_batch(self.plan, self.prepared, self.binding,
+            Path(self.tmp.name)/"batch.sqlite3", experiment=self.experiment,
+            post=post, clock=lambda: self.clock, sleep=sleep)
+
+    def test_real_batch_orders_and_spaces_requests(self):
+        result = self.execute()
+        self.assertEqual(self.calls, [a["identity"]["request_sha256"] for a in self.plan["attempts"]])
+        self.assertEqual(self.waits, [self.experiment.profile.policy.spacing_seconds]*2)
+        self.assertEqual([r["status"] for r in result["records"]], ["provisional"]*3)
+        self.assertEqual(result["mode"], "academic_offline_rehearsal")
+        with self.assertRaises(FileExistsError):
+            self.execute()
+        self.assertEqual(len(self.calls), 3)
+
+    def test_real_batch_stops_on_short_wait(self):
+        result = self.execute(fault="short_wait")
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.waits, [self.experiment.profile.policy.spacing_seconds])
+        self.assertEqual([r["status"] for r in result["records"]], ["provisional", "not_run", "not_run"])
+
+    def test_real_batch_stops_on_unknown_invalid_or_overrun(self):
+        for fault, status in (("unknown", "transport_unknown_outcome"),
+                              ("invalid", "invalid_response"), ("overrun", "provisional")):
+            with self.subTest(fault=fault):
+                self.calls.clear()
+                self.waits.clear()
+                self.clock = 0
+                (Path(self.tmp.name)/"batch.sqlite3").unlink(missing_ok=True)
+                result = self.execute(fault=fault)
+                self.assertEqual(len(self.calls), 1)
+                self.assertEqual(self.waits, [])
+                self.assertEqual([r["status"] for r in result["records"]], [status, "not_run", "not_run"])
+                self.assertEqual(result["canonical_changes"], 0)

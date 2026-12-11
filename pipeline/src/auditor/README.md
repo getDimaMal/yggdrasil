@@ -17,7 +17,7 @@ Domain-oriented modular monolith; MVC with necessary services, storages, adapter
 | `controllers/` | Composition and public operations |
 | `tests/` | Cross-component tests and shared fixtures |
 
-Models and protocols are pure; infrastructure depends on models/config as appropriate, services orchestrate, controllers compose. No dependency cycles or import-time application I/O. Tests are colocated; no unnecessary package markers. Architecture tests enforce dependency directions.
+Models and protocols are pure; infrastructure depends on models/config as appropriate, services orchestrate, controllers compose. No dependency cycles or import-time application I/O. Tests are colocated; shared fixtures and integration rehearsals live directly under tests/ (no separate support hierarchy). No unnecessary package markers. Architecture tests enforce dependency directions.
 
 ## Configuration and entry points
 
@@ -52,7 +52,7 @@ No active live launch configuration. Never reuse the retired workflow or consume
 ```sh
 PYTHONPATH=pipeline/src:pipeline/tests python -m unittest test_auditor -v
 # Network-enabled historical reconstruction and isolated rehearsal, no inference:
-PYTHONPATH=pipeline/src python -m auditor.tests.support.readiness_cli --verify-frozen-publication
+PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --verify-frozen-publication
 ```
 
 Ordinary tests are offline; the [full CI verification](../../../.github/workflows/knowledge-release-v01.yml) also reads the historical journal when explicitly requested. Test fixtures never grant live authority.

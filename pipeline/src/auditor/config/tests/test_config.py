@@ -12,13 +12,13 @@ from auditor.config.loaders import load_reviewed_providers, _load_validator_snap
 from auditor.adapters.catalog import check_destination, credential_names
 from auditor.adapters.catalog import (CONFIG, configured_validator, load_catalog,
     resolve_validator, _read_config, load_active_catalog)
-from auditor.tests.support.experiment import (HISTORICAL_CONFIG,
+from auditor.tests.fixtures import (HISTORICAL_CONFIG,
     HISTORICAL_CONFIG_BLOB, historical_validators, pilot_validators,
     PROTOCOL, prepare_synthetic, frozen_receipt_views, load_frozen_preparation)
-from auditor.tests.support.deployment import pilot_store
+from auditor.tests.fixtures import pilot_store
 from auditor.controllers.composition import historical_experiment
-from auditor.tests.support.academic_live import AcademicLiveFixture
-from auditor.tests.support.catalog import PROVIDERS, MODELS, reviewed_catalog
+from auditor.tests.fixtures import AcademicLiveFixture
+from auditor.tests.fixtures import PROVIDERS, MODELS, reviewed_catalog
 
 
 class ProductionCatalogTests(unittest.TestCase):

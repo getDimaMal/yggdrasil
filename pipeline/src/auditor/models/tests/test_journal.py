@@ -4,12 +4,12 @@ import copy
 import json
 import unittest
 
-from auditor.tests.support.experiment import pilot_validators, prepare_synthetic, prepare
+from auditor.tests.fixtures import pilot_validators, prepare_synthetic, prepare
 from auditor.models.contracts import ValidationError
-from auditor.tests.support.experiment import make_plan
+from auditor.tests.fixtures import make_plan
 from auditor.models.reservation import initial, close_batch
-from auditor.tests.support.experiment import validate_identity
-from auditor.tests.support.experiment import reserve_batch, verify_extension
+from auditor.tests.fixtures import validate_identity
+from auditor.tests.fixtures import reserve_batch, verify_extension
 
 class CrossRunJournalTests(unittest.TestCase):
     def setUp(self):

@@ -1,9 +1,9 @@
 from copy import deepcopy
 import unittest
-from auditor.tests.support.deployment import plan_from_approval
+from auditor.tests.fixtures import plan_from_approval
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
-from auditor.tests.support.academic_live import AcademicLiveFixture
+from auditor.tests.fixtures import AcademicLiveFixture
 
 class AcademicLiveTests(unittest.TestCase):
     def setUp(self):
@@ -20,7 +20,7 @@ class AcademicLiveTests(unittest.TestCase):
         self.assertEqual(self.fixture.plan["approval_ref"],"owner-approval-"+digest(encode(self.fixture.approval)))
     def test_approval_schema_version_and_legacy_hash(self):
         from auditor.services.research import reconstruct_historical_approval_plan
-        from auditor.tests.support.experiment import EXPERIMENT
+        from auditor.tests.fixtures import EXPERIMENT
         current = self.fixture.approval
         self.assertEqual(current["schema"], "owner-approval")
         self.assertEqual(current["version"], 1)
@@ -84,7 +84,7 @@ class AcademicLiveTests(unittest.TestCase):
                 self.fixture.check_claim_readback(now=now)
 
     def test_claim_cannot_be_consumed_twice(self):
-        from auditor.tests.support.experiment import candidate_claim
+        from auditor.tests.fixtures import candidate_claim
         with self.assertRaises(ValidationError):
             candidate_claim(self.fixture.claimed,binding=self.fixture.binding,nonce="f"*64,
                             now="2026-01-01T00:02:01+00:00")

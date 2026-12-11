@@ -1,11 +1,11 @@
 from copy import deepcopy
 from pathlib import Path
 import unittest
-from auditor.tests.support.deployment import WORKFLOW, JOB, observe_workflow, attach_observed_receipt, candidate_publication, pilot_store
-from auditor.tests.support.experiment import receipt_lines, validate_live_bundle
+from auditor.tests.fixtures import WORKFLOW, JOB, observe_workflow, attach_observed_receipt, candidate_publication, pilot_store
+from auditor.tests.fixtures import receipt_lines, validate_live_bundle
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
-from auditor.tests.support.academic_live import AcademicLiveFixture
+from auditor.tests.fixtures import AcademicLiveFixture
 
 class AcademicLiveTests(unittest.TestCase):
     def setUp(self):
@@ -147,12 +147,12 @@ class AcademicLiveTests(unittest.TestCase):
     def test_retired_pilot_workflow_boundary(self):
         # The completed pilot is historical; the active tree must not
         # reinstall its one-shot launch configuration or activation file.
-        root=Path(__file__).resolve().parents[4]
+        root=Path(__file__).resolve().parents[5]
         self.assertFalse((root/".github/workflows/ygg046-academic-pilot.yml").exists())
         self.assertFalse((root/"pipeline/.academic-activation.json").exists())
         # Preserve the exact historical workflow identity: old receipts
         # must remain verifiable even after the executable YAML is removed.
-        from auditor.tests.support.deployment import WORKFLOW, JOB
+        from auditor.tests.fixtures import WORKFLOW, JOB
         self.assertEqual(WORKFLOW,
             "getDimaMal/yggdrasil/.github/workflows/ygg046-academic-pilot.yml"
             "@refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation")

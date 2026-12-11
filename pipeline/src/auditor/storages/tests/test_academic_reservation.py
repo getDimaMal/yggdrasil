@@ -3,11 +3,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.tests.support.academic_reservation import reserve_frozen_local, _fixture_store
+from auditor.tests.rehearsal import reserve_frozen_local
+from auditor.tests.fixtures import _fixture_store
 from auditor.models.contracts import ValidationError
-from auditor.tests.support.deployment import GitReservationStore, GENESIS, REMOTE
-from auditor.tests.support.academic_publication import AcademicFixtureStore
-from auditor.tests.support.deployment import pilot_store
+from auditor.tests.fixtures import GitReservationStore, GENESIS, REMOTE
+from auditor.tests.rehearsal import AcademicFixtureStore
+from auditor.tests.fixtures import pilot_store
 from auditor.models.reservation import initial
 
 class AcademicReservationTests(unittest.TestCase):
@@ -30,7 +31,7 @@ class AcademicReservationTests(unittest.TestCase):
             self.assertEqual(store.read(), (store.genesis, initial()))
 
     def test_claim_rejects_production_before_io(self):
-        from auditor.tests.support.academic_reservation import claim_frozen_local
+        from auditor.tests.rehearsal import claim_frozen_local
         store=pilot_store()
         with patch.object(store,"_load",side_effect=AssertionError("remote read")):
             with self.assertRaisesRegex(ValidationError,"academic_claim_local_only"):

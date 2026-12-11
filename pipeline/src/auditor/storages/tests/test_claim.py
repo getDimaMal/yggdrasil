@@ -6,15 +6,15 @@ from threading import Barrier
 import unittest
 
 from auditor.models.contracts import ValidationError
-from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR, activation_message
-from auditor.tests.support.deployment import GitReservationStore, REF
-from auditor.tests.support.deployment import pilot_store
-from auditor.tests.support.experiment import claim_batch, verify_extension
+from auditor.tests.fixtures import REPOSITORY, BRANCH, ACTOR, activation_message
+from auditor.tests.fixtures import GitReservationStore, REF
+from auditor.tests.fixtures import pilot_store
+from auditor.tests.fixtures import claim_batch, verify_extension
 
 import copy
-from auditor.tests.support.deployment import validate_gate
+from auditor.tests.fixtures import validate_gate
 from auditor.models.integrity import require, utc
-from auditor.tests.support.journal import JournalFixture
+from auditor.tests.fixtures import JournalFixture
 
 class ClaimTests(unittest.TestCase):
     def setUp(self):

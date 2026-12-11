@@ -4,12 +4,12 @@ import unittest
 
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode
-from auditor.tests.support.deployment import GitReservationStore, REF
-from auditor.tests.support.deployment import pilot_store
-from auditor.tests.support.controller import run_local_mock
-from auditor.tests.support.responses import envelope
+from auditor.tests.fixtures import GitReservationStore, REF
+from auditor.tests.fixtures import pilot_store
+from auditor.tests.rehearsal import run_local_mock
+from auditor.tests.fixtures import envelope
 
-from auditor.tests.support.journal import JournalFixture
+from auditor.tests.fixtures import JournalFixture
 
 class ResultStoreTests(unittest.TestCase):
     def setUp(self):

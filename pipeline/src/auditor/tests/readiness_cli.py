@@ -1,6 +1,6 @@
 """Historical read-only reconstruction and local rehearsal CLI."""
 import json
-from auditor.tests.support.experiment import reconstruct
+from auditor.tests.fixtures import reconstruct
 from auditor.models.integrity import digest, encode
 from auditor.models.integrity import require
 
@@ -12,18 +12,18 @@ def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, ver
     require(not verify_frozen or groq_pilot, "arguments")
     report,new_prepared=reconstruct(groq_pilot=groq_pilot)
     if verify_frozen:
-        from auditor.tests.support.experiment import verify_reconstruction
-        from auditor.tests.support.experiment import candidate_plan
+        from auditor.tests.fixtures import verify_reconstruction
+        from auditor.tests.fixtures import candidate_plan
         verify_reconstruction(report)
         candidate = candidate_plan(new_prepared, activation_id="offline-check", approval_ref="not-authorized",
             revision="d6adace5243ed16cec6f4369b919749ca0a88a036ea01b2b55e05ea6ce0d1860",
             expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")
         report.update(frozen_match=True, candidate_plan_sha256=digest(encode(candidate)))
     if verify_reservation:
-        from auditor.tests.support.academic_reservation import verify_local_reservation
+        from auditor.tests.rehearsal import verify_local_reservation
         report["reservation_rehearsal"] = verify_local_reservation(new_prepared, revision=candidate["revision"])
     if verify_claim:
-        from auditor.tests.support.academic_reservation import verify_local_claim
+        from auditor.tests.rehearsal import verify_local_claim
         report["publication_rehearsal" if verify_publication else "transport_rehearsal" if verify_transport else "claim_rehearsal"] = verify_local_claim(
             new_prepared, revision=candidate["revision"], transport=verify_transport, publication=verify_publication)
     print(json.dumps(report,sort_keys=True))

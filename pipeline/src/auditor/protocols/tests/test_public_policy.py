@@ -4,10 +4,10 @@ import json
 import unittest
 from unittest.mock import patch
 
-from auditor.tests.support.experiment import frozen_tasks, prepare_review, prepare_synthetic, pilot_validators
+from auditor.tests.fixtures import frozen_tasks, prepare_review, prepare_synthetic, pilot_validators
 from auditor.models.contracts import ValidationError
 from auditor.models.wire import public_training_body
-from auditor.tests.support.responses import provider_wire_fixture
+from auditor.tests.fixtures import provider_wire_fixture
 
 class PublicTrainingPolicyTests(unittest.TestCase):
     def setUp(self):

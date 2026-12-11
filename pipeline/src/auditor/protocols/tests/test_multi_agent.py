@@ -3,12 +3,12 @@ import json
 import unittest
 from dataclasses import replace
 
-from auditor.tests.support.experiment import pilot_validators, baseline, compare, frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload
+from auditor.tests.fixtures import pilot_validators, baseline, compare, frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.models.wire import failure
 
-from auditor.tests.support.responses import DECISION, envelope, provider_wire_fixture
+from auditor.tests.fixtures import DECISION, envelope, provider_wire_fixture
 
 class MultiAgentTests(unittest.TestCase):
     def setUp(self):

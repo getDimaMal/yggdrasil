@@ -4,15 +4,15 @@ import subprocess
 import tempfile
 import unittest
 
-from auditor.tests.support.experiment import prepare_synthetic
+from auditor.tests.fixtures import prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode
-from auditor.tests.support.experiment import make_plan
+from auditor.tests.fixtures import make_plan
 from auditor.models.reservation import initial
-from auditor.tests.support.deployment import GitReservationStore, REF
-from auditor.tests.support.deployment import pilot_store
+from auditor.tests.fixtures import GitReservationStore, REF
+from auditor.tests.fixtures import pilot_store
 
-from auditor.tests.support.journal import JournalFixture
+from auditor.tests.fixtures import JournalFixture
 
 class GitStoreTests(unittest.TestCase):
     def setUp(self):

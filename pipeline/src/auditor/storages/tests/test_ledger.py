@@ -5,10 +5,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from auditor.tests.support.experiment import pilot_validators, prepare_synthetic
+from auditor.tests.fixtures import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.storages.ledger import Ledger
-from auditor.tests.support.experiment import make_plan
+from auditor.tests.fixtures import make_plan
 
 class LedgerTests(unittest.TestCase):
     def setUp(self):

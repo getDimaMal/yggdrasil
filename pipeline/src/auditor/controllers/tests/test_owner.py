@@ -5,7 +5,7 @@ from auditor.models.contracts import ValidationError
 from auditor.storages.store import GitReservationStore
 from auditor.controllers.owner import OwnerController
 from auditor.controllers.composition import pilot_store as configured_store
-from auditor.tests.support.deployment import IDENTITY, STORAGE
+from auditor.tests.fixtures import IDENTITY, STORAGE
 
 class OwnerControllerTests(unittest.TestCase):
     def test_owner_controller_requires_reviewed_store_policy(self):
@@ -84,7 +84,7 @@ class ExperimentCompositionTests(unittest.TestCase):
         from unittest.mock import patch
         from auditor.controllers.composition import compose_experiment, historical_experiment
         from auditor.models.integrity import digest
-        from auditor.tests.support.experiment import profile_checkout, PROFILE_PATH
+        from auditor.tests.fixtures import profile_checkout, PROFILE_PATH
 
         def blob(raw):
             return digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)

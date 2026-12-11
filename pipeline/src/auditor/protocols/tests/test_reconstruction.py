@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from auditor.tests.support.experiment import load_frozen_preparation, verify_reconstruction, RESERVED_TOKENS
-from auditor.tests.support.experiment import (frozen_receipt_views, profile_checkout,
+from auditor.tests.fixtures import load_frozen_preparation, verify_reconstruction, RESERVED_TOKENS
+from auditor.tests.fixtures import (frozen_receipt_views, profile_checkout,
     PROFILE, PROFILE_PATH, PROFILE_BLOB)
 from auditor.config.loaders import load_experiment_profile
 from auditor.models.integrity import digest

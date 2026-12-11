@@ -5,14 +5,17 @@ import subprocess
 from types import SimpleNamespace
 import unittest
 
-from auditor.tests.support.experiment import pilot_validators, prepare_synthetic
+from auditor.tests.fixtures import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError, RESPONSE_LIMIT, PreparedRequest
 from auditor.models.integrity import encode
-from auditor.tests.support.experiment import make_plan
+from auditor.tests.fixtures import make_plan
 from auditor.adapters.transport import _bounded_post, TransportHTTPError
-from auditor.tests.support.transport import TransportSession, _curl_once, CurlFixture
-from auditor.tests.support.responses import envelope
-from auditor.tests.support.catalog import reviewed_catalog
+from auditor.tests.fixtures import _curl_once, CurlFixture, historical_catalog, EXPERIMENT
+from auditor.storages.ledger import Ledger
+from auditor.services.execution import exact_plan
+import tempfile
+from auditor.tests.fixtures import envelope
+from auditor.tests.fixtures import reviewed_catalog
 from auditor.adapters.catalog import load_active_catalog, configured_validator
 from auditor.models.integrity import digest
 
@@ -80,67 +83,79 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(f.calls, [])
 
 
-class HistoricalTransportSessionTests(unittest.TestCase):
+class HistoricalTransportTests(unittest.TestCase):
     def setUp(self):
-        self.ps=[prepare_synthetic(n) for n in pilot_validators()]
-        self.key="fixture-not-a-real-key"
-    def session(self,ps,run,limits=None,clock=lambda:0):
-        caps={}
+        self.ps = [prepare_synthetic(n) for n in pilot_validators()]
+        self.key = "fixture-not-a-real-key"
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def plan(self, ps, caps=None, *, tokens=10000):
+        totals = {}
         for p in ps:
-            c=caps.setdefault(p.validator.provider.id,{"requests":0,"tokens":0})
-            c["requests"]+=1
-            c["tokens"]+=10000
-        plan=make_plan(activation_id="transport-fixture",approval_ref="fixture",
-            rights_ref="fixture",revision="a"*64,
+            c = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
+            c["requests"] += 1
+            c["tokens"] += tokens
+        return make_plan(activation_id="transport-fixture", approval_ref="fixture",
+            rights_ref="fixture", revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
-            prepared=ps,reservations={p.identity["request_sha256"]:10000 for p in ps},
-            provider_budgets=caps)
-        return TransportSession(plan,ps,minute_limits=caps if limits is None else limits,
-                                run=run,clock=clock)
+            prepared=ps, reservations={p.identity["request_sha256"]:tokens for p in ps},
+            provider_budgets=totals if caps is None else caps)
+
     def test_unknown_outcomes_never_retry(self):
-        p=self.ps[0]
+        # The real wire adapter performs at most one HTTP attempt per call.
+        # The real batch executor's stop-on-uncertainty behavior is checked
+        # by the execution/integration and full reconstruction rehearsals.
+        p = self.ps[0]
         for kwargs,reason in [({"timeout":True},"transport_unknown_outcome"),
             ({"returncode":28},"transport_unknown_outcome"),
             ({"returncode":63},"response_size"),({"status":b"429"},"unavailable"),
             ({"status":b"503"},"unavailable"),({"status":b"302"},"http_error"),
             ({"status":b"403"},"http_error"),({"body":b"x"*(RESPONSE_LIMIT+1)},"response_size")]:
-            f=CurlFixture(p,**kwargs)
-            s=self.session([p],f)
-            with self.assertRaisesRegex(ValidationError,reason):
-                s.send(p,self.key)
-            with self.assertRaisesRegex(ValidationError,"transport_stopped"):
-                s.send(p,self.key)
-            self.assertEqual(len(f.calls),1)
+            with self.subTest(reason=reason,kwargs=list(kwargs)):
+                f = CurlFixture(p, **kwargs)
+                with self.assertRaisesRegex(ValidationError, reason):
+                    _curl_once(p, self.key, run=f)
+                self.assertEqual(len(f.calls), 1)
+
     def test_modified_payload_endpoint_and_academic_scope_blocked(self):
-        p=self.ps[0]
-        f=CurlFixture(p)
+        p = self.ps[0]
+        f = CurlFixture(p)
         for changed in (replace(p,body=p.body+b" "),
                         replace(p,scope="frozen_wa_va"),
                         replace(p,validator=replace(p.validator,provider=replace(p.validator.provider,endpoint="https://invalid.example")))):
             with self.assertRaisesRegex(ValidationError,"transport_synthetic_only"):
                 _curl_once(changed,self.key,run=f)
         self.assertEqual(f.calls,[])
+
     def test_shared_provider_minute_budget_and_replay(self):
-        a,b=self.ps[1:]
-        f=CurlFixture(a)
-        now=[0]
-        s=self.session([a,b],f,{a.validator.provider.id:{"requests":1,"tokens":10000}},lambda:now[0])
-        s.send(a,self.key)
+        # Plan aggregation and durable replay protection use the real
+        # production planner/ledger, not a second in-memory rate limiter.
+        a,b = self.ps[1:]
+        provider = a.validator.provider.id
+        self.assertEqual(provider,b.validator.provider.id)
+        with self.assertRaisesRegex(ValidationError,"provider_budget"):
+            self.plan([a,b],{provider:{"requests":1,"tokens":10000}})
+        plan = self.plan([a,b])
+        ledger = Ledger(Path(self.tmp.name)/"replay.sqlite3",plan,initialize=True)
+        ledger.reserve(a)
         with self.assertRaisesRegex(ValidationError,"attempt_already_reserved"):
-            s.send(a,self.key)
-        with self.assertRaisesRegex(ValidationError,"transport_minute_budget"):
-            s.send(b,self.key)
-        self.assertEqual(len(f.calls),1)
-        now[0]=61
-        s.send(b,self.key)
-        self.assertEqual(len(f.calls),2)
+            ledger.reserve(a)
+        ledger.reserve(b)
+        self.assertEqual(sum(r["status"]=="reserved" for r in ledger.snapshot()),2)
+
     def test_single_request_exceeds_minute_cap(self):
-        p=self.ps[0]
-        f=CurlFixture(p)
-        s=self.session([p],f,{p.validator.provider.id:{"requests":30,"tokens":8000}})
-        with self.assertRaisesRegex(ValidationError,"transport_minute_budget"):
-            s.send(p,self.key)
-        self.assertEqual(f.calls,[])
+        # Isolate the actual executor's resource-policy check from the
+        # frozen source-body validation (tested by reconstruction).
+        p = self.ps[0]
+        plan = self.plan([p])
+        policy = replace(EXPERIMENT.profile.policy, max_requests=1,
+            reserved_tokens=10000, minute_tokens=8000)
+        fixture = SimpleNamespace(profile=SimpleNamespace(policy=policy,
+            scope=EXPERIMENT.profile.scope), historical_validators=EXPERIMENT.historical_validators,
+            frozen_reservations=lambda prepared:{p.identity["request_sha256"]:10000})
+        with self.assertRaisesRegex(ValidationError,"academic_transport_budget"):
+            exact_plan(plan,[p],experiment=fixture)
 
 
 class SafeHttpDiagnosticTests(unittest.TestCase):

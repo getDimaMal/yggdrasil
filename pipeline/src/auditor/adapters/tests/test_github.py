@@ -4,10 +4,10 @@ from dataclasses import replace
 import unittest
 
 from auditor.models.contracts import ValidationError
-from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR
-from auditor.tests.support.deployment import verify_context, IDENTITY, observe_workflow
-from auditor.tests.support.academic_live import AcademicLiveFixture
-from auditor.tests.support.catalog import reviewed_catalog
+from auditor.tests.fixtures import REPOSITORY, BRANCH, ACTOR
+from auditor.tests.fixtures import verify_context, IDENTITY, observe_workflow
+from auditor.tests.fixtures import AcademicLiveFixture
+from auditor.tests.fixtures import reviewed_catalog
 
 # Fabricated launch metadata; no historical preflight command is required.
 MESSAGE = "test: activate reviewed batch"

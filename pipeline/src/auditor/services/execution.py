@@ -9,7 +9,7 @@ import math
 from auditor.services.planning import candidate_plan
 from auditor.models.contracts import ValidationError, FAILURES
 from auditor.models.integrity import encode, digest, require, utc
-from auditor.models.wire import failure
+from auditor.models.wire import failure, receipt_usage_counts
 from auditor.storages.ledger import Ledger
 from auditor.adapters.transport import TOTAL_SECONDS
 
@@ -26,6 +26,44 @@ def exact_plan(plan, prepared, *, experiment):
         and policy.reserved_tokens<=policy.daily_tokens
         and all(a["reserved_tokens"]<=policy.minute_tokens for a in plan["attempts"]),
         "academic_transport_budget")
+
+def _execute_attempt(ledger, prepared, *, post, experiment):
+    """Reserve, normalize and account for one attempt; caller owns admission.
+
+    This internal primitive has no authorization, network or retry capability
+    of its own. Both synthetic fixtures and the reviewed batch use it.
+    """
+    h = ledger.reserve(prepared)
+    try:
+        raw = post(prepared)
+        record = experiment.normalize(prepared, raw)
+    except ValidationError as exc:
+        code = str(exc)
+        record = failure(prepared, code if code in FAILURES - {"not_run"} else "transport_unknown_outcome")
+    except Exception:
+        record = failure(prepared, "transport_unknown_outcome")
+    usage = record.get("usage")
+    counts = receipt_usage_counts(prepared, usage) if usage is not None else None
+    ledger.finish(h, status=record["status"], usage=counts,
+                  response_sha256=record.get("response_sha256"))
+    receipt = next(row["receipt"] for row in ledger.snapshot() if row["request_sha256"] == h)
+    return record, receipt["reservation_exceeded"]
+
+
+def _execute_prepared(ledger, prepared, *, post, experiment, before_attempt, after_attempt):
+    """Common attempt lifecycle; caller supplies admission and timing policy."""
+    records = []
+    for i, p in enumerate(prepared):
+        if not before_attempt(i):
+            break
+        record, exceeded = _execute_attempt(ledger, p, post=post, experiment=experiment)
+        records.append(record)
+        after_attempt()
+        if record["status"] != "provisional" or exceeded:
+            break
+    records.extend(failure(p, "not_run") for p in prepared[len(records):])
+    return records
+
 
 def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock, sleep, mode="academic_offline_rehearsal"):
     """Internal sequential executor; caller must first consume a fresh claim.
@@ -46,45 +84,27 @@ def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock,
     require(math.isfinite(start),"academic_clock")
     last=start
     deadline=start+policy.max_batch_seconds
-    records=[]
-    stopped=False
-    for i,p in enumerate(ordered):
+    def before_attempt(i):
         # No call if its worst-case transport duration would cross a deadline.
         # A skipped tail is held in the durable cross-run reservation.
         now=clock()
         if not math.isfinite(now) or now<last:
-            stopped=True
-            break
+            return False
         if i:
             sleep(policy.spacing_seconds)
             after=clock()
             if not math.isfinite(after) or after<now+policy.spacing_seconds:
-                stopped=True
-                break
+                return False
             now=after
-        if now+TOTAL_SECONDS+10>deadline or (
-            utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()<TOTAL_SECONDS+10:
-            stopped=True
-            break
-        h=ledger.reserve(p)
-        try:
-            raw=post(p)
-            r=experiment.normalize(p,raw)
-        except ValidationError as exc:
-            code=str(exc)
-            r=failure(p,code if code in FAILURES-{"not_run"} else "transport_unknown_outcome")
-        except Exception:
-            r=failure(p,"transport_unknown_outcome")
-        usage=r.get("usage")
-        ledger.finish(h,status=r["status"],usage=usage,response_sha256=r.get("response_sha256"))
-        records.append(r)
-        receipt=next(x["receipt"] for x in ledger.snapshot() if x["request_sha256"]==h)
+        return not (now+TOTAL_SECONDS+10>deadline or (
+            utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()<TOTAL_SECONDS+10)
+
+    def after_attempt():
+        nonlocal last
         last=clock()
-        if r["status"]!="provisional" or receipt["reservation_exceeded"]:
-            stopped=True
-            break
-    if stopped:
-        records.extend(failure(p,"not_run") for p in ordered[len(records):])
+
+    records=_execute_prepared(ledger,ordered,post=post,experiment=experiment,
+        before_attempt=before_attempt,after_attempt=after_attempt)
     require(len(records)==policy.max_requests,"academic_result_coverage")
     return {"mode":mode,"binding":binding,"records":records,
             "ledger":ledger.snapshot(),"canonical_changes":0}
