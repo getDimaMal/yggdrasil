@@ -64,7 +64,7 @@ class WorkflowObservationTests(unittest.TestCase):
 
     def test_observed_metadata_must_match_workflow_and_job(self):
         for target,key,value in (
-            ("run","workflow_id",1),("run","run_attempt",2),
+            ("run","workflow_id",self.fixture.run["workflow_id"]+1),("run","run_attempt",2),
             ("run","head_sha","f"*64),("run","event","pull_request"),
             ("run","head_repository",{"full_name":"other/repo"}),
             ("job","name","verify"),("job","run_id",124),
