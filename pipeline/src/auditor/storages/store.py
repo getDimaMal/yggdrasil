@@ -299,6 +299,9 @@ class GitReservationStore:
         # No unconditional force push or alternate ref is permitted.
         require(self._git(directory,"rev-list","--parents","-n","1",sha).decode().split()
                 == [sha, head], "store_history")
+        # Validate the complete candidate tree and its receipts locally before
+        # publishing. A post-push check alone cannot undo an invalid commit.
+        require(self._state(directory, sha) == candidate, "store_candidate_state")
         self._git(directory, "push", "--force-with-lease="+self.ref+":"+head,
                   self.remote, sha+":"+self.ref)
         require(self._head(directory) == sha, "store_readback_changed")

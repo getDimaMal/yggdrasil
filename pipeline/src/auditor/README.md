@@ -70,3 +70,5 @@ The experiment `execution_policy` requires `max_request_bytes`, `max_response_by
 Each validator explicitly specifies `reasoning_effort` (`low`, `medium`, `high` for the reasoning wire contract, `null` for the zero-cost wire contract). The exact provider/model combination must be reviewed before a live experiment. Maximum batch size and minimum spacing are hard safety limits shared by the planner, journal and profile validation; the actual request count and spacing remain explicit profile settings.
 
 Execution admission re-resolves the pinned profile manifest and its pinned source-rights, method and task bytes in memory, then compares the complete resolved profile. Merely copying the old profile digest onto a changed policy or endpoint is not sufficient. This guards against inconsistent composition, not arbitrary malicious code inside the trusted process.
+
+Journal publication validates the complete newly constructed candidate tree (including exact receipt binding) locally before the compare-and-swap push, and verifies the remote head and state again after publication. Invalid candidate trees never reach the protected ref.

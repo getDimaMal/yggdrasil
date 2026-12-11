@@ -52,6 +52,31 @@ class ResultStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError,"result_already_finalized"):
             other.finalize_mock(r,expected_head=head)
 
+    def test_invalid_candidate_bundle_is_rejected_before_push(self):
+        r = self.execute()
+        store = self.fixture.store
+        head, previous = store.read()
+        batch = previous["batches"][-1]
+        bundle = store.checks.build_mock(r, batch, head)
+        pointer = store.checks.mock_pointer(bundle, batch, head)
+        candidate = copy.deepcopy(previous)
+        candidate["batches"][-1]["result"] = pointer
+        invalid = dict(bundle, canonical_changes=1)
+        pushes = []
+        original = store._git
+
+        def watch(directory, *args, **kwargs):
+            if args[0] == "push":
+                pushes.append(args)
+            return original(directory, *args, **kwargs)
+
+        store._git = watch
+        with self.assertRaisesRegex(ValidationError, "store_result_missing"):
+            store._publish_transition(expected_head=head, publication_approved=True,
+                build=lambda *_: (candidate, invalid, None), message="invalid fixture")
+        self.assertEqual(pushes, [])
+        self.assertEqual(store.read(), (head, previous))
+
     def test_unknown_usage_is_not_zero_usage(self):
         def fail(p):
             raise TimeoutError()
