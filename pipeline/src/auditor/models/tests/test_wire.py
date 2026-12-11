@@ -5,17 +5,19 @@ from auditor.models.integrity import digest
 from auditor.models.integrity import ValidationError
 from auditor.models.catalog import parse_catalog
 from auditor.models.catalog import resolve_validator
-from auditor.tests.fixtures import pilot_validators
+
 from auditor.tests.fixtures import PROTOCOL
-from auditor.tests.fixtures import prepare_synthetic
+
 from auditor.tests.fixtures import PROVIDERS
 from auditor.tests.fixtures import MODELS
-from auditor.tests.fixtures import normalize
+
 from auditor.models.integrity import encode
 from auditor.tests.fixtures import DECISION
 from auditor.tests.fixtures import envelope
 from auditor.tests.fixtures import provider_wire_fixture
 
+
+from auditor.tests.fixtures import EXPERIMENT
 
 class TestBuildRequest(unittest.TestCase):
     def test_respects_explicit_wire_reasoning_effort(self):
@@ -39,7 +41,7 @@ class TestBuildRequest(unittest.TestCase):
 
     def test_enforces_academic_routing_privacy(self):
         # A fabricated wire-only provider fixture is not a scientific validator.
-        p=provider_wire_fixture(prepare_synthetic("validator-a"))
+        p=provider_wire_fixture(EXPERIMENT.prepare_synthetic("validator-a"))
         r=json.loads(p.body)["provider"]
         self.assertEqual(r["data_collection"],"deny")
         self.assertIs(r["zdr"],True)
@@ -50,7 +52,7 @@ class TestBuildRequest(unittest.TestCase):
         self.assertEqual(p.identity["request_sha256"],
                          digest(p.body))
         with self.assertRaisesRegex(ValidationError,"unsupported_configuration"):
-            prepare_synthetic(p.validator.id)
+            EXPERIMENT.prepare_synthetic(p.validator.id)
 
     def test_wire_contract_is_independent_of_provider_id(self):
         from dataclasses import replace
@@ -58,7 +60,7 @@ class TestBuildRequest(unittest.TestCase):
         from auditor.tests.fixtures import envelope
         from auditor.models.integrity import encode
 
-        for p in (prepare_synthetic("validator-a"), provider_wire_fixture(prepare_synthetic("validator-a"))):
+        for p in (EXPERIMENT.prepare_synthetic("validator-a"), provider_wire_fixture(EXPERIMENT.prepare_synthetic("validator-a"))):
             original = json.loads(p.body)
             provider = replace(p.validator.provider, id="independent-provider")
             validator = replace(p.validator, provider=provider,
@@ -85,13 +87,13 @@ class TestBuildRequest(unittest.TestCase):
 
 class TestNormalize(unittest.TestCase):
     def setUp(self):
-        self.g, self.q, self.s = [prepare_synthetic(n) for n in pilot_validators()]
+        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.all = [self.g, self.q, self.s]
 
     def test_binds_normalized_receipt_provenance(self):
         for p in self.all:
             raw = encode(envelope(p))
-            r = normalize(p, raw)
+            r = EXPERIMENT.normalize(p, raw)
             self.assertEqual(r["identity"], p.identity)
             self.assertEqual(r["response_sha256"], digest(raw))
             self.assertEqual(r["decision"], DECISION)
@@ -110,13 +112,13 @@ class TestNormalize(unittest.TestCase):
                 e = envelope(p)
                 change(e)
                 with self.assertRaises(ValidationError):
-                    normalize(p, encode(e))
+                    EXPERIMENT.normalize(p, encode(e))
         for ids in (["A"], ["A", "B", "C"], ["A", "A", "B"]):
             with self.assertRaisesRegex(ValidationError, "evidence_binding"):
-                normalize(self.g, encode(envelope(self.g, dict(DECISION, evidence_ids=ids))))
+                EXPERIMENT.normalize(self.g, encode(envelope(self.g, dict(DECISION, evidence_ids=ids))))
         for p in (provider_wire_fixture(self.q), provider_wire_fixture(self.s)):
             for cost in (None, 0.01, False):
                 e = envelope(p)
                 e["usage"]["cost"] = cost
                 with self.assertRaisesRegex(ValidationError, "zero_cost"):
-                    normalize(p, encode(e))
+                    EXPERIMENT.normalize(p, encode(e))

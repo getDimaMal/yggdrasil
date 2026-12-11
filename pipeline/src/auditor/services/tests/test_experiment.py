@@ -5,21 +5,17 @@ from dataclasses import replace
 from pathlib import Path
 from auditor.models.integrity import digest
 from auditor.models.integrity import ValidationError
-from auditor.tests.fixtures import pilot_validators
-from auditor.tests.fixtures import prepare_synthetic
-from auditor.tests.fixtures import receipt_contexts
-from auditor.tests.fixtures import validate_plan
-from auditor.tests.fixtures import pilot_store
-from auditor.tests.fixtures import AcademicLiveFixture
+
+
+from auditor.tests.fixtures import reviewed_journal
+from auditor.tests.fixtures import ExecutionFixture
 from auditor.tests.fixtures import EXPERIMENT
 import copy
 from unittest.mock import patch
-from auditor.tests.fixtures import verify_reconstruction
+
 from auditor.tests.fixtures import RESERVED_TOKENS
-from auditor.tests.fixtures import protocol
-from auditor.tests.fixtures import tasks
-from auditor.tests.fixtures import prepare_review
-from auditor.tests.fixtures import render_payload
+
+
 from auditor.models.integrity import encode
 
 
@@ -37,11 +33,11 @@ class TestExperiment(unittest.TestCase):
         self.profile = self.experiment.profile
 
     def _setup_multi_agent(self):
-        self.g, self.q, self.s = [prepare_synthetic(n) for n in pilot_validators()]
+        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.all = [self.g, self.q, self.s]
 
     def _setup_public_training_policy(self):
-        self.tasks=tasks()
+        self.tasks=EXPERIMENT.tasks()
         self.tid=self.tasks[0]["task_id"]
         self.render=patch("auditor.protocols.academic_alignment.render_payload",
             return_value=({"fixture":True},("A","B"),("A","B")))
@@ -49,32 +45,32 @@ class TestExperiment(unittest.TestCase):
         self.addCleanup(self.render.stop)
 
     def test_receipt_contexts_depend_only_on_pinned_inputs(self):
-        before = receipt_contexts()
-        manifest = validate_plan()
-        fixture = AcademicLiveFixture()
+        before = EXPERIMENT.receipt_contexts()
+        manifest = EXPERIMENT.validate_plan()
+        fixture = ExecutionFixture()
         bundle = fixture.observed()
-        expected = pilot_store()._validate_result(bundle, fixture.batch, fixture.head)
+        expected = reviewed_journal()._validate_result(bundle, fixture.batch, fixture.head)
         self.assertEqual(EXPERIMENT.receipt_contexts(), before)
-        self.assertEqual(validate_plan(), manifest)
-        self.assertEqual(pilot_store()._validate_result(bundle, fixture.batch, fixture.head), expected)
+        self.assertEqual(EXPERIMENT.validate_plan(), manifest)
+        self.assertEqual(reviewed_journal()._validate_result(bundle, fixture.batch, fixture.head), expected)
 
     def test_validate_plan_checks_pinned_coverage(self):
-        report = validate_plan()
+        report = EXPERIMENT.validate_plan()
         self.assertEqual(len(report["requests"]), 12)
         self.assertEqual(sum(r["reserved_tokens"] for r in report["requests"]), RESERVED_TOKENS)
-        self.assertEqual(verify_reconstruction(report), report)
+        self.assertEqual(EXPERIMENT.verify_reconstruction(report), report)
         self.assertFalse(report["execution_authorized"])
 
     def test_verify_reconstruction_rejects_changed_metadata(self):
         for field in ("request_sha256", "reserved_tokens", "payload_sha256"):
-            report = copy.deepcopy(validate_plan())
+            report = copy.deepcopy(EXPERIMENT.validate_plan())
             report["requests"][0][field] = "changed"
             with self.subTest(field=field):
                 with self.assertRaisesRegex(ValidationError, "academic_reconstruction_mismatch"):
-                    verify_reconstruction(report)
+                    EXPERIMENT.verify_reconstruction(report)
 
     def test_receipt_contexts_bind_exact_metadata(self):
-        views,attempts=receipt_contexts()
+        views,attempts=EXPERIMENT.receipt_contexts()
         self.assertEqual(len(views),12)
         self.assertEqual(sum(a["reserved_tokens"] for a in attempts),RESERVED_TOKENS)
         for a in attempts:
@@ -215,7 +211,7 @@ class TestExperiment(unittest.TestCase):
         g, o = (json.loads(p.body) for p in (self.g, self.q))
         self.assertEqual(g["messages"], o["messages"])
         self.assertEqual(g["response_format"], o["response_format"])
-        self.assertEqual(g["response_format"], protocol()[0]["response_format"])
+        self.assertEqual(g["response_format"], EXPERIMENT.protocol()[0]["response_format"])
         self.assertEqual(self.g.payload_sha256, self.q.payload_sha256)
         self.assertNotEqual(self.g.identity["request_sha256"], self.q.identity["request_sha256"])
         self.assertEqual(self.g.identity["request_sha256"], digest(self.g.body))
@@ -236,28 +232,28 @@ class TestExperiment(unittest.TestCase):
         self.assertNotIn("Add two integers", repr(self.g))
 
     def test_prepare_review_rejects_outside_task_and_missing_descriptions(self):
-        self.assertEqual(len(tasks()), 4)
+        self.assertEqual(len(EXPERIMENT.tasks()), 4)
         with self.assertRaisesRegex(ValidationError, "task_outside_experiment"):
-            prepare_review("validator-a", "unknown", {})
+            EXPERIMENT.prepare_review("validator-a", "unknown", {})
         with self.assertRaisesRegex(ValidationError, "description_digest"):
-            prepare_review("validator-a", tasks()[0]["task_id"], {})
+            EXPERIMENT.prepare_review("validator-a", EXPERIMENT.tasks()[0]["task_id"], {})
 
     def test_prepare_review_rejects_public_training(self):
         self._setup_public_training_policy()
-        for name in pilot_validators():
-            p=prepare_review(name,self.tid,{})
+        for name in EXPERIMENT.validators():
+            p=EXPERIMENT.prepare_review(name,self.tid,{})
             self.assertNotIn("provider",json.loads(p.body))
             with self.assertRaisesRegex(ValidationError,"public_training_provider"):
-                prepare_review(name,self.tid,{},public_training=True)
+                EXPERIMENT.prepare_review(name,self.tid,{},public_training=True)
 
     def test_prepare_review_rejects_invalid_opt_in_and_task(self):
         self._setup_public_training_policy()
         with self.assertRaisesRegex(ValidationError,"task_outside_experiment"):
-            prepare_review("validator-a","other",{},public_training=True)
+            EXPERIMENT.prepare_review("validator-a","other",{},public_training=True)
         with self.assertRaisesRegex(ValidationError,"public_training_policy"):
-            prepare_review("validator-a",self.tid,{},public_training="yes")
+            EXPERIMENT.prepare_review("validator-a",self.tid,{},public_training="yes")
         with self.assertRaisesRegex(ValidationError,"unsupported_configuration"):
-            prepare_review("unknown-model",self.tid,{})
+            EXPERIMENT.prepare_review("unknown-model",self.tid,{})
 
     def test_prepare_review_rejects_public_training_despite_source_rights(self):
         self._setup_public_training_policy()
@@ -266,5 +262,5 @@ class TestExperiment(unittest.TestCase):
             tasks[0]["washington"]["node"][key]=value
             with patch("auditor.services.experiment.Experiment.tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_provider"):
-                    prepare_review("validator-a",self.tid,{},public_training=True)
+                    EXPERIMENT.prepare_review("validator-a",self.tid,{},public_training=True)
         self.render_mock.assert_not_called()

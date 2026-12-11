@@ -3,14 +3,16 @@ from auditor.models.integrity import ValidationError
 from auditor.models.catalog import parse_catalog
 from auditor.models.catalog import resolve_validator
 from auditor.tests.fixtures import PROTOCOL
-from auditor.tests.fixtures import receipt_contexts
+
 from auditor.tests.fixtures import PROVIDERS
 from auditor.tests.fixtures import MODELS
 
 
+from auditor.tests.fixtures import EXPERIMENT
+
 class TestParseCatalog(unittest.TestCase):
     def test_resolves_models_without_deployment_catalog(self):
-        before = receipt_contexts()
+        before = EXPERIMENT.receipt_contexts()
         providers, models = parse_catalog(PROVIDERS, MODELS)
         new = dict(MODELS, added={"provider_id": "provider-a", "model_name": "fixture/added"})
         p, m = parse_catalog(PROVIDERS, new)
@@ -19,7 +21,7 @@ class TestParseCatalog(unittest.TestCase):
         self.assertEqual(validator.model.name, "fixture/added")
         self.assertEqual(validator.provider, providers["provider-a"])
         self.assertNotIn("added", models)
-        self.assertEqual(receipt_contexts(), before)
+        self.assertEqual(EXPERIMENT.receipt_contexts(), before)
         with self.assertRaises(TypeError):
             models["added"] = validator.model
 

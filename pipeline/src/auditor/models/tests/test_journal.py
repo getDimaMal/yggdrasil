@@ -1,3 +1,4 @@
+from functools import partial
 from dataclasses import replace
 from datetime import datetime
 from datetime import timedelta
@@ -5,28 +6,29 @@ from datetime import timezone
 import copy
 import json
 import unittest
-from auditor.tests.fixtures import pilot_validators
-from auditor.tests.fixtures import prepare_synthetic
+
+
 from auditor.models.integrity import ValidationError
-from auditor.tests.fixtures import build_plan
+
 from auditor.models.journal import initial_state
 from auditor.models.journal import close_batch
 from auditor.models.journal import append_validated_plan
 from auditor.models.journal import index_state
-from auditor.tests.fixtures import validate_identity
-from auditor.tests.fixtures import reserve_batch
-from auditor.tests.fixtures import verify_transition
 
+
+from auditor.tests.fixtures import EXPERIMENT
+from auditor.services import planning
+from auditor.tests.fixtures import MOCK_EXPERIMENT
 
 class TestAppendValidatedPlan(unittest.TestCase):
     def setUp(self):
-        self.p = [prepare_synthetic(n) for n in pilot_validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.now = datetime.now(timezone.utc)
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
-                             ps, now=self.now.isoformat())
+        return planning.reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat(), experiment=MOCK_EXPERIMENT)
 
     def plan(self, activation="a", prepared=None):
         ps = self.p if prepared is None else prepared
@@ -35,21 +37,21 @@ class TestAppendValidatedPlan(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return build_plan(activation_id=activation, approval_ref="fixture",
+        return planning.build_plan(activation_id=activation, approval_ref="fixture",
             revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
             prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
-            provider_budgets=caps, rights_ref="fixture")
+            provider_budgets=caps, rights_ref="fixture", experiment=EXPERIMENT)
 
     def test_appends_entire_batch_without_raw_data(self):
         s = initial_state()
         t = self.reserve(s)
         self.assertEqual(s["batches"], [])
         self.assertEqual(len(t["batches"][0]["attempts"]),3)
-        self.assertEqual(len(verify_transition(s,t)),64)
+        self.assertEqual(len(planning.verify_transition(s,t, experiment=MOCK_EXPERIMENT)),64)
         self.assertNotIn("Add two integers",json.dumps(t))
         self.assertNotIn("approval_ref",json.dumps(t))
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
-            verify_transition(t,s)
+            planning.verify_transition(t,s, experiment=MOCK_EXPERIMENT)
 
     def test_rejects_activation_and_semantic_replay(self):
         s = self.reserve(initial_state())
@@ -65,19 +67,19 @@ class TestAppendValidatedPlan(unittest.TestCase):
         s = self.reserve(initial_state(),self.plan("a",self.p[:1]),self.p[:1])
         with self.assertRaisesRegex(ValidationError,"journal_batch_unfinished"):
             self.reserve(s,self.plan("b",self.p[1:]),self.p[1:])
-        closed = close_batch(s, reason="interrupted", identity_check=validate_identity,
+        closed = close_batch(s, reason="interrupted", identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
                              now=self.now.isoformat())
-        self.assertEqual(len(verify_transition(s,closed,previous_commit="a"*64)),64)
+        self.assertEqual(len(planning.verify_transition(s,closed,previous_commit="a"*64, experiment=MOCK_EXPERIMENT)),64)
         self.assertEqual(closed["batches"][0]["attempts"],s["batches"][0]["attempts"])
         t = self.reserve(closed,self.plan("b",self.p[1:]),self.p[1:])
         self.assertEqual(len(t["batches"]),2)
         self.assertEqual(t["batches"][0],closed["batches"][0])
-        self.assertEqual(len(verify_transition(closed,t)),64)
+        self.assertEqual(len(planning.verify_transition(closed,t, experiment=MOCK_EXPERIMENT)),64)
 
 
 class TestIndexState(unittest.TestCase):
     def setUp(self):
-        self.p = [prepare_synthetic(n) for n in pilot_validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.now = datetime.now(timezone.utc)
 
     def plan(self, activation="a", prepared=None):
@@ -87,15 +89,15 @@ class TestIndexState(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return build_plan(activation_id=activation, approval_ref="fixture",
+        return planning.build_plan(activation_id=activation, approval_ref="fixture",
             revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
             prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
-            provider_budgets=caps, rights_ref="fixture")
+            provider_budgets=caps, rights_ref="fixture", experiment=EXPERIMENT)
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
-                             ps, now=self.now.isoformat())
+        return planning.reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat(), experiment=MOCK_EXPERIMENT)
 
     def test_rejects_corrupt_history(self):
         s = self.reserve(initial_state())
@@ -114,7 +116,7 @@ class TestIndexState(unittest.TestCase):
 
 class TestCloseBatch(unittest.TestCase):
     def setUp(self):
-        self.p = [prepare_synthetic(n) for n in pilot_validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.now = datetime.now(timezone.utc)
 
     def plan(self, activation="a", prepared=None):
@@ -124,35 +126,35 @@ class TestCloseBatch(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return build_plan(activation_id=activation, approval_ref="fixture",
+        return planning.build_plan(activation_id=activation, approval_ref="fixture",
             revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
             prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
-            provider_budgets=caps, rights_ref="fixture")
+            provider_budgets=caps, rights_ref="fixture", experiment=EXPERIMENT)
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
-                             ps, now=self.now.isoformat())
+        return planning.reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat(), experiment=MOCK_EXPERIMENT)
 
     def test_does_not_refund_or_reopen(self):
         s = self.reserve(initial_state(),self.plan("a",self.p[:1]),self.p[:1])
         with self.assertRaisesRegex(ValidationError,"journal_closure_expiry"):
-            close_batch(s,reason="expired",identity_check=validate_identity,
+            close_batch(s,reason="expired",identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
                         now=self.now.isoformat())
-        closed = close_batch(s,reason="interrupted",identity_check=validate_identity,
+        closed = close_batch(s,reason="interrupted",identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
                              now=self.now.isoformat())
         with self.assertRaisesRegex(ValidationError,"journal_batch_terminal"):
-            close_batch(closed,reason="interrupted",identity_check=validate_identity,
+            close_batch(closed,reason="interrupted",identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
                         now=self.now.isoformat())
         with self.assertRaisesRegex(ValidationError,"cross_activation_duplicate"):
             self.reserve(closed,self.plan("b",self.p[:1]),self.p[:1])
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
-            verify_transition(closed,s,previous_commit="a"*64)
+            planning.verify_transition(closed,s,previous_commit="a"*64, experiment=MOCK_EXPERIMENT)
 
 
 class TestValidateBatchPlanSchema(unittest.TestCase):
     def setUp(self):
-        self.p = [prepare_synthetic(n) for n in pilot_validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.now = datetime.now(timezone.utc)
 
     def plan(self, activation="a", prepared=None):
@@ -162,15 +164,15 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return build_plan(activation_id=activation, approval_ref="fixture",
+        return planning.build_plan(activation_id=activation, approval_ref="fixture",
             revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
             prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
-            provider_budgets=caps, rights_ref="fixture")
+            provider_budgets=caps, rights_ref="fixture", experiment=EXPERIMENT)
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
-                             ps, now=self.now.isoformat())
+        return planning.reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat(), experiment=MOCK_EXPERIMENT)
 
     def test_rejects_old_and_malformed_envelopes_and_identities(self):
         plan = self.plan()
@@ -181,7 +183,7 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
         for candidate in (legacy, missing, dict(plan, version=True),
                           dict(plan, version=2), dict(plan, version="1"), dict(plan, extra=True)):
             with self.subTest(candidate=candidate), self.assertRaisesRegex(ValidationError, "invalid_plan"):
-                append_validated_plan(initial_state(), candidate, identity_check=validate_identity, now=self.now)
+                append_validated_plan(initial_state(), candidate, identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT), now=self.now)
         state = self.reserve(initial_state())
         batch = state["batches"][0]
         self.assertIn("plan_sha256", batch)
@@ -192,10 +194,10 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
         old_batch = old["batches"][0]
         old_batch["plan_hash"] = old_batch.pop("plan_sha256")
         with self.assertRaisesRegex(ValidationError, "journal_batch"):
-            index_state(old, identity_check=validate_identity)
+            index_state(old, identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT))
         old = copy.deepcopy(state)
         old_identity = old["batches"][0]["attempts"][0]["identity"]
         old_identity["protocol"] = old_identity.pop("protocol_id")
         old_identity["baseline_protocol_sha256"] = old_identity.pop("protocol_sha256")
         with self.assertRaisesRegex(ValidationError, "journal_identity"):
-            index_state(old, identity_check=validate_identity)
+            index_state(old, identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT))

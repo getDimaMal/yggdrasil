@@ -1,3 +1,4 @@
+from auditor.storage.journal import GitJournal
 import copy
 import json
 import tempfile
@@ -9,19 +10,24 @@ from pathlib import Path
 import subprocess
 from auditor.models.integrity import encode
 from auditor.models.journal import initial_state
-from auditor.tests.fixtures import GitJournal
+
 from auditor.tests.fixtures import REF
-from auditor.tests.fixtures import pilot_store
+from auditor.tests.fixtures import local_journal
+from auditor.tests.fixtures import reviewed_journal
+from auditor.tests.fixtures import probe_journal
 from auditor.tests.fixtures import JournalFixture
-from auditor.tests.fixtures import _fixture_store
+from auditor.tests.fixtures import init_local_journal
 from auditor.tests.fixtures import GENESIS
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from auditor.tests.fixtures import claim_batch
-from auditor.tests.fixtures import verify_transition
+
+
 from auditor.tests.rehearsal import run_local_mock
 from auditor.tests.fixtures import envelope
 
+
+from auditor.services import planning
+from auditor.tests.fixtures import MOCK_EXPERIMENT
 
 class TestGitJournal(unittest.TestCase):
     def _setup_current_profile(self):
@@ -58,7 +64,7 @@ class TestGitJournal(unittest.TestCase):
         from auditor.models.journal import initial_state
         from auditor.services.owner import journal_checks
         from auditor.storage.journal import GitJournal, PROFILE_FILE
-        from auditor.tests.fixtures import IDENTITY, _fixture_store
+        from auditor.tests.fixtures import IDENTITY, init_local_journal
         checks = journal_checks(self.experiment, IDENTITY)
         pin = self.profile.profile_blob
         def factory(*, remote, genesis):
@@ -66,7 +72,7 @@ class TestGitJournal(unittest.TestCase):
                 remote, "refs/heads/local-profile", genesis, 45, profile_blob=pin))
         root = self.root / "local-journal.git"
         root.mkdir()
-        store = _fixture_store(root, factory=factory)
+        store = init_local_journal(root, factory=factory)
         self.assertEqual(store.read(), (store.genesis, initial_state()))
         for wrong in ("0"*64, None):
             with self.subTest(pin=wrong), self.assertRaises(ValidationError):
@@ -105,7 +111,7 @@ class TestGitJournal(unittest.TestCase):
         h,s=self.fixture.store.read()
         self.assertEqual((h,s),(self.fixture.genesis,initial_state()))
         receipt=self.fixture.reserve(h)
-        other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        other=local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
         new,state=other.read()
         self.assertEqual(new,receipt["reservation_commit"])
         self.assertEqual(len(state["batches"]),1)
@@ -154,7 +160,7 @@ class TestGitJournal(unittest.TestCase):
         unsupported = {"schema": "unsupported-reservation-journal", "batches": []}
         old_genesis = self.fixture.commit(unsupported)
         self.fixture.git("update-ref", REF, old_genesis, self.fixture.genesis)
-        ordinary = pilot_store(remote=self.fixture.remote, genesis=old_genesis)
+        ordinary = local_journal(remote=self.fixture.remote, genesis=old_genesis)
         readonly = GitJournal(checks=ordinary.checks,
             configuration=replace(ordinary.configuration, read_only=True))
         for store in (ordinary, readonly):
@@ -165,7 +171,7 @@ class TestGitJournal(unittest.TestCase):
         self.assertEqual(self.fixture.git("rev-parse", REF), old_genesis)
 
     def test_reserve_and_claim_reject_remote_writes(self):
-        store = pilot_store()
+        store = reviewed_journal()
         with patch.object(store, "_load", side_effect=AssertionError("remote read")):
             with self.assertRaisesRegex(ValidationError, "store_reservation_local_only"):
                 store.reserve({}, [], expected_head=GENESIS, publication_approved=True)
@@ -177,7 +183,7 @@ class TestGitJournal(unittest.TestCase):
         self._setup_git_store()
         a = self.fixture.setup_reservation()
         r = self.fixture.store.claim(**a)
-        other = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        other = local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
         head,state = other.read()
         self.assertEqual(head,r["claim_commit"])
         self.assertEqual(state["batches"][-1]["claim"]["nonce"],r["claim_nonce"])
@@ -192,7 +198,7 @@ class TestGitJournal(unittest.TestCase):
         a = self.fixture.setup_reservation()
         barrier = Barrier(2, timeout=10)
         def worker():
-            store = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+            store = local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
             original = store._run_git
             def sync(directory,*args,**kwargs):
                 if args[0] == "push":
@@ -228,7 +234,7 @@ class TestGitJournal(unittest.TestCase):
         self.fixture.store._run_git = lost
         with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):
             self.fixture.store.claim(**a)
-        other = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        other = local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
         self.assertIn("claim",other.read()[1]["batches"][-1])
         with self.assertRaisesRegex(ValidationError,"store_stale_head"):
             other.claim(**a)
@@ -240,10 +246,10 @@ class TestGitJournal(unittest.TestCase):
         r = self.fixture.store.claim(**a)
         claimed = self.fixture.store.read()[1]
         with self.assertRaisesRegex(ValidationError,"claim_already_consumed"):
-            claim_batch(claimed,binding={k:r[k] for k in ("run_id","activation_sha",
-                        "reservation_commit","plan_sha256")},nonce="f"*64)
+            planning.claim_batch(claimed,binding={k:r[k] for k in ("run_id","activation_sha",
+                        "reservation_commit","plan_sha256")},nonce="f"*64, experiment=MOCK_EXPERIMENT)
         with self.assertRaisesRegex(ValidationError,"claim_parent_binding"):
-            verify_transition(before,claimed,previous_commit="f"*64)
+            planning.verify_transition(before,claimed,previous_commit="f"*64, experiment=MOCK_EXPERIMENT)
         reset = self.fixture.commit(before,r["claim_commit"])
         self.fixture.git("update-ref",REF,reset,r["claim_commit"])
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
@@ -258,7 +264,7 @@ class TestGitJournal(unittest.TestCase):
 
     def test_reserve_and_claim_reject_probe_writes(self):
         self._setup_git_store()
-        p=pilot_store(probe=True)
+        p=probe_journal()
         with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):
             p.reserve({},[],expected_head="a"*64,publication_approved=True)
         with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):
@@ -269,7 +275,7 @@ class TestGitJournal(unittest.TestCase):
         self._setup_git_store()
         r=self.execute()
         receipt=self.finalize(r)
-        other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        other=local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
         head,state=other.read()
         self.assertEqual(head,receipt["result_commit"])
         self.assertEqual(state["batches"][-1]["result"]["totals"]["reported_tokens"],30)
@@ -385,6 +391,6 @@ class TestGitJournal(unittest.TestCase):
 
     def test_finalize_mock_rejects_remote_and_probe_writes(self):
         self._setup_git_store()
-        for store in (pilot_store(),pilot_store(probe=True)):
+        for store in (reviewed_journal(),probe_journal()):
             with self.assertRaisesRegex(ValidationError,"result_local_only"):
                 store.finalize_mock({},expected_head="a"*64)

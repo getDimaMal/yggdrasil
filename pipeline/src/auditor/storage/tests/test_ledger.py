@@ -5,26 +5,28 @@ from datetime import timezone
 from pathlib import Path
 import tempfile
 import unittest
-from auditor.tests.fixtures import pilot_validators
-from auditor.tests.fixtures import prepare_synthetic
+
+
 from auditor.models.integrity import ValidationError
 from auditor.storage.ledger import AttemptLedger
-from auditor.tests.fixtures import build_plan
 
+
+from auditor.tests.fixtures import EXPERIMENT
+from auditor.services import planning
 
 class TestAttemptLedger(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "attempts.sqlite3"
-        self.prepared = [prepare_synthetic(n) for n in pilot_validators()]
+        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.reservations = {p.identity["request_sha256"]: 10000 for p in self.prepared}
         self.args = dict(activation_id="fixture-1", approval_ref="fixture-only",
                          revision="a"*64, expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
                          prepared=self.prepared, reservations=self.reservations,
                          provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},
                          rights_ref="synthetic-only")
-        self.plan = build_plan(**self.args)
+        self.plan = planning.build_plan(**self.args, experiment=EXPERIMENT)
 
     def test_reserve_rejects_reopened_or_unknown_attempt(self):
         ledger = AttemptLedger(self.path, self.plan, initialize=True)
@@ -59,7 +61,7 @@ class TestAttemptLedger(unittest.TestCase):
             AttemptLedger(self.path, dict(self.plan, activation_id="different"))
 
     def test_reserve_rejects_expired_plan(self):
-        expired = build_plan(**dict(self.args, expires_at="2000-01-01T00:00:00+00:00"))
+        expired = planning.build_plan(**dict(self.args, expires_at="2000-01-01T00:00:00+00:00"), experiment=EXPERIMENT)
         ledger = AttemptLedger(self.path, expired, initialize=True)
         with self.assertRaisesRegex(ValidationError, "approval_expired"):
             ledger.reserve(self.prepared[0])

@@ -7,15 +7,17 @@ from copy import deepcopy
 from auditor.tests.fixtures import REPOSITORY
 from auditor.tests.fixtures import BRANCH
 from auditor.tests.fixtures import ACTOR
-from auditor.tests.fixtures import verify_runner_context
-from auditor.tests.fixtures import observe_workflow
-from auditor.tests.fixtures import AcademicLiveFixture
+
+
+from auditor.tests.fixtures import ExecutionFixture
 from pathlib import Path
-from auditor.tests.fixtures import attach_observed_receipt
-from auditor.tests.fixtures import receipt_lines
 
 
 # Fabricated launch metadata, not execution authority.
+from auditor.adapters import github
+from auditor.services import publication
+from auditor.tests.fixtures import EXPERIMENT
+
 MESSAGE = "test: activate reviewed batch"
 CONTEXT = replace(IDENTITY, workflow_path=".github/workflows/test-fixture.yml")
 WORKFLOW = CONTEXT.workflow
@@ -59,10 +61,10 @@ class TestVerifyRunnerContext(unittest.TestCase):
             head_commit={"id":self.after,"message":MESSAGE})
 
     def check(self,env=None,event=None,**changes):
-        return verify_runner_context(self.env if env is None else env,
+        return github.verify_runner_context(self.env if env is None else env,
             self.event if event is None else event,
             **{**dict(head=self.after,parents=[self.before],message=MESSAGE,
-                      expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT,deployment=self.deployment),**changes})
+                      expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT,deployment=self.deployment),**changes}, identity=IDENTITY, deployment=DEPLOYMENT)
 
     def test_accepts_valid_context(self):
         self.assertEqual(self.check()["run_id"],"123")
@@ -97,7 +99,7 @@ class TestVerifyRunnerContext(unittest.TestCase):
 
 class TestObserveWorkflow(unittest.TestCase):
     def setUp(self):
-        self.fixture = AcademicLiveFixture()
+        self.fixture = ExecutionFixture()
 
     def test_requires_matching_workflow_and_job(self):
         for target,key,value in (
@@ -110,8 +112,8 @@ class TestObserveWorkflow(unittest.TestCase):
             run,job=deepcopy(self.fixture.run),deepcopy(self.fixture.job)
             (run if target=="run" else job)[key]=value
             with self.subTest(target=target,key=key),self.assertRaises(ValidationError):
-                observe_workflow(run,job,run_id=self.fixture.binding["run_id"],
-                    activation_sha=self.fixture.binding["activation_sha"],phase="claim")
+                github.observe_workflow(run,job,run_id=self.fixture.binding["run_id"],
+                    activation_sha=self.fixture.binding["activation_sha"],phase="claim", identity=IDENTITY)
 
 
 class TestReadCheckout(unittest.TestCase):
@@ -130,24 +132,24 @@ class TestReadCheckout(unittest.TestCase):
 
 class TestDecodeReceiptLines(unittest.TestCase):
     def setUp(self):
-        self.fixture = AcademicLiveFixture()
+        self.fixture = ExecutionFixture()
 
     def test_rejects_missing_duplicate_or_reordered_chunks(self):
-        lines=receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)
+        lines=publication.receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head, experiment=EXPERIMENT)
         from auditor.adapters.github import decode_receipt_lines
         for rows in (lines[:-1],lines+lines,lines[::-1]):
             with self.assertRaises(ValidationError):
                 decode_receipt_lines("\n".join(rows))
             with self.assertRaises(ValidationError):
-                attach_observed_receipt("\n".join(rows),batch=self.fixture.batch,claim_commit=self.fixture.head,
-                    observation=self.fixture.final_observation)
+                publication.attach_observed_receipt("\n".join(rows),batch=self.fixture.batch,claim_commit=self.fixture.head,
+                    observation=self.fixture.final_observation, experiment=EXPERIMENT, identity=IDENTITY)
 
     def test_rejects_retired_marker(self):
-        lines=receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)
+        lines=publication.receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head, experiment=EXPERIMENT)
         old="\n".join(line.replace("AUDITOR-LIVE-RECEIPT","YGG046-LIVE-RECEIPT") for line in lines)
         from auditor.adapters.github import decode_receipt_lines
         with self.assertRaisesRegex(ValidationError,"live_log_chunks"):
             decode_receipt_lines(old)
         with self.assertRaisesRegex(ValidationError,"live_log_chunks"):
-            attach_observed_receipt(old,batch=self.fixture.batch,claim_commit=self.fixture.head,
-                observation=self.fixture.final_observation)
+            publication.attach_observed_receipt(old,batch=self.fixture.batch,claim_commit=self.fixture.head,
+                observation=self.fixture.final_observation, experiment=EXPERIMENT, identity=IDENTITY)

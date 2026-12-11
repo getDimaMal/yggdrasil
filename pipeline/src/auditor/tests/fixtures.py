@@ -1,6 +1,5 @@
 """Shared current-format synthetic experiment and isolated external dependencies."""
 from auditor.adapters import github
-from auditor.adapters.learning_commons import stream_frozen_source, verify_node
 from auditor.adapters.transport import _bounded_post
 from auditor.manifests import load_infrastructure
 from auditor.tests.profile_fixture import ProfileFixture
@@ -9,10 +8,9 @@ from auditor.models.context import ExecutionTrust, ExecutionContext
 from auditor.models.integrity import digest, encode, require
 from auditor.models.receipts import result_envelope
 from auditor.models.journal import initial_state
-from auditor.protocols.academic_alignment import render_payload
-from auditor.services import planning, execution, publication, authorization
-from auditor.services.authorization import SCHEMA, mock_activation, activation_message
-from auditor.services.owner import compose_journal as configured_store
+from auditor.services import planning, publication, authorization
+from auditor.models.approval import OWNER_APPROVAL_SCHEMA
+from auditor.services.owner import compose_journal
 from auditor.services.owner import journal_checks
 from auditor.storage.journal import GitJournal, JournalChecks, FILE
 from dataclasses import asdict, replace
@@ -21,7 +19,6 @@ from functools import partial
 from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
-from unittest.mock import patch
 import json
 import subprocess
 import tempfile
@@ -29,11 +26,10 @@ import tempfile
 # All shared execution tests use fabricated data, never a repository experiment.
 _PROFILE_DIRECTORY = tempfile.TemporaryDirectory()
 PROFILE_ROOT = Path(_PROFILE_DIRECTORY.name)
-FIXTURE = ProfileFixture(PROFILE_ROOT, task_count=4)
-EXPERIMENT = FIXTURE.experiment
-PROFILE = FIXTURE.document
-PROFILE_PATH = FIXTURE.entry["profile"]
-PROFILE_BLOB = FIXTURE.entry["git_blob_sha256"]
+_PROFILE_FIXTURE = ProfileFixture(PROFILE_ROOT, task_count=4)
+EXPERIMENT = _PROFILE_FIXTURE.experiment
+PROFILE_PATH = _PROFILE_FIXTURE.entry["profile"]
+PROFILE_BLOB = _PROFILE_FIXTURE.entry["git_blob_sha256"]
 PROTOCOL = EXPERIMENT.profile.protocol_id
 
 IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/test-only",
@@ -42,9 +38,14 @@ IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/test-o
     job_name="Fixture job", activation_path="data/fixture-activation.json")
 
 
+def profile_document():
+    """Return a fresh mutable copy; the shared pinned inputs stay unchanged."""
+    return json.loads((PROFILE_ROOT / PROFILE_PATH).read_bytes())
+
+
 def profile_checkout(directory):
     root = Path(directory)
-    paths = [PROFILE_PATH] + [ref["path"] for ref in PROFILE["inputs"].values()]
+    paths = [PROFILE_PATH] + [ref["path"] for ref in profile_document()["inputs"].values()]
     for path in paths:
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -52,59 +53,36 @@ def profile_checkout(directory):
     return root
 
 
-class LocalMockExperiment:
+class SyntheticIdentityFixture:
     """Only local unit tests allow synthetic requests or altered request bytes.
 
     Production Experiment.validate_identity remains exact and profile-bound.
     """
+    def __init__(self, experiment):
+        self.experiment = experiment
+
     def __getattr__(self, name):
-        return getattr(EXPERIMENT, name)
+        return getattr(self.experiment, name)
 
     def validate_identity(self, identity):
         if identity["scope"] != "synthetic":
-            return EXPERIMENT.validate_identity(identity)
-        validator = EXPERIMENT.validators().get(identity["validator_id"])
+            return self.experiment.validate_identity(identity)
+        validator = self.experiment.validators().get(identity["validator_id"])
         require(validator is not None
                 and (identity["provider"], identity["model"]) == (validator.provider.id, validator.model.name),
                 "journal_model")
-        expected = EXPERIMENT.prepare_synthetic(validator.id).identity
+        expected = self.experiment.prepare_synthetic(validator.id).identity
         require(all(identity[k] == v for k, v in expected.items() if k != "request_sha256"),
                 "journal_identity")
 
 
-MOCK_EXPERIMENT = LocalMockExperiment()
+MOCK_EXPERIMENT = SyntheticIdentityFixture(EXPERIMENT)
 
-
-pilot_validators = EXPERIMENT.validators
-protocol = EXPERIMENT.protocol
-tasks = EXPERIMENT.tasks
-prepare = EXPERIMENT.prepare
-prepare_review = EXPERIMENT.prepare_review
-prepare_synthetic = EXPERIMENT.prepare_synthetic
-normalize = EXPERIMENT.normalize
-compare = EXPERIMENT.compare
-validate_identity = partial(planning.validate_identity, experiment=MOCK_EXPERIMENT)
-validate_plan = EXPERIMENT.validate_plan
-verify_reconstruction = EXPERIMENT.verify_reconstruction
-receipt_contexts = EXPERIMENT.receipt_contexts
 
 RESERVED_TOKENS = EXPERIMENT.profile.policy.reserved_tokens
 SPACING_SECONDS = EXPERIMENT.profile.policy.spacing_seconds
 
-build_plan = partial(planning.build_plan, experiment=EXPERIMENT)
-experiment_plan = partial(planning.experiment_plan, experiment=EXPERIMENT)
-reserve_batch = partial(planning.reserve_batch, experiment=MOCK_EXPERIMENT)
-verify_transition = partial(planning.verify_transition, experiment=MOCK_EXPERIMENT)
-append_validated_plan = partial(planning.append_validated_plan, experiment=MOCK_EXPERIMENT)
-claim_batch = partial(planning.claim_batch, experiment=MOCK_EXPERIMENT)
-verify_plan = partial(execution.verify_plan, experiment=EXPERIMENT)
-_validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)
-validate_rehearsal_bundle = partial(publication.validate_rehearsal_bundle, experiment=EXPERIMENT)
-validate_live_bundle = partial(publication.validate_live_bundle, experiment=EXPERIMENT,
-    identity=IDENTITY)
-receipt_lines = partial(publication.receipt_lines, experiment=EXPERIMENT)
-build_claim = partial(authorization.build_claim, experiment=MOCK_EXPERIMENT)
-PILOT_STORE_CHECKS = journal_checks(EXPERIMENT, IDENTITY)
+REVIEWED_JOURNAL_CHECKS = journal_checks(EXPERIMENT, IDENTITY)
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
@@ -120,33 +98,32 @@ INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure"
 DEPLOYMENT = ExecutionTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.credential_ref)
 _, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT)
-_execute_batch = partial(execution._execute_batch, experiment=EXPERIMENT, transport=RUNTIME.transport)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/test-only-auditor-probe"
 
-validate_mock_gate = partial(authorization.validate_mock_gate, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
-verify_runner_context = partial(github.verify_runner_context, identity=IDENTITY, deployment=DEPLOYMENT)
-verify_activation = partial(authorization.verify_activation, identity=IDENTITY, experiment=EXPERIMENT, deployment=DEPLOYMENT)
-verify_claim_readback = partial(authorization.verify_claim_readback, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
-plan_from_approval = partial(authorization.plan_from_approval, identity=IDENTITY, experiment=EXPERIMENT)
-observe_workflow = partial(github.observe_workflow, identity=IDENTITY)
-attach_observed_receipt = partial(publication.attach_observed_receipt, identity=IDENTITY, experiment=EXPERIMENT)
-build_publication = partial(publication.build_publication, identity=IDENTITY, experiment=EXPERIMENT)
+def reviewed_journal():
+    """Fabricated remote configuration for rejection/metadata checks only."""
+    return compose_journal(configuration=STORAGE, experiment=EXPERIMENT,
+        context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
 
 
-def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
-    if probe:
-        return GitJournal(checks=PILOT_STORE_CHECKS,
-            configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
-    if remote == REMOTE:
-        return configured_store(configuration=STORAGE, experiment=EXPERIMENT,
-            context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
+def probe_journal():
+    return GitJournal(checks=REVIEWED_JOURNAL_CHECKS,
+        configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
+
+
+def local_journal(*, remote, genesis):
+    """Only an absolute local path; synthetic identity exceptions never escape."""
     require(isinstance(remote, Path) and remote.is_absolute(), "local_mock_only")
-    checks = JournalChecks(validate_identity, reserve_batch, validate_mock_gate,
+    checks = JournalChecks(
+        partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
+        partial(planning.reserve_batch, experiment=MOCK_EXPERIMENT),
+        partial(authorization.validate_mock_gate, identity=IDENTITY, experiment=MOCK_EXPERIMENT),
         partial(publication.validate_mock_bundle, experiment=EXPERIMENT),
         partial(publication.build_bundle, experiment=EXPERIMENT),
         partial(publication.result_pointer, experiment=EXPERIMENT))
-    return GitJournal(checks=checks, configuration=JournalConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
+    return GitJournal(checks=checks,
+        configuration=JournalConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
 
 
 PROVIDERS = {
@@ -190,10 +167,12 @@ def provider_wire_fixture(prepared):
     return replace(prepared, validator=validator, body=raw)
 
 
-def _fixture_store(root, *, factory=pilot_store):
+def init_local_journal(root, *, factory=local_journal):
     # Git commands use the existing bounded, silent store helper, never a
     # real remote, credentials, checkout, or hooks.
+    require(isinstance(root, Path) and root.is_absolute() and root.is_dir(), "local_mock_only")
     seed = factory(remote=root, genesis="a"*64)
+    require(seed.configuration.remote == root, "local_mock_only")
     seed._run_git(root, "init", "--bare", "--object-format=sha256")
     blob = seed._run_git(root, "hash-object", "-w", "--stdin",
                      input_bytes=encode(initial_state())).decode().strip()
@@ -216,9 +195,9 @@ class JournalFixture:
         add_cleanup(self.tmp.cleanup)
         self.remote = Path(self.tmp.name)/"journal.git"
         self.remote.mkdir()
-        self.store = _fixture_store(self.remote)
+        self.store = init_local_journal(self.remote)
         self.genesis = self.store.genesis
-        self.p = prepare_synthetic("validator-a")
+        self.p = EXPERIMENT.prepare_synthetic("validator-a")
     def git(self,*args,data=None):
         return subprocess.run(["git","-C",str(self.remote),"-c","user.name=fixture",
             "-c","user.email=fixture@example.invalid",*args],input=data,
@@ -228,10 +207,10 @@ class JournalFixture:
         tree=self.git("mktree",data=("100644 blob "+blob+"\treservations.json\n").encode())
         return self.git("commit-tree",tree,* (["-p",parent] if parent else []),"-m","fixture")
     def plan(self,activation="a"):
-        return build_plan(activation_id=activation,approval_ref="fixture",revision="a"*64,
+        return planning.build_plan(activation_id=activation,approval_ref="fixture",revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=[self.p],reservations={self.p.identity["request_sha256"]:10000},
-            provider_budgets={"fixture-provider":{"requests":1,"tokens":10000}},rights_ref="fixture")
+            provider_budgets={"fixture-provider":{"requests":1,"tokens":10000}},rights_ref="fixture", experiment=EXPERIMENT)
     def reserve(self,head,activation="a",approved=True):
         return self.store.reserve(self.plan(activation),[self.p],
                                   expected_head=head,publication_approved=approved)
@@ -243,16 +222,14 @@ class JournalFixture:
         head = r["reservation_commit"]
         event = dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
                      run_attempt=1,before=plan["revision"],after="b"*64,run_id="123",
-                     message=activation_message(plan,head))
+                     message=authorization.activation_message(plan,head))
         return dict(plan=plan,prepared=[self.p],reservation_commit=head,
                     activation_sha="b"*64,event=event,publication_approved=True)
 
 
-APPROVAL_SCHEMA = SCHEMA
-
-class AcademicLiveFixture:
+class ExecutionFixture:
     def __init__(self):
-        self.approval={"schema":APPROVAL_SCHEMA,"version":2,"profile_blob":PROFILE_BLOB,
+        self.approval={"schema":OWNER_APPROVAL_SCHEMA,"version":2,"profile_blob":PROFILE_BLOB,
             "activation_id":"unit-test-only",
             "revision":"a"*64,"approved_at":"2026-01-01T00:00:00+00:00",
             "expires_at":"2026-01-01T01:00:00+00:00","owner":ACTOR,
@@ -263,22 +240,22 @@ class AcademicLiveFixture:
             "daily_requests_available":EXPERIMENT.profile.policy.max_requests,
             "exclusive_account_window":True,"public_subset_only":True,"publish_normalized_results":True}
         self.now="2026-01-01T00:01:00+00:00"
-        self.plan=plan_from_approval(self.approval,now=self.now)
-        self.reserved=append_validated_plan(initial_state(),self.plan,now=self.now)
+        self.plan=authorization.plan_from_approval(self.approval,now=self.now, experiment=EXPERIMENT, identity=IDENTITY)
+        self.reserved=planning.append_validated_plan(initial_state(),self.plan,now=self.now, experiment=EXPERIMENT)
         self.binding={"run_id":"123","activation_sha":"b"*64,"reservation_commit":"c"*64,
                       "plan_sha256":digest(encode(self.plan))}
         self.run,self.job=self.workflow_records()
-        observation=observe_workflow(self.run,self.job,run_id=self.binding["run_id"],
-            activation_sha=self.binding["activation_sha"],phase="claim")
-        self.claimed=claim_batch(self.reserved,binding=self.binding,nonce="d"*64,
-            now="2026-01-01T00:02:00+00:00",observation=observation)
+        observation=github.observe_workflow(self.run,self.job,run_id=self.binding["run_id"],
+            activation_sha=self.binding["activation_sha"],phase="claim", identity=IDENTITY)
+        self.claimed=planning.claim_batch(self.reserved,binding=self.binding,nonce="d"*64,
+            now="2026-01-01T00:02:00+00:00",observation=observation, experiment=EXPERIMENT)
         self.final_run,self.final_job=self.workflow_records(completed=True)
-        self.final_observation=observe_workflow(self.final_run,self.final_job,
+        self.final_observation=github.observe_workflow(self.final_run,self.final_job,
             run_id=self.binding["run_id"],activation_sha=self.binding["activation_sha"],
-            phase="finalize")
+            phase="finalize", identity=IDENTITY)
         self.batch=self.claimed["batches"][-1]
         self.head="e"*64
-        views,_=receipt_contexts()
+        views,_=EXPERIMENT.receipt_contexts()
         records=[]
         rows=[]
         for n,a in enumerate(self.plan["attempts"]):
@@ -303,44 +280,32 @@ class AcademicLiveFixture:
         self.runner=result_envelope({"mode":"live","binding":{**self.binding,
             "claim_commit":self.head},"records":records,"ledger":rows,"canonical_changes":0})
     def workflow_records(self, *, completed=False):
-        # Synthetic GitHub REST records only; no network or production job.
-        status,conclusion=("completed","success") if completed else ("in_progress",None)
-        api="https://api.github.com/repos/"+REPOSITORY+"/actions/"
-        common={"head_branch":BRANCH.removeprefix("refs/heads/"),
-            "head_sha":self.binding["activation_sha"],"run_attempt":1,
-            "status":status,"conclusion":conclusion}
-        run={**common,"id":123,"repository":{"full_name":REPOSITORY},
-            "head_repository":{"full_name":REPOSITORY},"event":"push",
-            "path":WORKFLOW.split("/",2)[2].split("@",1)[0],
-            "workflow_id":WORKFLOW_ID,"name":WORKFLOW_NAME}
-        job={**common,"id":456,"run_id":123,"run_url":api+"runs/123",
-            "url":api+"jobs/456","name":JOB_NAME,"workflow_name":WORKFLOW_NAME}
-        return run,job
+        return workflow_records(IDENTITY, self.binding["activation_sha"], completed=completed)
 
     def observed(self,runner=None):
-        lines=receipt_lines(self.runner if runner is None else runner,self.batch,self.head)
+        lines=publication.receipt_lines(self.runner if runner is None else runner,self.batch,self.head, experiment=EXPERIMENT)
         logs="\n".join("2026-01-01T00:10:00.000Z "+line for line in lines)
-        return attach_observed_receipt(logs,batch=self.batch,claim_commit=self.head,
-            observation=self.final_observation)
+        return publication.attach_observed_receipt(logs,batch=self.batch,claim_commit=self.head,
+            observation=self.final_observation, experiment=EXPERIMENT, identity=IDENTITY)
 
     def check_claim_readback(self, **changes):
         args=dict(before=(self.binding["reservation_commit"],self.reserved),
                   after=(self.head,self.claimed),binding=self.binding,
                   nonce="d"*64,now="2026-01-01T00:02:01+00:00",observed_required=True)
-        return verify_claim_readback(**{**args,**changes})
+        return authorization.verify_claim_readback(**{**args,**changes}, experiment=EXPERIMENT, identity=IDENTITY)
 
 
-def _curl_once(prepared, key, *, run):
+def post_synthetic(prepared, key, *, run):
     """One bounded POST; never returns raw error text or logs the key.
 
     No environment lookup or default runner. The trusted caller must
     independently authorize the actual execution context; a test fixture
     callback is not that authority.
     """
-    require(prepared.validator == pilot_validators().get(prepared.validator.id)
-            and prepared == prepare_synthetic(prepared.validator.id),
+    require(prepared.validator == EXPERIMENT.validators().get(prepared.validator.id)
+            and prepared == EXPERIMENT.prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    return _bounded_post(prepared,key,run=run,approved_validator=pilot_validators()[prepared.validator.id], transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
+    return _bounded_post(prepared,key,run=run,approved_validator=EXPERIMENT.validators()[prepared.validator.id], transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
 
 class CurlFixture:
     def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):
@@ -363,3 +328,70 @@ class CurlFixture:
         self.response=Path(args[args.index("--output")+1])
         self.response.write_bytes(self.body)
         return SimpleNamespace(returncode=self.returncode,stdout=self.status)
+
+
+def workflow_records(identity, activation_sha, *, completed=False):
+    """Fabricated GitHub records; no API call or authority."""
+    status, conclusion = ("completed", "success") if completed else ("in_progress", None)
+    api = "https://api.github.com/repos/" + identity.repository + "/actions/"
+    common = {"head_branch": identity.ref.removeprefix("refs/heads/"),
+        "head_sha": activation_sha, "run_attempt": 1,
+        "status": status, "conclusion": conclusion}
+    run = {**common, "id": 123, "repository": {"full_name": identity.repository},
+        "head_repository": {"full_name": identity.repository}, "event": "push",
+        "path": identity.workflow_path, "workflow_id": identity.workflow_id,
+        "name": identity.workflow_name}
+    job = {**common, "id": 456, "run_id": 123, "run_url": api + "runs/123",
+        "url": api + "jobs/456", "name": identity.job_name, "workflow_name": identity.workflow_name}
+    return run, job
+
+
+class BatchCurlFixture:
+    """One deterministic fake subprocess for synthetic and offline rehearsal batches.
+
+    Matches the exact wire body and endpoint and delegates file handling to
+    CurlFixture. It has no real subprocess callback or credential reader.
+    """
+    def __init__(self, prepared, *, fault=None, rehearsal=False):
+        require(fault in (None, "unavailable", "unknown", "invalid_response", "overrun", "short_wait"),
+                "academic_fixture_fault")
+        self.prepared = tuple(prepared)
+        self.fault = fault
+        self.rehearsal = rehearsal
+        self.requests = []
+        self.waits = []
+        self.elapsed = 0.0
+
+    def clock(self):
+        return self.elapsed
+
+    def sleep(self, seconds):
+        self.waits.append(seconds)
+        self.elapsed += seconds - 1 if self.fault == "short_wait" else seconds
+
+    def __call__(self, args, **kwargs):
+        if "--version" in args:
+            return SimpleNamespace(returncode=0, stdout=b"curl 8.4.0")
+        raw = Path(args[args.index("--data-binary")+1][1:]).read_bytes()
+        matches = [p for p in self.prepared if p.body == raw
+                   and p.validator.provider.endpoint == args[-1]]
+        require(len(matches) == 1, "academic_fixture_endpoint")
+        p = matches[0]
+        self.requests.append(p)
+        self.elapsed += 2
+        if self.fault == "unavailable":
+            return CurlFixture(p, status=b"429", body=b"")(args, **kwargs)
+        if self.fault == "unknown":
+            return CurlFixture(p, returncode=28, status=b"", body=b"")(args, **kwargs)
+        if self.fault == "invalid_response":
+            return CurlFixture(p, body=b"invalid")(args, **kwargs)
+        decision = None
+        if self.rehearsal:
+            decision = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
+                "rationale": "OFFLINE FIXTURE ONLY; not a scientific conclusion.",
+                "wa_components": ["fixture"], "va_components": ["fixture"],
+                "evidence_ids": list(p.primary_ids)}
+        response = envelope(p, decision)
+        if self.fault == "overrun":
+            response["usage"].update(prompt_tokens=100000, total_tokens=100020)
+        return CurlFixture(p, body=encode(response))(args, **kwargs)

@@ -5,12 +5,12 @@ from datetime import timezone
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from auditor.tests.fixtures import pilot_validators
-from auditor.tests.fixtures import prepare_synthetic
+
+
 from auditor.tests.fixtures import RUNTIME
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode
-from auditor.tests.fixtures import build_plan
+
 from auditor.tests.fixtures import EXPERIMENT
 from auditor.services.execution import verify_plan
 import tempfile
@@ -19,9 +19,11 @@ from auditor.models.integrity import digest
 from auditor.services.execution import _execute_batch
 
 
+from auditor.services import planning
+
 class TestVerifyPlan(unittest.TestCase):
     def setUp(self):
-        self.ps = [prepare_synthetic(n) for n in pilot_validators()]
+        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -32,11 +34,11 @@ class TestVerifyPlan(unittest.TestCase):
             c = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += tokens
-        return build_plan(activation_id="transport-fixture", approval_ref="fixture",
+        return planning.build_plan(activation_id="transport-fixture", approval_ref="fixture",
             rights_ref="fixture", revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=ps, reservations={p.identity["request_sha256"]:tokens for p in ps},
-            provider_budgets=totals if caps is None else caps)
+            provider_budgets=totals if caps is None else caps, experiment=EXPERIMENT)
 
     def test_rejects_request_over_minute_cap(self):
         # Isolate the actual executor's resource-policy check from the
@@ -68,11 +70,11 @@ class TestExecuteBatch(unittest.TestCase):
             validators=EXPERIMENT.validators,
             reservations=lambda _: dict(self.reservations),
             normalize=EXPERIMENT.normalize)
-        self.plan = build_plan(activation_id="batch-unit-test", approval_ref="fixture",
+        self.plan = planning.build_plan(activation_id="batch-unit-test", approval_ref="fixture",
             rights_ref="fixture", revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.prepared, reservations=self.reservations,
-            provider_budgets={policy.provider_id: {"requests": n, "tokens": policy.reserved_tokens}})
+            provider_budgets={policy.provider_id: {"requests": n, "tokens": policy.reserved_tokens}}, experiment=EXPERIMENT)
         from auditor.models.integrity import digest
         self.binding = {"plan_sha256": digest(encode(self.plan))}
         self.clock = 0.0

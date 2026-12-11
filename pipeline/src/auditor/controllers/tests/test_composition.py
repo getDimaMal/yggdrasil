@@ -11,7 +11,7 @@ from auditor.tests.fixtures import DEPLOYMENT
 from auditor.tests.fixtures import RUNTIME
 import json
 import tempfile
-from auditor.tests.fixtures import receipt_contexts
+
 from auditor.tests.fixtures import profile_checkout
 from auditor.tests.fixtures import PROFILE_PATH
 from auditor.tests.fixtures import PROFILE_BLOB

@@ -1,8 +1,8 @@
 from dataclasses import replace
 import subprocess
 import unittest
-from auditor.tests.fixtures import pilot_validators
-from auditor.tests.fixtures import prepare_synthetic
+
+
 from auditor.tests.fixtures import RUNTIME
 from auditor.models.infrastructure import TransportPolicy
 from auditor.models.integrity import ValidationError
@@ -11,7 +11,7 @@ from auditor.models.requests import PreparedRequest
 from auditor.models.integrity import encode
 from auditor.adapters.transport import _bounded_post
 from auditor.adapters.transport import TransportHTTPError
-from auditor.tests.fixtures import _curl_once
+from auditor.tests.fixtures import post_synthetic
 from auditor.tests.fixtures import CurlFixture
 from auditor.tests.fixtures import EXPERIMENT
 import tempfile
@@ -43,7 +43,7 @@ class TestBoundedPost(unittest.TestCase):
         self.key = "fixture-not-a-real-key"
 
     def _setup_historical_transport(self):
-        self.ps = [prepare_synthetic(n) for n in pilot_validators()]
+        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -138,7 +138,7 @@ class TestBoundedPost(unittest.TestCase):
             with self.subTest(reason=reason,kwargs=list(kwargs)):
                 f = CurlFixture(p, **kwargs)
                 with self.assertRaisesRegex(ValidationError, reason):
-                    _curl_once(p, self.key, run=f)
+                    post_synthetic(p, self.key, run=f)
                 self.assertEqual(len(f.calls), 1)
 
 

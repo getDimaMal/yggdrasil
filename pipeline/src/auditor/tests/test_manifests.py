@@ -8,7 +8,7 @@ from auditor.models.integrity import ValidationError
 from auditor.manifests import _resolve_validators
 from auditor.manifests import load_profile
 from auditor.manifests import load_infrastructure
-from auditor.tests.fixtures import PROFILE
+from auditor.tests.fixtures import profile_document
 from auditor.tests.fixtures import PROFILE_PATH
 from auditor.tests.fixtures import PROFILE_BLOB
 from auditor.tests.fixtures import profile_checkout
@@ -104,13 +104,13 @@ class TestLoadProfile(unittest.TestCase):
     def test_rejects_missing_or_modified_inputs(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
-            protocol = root / PROFILE["inputs"]["protocol"]["path"]
+            protocol = root / profile_document()["inputs"]["protocol"]["path"]
             original = protocol.read_bytes()
             protocol.unlink()
             with self.assertRaisesRegex(ValidationError, "baseline_protocol_digest"):
                 load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
             protocol.write_bytes(original)
-            rights = root / PROFILE["inputs"]["source_rights"]["path"]
+            rights = root / profile_document()["inputs"]["source_rights"]["path"]
             rights.write_bytes(rights.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
                 load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
@@ -222,13 +222,13 @@ class TestResolveValidators(unittest.TestCase):
         def load(doc):
             return _resolve_validators(doc, PROTOCOL, "fixture-provider")
 
-        self.assertEqual(load(PROFILE), EXPERIMENT.profile.validators)
-        rows = PROFILE["validators"]
-        self.assertEqual(load(dict(PROFILE, validators=list(reversed(rows)))),
+        self.assertEqual(load(profile_document()), EXPERIMENT.profile.validators)
+        rows = profile_document()["validators"]
+        self.assertEqual(load(dict(profile_document(), validators=list(reversed(rows)))),
                          tuple(reversed(EXPERIMENT.profile.validators)))
         for invalid in ([], rows + [rows[0]], rows[:-1],
                         [dict(rows[0], id="other"), *rows],
                         [dict(rows[0], cohort="other"), *rows[1:]]):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(
                     ValidationError, "profile_validator_binding"):
-                load(dict(PROFILE, validators=invalid))
+                load(dict(profile_document(), validators=invalid))

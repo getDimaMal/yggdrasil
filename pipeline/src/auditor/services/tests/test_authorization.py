@@ -7,12 +7,11 @@ from auditor.models.integrity import ValidationError
 from auditor.models.context import ExecutionTrust
 from auditor.services.authorization import require_reviewed_profile
 from auditor.tests.fixtures import PROFILE_BLOB
-from auditor.tests.fixtures import pilot_validators
-from auditor.tests.fixtures import prepare_synthetic
-from auditor.tests.fixtures import receipt_contexts
+
+
 from auditor.tests.fixtures import DEPLOYMENT
 from auditor.tests.fixtures import IDENTITY
-from auditor.tests.fixtures import AcademicLiveFixture
+from auditor.tests.fixtures import ExecutionFixture
 from auditor.tests.fixtures import EXPERIMENT
 import copy
 from datetime import datetime
@@ -20,18 +19,20 @@ from datetime import timedelta
 from datetime import timezone
 from types import SimpleNamespace
 from auditor.models.integrity import encode
-from auditor.tests.fixtures import build_plan
+
 from auditor.models.journal import initial_state
-from auditor.tests.fixtures import reserve_batch
-from auditor.tests.fixtures import activation_message
-from auditor.tests.fixtures import validate_mock_gate
+
+
 from auditor.tests.fixtures import REPOSITORY
 from auditor.tests.fixtures import BRANCH
 from auditor.tests.fixtures import ACTOR
 from auditor.tests.rehearsal import simulate_batch
 from copy import deepcopy
-from auditor.tests.fixtures import plan_from_approval
 
+
+from auditor.services import authorization
+from auditor.services import planning
+from auditor.tests.fixtures import MOCK_EXPERIMENT
 
 class TestRequireReviewedProfile(unittest.TestCase):
     def test_requires_external_profile_and_credential_review(self):
@@ -78,15 +79,15 @@ class TestPlanFromApproval(unittest.TestCase):
         self.profile = self.experiment.profile
 
     def _setup_academic_live(self):
-        self.fixture = AcademicLiveFixture()
+        self.fixture = ExecutionFixture()
 
     def test_binds_exact_profile_and_budget(self):
         self._setup_current_profile()
         from dataclasses import replace
         from auditor.models.integrity import encode
         from auditor.services.authorization import plan_from_approval
-        from auditor.tests.fixtures import AcademicLiveFixture, IDENTITY
-        fixture = AcademicLiveFixture()
+        from auditor.tests.fixtures import ExecutionFixture, IDENTITY
+        fixture = ExecutionFixture()
         policy = self.profile.policy
         identity = replace(IDENTITY, actor="reviewer", workflow_id=1,
                            workflow_path=".github/workflows/test.yml")
@@ -124,9 +125,9 @@ class TestPlanFromApproval(unittest.TestCase):
                     ("daily_requests_available",self.fixture.approval["requests"]-1),("exclusive_account_window",False),
                     ("publish_normalized_results",False),("public_subset_only",False)):
             with self.subTest(k=k),self.assertRaises(ValidationError):
-                plan_from_approval(dict(self.fixture.approval,**{k:v}),now=self.fixture.now)
+                authorization.plan_from_approval(dict(self.fixture.approval,**{k:v}),now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY)
         with self.assertRaises(ValidationError):
-            plan_from_approval(self.fixture.approval,now="2026-01-01T01:00:00+00:00")
+            authorization.plan_from_approval(self.fixture.approval,now="2026-01-01T01:00:00+00:00", experiment=EXPERIMENT, identity=IDENTITY)
         self.assertEqual(self.fixture.plan["approval_ref"],"owner-approval-"+digest(encode(self.fixture.approval)))
 
     def test_requires_current_schema_and_exact_profile(self):
@@ -135,36 +136,36 @@ class TestPlanFromApproval(unittest.TestCase):
         current = self.fixture.approval
         self.assertEqual((current["schema"], current["version"]), ("owner-approval", 2))
         self.assertEqual(current["profile_blob"], PROFILE_BLOB)
-        self.assertEqual(plan_from_approval(current, now=self.fixture.now), self.fixture.plan)
+        self.assertEqual(authorization.plan_from_approval(current, now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY), self.fixture.plan)
         for key in ("version", "profile_blob"):
             missing = dict(current)
             del missing[key]
             with self.assertRaisesRegex(ValidationError, "owner_approval"):
-                plan_from_approval(missing, now=self.fixture.now)
+                authorization.plan_from_approval(missing, now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY)
         invalid = [dict(current, schema="unknown"), dict(current, extra=True)]
         invalid += [dict(current, version=v) for v in (0, 1, 3, True, "2", None)]
         for record in invalid:
             with self.subTest(record=record), self.assertRaisesRegex(ValidationError, "owner_approval"):
-                plan_from_approval(record, now=self.fixture.now)
+                authorization.plan_from_approval(record, now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY)
         with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
-            plan_from_approval(dict(current, profile_blob="0"*64), now=self.fixture.now)
+            authorization.plan_from_approval(dict(current, profile_blob="0"*64), now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY)
 
 
 class TestValidateMockGate(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.p=[prepare_synthetic(n) for n in pilot_validators()]
-        self.plan=build_plan(activation_id="fixture",approval_ref="mock",
+        self.p=[EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.plan=planning.build_plan(activation_id="fixture",approval_ref="mock",
             revision="a"*64,expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.p,reservations={p.identity["request_sha256"]:10000 for p in self.p},
-            provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},rights_ref="mock")
+            provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},rights_ref="mock", experiment=EXPERIMENT)
         self.sha="b"*64
         self.reservation="c"*64
-        self.state=reserve_batch(initial_state(),self.plan,self.p)
+        self.state=planning.reserve_batch(initial_state(),self.plan,self.p, experiment=MOCK_EXPERIMENT)
         self.event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
             run_attempt=1,before=self.plan["revision"],after=self.sha,run_id="123",
-            message=activation_message(self.plan,self.reservation))
+            message=authorization.activation_message(self.plan,self.reservation))
         self.args=dict(plan=self.plan,prepared=self.p,journal_snapshot=(self.reservation,self.state),
             reservation_commit=self.reservation,activation_sha=self.sha,event=self.event)
         self.path=Path(self.tmp.name)/"mock.sqlite3"
@@ -188,20 +189,20 @@ class TestValidateMockGate(unittest.TestCase):
                         dict(plan=dict(self.plan,approval_ref="other")),
                         dict(prepared=self.p[:-1])]:
             with self.assertRaises(ValidationError):
-                validate_mock_gate(**dict(self.args,**changes))
+                authorization.validate_mock_gate(**dict(self.args,**changes), experiment=MOCK_EXPERIMENT, identity=IDENTITY)
         bad=copy.deepcopy(self.state)
         bad["batches"][0]["attempts"][0]["reserved_tokens"]+=1
         with self.assertRaisesRegex(ValidationError,"gate_reservation_binding"):
-            validate_mock_gate(**dict(self.args,journal_snapshot=(self.reservation,bad)))
+            authorization.validate_mock_gate(**dict(self.args,journal_snapshot=(self.reservation,bad)), experiment=MOCK_EXPERIMENT, identity=IDENTITY)
 
     def test_rejects_expired_approval(self):
         with self.assertRaisesRegex(ValidationError,"gate_expiry"):
-            validate_mock_gate(**self.args,now="2099-01-01T00:00:00+00:00")
+            authorization.validate_mock_gate(**self.args,now="2099-01-01T00:00:00+00:00", experiment=MOCK_EXPERIMENT, identity=IDENTITY)
 
 
 class TestVerifyClaimReadback(unittest.TestCase):
     def setUp(self):
-        self.fixture = AcademicLiveFixture()
+        self.fixture = ExecutionFixture()
 
     def test_does_not_grant_execution_authority(self):
         result=self.fixture.check_claim_readback()
@@ -237,10 +238,10 @@ class TestVerifyClaimReadback(unittest.TestCase):
 
 class TestBuildClaim(unittest.TestCase):
     def setUp(self):
-        self.fixture = AcademicLiveFixture()
+        self.fixture = ExecutionFixture()
 
     def test_rejects_consumed_claim(self):
-        from auditor.tests.fixtures import build_claim
+
         with self.assertRaises(ValidationError):
-            build_claim(self.fixture.claimed,binding=self.fixture.binding,nonce="f"*64,
-                            now="2026-01-01T00:02:01+00:00")
+            authorization.build_claim(self.fixture.claimed,binding=self.fixture.binding,nonce="f"*64,
+                            now="2026-01-01T00:02:01+00:00", experiment=MOCK_EXPERIMENT)

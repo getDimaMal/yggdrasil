@@ -1,12 +1,8 @@
 import copy
 import unittest
 from dataclasses import replace
-from auditor.tests.fixtures import pilot_validators
-from auditor.tests.fixtures import protocol
-from auditor.tests.fixtures import compare
-from auditor.tests.fixtures import normalize
-from auditor.tests.fixtures import prepare_synthetic
-from auditor.tests.fixtures import render_payload
+
+
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest
 from auditor.models.integrity import encode
@@ -15,15 +11,18 @@ from auditor.tests.fixtures import DECISION
 from auditor.tests.fixtures import envelope
 
 
+from auditor.tests.fixtures import EXPERIMENT
+from auditor.protocols import academic_alignment
+
 class TestCompare(unittest.TestCase):
     def _setup_multi_agent(self):
-        self.g, self.q, self.s = [prepare_synthetic(n) for n in pilot_validators()]
+        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
         self.all = [self.g, self.q, self.s]
 
     def test_agreement_never_accepts(self):
         self._setup_multi_agent()
-        records = [normalize(p, encode(envelope(p))) for p in self.all]
-        result = compare(self.all, records)
+        records = [EXPERIMENT.normalize(p, encode(envelope(p))) for p in self.all]
+        result = EXPERIMENT.compare(self.all, records)
         self.assertTrue(result["relation_agreement"])
         self.assertTrue(result["grade_agreement"])
         self.assertEqual(len(result["validators"]), 3)
@@ -35,46 +34,46 @@ class TestCompare(unittest.TestCase):
 
     def test_handles_disagreement_and_missing_receipts(self):
         self._setup_multi_agent()
-        a = normalize(self.g, encode(envelope(self.g)))
-        b = normalize(self.q, encode(envelope(self.q, dict(DECISION, relation="unrelated"))))
-        c = normalize(self.s, encode(envelope(self.s)))
-        result = compare(self.all, [a, b, c])
+        a = EXPERIMENT.normalize(self.g, encode(envelope(self.g)))
+        b = EXPERIMENT.normalize(self.q, encode(envelope(self.q, dict(DECISION, relation="unrelated"))))
+        c = EXPERIMENT.normalize(self.s, encode(envelope(self.s)))
+        result = EXPERIMENT.compare(self.all, [a, b, c])
         self.assertFalse(result["relation_agreement"])
         self.assertEqual(sum(x["relation_agreement"] for x in result["pairwise"]), 1)
         self.assertIsNone(result["accepted_relation"])
         for records in ([a], [a, b], [a, failure(self.q, "unavailable")]):
-            r = compare(self.all, records)
+            r = EXPERIMENT.compare(self.all, records)
             self.assertIsNone(r["relation_agreement"])
             self.assertEqual(r["status"], "incomplete")
             self.assertIsNone(r["accepted_relation"])
 
     def test_rejects_incomparable_and_duplicate_receipts(self):
         self._setup_multi_agent()
-        a = normalize(self.g, encode(envelope(self.g)))
+        a = EXPERIMENT.normalize(self.g, encode(envelope(self.g)))
         with self.assertRaisesRegex(ValidationError, "incomparable_inputs"):
-            compare([self.g, replace(self.q, payload_sha256="other"), self.s], [a])
+            EXPERIMENT.compare([self.g, replace(self.q, payload_sha256="other"), self.s], [a])
         with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            compare(self.all, [a, a])
+            EXPERIMENT.compare(self.all, [a, a])
         tampered = copy.deepcopy(a)
         tampered["identity"]["request_sha256"] = "other"
         with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            compare(self.all, [tampered])
+            EXPERIMENT.compare(self.all, [tampered])
         with self.assertRaisesRegex(ValidationError, "unsupported_configuration"):
-            prepare_synthetic("gemini")
+            EXPERIMENT.prepare_synthetic("gemini")
 
     def test_rejects_model_aliasing(self):
         self._setup_multi_agent()
-        a = normalize(self.q, encode(envelope(self.q)))
-        b = normalize(self.s, encode(envelope(self.s)))
-        self.assertEqual(compare(self.all, [a, b])["validators"]["validator-c"]["status"], "provisional")
+        a = EXPERIMENT.normalize(self.q, encode(envelope(self.q)))
+        b = EXPERIMENT.normalize(self.s, encode(envelope(self.s)))
+        self.assertEqual(EXPERIMENT.compare(self.all, [a, b])["validators"]["validator-c"]["status"], "provisional")
         tampered = copy.deepcopy(a)
         tampered["identity"]["validator_id"] = self.s.validator.id
         with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            compare(self.all, [tampered])
+            EXPERIMENT.compare(self.all, [tampered])
         with self.assertRaisesRegex(ValidationError, "validator_set"):
-            compare([self.g, self.q, self.q], [])
+            EXPERIMENT.compare([self.g, self.q, self.q], [])
         with self.assertRaisesRegex(ValidationError, "model_identity"):
-            normalize(self.s, encode(envelope(self.q)))
+            EXPERIMENT.normalize(self.s, encode(envelope(self.q)))
 
     def test_supports_variable_validator_cohort_and_inputs(self):
         from auditor.protocols import academic_alignment as method
@@ -84,7 +83,7 @@ class TestCompare(unittest.TestCase):
         def node(i, description):
             return {"id": i, "statement_code": i, "grades": "6",
                     "description_sha256": digest(description.encode())}
-        schema = protocol()[0]["response_format"]["json_schema"]["schema"]
+        schema = EXPERIMENT.protocol()[0]["response_format"]["json_schema"]["schema"]
         provider = Provider("offline-provider", "https://example.invalid/chat", "FIXTURE_API_KEY", "chat-completions-reasoning-v1")
         decision = dict(DECISION, evidence_ids=["X", "Y"])
         for task_id, count in (("different-study-a", 2), ("different-study-b", 4)):
@@ -123,11 +122,11 @@ class TestRenderPayload(unittest.TestCase):
                                "ancestors_by_distance": [[node("C", "context")]]},
                 "virginia": {"node": node("B", "second"), "ancestors_by_distance": []}}
         descriptions = {"A": " first ", "B": "second", "C": "context"}
-        payload, primary, evidence = render_payload(task, descriptions)
+        payload, primary, evidence = academic_alignment.render_payload(task, descriptions)
         self.assertEqual(primary, ("A", "B"))
         self.assertEqual(evidence, ("A", "B", "C"))
         self.assertEqual(payload["washington"]["ancestors_by_distance"][0][0]["description"], "context")
         with self.assertRaisesRegex(ValidationError, "description_digest"):
-            render_payload(task, {"A": "first", "B": "second"})
+            academic_alignment.render_payload(task, {"A": "first", "B": "second"})
         with self.assertRaisesRegex(ValidationError, "unexpected_description_id"):
-            render_payload(task, dict(descriptions, D="extra"))
+            academic_alignment.render_payload(task, dict(descriptions, D="extra"))

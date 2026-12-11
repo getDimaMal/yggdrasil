@@ -1,7 +1,7 @@
 import json
 import tempfile
 import unittest
-from auditor.tests.fixtures import receipt_contexts
+
 from auditor.models.integrity import digest
 from auditor.models.integrity import ValidationError
 
