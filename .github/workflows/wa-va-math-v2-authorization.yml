@@ -1,0 +1,65 @@
+name: WA-VA mathematics v2 authorization preparation
+
+# Read-only closure candidate validation against independently observed API records.
+# No environment, secret, inference, production journal writes or activation.
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/wa-va-math-v2-authorization'
+    paths:
+      - '.github/workflows/wa-va-math-v2-authorization.yml'
+permissions:
+  contents: read
+jobs:
+  verify_closure:
+    name: Validate observed terminal closure without writing
+    if: github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout reviewed closure implementation
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/getDimaMal/yggdrasil.git
+          git fetch --no-tags --depth=1 origin 'f8eb231839270cf71f1bacc03777e3a9bf66e25260738ba98dde8e92e6fd5fa1'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = 'f8eb231839270cf71f1bacc03777e3a9bf66e25260738ba98dde8e92e6fd5fa1'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate terminal closure candidate
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from auditor import compose_context, compose_experiment
+          from auditor.models.context import ExecutionTrust
+          from auditor.models.integrity import digest, encode, require
+          from auditor.protocols import academic_alignment
+          from auditor.services.owner import compose_journal, observed_closure_candidate
+          from auditor.services.planning import verify_transition
+          root = Path.cwd()
+          trust = ExecutionTrust(root / "data/reviews/wa-va-math-v2/infrastructure.json",
+              "72a1483f086fd9f46b90a9311020f96d7b9b7ec4d22b7e66c5b54967be992df9",
+              "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f", "GROQ_API_KEY")
+          context = compose_context(deployment=trust,
+              reviewed_revision="4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e")
+          experiment = compose_experiment(profile_path="data/reviews/wa-va-math-v2/profile.json",
+              expected_blob=trust.profile_blob, repository_root=root, method=academic_alignment)
+          store = compose_journal(configuration=context.journal, experiment=experiment, context=context)
+          before = store.read()
+          require(before[0] == "7a8ab5cdb5172b0015ba28ad019de0c8401d39f9c43db11293749b7ad91ec7f5", "closure_head")
+          run = json.loads('{"id":48891067384,"path":".github/workflows/wa-va-math-v2.yml","workflow_id":450433757,"name":"WA-VA mathematics alignment v2","event":"push","head_branch":"feature/ai-auditor/ygg-046-multi-agent-validation","head_sha":"e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad","status":"completed","conclusion":"failure","run_attempt":1,"repository":{"full_name":"getDimaMal/yggdrasil"},"head_repository":{"full_name":"getDimaMal/yggdrasil"}}')
+          job = json.loads('{"id":150357448196,"run_id":48891067384,"run_url":"https://api.github.com/repos/getDimaMal/yggdrasil/actions/runs/48891067384","url":"https://api.github.com/repos/getDimaMal/yggdrasil/actions/jobs/150357448196","workflow_name":"WA-VA mathematics alignment v2","head_branch":"feature/ai-auditor/ygg-046-multi-agent-validation","head_sha":"e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad","name":"Authorized academic alignment","run_attempt":1,"status":"completed","conclusion":"failure"}')
+          candidate = observed_closure_candidate(before, run=run, job=job,
+              identity=context.identity, experiment=experiment)
+          state_digest = verify_transition(before[1], candidate, previous_commit=before[0], experiment=experiment)
+          require(store.read() == before, "closure_mutation")
+          print("AUDITOR-CLOSURE-CANDIDATE " + encode({"previous_head":before[0],
+              "candidate":candidate,"state_sha256":state_digest,"provider_calls":0,
+              "production_journal_writes":0,"execution_authorized":False}).decode())
+          PY
