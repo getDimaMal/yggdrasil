@@ -48,7 +48,7 @@ def load_reviewed_providers():
 # Review pin for the current deployment; changing the target requires review,
 # not merely editing a manifest or passing a different remote to a runner.
 CONFIG = Path(__file__).parents[1] / "config" / "storage.json"
-CONFIG_SHA256 = "adbe94d80d6e11f27fa3d50442e659d78dac7c5c00e7cd4f5cf3be9bbdba3bf2"
+CONFIG_SHA256 = "4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5"
 
 def load_storage_configuration():
     """Explicitly read the reviewed target; no arbitrary path or remote override."""
