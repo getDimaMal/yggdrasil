@@ -21,7 +21,7 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 
 ## Configuration and entry points
 
-Provider endpoints, model names, credential references, wire protocols and validators come only from the pinned experiment manifest. No active provider/model catalog or deployment JSON lives inside the auditor. No active journal configuration exists: the retired development journal is not a dependency of the first release. Offline tests use fabricated configuration metadata under `pipeline/tests/fixtures/` and local Git repositories. The final experiment will supply its own journal configuration.
+Provider endpoints, model names, credential references, wire protocols and validators come only from the pinned experiment manifest. No active provider/model catalog or deployment JSON lives inside the auditor. No active journal configuration exists: the retired development journal is not a dependency of the first release. Offline tests generate independent synthetic profiles and storage metadata in temporary directories, using local Git repositories. The final experiment will supply its own journal configuration.
 
 `compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (explicit storage path and independent storage/profile pins and one credential reference); the auditor has no default deployment pins. These anchors must be supplied by independently protected composition, never inferred from an editable activation. The exact manifest validator is passed to the bounded transport. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Profiles require explicit wire protocols in the validator snapshot. The loader accepts only the current profile format; completed outcomes are not profile inputs. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
 
@@ -57,6 +57,6 @@ Ordinary tests are offline; the [full CI verification](../../../.github/workflow
 
 ## Evidence
 
-[Data manifest](../../../data/manifest.json) · [Archived evidence](https://github.com/getDimaMal/yggdrasil/tree/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2) · [Full verification](https://github.com/getDimaMal/yggdrasil/actions/runs/48774109877).
+[Data manifest](../../../data/manifest.json) · [Archived development trials](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pre-cleanup) · [Full verification](https://github.com/getDimaMal/yggdrasil/actions/runs/48774109877).
 
 [Detailed previous documentation](https://github.com/getDimaMal/yggdrasil/blob/2ae4fba3cdbe6e26b5bb31e810cf1f06621a421ab0dec119ab8ced3ecd06c161/pipeline/src/auditor/README.md), including execution constraints and historical evidence links. Preserve historical records separately from current instructions.
