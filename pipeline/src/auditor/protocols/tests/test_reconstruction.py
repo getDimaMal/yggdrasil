@@ -346,7 +346,9 @@ class ProspectiveProfileTests(unittest.TestCase):
         raw = encode({"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile",
             "genesis": "b"*64, "profile_blob": self.profile.profile_blob})
         (self.root / "storage.json").write_bytes(raw)
-        deployment = replace(DEPLOYMENT, directory=self.root, storage_sha256=digest(raw))
+        deployment = replace(DEPLOYMENT, storage_path=self.root / "storage.json",
+            storage_sha256=digest(raw), profile_blob=self.profile.profile_blob,
+            credential_ref=self.profile.validators[0].provider.key_name)
         configuration = replace(STORAGE, ref="refs/heads/reviewed-profile",
             genesis="b"*64, profile_blob=self.profile.profile_blob)
         context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment)

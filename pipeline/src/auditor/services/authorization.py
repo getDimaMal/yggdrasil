@@ -6,7 +6,7 @@ Metadata checks are not independent attestation or execution authority.
 from datetime import datetime, timezone
 
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
-from auditor.models.context import (ExecutionContext, WorkflowIdentity,
+from auditor.models.context import (DeploymentTrust, ExecutionContext, WorkflowIdentity,
     OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema)
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
 from auditor.adapters.github import validate_observation, verify_context
@@ -119,6 +119,15 @@ def live_config(record,reservation_commit,*,identity,experiment,now=None):
     return encode({"approval":record,"plan":plan_from_approval(record,identity=identity,now=now,experiment=experiment),
                    "reservation_commit":reservation_commit})
 
+def require_reviewed_profile(experiment, deployment):
+    """Match externally supplied anchors, never infer authority from a manifest."""
+    require(type(deployment) is DeploymentTrust, "deployment_trust")
+    require(experiment.profile.profile_blob == deployment.profile_blob,
+            "execution_profile_pin")
+    require({v.provider.key_name for v in experiment.profile.validators}
+            == {deployment.credential_ref}, "execution_credential_binding")
+
+
 MAX_CONFIG_BYTES = 32_768
 
 def activation_config(plan, reservation_commit):
@@ -134,6 +143,7 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
     reviewed revision. It cannot change Python, workflow or source inputs.
     Raw Git facts must come from the checked-out object, not user input.
     """
+    require_reviewed_profile(experiment, deployment)
     prepared=tuple(prepared)
     expected=candidate_plan(prepared, activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"], revision=plan["revision"],

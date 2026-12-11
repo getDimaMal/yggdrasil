@@ -12,13 +12,12 @@ import time
 from auditor.services.authorization import validate_approval, plan_from_approval
 from auditor.services.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
 from auditor.models.context import ExecutionContext
-from auditor.services.authorization import require_execution_context
+from auditor.services.authorization import require_execution_context, require_reviewed_profile
 from auditor.services.publication import receipt_lines
 from auditor.models.receipts import result_envelope
 from auditor.services.execution import _run_batch, exact_plan
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode, require, utc
-from auditor.adapters.catalog import configured_validator, load_active_catalog, check_destination
 from auditor.services.owner import pilot_store
 from auditor.services.planning import reconstruct
 from auditor.adapters.transport import _bounded_post, KEY_PATTERN, _curl_version
@@ -46,15 +45,13 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
     exact_plan(plan, prepared,experiment=experiment)
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
             "academic_execution_window")
-    catalog = load_active_catalog(deployment)
+    require_reviewed_profile(experiment, deployment)
     approved = {}
+    validators = experiment.historical_validators()
     for p in prepared:
-        v = p.validator
-        configured = configured_validator(validator_id=v.id, model_id=v.model.id,
-                    protocol_id=v.protocol_id, max_output=v.max_output, catalog=catalog)
-        require(v == configured, "active_validator_configuration")
-        check_destination(configured.provider, deployment=deployment)
-        approved[p.identity["request_sha256"]] = configured
+        v = validators.get(p.validator.id)
+        require(p.validator == v, "active_validator_configuration")
+        approved[p.identity["request_sha256"]] = v
     _curl_version(transport_run)
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
             "academic_execution_window")
@@ -64,6 +61,8 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     # No active configuration or launch authority exists for the retired pilot.
     # Only an independently reviewed external composition may supply context.
     require(type(context) is ExecutionContext,"execution_context_missing")
+    require(experiment.profile.historical is None, "historical_execution_disabled")
+    require_reviewed_profile(experiment, context.deployment)
     store=pilot_store(configuration=context.storage,context=context,experiment=experiment)
     require_execution_context(context,store)
     identity=context.identity
@@ -104,7 +103,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     key=raw.decode("ascii")
     require(KEY_PATTERN.fullmatch(key),"transport_key")
     result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
-        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]],deployment=context.deployment),
+        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]]),
         clock=clock,sleep=sleep,mode="academic_live",experiment=experiment)
     bundle=result_envelope(result)
     for line in receipt_lines(bundle,after[1]["batches"][-1],after[0],experiment=experiment):

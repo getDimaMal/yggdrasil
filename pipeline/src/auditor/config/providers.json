@@ -1,7 +1,0 @@
-{
-  "groq": {
-    "endpoint": "https://api.groq.com/openai/v1/chat/completions",
-    "key_name": "GROQ_API_KEY",
-    "wire_protocol": "chat-completions-reasoning-v1"
-  }
-}

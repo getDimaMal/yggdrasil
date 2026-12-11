@@ -71,16 +71,18 @@ class WorkflowIdentity:
 
 @dataclass(frozen=True)
 class DeploymentTrust:
-    """Independent reviewed file references, supplied by trusted composition."""
-    directory: Path
-    providers_blob: str
-    models_blob: str
+    """External trust anchors for one reviewed execution, not a catalog."""
+    storage_path: Path
     storage_sha256: str
+    profile_blob: str
+    credential_ref: str
 
     def __post_init__(self):
-        require(isinstance(self.directory, Path) and self.directory.is_absolute()
+        require(isinstance(self.storage_path, Path) and self.storage_path.is_absolute()
                 and all(isinstance(v, str) and HEX.fullmatch(v) for v in
-                        (self.providers_blob, self.models_blob, self.storage_sha256)),
+                        (self.storage_sha256, self.profile_blob))
+                and isinstance(self.credential_ref, str)
+                and re.fullmatch(r"[A-Z][A-Z0-9_]{0,127}", self.credential_ref),
                 "deployment_trust")
 
 

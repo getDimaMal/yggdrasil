@@ -14,7 +14,6 @@ from auditor.services.authorization import SCHEMA, activation_config, activation
 from auditor.services.owner import pilot_store as configured_store
 from auditor.services.owner import store_checks
 from auditor.storages.store import GitReservationStore, FILE
-from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -86,10 +85,9 @@ IDENTITY = EXPERIMENT.profile.historical.identity
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
-DEPLOYMENT = DeploymentTrust(ROOT / "pipeline/src/auditor/config",
-    "018dace35a28536a693465011df52fbbe851fd9664a7a23e7da0b523a4d94fa5",
-    "6189e2f2e7bb10fbdc8c6d8805fcd9c92e89d0ae70171b27d61389fa1d340ab3",
-    "4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5")
+DEPLOYMENT = DeploymentTrust(ROOT / "pipeline/config/auditor/storage.json",
+    "4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5",
+    PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
 STORAGE = load_reviewed_storage(DEPLOYMENT)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/feature/ai-auditor/reservation-journal-probe-ygg-046"
@@ -124,33 +122,6 @@ MODELS = {
     "model-a": {"provider_id": "provider-a", "model_name": "fixture/model-a"},
     "model-b": {"provider_id": "provider-b", "model_name": "fixture/model-b"},
 }
-
-
-@contextmanager
-def reviewed_catalog(providers=None, models=None):
-    """Supply explicit reviewed fixture file references, without global patches."""
-    providers = PROVIDERS if providers is None else providers
-    models = MODELS if models is None else models
-    with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
-        def write(name, value):
-            raw = json.dumps(value).encode()
-            (root / name).write_bytes(raw)
-            return digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-        provider_pin = write("providers.json", providers)
-        model_pin = write("models.json", models)
-        storage = (DEPLOYMENT.directory / "storage.json").read_bytes()
-        (root / "storage.json").write_bytes(storage)
-        yield DeploymentTrust(root, provider_pin, model_pin, DEPLOYMENT.storage_sha256)
-
-
-@contextmanager
-def historical_catalog():
-    """Rehearse frozen inputs without relying on today's provider catalog."""
-    from auditor.config.loaders import decode_historical_validator_snapshot
-    snapshot = decode_historical_validator_snapshot(json.loads(HISTORICAL_CONFIG.read_bytes()))
-    with reviewed_catalog(snapshot["providers"], snapshot["models"]) as deployment:
-        yield deployment
 
 
 DECISION = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
@@ -328,8 +299,7 @@ def _curl_once(prepared, key, *, run):
     require(prepared.validator == historical_validators().get(prepared.validator.id)
             and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    with historical_catalog() as deployment:
-        return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id],deployment=deployment)
+    return _bounded_post(prepared,key,run=run,approved_validator=historical_validators()[prepared.validator.id])
 
 class CurlFixture:
     def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):

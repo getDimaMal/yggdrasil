@@ -21,7 +21,7 @@ from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
 from auditor.storages.store import GitReservationStore, StoreChecks
 from auditor.models.context import ExecutionContext, WorkflowIdentity, StoreConfiguration
-from auditor.services.authorization import require_execution_context
+from auditor.services.authorization import require_execution_context, require_reviewed_profile
 from auditor.config.loaders import load_reviewed_storage
 
 
@@ -97,6 +97,7 @@ def pilot_store(*, configuration, experiment, context=None, deployment=None):
     if context is not None:
         require(type(context) is ExecutionContext and configuration==context.storage,
                 "execution_storage_binding")
+        require_reviewed_profile(experiment, context.deployment)
     checks=store_checks(experiment, None if context is None else context.identity)
     return GitReservationStore(checks=checks, configuration=configuration)
 
@@ -145,6 +146,7 @@ class OwnerService:
         require_profile_storage(store.configuration, experiment)
         self.context=require_execution_context(context,store)
         require(store.configuration==load_reviewed_storage(context.deployment),"execution_storage_binding")
+        require_reviewed_profile(experiment, context.deployment)
         require(store.checks==store_checks(experiment,context.identity),
                 "controller_store")
         self.experiment=experiment

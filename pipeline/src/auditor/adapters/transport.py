@@ -10,7 +10,7 @@ import tempfile
 
 from auditor.models.contracts import REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
 from auditor.models.integrity import require
-from auditor.adapters.catalog import check_destination
+from auditor.models.catalog import parse_catalog
 
 CURL = "/usr/bin/curl"
 CONNECT_SECONDS = 10
@@ -46,10 +46,12 @@ def _curl_version(run):
             and tuple(map(int,m.groups())) >= (8,4,0), "curl_version")
     # 8.4+ limits unknown-length downloads too. No automatic decompression.
 
-def _bounded_post(prepared,key,*,run,approved_validator,deployment):
+def _bounded_post(prepared,key,*,run,approved_validator):
     """Internal wire primitive; caller must validate scope and authorization."""
     require(prepared.validator == approved_validator, "transport_provider")
-    check_destination(prepared.validator.provider, deployment=deployment)
+    provider = approved_validator.provider
+    parse_catalog({provider.id: {"endpoint": provider.endpoint, "key_name": provider.key_name,
+        "wire_protocol": provider.wire_protocol}}, {})
     require(prepared.validator.model.provider_id == prepared.validator.provider.id,
             "transport_provider")
     require(isinstance(key,str) and KEY_PATTERN.fullmatch(key), "transport_key")
@@ -64,7 +66,7 @@ def _bounded_post(prepared,key,*,run,approved_validator,deployment):
         # The key travels in stdin config, never argv or child environment.
         # It cannot inject extra curl options due to the strict character set.
         config=('header = "Authorization: Bearer '+key+'"\n').encode("ascii")
-        args=[CURL,"--disable","--config","-","--silent","--no-location",
+        args=[CURL,"--disable","--config","-","--silent","--no-location","--globoff",
               "--retry","0","--noproxy","*","--proto","=https",
               "--proto-redir","=https","--tlsv1.2","--http1.1",
               "--connect-timeout",str(CONNECT_SECONDS),"--max-time",str(TOTAL_SECONDS),

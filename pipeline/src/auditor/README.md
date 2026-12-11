@@ -21,13 +21,9 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 
 ## Configuration and entry points
 
-| Configuration | Purpose |
-|---|---|
-| [providers.json](config/providers.json) | Approved credential destinations, secret names and wire protocols |
-| [models.json](config/models.json) | Model catalog |
-| [storage.json](config/storage.json) | Reviewed journal configuration |
+Provider endpoints, model names, credential references, wire protocols and validators come only from the pinned experiment manifest. No active provider/model catalog or deployment JSON lives inside the auditor. The existing journal configuration is retained outside the domain at [pipeline/config/auditor/storage.json](../../config/auditor/storage.json).
 
-`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (configuration directory and independent provider, model and storage pins); the auditor has no default deployment pins. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; project-specific historical comparison verification lives in the external `validate_research.py` entry point. New profiles require explicit wire protocols in the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
+`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (explicit storage path and independent storage/profile pins and one credential reference); the auditor has no default deployment pins. These anchors must be supplied by independently protected composition, never inferred from an editable activation. The exact manifest validator is passed to the bounded transport. Historical profiles cannot enter the live runner. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; project-specific historical comparison verification lives in the external `validate_research.py` entry point. New profiles require explicit wire protocols in the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
 
 ## Contracts
 

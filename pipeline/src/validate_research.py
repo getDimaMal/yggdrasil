@@ -15,7 +15,7 @@ PROFILE_BLOB = "ba5ae7e57550db797f6c527785afacdb0d7ce3642f09008f4268e79ecb12fb17
 def historical_storage():
     """Read the exact archived journal configuration for verification only."""
     from auditor.config.loaders import load_storage_configuration
-    config = load_storage_configuration(ROOT / "pipeline/src/auditor/config/storage.json",
+    config = load_storage_configuration(ROOT / "pipeline/config/auditor/storage.json",
         expected_sha256="4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5")
     return replace(config, read_only=True, historical_journal=True)
 

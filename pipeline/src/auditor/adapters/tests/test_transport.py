@@ -10,22 +10,21 @@ from auditor.models.contracts import ValidationError, RESPONSE_LIMIT, PreparedRe
 from auditor.models.integrity import encode
 from auditor.tests.fixtures import make_plan
 from auditor.adapters.transport import _bounded_post, TransportHTTPError
-from auditor.tests.fixtures import _curl_once, CurlFixture, historical_catalog, EXPERIMENT
+from auditor.tests.fixtures import _curl_once, CurlFixture, EXPERIMENT
 from auditor.storages.ledger import Ledger
 from auditor.services.execution import exact_plan
 import tempfile
 from auditor.tests.fixtures import envelope
-from auditor.tests.fixtures import reviewed_catalog
-from auditor.adapters.catalog import load_active_catalog, configured_validator
+from auditor.tests.fixtures import PROVIDERS, MODELS
+from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.integrity import digest
 
-def fixture_requests(deployment):
-    catalog = load_active_catalog(deployment)
+def fixture_requests():
+    catalog = parse_catalog(PROVIDERS, MODELS)
     result = []
     for model_id in catalog[1]:
-        validator = configured_validator(validator_id="validator-" + model_id,
-            model_id=model_id, protocol_id="fixture-protocol", max_output=500,
-            catalog=catalog)
+        validator = resolve_validator(*catalog, validator_id="validator-" + model_id,
+            model_id=model_id, protocol_id="fixture-protocol", max_output=500)
         body = encode({"model": validator.model.name, "fixture": True})
         result.append(PreparedRequest(validator, "fixture-task", "synthetic", "", "",
             digest(b"fixture-protocol"), digest(b"fixture-payload"), ("A", "B"),
@@ -35,12 +34,11 @@ def fixture_requests(deployment):
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
-        self.deployment = self.enterContext(reviewed_catalog())
-        self.ps = fixture_requests(self.deployment)
+        self.ps = fixture_requests()
         self.key = "fixture-not-a-real-key"
 
     def post(self, prepared, key, *, run):
-        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator, deployment=self.deployment)
+        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator)
 
     def test_exact_post_secret_isolation_and_cleanup(self):
         for p in self.ps:
@@ -58,7 +56,7 @@ class TransportTests(unittest.TestCase):
             self.assertIn(self.key.encode(),kw["input"])
             self.assertEqual(kw["stderr"],subprocess.DEVNULL)
             self.assertFalse(f.response.exists())
-            for flag in ("--no-location","--noproxy","--max-filesize","--max-time","--retry"):
+            for flag in ("--no-location","--globoff","--noproxy","--max-filesize","--max-time","--retry"):
                 self.assertIn(flag,args)
     def test_old_curl_or_key_injection_blocked(self):
         p=self.ps[0]
@@ -74,12 +72,12 @@ class TransportTests(unittest.TestCase):
         changed = replace(p, validator=replace(p.validator,
             model=replace(p.validator.model, name="unreviewed/model")))
         with self.assertRaisesRegex(ValidationError, "transport_provider"):
-            _bounded_post(changed, self.key, run=f, approved_validator=p.validator, deployment=self.deployment)
+            _bounded_post(changed, self.key, run=f, approved_validator=p.validator)
         for field, value in (("endpoint", "https://invalid.example"),
                              ("key_name", "OTHER_API_KEY")):
             v = replace(p.validator, provider=replace(p.validator.provider, **{field:value}))
             with self.assertRaisesRegex(ValidationError, "transport_provider"):
-                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=v, deployment=self.deployment)
+                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=p.validator)
         self.assertEqual(f.calls, [])
 
 
@@ -160,14 +158,13 @@ class HistoricalTransportTests(unittest.TestCase):
 
 class SafeHttpDiagnosticTests(unittest.TestCase):
     def test_numeric_status_only_no_error_body(self):
-        self.deployment = self.enterContext(reviewed_catalog())
-        p=fixture_requests(self.deployment)[0]
+        p=fixture_requests()[0]
         for status,reason in ((400,"http_error"),(401,"http_error"),
                 (403,"http_error"),(404,"http_error"),(429,"unavailable"),
                 (503,"unavailable"),(302,"http_error")):
             fixture=CurlFixture(p,status=str(status).encode(),body=b"private error text")
             with self.assertRaises(TransportHTTPError) as caught:
-                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator, deployment=self.deployment)
+                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator)
             self.assertEqual(str(caught.exception),reason)
             self.assertEqual(caught.exception.http_status,status)
             self.assertNotIn("private error text",repr(caught.exception))

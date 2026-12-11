@@ -34,7 +34,6 @@ from auditor.tests.fixtures import (
     candidate_plan,
     envelope,
     exact_plan,
-    historical_catalog,
     historical_validators,
     make_plan,
     pilot_store,
@@ -45,7 +44,6 @@ from auditor.tests.fixtures import (
     verify_claim_readback,
 )
 from copy import deepcopy
-from contextlib import nullcontext
 from dataclasses import replace
 from functools import partial
 from datetime import datetime, timedelta, timezone
@@ -198,16 +196,14 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
         response["usage"].update(prompt_tokens=n, total_tokens=n+20)
         out.write_bytes(b"invalid" if fault=="invalid_response" else encode(response))
         return SimpleNamespace(returncode=0,stdout=b"200")
-    catalog = historical_catalog() if deployment is None else nullcontext(deployment)
-    with catalog as reviewed:
-        # Only the prospective check uses the current reviewed catalog and
-        # admission window. Historical replay retains its frozen catalog.
-        if deployment is not None:
-            preflight(plan,prepared,experiment=experiment,transport_run=fixture,
-                      deployment=reviewed)
-        result=_run_batch(plan,prepared,binding,ledger_path,experiment=experiment,
-            post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=validators[p.validator.id],deployment=reviewed),
-            clock=lambda:simulated[0],sleep=sleep)
+    # Historical replay uses the frozen manifest; prospective rehearsals
+    # additionally exercise the independently pinned admission context.
+    if deployment is not None:
+        preflight(plan,prepared,experiment=experiment,transport_run=fixture,
+                  deployment=deployment)
+    result=_run_batch(plan,prepared,binding,ledger_path,experiment=experiment,
+        post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=validators[p.validator.id]),
+        clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
                    "provider_calls":0,"execution_authorized":False}
 
@@ -550,6 +546,9 @@ def verify_atomic_publication(store,plan,prepared,claim,root,*,experiment=EXPERI
 def verify_prospective_rehearsal(experiment, prepared, *, deployment):
     """Exercise the current profile locally; never enable its live execution."""
     require(experiment.profile.historical is None, "prospective_profile_required")
+    # Fabricated trust anchors are used only with local fake transport.
+    deployment = replace(deployment, profile_blob=experiment.profile.profile_blob,
+        credential_ref=experiment.profile.validators[0].provider.key_name)
     # Distinct fabricated identity and a freshly initialized local-only journal.
     identity=replace(IDENTITY, repository="fixture/rehearsal", ref="refs/heads/offline",
         actor="fixture", workflow_path=".github/workflows/offline.yml", workflow_id=1,

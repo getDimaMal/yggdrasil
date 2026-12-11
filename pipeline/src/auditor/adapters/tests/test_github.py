@@ -7,7 +7,7 @@ from auditor.models.contracts import ValidationError
 from auditor.tests.fixtures import REPOSITORY, BRANCH, ACTOR
 from auditor.tests.fixtures import verify_context, IDENTITY, observe_workflow
 from auditor.tests.fixtures import AcademicLiveFixture
-from auditor.tests.fixtures import reviewed_catalog
+from auditor.tests.fixtures import DEPLOYMENT
 
 # Fabricated launch metadata; no historical preflight command is required.
 MESSAGE = "test: activate reviewed batch"
@@ -16,7 +16,7 @@ WORKFLOW = CONTEXT.workflow
 
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
-        self.deployment = self.enterContext(reviewed_catalog())
+        self.deployment = replace(DEPLOYMENT, credential_ref="PROVIDER_B_SECRET")
         self.before,self.after="a"*64,"b"*64
         self.env=dict(GITHUB_ACTIONS="true",RUNNER_ENVIRONMENT="github-hosted",
             GITHUB_REPOSITORY=REPOSITORY,GITHUB_REF=BRANCH,GITHUB_EVENT_NAME="push",

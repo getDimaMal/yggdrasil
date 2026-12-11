@@ -12,7 +12,7 @@ from auditor.models.integrity import HEX, require, digest, encode
 from auditor.models.context import WorkflowIdentity
 from auditor.models.reservation import OBSERVATION_FIELDS
 from auditor.models.receipts import MAX_RESULT_BYTES
-from auditor.adapters.catalog import credential_names
+from auditor.models.context import DeploymentTrust
 
 _STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
 
@@ -116,7 +116,8 @@ def verify_context(env, event, *, head, parents, message, expected_message, expe
     require(isinstance(run,str) and run.isascii() and run.isdigit()
             and 0 < len(run) <= 24 and run[0] != "0", "runtime_run_id")
     # Reject reviewed secret names and other API keys, including retired providers.
-    secret_names = (*credential_names(deployment), *GIT_SECRET_NAMES)
+    require(type(deployment) is DeploymentTrust, "deployment_trust")
+    secret_names = (deployment.credential_ref, *GIT_SECRET_NAMES)
     require(not any(value for name, value in env.items()
                     if name in secret_names or name.endswith("_API_KEY")),
             "runtime_credential_environment")

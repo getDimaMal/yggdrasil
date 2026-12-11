@@ -108,6 +108,7 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_no_deployment_pins_in_domain(self):
         import re
+        self.assertEqual(list(ROOT.rglob("*.json")), [], "No deployment JSON in auditor")
         for path in production_modules().values():
             text = path.read_text()
             self.assertIsNone(re.search(r'["\'][0-9a-f]{64}["\']', text), path)

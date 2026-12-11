@@ -37,21 +37,6 @@ def _read_config(path, *, expected_blob=None, digest_error="historical_config_di
         raise ValidationError("config_read") from None
 
 
-def load_reviewed_providers(deployment):
-    """Read provider destinations against an independent reviewed pin."""
-    require(type(deployment) is DeploymentTrust, "deployment_trust")
-    return _read_config(deployment.directory / "providers.json",
-                        expected_blob=deployment.providers_blob,
-                        digest_error="provider_config_digest")
-
-
-def load_reviewed_models(deployment):
-    require(type(deployment) is DeploymentTrust, "deployment_trust")
-    return _read_config(deployment.directory / "models.json",
-                        expected_blob=deployment.models_blob,
-                        digest_error="model_config_digest")
-
-
 def load_storage_configuration(path, *, expected_sha256):
     """Read the exact externally reviewed journal configuration."""
     require(isinstance(expected_sha256, str) and HEX.fullmatch(expected_sha256),
@@ -66,7 +51,7 @@ def load_storage_configuration(path, *, expected_sha256):
 
 def load_reviewed_storage(deployment):
     require(type(deployment) is DeploymentTrust, "deployment_trust")
-    return load_storage_configuration(deployment.directory / "storage.json",
+    return load_storage_configuration(deployment.storage_path,
                                       expected_sha256=deployment.storage_sha256)
 
 
