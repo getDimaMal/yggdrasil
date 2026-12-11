@@ -1,53 +1,40 @@
-from dataclasses import replace
-from datetime import datetime
-from datetime import timedelta
-from datetime import timezone
-from pathlib import Path
-import unittest
-
-
-from auditor.models.integrity import ValidationError
-from auditor.models.integrity import encode
-
-from auditor.tests.fixtures import post_synthetic
-from auditor.tests.fixtures import CurlFixture
-from auditor.storage.ledger import AttemptLedger
-import tempfile
-from auditor.tests.fixtures import envelope
-from auditor.models.integrity import digest
 import copy
-from auditor.models.journal import initial_state
-
-
-from auditor.tests.fixtures import REPOSITORY
-from auditor.tests.fixtures import BRANCH
-from auditor.tests.fixtures import ACTOR
-from auditor.tests.rehearsal import simulate_batch
-from unittest.mock import patch
-from auditor.tests.rehearsal import reserve_frozen_local
-from auditor.tests.fixtures import init_local_journal
-from auditor.tests.fixtures import GENESIS
-from auditor.tests.fixtures import REMOTE
-from auditor.tests.rehearsal import RehearsalJournal
-from auditor.tests.fixtures import local_journal
-from auditor.tests.fixtures import reviewed_journal
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
-from auditor.models.integrity import utc
-from auditor.tests.fixtures import JournalFixture
 import json
+import os
+import subprocess
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from dataclasses import asdict, replace
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from threading import Barrier, Lock
+from types import SimpleNamespace
+from unittest.mock import patch
 
-
-from auditor.tests.rehearsal import simulate_full_batch
-from threading import Lock
-from auditor.tests.rehearsal import run_local_mock
+from auditor.manifests import load_infrastructure
+from auditor.models.context import ExecutionContext, ExecutionTrust
+from auditor.models.infrastructure import JournalConfiguration
+from auditor.models.integrity import ValidationError, digest, encode, utc
+from auditor.models.journal import initial_state
+from auditor.services import authorization, planning
 from auditor.services.authorization import verify_claim_readback
-from auditor.tests.fixtures import MOCK_EXPERIMENT, IDENTITY
+from auditor.services.owner import OwnerService, compose_journal, journal_checks
+from auditor.services.runner import run
+from auditor.storage.journal import GitJournal
+from auditor.storage.ledger import AttemptLedger
+from auditor.tests.fixtures import (
+    ACTOR, BRANCH, EXPERIMENT, GENESIS, IDENTITY, MOCK_EXPERIMENT, REMOTE, REPOSITORY,
+    CurlFixture, JournalFixture, approval_record, envelope, init_local_journal,
+    local_journal, post_synthetic, reviewed_journal, workflow_records,
+)
+from auditor.tests.profile_fixture import ProfileFixture
+from auditor.tests.rehearsal import (
+    RehearsalJournal, reserve_frozen_local, run_local_mock, simulate_batch,
+    simulate_full_batch,
+)
 
-
-from auditor.tests.fixtures import EXPERIMENT
-from auditor.services import planning
-from auditor.services import authorization
 
 class TestMockTransport(unittest.TestCase):
     def setUp(self):
@@ -433,125 +420,182 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     patched. No fixture output is retained as scientific/provider evidence.
     """
     def setUp(self):
-        from contextlib import ExitStack
-        from dataclasses import asdict
-        from auditor.models.context import ExecutionTrust, ExecutionContext
-        from auditor.models.infrastructure import JournalConfiguration
-        from auditor.manifests import load_infrastructure
-        from auditor.storage.journal import GitJournal
-        from auditor.services.owner import OwnerService, compose_journal, journal_checks
-        from auditor.tests.profile_fixture import ProfileFixture
-        from auditor.tests.fixtures import workflow_records
-        import os
-        import subprocess
-
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.profile = ProfileFixture(self.root, task_count=1)
         self.experiment = self.profile.experiment
         self.identity = IDENTITY
-        self.revision, self.activation = "a"*64, "b"*64
+        self.revision = "a" * 64
+        self.activation = "b" * 64
         self.remote = "https://github.com/" + self.identity.repository + ".git"
         self.ref = "refs/heads/isolated-owner-runner"
         self.local = self.root / "isolated.git"
         self.local.mkdir()
+
         self.elapsed = 0.0
         self.epoch = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.calls, self.keys, self.waits, self.lines = [], [], [], []
         self.ready = None
         self.fault = None
-        self.approval = {"schema": "owner-approval", "version": 2,
-            "profile_blob": self.experiment.profile.profile_blob,
-            "activation_id": "test-run", "revision": self.revision,
-            "approved_at": self.epoch.isoformat(),
-            "expires_at": (self.epoch + timedelta(hours=1)).isoformat(),
-            "owner": self.identity.actor, "rights_ref": "test-rights",
-            "account_ref": "test-account", "environment_ref": "test-env",
-            "paid_budget": 0, "requests": self.experiment.profile.policy.max_requests,
-            "reserved_tokens": self.experiment.profile.policy.reserved_tokens,
-            "minute_tokens": self.experiment.profile.policy.minute_tokens,
-            "daily_tokens_available": self.experiment.profile.policy.reserved_tokens,
-            "daily_requests_available": self.experiment.profile.policy.max_requests,
-            "exclusive_account_window": True, "public_subset_only": True,
-            "publish_normalized_results": True}
 
+        # All actual Git operations are confined to the disposable repository.
         stack = ExitStack()
         self.addCleanup(stack.close)
-        real_run = subprocess.run
-        # Keep actual bounded git subprocesses, but enforce file-only transport
-        # and a clean configuration. Any other remote/command is a test failure.
-        git_env = {"PATH": os.environ["PATH"], "HOME": str(self.root),
-                   "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
-                   "GIT_ALLOW_PROTOCOL": "file", "GIT_TERMINAL_PROMPT": "0",
-                   "GIT_CONFIG_COUNT": "0", "LC_ALL": "C"}
-        def local_git(args, **kw):
-            self.assertEqual(args[0:2], ["git", "-C"])
-            self.assertNotIn("env", kw)
-            args = [str(x) for x in args]
-            args = [str(self.local) if x == self.remote else x for x in args]
-            self.assertFalse(any("://" in x or x.startswith("git@") for x in args))
-            return real_run(args, **kw, env=git_env)
-        stack.enter_context(patch("auditor.storage.journal.subprocess.run", side_effect=local_git))
+        self._isolate_git(stack)
+        self._freeze_time(stack)
+        self._compose_owner()
+        self._reserve_batch()
+        self._prepare_runner_inputs()
 
-        # Deterministic wall clock AND monotonic clock, including SQLite
-        # reserve/finish timestamps, so the real live spacing checks run.
+    def _isolate_git(self, stack):
+        real_run = subprocess.run
+        git_env = {
+            "PATH": os.environ["PATH"],
+            "HOME": str(self.root),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_ALLOW_PROTOCOL": "file",
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_CONFIG_COUNT": "0",
+            "LC_ALL": "C",
+        }
+
+        def local_git(args, **kwargs):
+            self.assertEqual(args[:2], ["git", "-C"])
+            self.assertNotIn("env", kwargs)
+            local_args = [
+                str(self.local) if str(arg) == self.remote else str(arg)
+                for arg in args
+            ]
+            self.assertFalse(any("://" in arg or arg.startswith("git@") for arg in local_args))
+            return real_run(local_args, **kwargs, env=git_env)
+
+        stack.enter_context(patch(
+            "auditor.storage.journal.subprocess.run", side_effect=local_git
+        ))
+
+    def _freeze_time(self, stack):
+        # Both wall-clock and monotonic time use the same test timeline.
         test = self
+
         class WallClock(datetime):
             @classmethod
             def now(cls, tz=None):
                 value = test.epoch + timedelta(seconds=test.elapsed)
                 return value.astimezone(tz) if tz else value.replace(tzinfo=None)
-        for module in ("auditor.models.journal", "auditor.storage.ledger",
-                       "auditor.services.authorization", "auditor.services.execution",
-                       "auditor.services.runner", "auditor.services.publication"):
+
+        for module in (
+            "auditor.models.journal",
+            "auditor.storage.ledger",
+            "auditor.services.authorization",
+            "auditor.services.execution",
+            "auditor.services.runner",
+            "auditor.services.publication",
+        ):
             stack.enter_context(patch(module + ".datetime", WallClock))
 
+    def _compose_owner(self):
         checks = journal_checks(self.experiment, self.identity)
+        profile = self.experiment.profile
+
         def factory(*, remote, genesis):
-            return GitJournal(checks=checks, configuration=JournalConfiguration(
-                remote, self.ref, genesis, 45, profile_blob=self.experiment.profile.profile_blob))
+            return GitJournal(
+                checks=checks,
+                configuration=JournalConfiguration(
+                    remote, self.ref, genesis, 45, profile_blob=profile.profile_blob
+                ),
+            )
+
         seed = init_local_journal(self.local, factory=factory)
-        infra = self.root / "infrastructure.json"
-        raw = encode({"schema": "experiment-infrastructure", "version": 2,
-            "profile_blob": self.experiment.profile.profile_blob,
+        infrastructure_path = self.root / "infrastructure.json"
+        infrastructure_bytes = encode({
+            "schema": "experiment-infrastructure",
+            "version": 2,
+            "profile_blob": profile.profile_blob,
             "workflow": asdict(self.identity),
-            "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3,
+            "runtime": {
+                "claim_wait_seconds": 150,
+                "claim_poll_seconds": 3,
                 "checkout_git_timeout_seconds": 30,
-                "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60}},
-            "journal": {"remote": self.remote, "ref": self.ref,
-                "genesis": seed.genesis, "git_timeout_seconds": 45}})
-        infra.write_bytes(raw)
-        trust = ExecutionTrust(infra, digest(raw), self.experiment.profile.profile_blob,
-                               self.experiment.profile.validators[0].provider.credential_ref)
+                "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60},
+            },
+            "journal": {
+                "remote": self.remote,
+                "ref": self.ref,
+                "genesis": seed.genesis,
+                "git_timeout_seconds": 45,
+            },
+        })
+        infrastructure_path.write_bytes(infrastructure_bytes)
+        trust = ExecutionTrust(
+            infrastructure_path, digest(infrastructure_bytes),
+            profile.profile_blob, profile.validators[0].provider.credential_ref,
+        )
         identity, config, runtime = load_infrastructure(trust)
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
-        self.store = compose_journal(configuration=config, experiment=self.experiment, context=self.context)
-        self.owner = OwnerService(self.store, experiment=self.experiment, context=self.context)
-        self.plan, receipt = self.owner.reserve(self.approval, expected_head=seed.genesis,
-                                                publication_approved=True)
+        self.store = compose_journal(
+            configuration=config, experiment=self.experiment, context=self.context
+        )
+        self.owner = OwnerService(
+            self.store, experiment=self.experiment, context=self.context
+        )
+        self.genesis = seed.genesis
+
+    def _reserve_batch(self):
+        self.approval = dict(
+            approval_record(self.experiment.profile, owner=self.identity.actor),
+            activation_id="test-run",
+        )
+        self.plan, receipt = self.owner.reserve(
+            self.approval, expected_head=self.genesis, publication_approved=True
+        )
         self.reservation = receipt["reservation_commit"]
         self.before = self.store.read()
-        self.config = authorization.live_activation(self.approval, self.reservation,
-            identity=self.identity, experiment=self.experiment)
+
+    def _prepare_runner_inputs(self):
+        identity = self.identity
+        self.config = authorization.live_activation(
+            self.approval, self.reservation,
+            identity=identity, experiment=self.experiment,
+        )
         self.message = authorization.activation_message(self.plan, self.reservation)
-        self.env = dict(GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
-            GITHUB_REPOSITORY=identity.repository, GITHUB_REF=identity.ref,
-            GITHUB_EVENT_NAME="push", GITHUB_ACTOR=identity.actor,
-            GITHUB_TRIGGERING_ACTOR=identity.actor, GITHUB_RUN_ATTEMPT="1",
-            GITHUB_WORKFLOW_REF=identity.workflow, GITHUB_WORKFLOW_SHA=self.activation,
-            GITHUB_SHA=self.activation, GITHUB_RUN_ID="123", GITHUB_JOB=identity.job_key,
-            GITHUB_EVENT_PATH=str(self.root / "event.json"), RUNNER_TEMP=str(self.root))
-        self.raw_event = dict(ref=identity.ref, repository={"full_name":identity.repository},
-            sender={"login":identity.actor}, created=False, deleted=False, forced=False,
-            before=self.revision, after=self.activation,
-            head_commit={"id":self.activation, "message":self.message})
-        self.event = dict(repository=identity.repository, ref=identity.ref, actor=identity.actor,
-            event_name="push", run_attempt=1, before=self.revision, after=self.activation,
-            run_id="123", message=self.message)
+        self.env = {
+            "GITHUB_ACTIONS": "true",
+            "RUNNER_ENVIRONMENT": "github-hosted",
+            "GITHUB_REPOSITORY": identity.repository,
+            "GITHUB_REF": identity.ref,
+            "GITHUB_EVENT_NAME": "push",
+            "GITHUB_ACTOR": identity.actor,
+            "GITHUB_TRIGGERING_ACTOR": identity.actor,
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_WORKFLOW_REF": identity.workflow,
+            "GITHUB_WORKFLOW_SHA": self.activation,
+            "GITHUB_SHA": self.activation,
+            "GITHUB_RUN_ID": "123",
+            "GITHUB_JOB": identity.job_key,
+            "GITHUB_EVENT_PATH": str(self.root / "event.json"),
+            "RUNNER_TEMP": str(self.root),
+        }
+        self.raw_event = {
+            "ref": identity.ref,
+            "repository": {"full_name": identity.repository},
+            "sender": {"login": identity.actor},
+            "created": False, "deleted": False, "forced": False,
+            "before": self.revision, "after": self.activation,
+            "head_commit": {"id": self.activation, "message": self.message},
+        }
+        self.event = {
+            "repository": identity.repository, "ref": identity.ref,
+            "actor": identity.actor, "event_name": "push", "run_attempt": 1,
+            "before": self.revision, "after": self.activation,
+            "run_id": "123", "message": self.message,
+        }
         self.run_record, self.job_record = workflow_records(identity, self.activation)
         self.final_run, self.final_job = workflow_records(identity, self.activation, completed=True)
-        _, self.prepared = self.experiment.reconstruct(self.profile.source_stream, self.profile.verify_node)
+        _, self.prepared = self.experiment.reconstruct(
+            self.profile.source_stream, self.profile.verify_node
+        )
 
     def sleep(self, seconds):
         self.waits.append(seconds)
@@ -577,7 +621,6 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         return b"test-only-not-a-real-key"
 
     def transport(self, args, **kw):
-        from types import SimpleNamespace
         if "--version" in args:
             return SimpleNamespace(returncode=0, stdout=b"curl 8.4.0")
         self.assertEqual(len(self.keys), 1)
@@ -585,20 +628,19 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         matches = [p for p in self.prepared if p.body == raw
                    and p.validator.provider.endpoint == args[-1]]
         self.assertEqual(len(matches), 1)
-        p = matches[0]
-        self.calls.append(p.identity["request_sha256"])
+        prepared = matches[0]
+        self.calls.append(prepared.identity["request_sha256"])
         self.elapsed += 2
         if self.fault == "unavailable":
-            return CurlFixture(p, status=b"429", body=b"")(args, **kw)
+            return CurlFixture(prepared, status=b"429", body=b"")(args, **kw)
         # Live-shaped unit test records exist only in the disposable profile.
         # The real-profile rehearsal still uses its explicitly rejected marker.
         decision = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
             "rationale": "Unit test data only.", "left_components": ["test"],
-            "right_components": ["test"], "evidence_ids": list(p.primary_ids)}
-        return CurlFixture(p, body=encode(envelope(p, decision)))(args, **kw)
+            "right_components": ["test"], "evidence_ids": list(prepared.primary_ids)}
+        return CurlFixture(prepared, body=encode(envelope(prepared, decision)))(args, **kw)
 
     def run_job(self, **changes):
-        from auditor.services.runner import run
         args = dict(context=self.context, experiment=self.experiment,
             source_stream=self.profile.source_stream, verify_node=self.profile.verify_node,
             env=self.env, read_checkout=lambda: {"head": self.activation,
@@ -617,30 +659,51 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             job=self.final_job, read_job_logs=read_logs, publication_approved=True)
         return self.owner.finalize(**{**args, **changes})
 
-    def test_owner_runner_publish_and_replay_rejection(self):
+    def test_owner_runner_publishes_exact_batch(self):
         self.run_job()
-        count = self.experiment.profile.policy.max_requests
-        self.assertEqual(self.calls, [a["identity"]["request_sha256"] for a in self.plan["attempts"]])
-        self.assertEqual(self.waits, [self.experiment.profile.policy.spacing_seconds]*(count-1))
-        self.assertEqual(len(self.keys), 1)
-        claim = self.store.read()
-        # The authenticated job identity must survive all the way to publication.
-        wrong = dict(self.final_job, id=457, url=self.final_job["url"].replace("/456", "/457"))
-        with self.assertRaisesRegex(ValidationError, "controller_observed_job_changed"):
-            self.finalize(job=wrong)
-        self.assertEqual(self.store.read(), claim)
         receipt = self.finalize()
-        self.assertEqual(receipt["totals"]["provisional"], count)
+
+        self.assertEqual(self.calls, [
+            attempt["identity"]["request_sha256"]
+            for attempt in self.profile.expected_attempts()
+        ])
+        self.assertEqual(self.waits, [61, 61])
+        self.assertEqual(len(self.keys), 1)
+        self.assertEqual(receipt["totals"]["provisional"], 3)
         persisted = self.store.read_result(receipt["bundle_sha256"])
         self.assertEqual(persisted["canonical_changes"], 0)
         self.assertEqual(persisted["origin"]["job_id"], "456")
         self.assertEqual(self.store.read()[0], receipt["result_commit"])
+
+    def test_rejects_wrong_job_without_consuming_publication(self):
+        self.run_job()
+        claim = self.store.read()
+        wrong_job = dict(
+            self.final_job, id=457,
+            url=self.final_job["url"].replace("/456", "/457"),
+        )
+
+        with self.assertRaisesRegex(ValidationError, "controller_observed_job_changed"):
+            self.finalize(job=wrong_job)
+
+        self.assertEqual(self.store.read(), claim)
+        receipt = self.finalize()
+        self.assertEqual(receipt["totals"]["provisional"], 3)
+        self.assertEqual(self.store.read()[0], receipt["result_commit"])
+
+    def test_rejects_execution_and_publication_replay(self):
+        self.run_job()
+        self.finalize()
+        published = self.store.read()
+
         with self.assertRaises(ValidationError):
             self.run_job()
-        self.assertEqual(len(self.keys), 1)
-        self.assertEqual(len(self.calls), count)
         with self.assertRaises(ValidationError):
             self.finalize()
+
+        self.assertEqual(len(self.keys), 1)
+        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(self.store.read(), published)
 
     def test_invalid_activation_rejected_before_claim_or_key(self):
         with self.assertRaisesRegex(ValidationError, "runtime_context"):
@@ -655,7 +718,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         receipt = self.finalize()
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(receipt["totals"]["usage_unknown"], 1)
-        self.assertEqual(receipt["totals"]["not_run"], self.experiment.profile.policy.max_requests-1)
+        self.assertEqual(receipt["totals"]["not_run"], 2)
         self.assertEqual(receipt["totals"]["provisional"], 0)
 
 
