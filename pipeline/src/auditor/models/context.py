@@ -4,11 +4,16 @@ import re
 from auditor.models.integrity import HEX, require
 from pathlib import Path
 
+MAX_STORE_GIT_TIMEOUT_SECONDS = 45
+MAX_CHECKOUT_GIT_TIMEOUT_SECONDS = 30
+
+
 @dataclass(frozen=True)
 class StoreConfiguration:
     remote: str | Path
     ref: str
     genesis: str
+    git_timeout_seconds: int
     read_only: bool = False
     profile_blob: str | None = None
 
@@ -24,6 +29,9 @@ class StoreConfiguration:
                         for p in self.ref.split("/"))
                 and not self.ref.endswith("/"), "store_ref")
         require(isinstance(self.genesis, str) and HEX.fullmatch(self.genesis), "store_genesis")
+        require(type(self.git_timeout_seconds) is int
+                and 0 < self.git_timeout_seconds <= MAX_STORE_GIT_TIMEOUT_SECONDS,
+                "store_git_timeout")
         require(type(self.read_only) is bool, "store_read_only")
         require(self.profile_blob is None or (
                 isinstance(self.profile_blob, str) and HEX.fullmatch(self.profile_blob)),
@@ -119,6 +127,7 @@ class RuntimePolicy:
     claim_wait_seconds: int
     claim_poll_seconds: int
     transport: TransportPolicy
+    checkout_git_timeout_seconds: int
 
     def __post_init__(self):
         require(type(self.claim_wait_seconds) is int
@@ -128,6 +137,9 @@ class RuntimePolicy:
                     self.claim_wait_seconds, MAX_CLAIM_POLL_SECONDS),
                 "runtime_claim_policy")
         require(type(self.transport) is TransportPolicy, "runtime_transport_policy")
+        require(type(self.checkout_git_timeout_seconds) is int
+                and 0 < self.checkout_git_timeout_seconds <= MAX_CHECKOUT_GIT_TIMEOUT_SECONDS,
+                "runtime_git_timeout")
 
 
 @dataclass(frozen=True)

@@ -36,18 +36,19 @@ def load_reviewed_infrastructure(deployment):
         require(doc["profile_blob"] == deployment.profile_blob, "infrastructure_profile")
         workflow = _fields(doc["workflow"], "repository ref actor workflow_path workflow_id "
                             "workflow_name job_key job_name activation_path", "infrastructure_schema")
-        storage = _fields(doc["storage"], "remote ref genesis", "infrastructure_schema")
+        storage = _fields(doc["storage"], "remote ref genesis git_timeout_seconds", "infrastructure_schema")
         identity = WorkflowIdentity(**workflow)
         configuration = StoreConfiguration(**storage, profile_blob=doc["profile_blob"])
         require(configuration.remote == "https://github.com/" + identity.repository + ".git",
                 "execution_storage_repository")
         require(configuration.ref != identity.ref, "infrastructure_journal_ref")
         runtime_fields = _fields(doc["runtime"],
-            "claim_wait_seconds claim_poll_seconds transport", "infrastructure_schema")
+            "claim_wait_seconds claim_poll_seconds transport checkout_git_timeout_seconds", "infrastructure_schema")
         transport = TransportPolicy(**_fields(runtime_fields["transport"],
             "connect_timeout_seconds request_timeout_seconds", "infrastructure_schema"))
         runtime = RuntimePolicy(runtime_fields["claim_wait_seconds"],
-                                runtime_fields["claim_poll_seconds"], transport)
+                                runtime_fields["claim_poll_seconds"], transport,
+                                runtime_fields["checkout_git_timeout_seconds"])
         return identity, configuration, runtime
     except ValidationError:
         raise

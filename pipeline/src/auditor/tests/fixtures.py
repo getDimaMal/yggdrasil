@@ -112,9 +112,10 @@ INFRASTRUCTURE_FIXTURE = PROFILE_ROOT / "infrastructure.json"
 INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 1,
     "profile_blob": PROFILE_BLOB, "workflow": asdict(IDENTITY),
     "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3,
+        "checkout_git_timeout_seconds": 30,
         "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60}},
     "storage": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
-        "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64}}))
+        "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64, "git_timeout_seconds": 45}}))
 DEPLOYMENT = DeploymentTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
 _, STORAGE, RUNTIME = load_reviewed_infrastructure(DEPLOYMENT)
@@ -144,7 +145,7 @@ def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
         partial(publication.validate_bundle, experiment=EXPERIMENT),
         partial(publication.build_bundle, experiment=EXPERIMENT),
         partial(publication.result_pointer, experiment=EXPERIMENT))
-    return GitReservationStore(checks=checks, configuration=StoreConfiguration(remote, REF, genesis))
+    return GitReservationStore(checks=checks, configuration=StoreConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
 
 
 PROVIDERS = {

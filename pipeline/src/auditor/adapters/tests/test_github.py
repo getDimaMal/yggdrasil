@@ -76,3 +76,17 @@ class WorkflowObservationTests(unittest.TestCase):
                 observe_workflow(run,job,run_id=self.fixture.binding["run_id"],
                     activation_sha=self.fixture.binding["activation_sha"],phase="claim")
 
+
+
+class CheckoutTimeoutTests(unittest.TestCase):
+    def test_checkout_git_timeout_is_explicit(self):
+        from unittest.mock import patch
+        from subprocess import CompletedProcess
+        from auditor.adapters.github import read_checkout
+        with patch("auditor.adapters.github.subprocess.run", side_effect=[
+                CompletedProcess([], 0, stdout=b"head parent"),
+                CompletedProcess([], 0, stdout=b""),
+                CompletedProcess([], 0, stdout=b"A\tactivation.json"),
+                CompletedProcess([], 0, stdout=b"message")]) as run:
+            self.assertEqual(read_checkout(timeout_seconds=13)["head"], "head")
+            self.assertEqual([c.kwargs["timeout"] for c in run.call_args_list], [13]*4)

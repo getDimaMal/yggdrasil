@@ -12,7 +12,7 @@ from auditor.models.integrity import HEX, require, digest, encode
 from auditor.models.context import WorkflowIdentity
 from auditor.models.reservation import OBSERVATION_FIELDS
 from auditor.models.receipts import MAX_RESULT_BYTES
-from auditor.models.context import DeploymentTrust
+from auditor.models.context import DeploymentTrust, MAX_CHECKOUT_GIT_TIMEOUT_SECONDS
 
 _STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
 
@@ -137,9 +137,11 @@ def verify_context(env, event, *, head, parents, message, expected_message, expe
     return {"run_id":run,"revision":head,"parent_revision":before,
             "event":"push","first_attempt":True,"credentials_in_named_env":False}
 
-def git(*args):
+def git(*args, timeout_seconds):
+    require(type(timeout_seconds) is int and 0 < timeout_seconds <= MAX_CHECKOUT_GIT_TIMEOUT_SECONDS,
+            "runtime_git_timeout")
     try:
-        p = subprocess.run(["git",*args], capture_output=True, check=False, timeout=30)
+        p = subprocess.run(["git",*args], capture_output=True, check=False, timeout=timeout_seconds)
     except (OSError,subprocess.TimeoutExpired):
         raise ValidationError("runtime_git_error") from None
     require(p.returncode == 0, "runtime_git_error")
@@ -152,13 +154,15 @@ def read_event(path):
     return json.loads(path.read_bytes())
 
 
-def read_checkout():
+def read_checkout(*, timeout_seconds):
     """Read the actual clean checkout and its single-parent activation facts."""
-    lineage = git("rev-list","--parents","-n","1","HEAD").split()
-    require(len(lineage)==2 and not git("status","--porcelain"),"runtime_dirty_checkout")
+    def read(*args):
+        return git(*args, timeout_seconds=timeout_seconds)
+    lineage = read("rev-list","--parents","-n","1","HEAD").split()
+    require(len(lineage)==2 and not read("status","--porcelain"),"runtime_dirty_checkout")
     return {"head":lineage[0],"parents":lineage[1:],
-        "changes":git("diff-tree","--no-commit-id","--name-status","-r",lineage[1],lineage[0]).splitlines(),
-        "message":git("show","-s","--format=%B","HEAD")}
+        "changes":read("diff-tree","--no-commit-id","--name-status","-r",lineage[1],lineage[0]).splitlines(),
+        "message":read("show","-s","--format=%B","HEAD")}
 
 
 RECEIPT_MARKER = "AUDITOR-LIVE-RECEIPT"

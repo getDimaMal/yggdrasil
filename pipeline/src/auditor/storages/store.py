@@ -66,7 +66,7 @@ class GitReservationStore:
                  "-c", "user.name=Auditor reservation controller",
                  "-c", "user.email=reservation-controller@users.noreply.github.com",
                  *args], input=input_bytes, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, check=False, timeout=45)
+                stderr=subprocess.PIPE, check=False, timeout=self.configuration.git_timeout_seconds)
         except (OSError, subprocess.TimeoutExpired):
             raise ValidationError("git_operation_unknown") from None
         # Never propagate raw git stderr or credential-helper diagnostics.

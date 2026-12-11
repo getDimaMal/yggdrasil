@@ -16,7 +16,8 @@ def main(*,experiment=None,context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(type(experiment) is Experiment, "execution_experiment_missing")
     return run(context=context,experiment=experiment,
-        source_stream=stream_frozen_source,verify_node=verify_node,env=os.environ,read_checkout=read_checkout,
+        source_stream=stream_frozen_source,verify_node=verify_node,env=os.environ,
+        read_checkout=lambda:read_checkout(timeout_seconds=context.runtime.checkout_git_timeout_seconds),
         read_activation=lambda path:Path(path).read_bytes(),read_event=read_event,
         read_key=lambda:sys.stdin.buffer.read(513),emit=lambda line:print(line,flush=True),
         transport_run=subprocess.run,clock=time.monotonic,sleep=time.sleep)

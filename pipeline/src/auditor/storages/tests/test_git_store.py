@@ -19,6 +19,20 @@ class GitStoreTests(unittest.TestCase):
     def setUp(self):
         self.fixture = JournalFixture(self.addCleanup)
 
+    def test_git_subprocess_uses_reviewed_timeout(self):
+        from unittest.mock import patch
+        from auditor.storages.store import GitReservationStore
+        config = replace(self.fixture.store.configuration, git_timeout_seconds=17)
+        store = GitReservationStore(checks=self.fixture.store.checks, configuration=config)
+        with patch("auditor.storages.store.subprocess.run",
+                   return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b"")) as run:
+            self.assertEqual(store._git(self.fixture.remote, "status"), b"ok")
+            self.assertEqual(run.call_args.kwargs["timeout"], 17)
+        with patch("auditor.storages.store.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired("git", 17)):
+            with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
+                store._git(self.fixture.remote, "status")
+
     def test_persistence_and_replay_across_controllers(self):
         h,s=self.fixture.store.read()
         self.assertEqual((h,s),(self.fixture.genesis,initial()))

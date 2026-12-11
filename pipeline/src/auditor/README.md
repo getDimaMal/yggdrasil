@@ -62,3 +62,5 @@ Ordinary tests are offline; the [full CI verification](../../../.github/workflow
 [Data manifest](../../../data/manifest.json) · [Archived development trials](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pre-cleanup) · [Full verification](https://github.com/getDimaMal/yggdrasil/actions/runs/48774109877).
 
 [Detailed previous documentation](https://github.com/getDimaMal/yggdrasil/blob/2ae4fba3cdbe6e26b5bb31e810cf1f06621a421ab0dec119ab8ced3ecd06c161/pipeline/src/auditor/README.md), including execution constraints and historical evidence links. Preserve historical records separately from current instructions.
+
+The infrastructure manifest also specifies `runtime.checkout_git_timeout_seconds` for checkout inspection and `storage.git_timeout_seconds` for journal Git operations. Both are required and bounded by code-level safety ceilings.

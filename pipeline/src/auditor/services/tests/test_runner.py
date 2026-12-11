@@ -25,7 +25,7 @@ class ClaimWaitTests(unittest.TestCase):
                     return before
                 with self.assertRaisesRegex(ValidationError, "academic_claim_timeout"):
                     wait_for_claim(SimpleNamespace(read=read), before, {},
-                        identity=None, experiment=None, runtime=RuntimePolicy(wait, poll, TransportPolicy(10, 60)),
+                        identity=None, experiment=None, runtime=RuntimePolicy(wait, poll, TransportPolicy(10, 60), 30),
                         clock=clock, sleep=sleep)
                 self.assertEqual(sleeps, expected)
                 self.assertEqual(now, wait)
@@ -39,5 +39,5 @@ class ClaimWaitTests(unittest.TestCase):
             return ("new", {"batches": []})
         with self.assertRaisesRegex(ValidationError, "academic_claim_timeout"):
             wait_for_claim(SimpleNamespace(read=read), ("old", {}), {},
-                identity=None, experiment=None, runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60)),
+                identity=None, experiment=None, runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60), 30),
                 clock=lambda: now, sleep=lambda _: self.fail("unexpected sleep"))

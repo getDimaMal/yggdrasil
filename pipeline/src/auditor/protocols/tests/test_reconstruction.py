@@ -311,7 +311,8 @@ class CurrentProfileTests(unittest.TestCase):
         raw = encode({"schema": "experiment-infrastructure", "version": 1,
             "profile_blob": self.profile.profile_blob, "workflow": asdict(IDENTITY),
             "runtime": asdict(RUNTIME),
-            "storage": {"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile", "genesis": "b"*64}})
+            "storage": {"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile", "genesis": "b"*64,
+                        "git_timeout_seconds": STORAGE.git_timeout_seconds}})
         (self.root / "infrastructure.json").write_bytes(raw)
         deployment = replace(DEPLOYMENT, infrastructure_path=self.root / "infrastructure.json",
             infrastructure_sha256=digest(raw), profile_blob=self.profile.profile_blob,
@@ -347,7 +348,7 @@ class CurrentProfileTests(unittest.TestCase):
         pin = self.profile.profile_blob
         def factory(*, remote, genesis):
             return GitReservationStore(checks=checks, configuration=StoreConfiguration(
-                remote, "refs/heads/local-profile", genesis, profile_blob=pin))
+                remote, "refs/heads/local-profile", genesis, 45, profile_blob=pin))
         root = self.root / "local-journal.git"
         root.mkdir()
         store = _fixture_store(root, factory=factory)

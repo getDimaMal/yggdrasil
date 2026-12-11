@@ -458,7 +458,7 @@ class AcademicFixtureStore(GitReservationStore):
                 "academic_publication_local_only")
         self.experiment=experiment
         super().__init__(checks=checks,
-            configuration=StoreConfiguration(remote,ref,genesis))
+            configuration=StoreConfiguration(remote,ref,genesis,45))
 
     def _validate_result(self,bundle,batch,claim_commit):
         require(Path(self.remote).is_absolute() and Path(self.remote).is_dir(),
@@ -564,7 +564,7 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
         require(isinstance(remote,Path) and remote.is_absolute() and remote.is_dir(),
                 "academic_fixture_local_only")
         return GitReservationStore(checks=checks,
-            configuration=StoreConfiguration(remote,"refs/heads/offline-rehearsal",genesis))
+            configuration=StoreConfiguration(remote,"refs/heads/offline-rehearsal",genesis,45))
     return verify_local_claim(prepared,revision="a"*64,transport=True,publication=True,
         experiment=experiment,identity=identity,deployment=deployment,
         factory=factory,review_active_catalog=True)
