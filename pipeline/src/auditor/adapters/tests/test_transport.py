@@ -11,11 +11,11 @@ from auditor.models.integrity import ValidationError
 from auditor.models.wire import RESPONSE_LIMIT
 from auditor.models.requests import PreparedRequest
 from auditor.models.integrity import encode
-from auditor.tests.fixtures import make_plan
+from auditor.tests.fixtures import build_plan
 from auditor.adapters.transport import _bounded_post, TransportHTTPError
 from auditor.tests.fixtures import _curl_once, CurlFixture, EXPERIMENT
-from auditor.storage.ledger import Ledger
-from auditor.services.execution import exact_plan
+from auditor.storage.ledger import AttemptLedger
+from auditor.services.execution import verify_plan
 import tempfile
 from auditor.tests.fixtures import envelope
 from auditor.tests.fixtures import PROVIDERS, MODELS
@@ -124,7 +124,7 @@ class HistoricalTransportTests(unittest.TestCase):
             c = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += tokens
-        return make_plan(activation_id="transport-fixture", approval_ref="fixture",
+        return build_plan(activation_id="transport-fixture", approval_ref="fixture",
             rights_ref="fixture", revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=ps, reservations={p.identity["request_sha256"]:tokens for p in ps},
@@ -165,7 +165,7 @@ class HistoricalTransportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError,"provider_budget"):
             self.plan([a,b],{provider:{"requests":1,"tokens":10000}})
         plan = self.plan([a,b])
-        ledger = Ledger(Path(self.tmp.name)/"replay.sqlite3",plan,initialize=True)
+        ledger = AttemptLedger(Path(self.tmp.name)/"replay.sqlite3",plan,initialize=True)
         ledger.reserve(a)
         with self.assertRaisesRegex(ValidationError,"attempt_already_reserved"):
             ledger.reserve(a)
@@ -181,9 +181,9 @@ class HistoricalTransportTests(unittest.TestCase):
             reserved_tokens=10000, minute_tokens=8000)
         fixture = SimpleNamespace(profile=SimpleNamespace(policy=policy,
             scope=EXPERIMENT.profile.scope), validators=EXPERIMENT.validators,
-            frozen_reservations=lambda prepared:{p.identity["request_sha256"]:10000})
+            reservations=lambda prepared:{p.identity["request_sha256"]:10000})
         with self.assertRaisesRegex(ValidationError,"academic_transport_budget"):
-            exact_plan(plan,[p],experiment=fixture)
+            verify_plan(plan,[p],experiment=fixture)
 
 
 class SafeHttpDiagnosticTests(unittest.TestCase):

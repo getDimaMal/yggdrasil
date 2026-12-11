@@ -10,11 +10,11 @@ def verify_profile(profile_path, expected_blob):
     from pathlib import Path
     ROOT = Path(__file__).resolve().parents[4]
     from auditor.adapters.learning_commons import stream_frozen_source, verify_node
-    from auditor.services.planning import candidate_plan
+    from auditor.services.planning import experiment_plan
     experiment = compose_experiment(profile_path=profile_path, expected_blob=expected_blob,
                                     repository_root=ROOT, method=academic_alignment)
     report, prepared = experiment.reconstruct(stream_frozen_source, verify_node)
-    plan = candidate_plan(prepared, experiment=experiment,
+    plan = experiment_plan(prepared, experiment=experiment,
         activation_id="offline-check", approval_ref="not-authorized",
         revision="0"*64, expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")
     from auditor.tests.fixtures import DEPLOYMENT

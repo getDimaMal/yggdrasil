@@ -12,7 +12,7 @@ from auditor.models.integrity import HEX, require, digest, encode
 from auditor.models.infrastructure import WorkflowIdentity
 from auditor.models.journal import OBSERVATION_FIELDS
 from auditor.models.receipts import MAX_RESULT_BYTES
-from auditor.models.context import DeploymentTrust
+from auditor.models.context import ExecutionTrust
 from auditor.models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS
 
 _STATUS_FIELDS = {"workflow_status", "job_status", "workflow_conclusion", "job_conclusion"}
@@ -95,7 +95,7 @@ def verify_observation_continuity(claim, final, *, identity):
 GIT_SECRET_NAMES = ("GH_TOKEN", "GITHUB_TOKEN")
 MAX_EVENT_BYTES = 2_000_000
 
-def verify_context(env, event, *, head, parents, message, expected_message, expected_workflow, identity, deployment):
+def verify_runner_context(env, event, *, head, parents, message, expected_message, expected_workflow, identity, deployment):
     """Cross-check Actions context and checked-out Git objects.
 
     This is a consistency check inside a reviewed workflow, not independent
@@ -117,7 +117,7 @@ def verify_context(env, event, *, head, parents, message, expected_message, expe
     require(isinstance(run,str) and run.isascii() and run.isdigit()
             and 0 < len(run) <= 24 and run[0] != "0", "runtime_run_id")
     # Reject reviewed secret names and other API keys, including retired providers.
-    require(type(deployment) is DeploymentTrust, "deployment_trust")
+    require(type(deployment) is ExecutionTrust, "deployment_trust")
     secret_names = (deployment.credential_ref, *GIT_SECRET_NAMES)
     require(not any(value for name, value in env.items()
                     if name in secret_names or name.endswith("_API_KEY")),

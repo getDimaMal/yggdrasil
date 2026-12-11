@@ -6,10 +6,10 @@ from unittest.mock import patch
 from auditor.tests.rehearsal import reserve_frozen_local
 from auditor.tests.fixtures import _fixture_store
 from auditor.models.integrity import ValidationError
-from auditor.tests.fixtures import GitReservationStore, GENESIS, REMOTE
+from auditor.tests.fixtures import GitJournal, GENESIS, REMOTE
 from auditor.tests.rehearsal import AcademicFixtureStore
 from auditor.tests.fixtures import pilot_store
-from auditor.models.journal import initial
+from auditor.models.journal import initial_state
 
 class AcademicReservationTests(unittest.TestCase):
     def test_production_remote_rejected_before_plan_or_io(self):
@@ -32,12 +32,12 @@ class AcademicReservationTests(unittest.TestCase):
             root = Path(directory)/"journal.git"
             root.mkdir()
             store = _fixture_store(root)
-            self.assertEqual(store.read(), (store.genesis, initial()))
+            self.assertEqual(store.read(), (store.genesis, initial_state()))
             plan = dict(activation_id="fixture", approval_ref="fixture", rights_ref="fixture",
                         revision="a"*64, expires_at="2099-01-01T00:00:00+00:00")
             with self.assertRaisesRegex(ValidationError, "academic_request_set"):
                 reserve_frozen_local(store, plan, [], expected_head=store.genesis)
-            self.assertEqual(store.read(), (store.genesis, initial()))
+            self.assertEqual(store.read(), (store.genesis, initial_state()))
 
     def test_claim_rejects_production_before_io(self):
         from auditor.tests.rehearsal import claim_frozen_local

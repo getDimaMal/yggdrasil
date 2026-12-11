@@ -9,7 +9,7 @@ MAX_CHECKOUT_GIT_TIMEOUT_SECONDS = 30
 
 
 @dataclass(frozen=True)
-class StoreConfiguration:
+class JournalConfiguration:
     remote: str | Path
     ref: str
     genesis: str

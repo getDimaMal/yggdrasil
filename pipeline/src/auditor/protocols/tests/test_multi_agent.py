@@ -3,7 +3,7 @@ import json
 import unittest
 from dataclasses import replace
 
-from auditor.tests.fixtures import pilot_validators, baseline, compare, frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload
+from auditor.tests.fixtures import pilot_validators, protocol, compare, tasks, normalize, prepare_review, prepare_synthetic, render_payload
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.models.wire import failure
@@ -19,7 +19,7 @@ class MultiAgentTests(unittest.TestCase):
         g, o = (json.loads(p.body) for p in (self.g, self.q))
         self.assertEqual(g["messages"], o["messages"])
         self.assertEqual(g["response_format"], o["response_format"])
-        self.assertEqual(g["response_format"], baseline()[0]["response_format"])
+        self.assertEqual(g["response_format"], protocol()[0]["response_format"])
         self.assertEqual(self.g.payload_sha256, self.q.payload_sha256)
         self.assertNotEqual(self.g.identity["request_sha256"], self.q.identity["request_sha256"])
         self.assertEqual(self.g.identity["request_sha256"], digest(self.g.body))
@@ -140,11 +140,11 @@ class MultiAgentTests(unittest.TestCase):
             render_payload(task, {"A": "first", "B": "second"})
         with self.assertRaisesRegex(ValidationError, "unexpected_description_id"):
             render_payload(task, dict(descriptions, D="extra"))
-        self.assertEqual(len(frozen_tasks()), 4)
+        self.assertEqual(len(tasks()), 4)
         with self.assertRaisesRegex(ValidationError, "task_outside_experiment"):
             prepare_review("validator-a", "unknown", {})
         with self.assertRaisesRegex(ValidationError, "description_digest"):
-            prepare_review("validator-a", frozen_tasks()[0]["task_id"], {})
+            prepare_review("validator-a", tasks()[0]["task_id"], {})
 
 
 class ProtocolIndependenceTests(unittest.TestCase):
@@ -156,7 +156,7 @@ class ProtocolIndependenceTests(unittest.TestCase):
         def node(i, description):
             return {"id": i, "statement_code": i, "grades": "6",
                     "description_sha256": digest(description.encode())}
-        schema = baseline()[0]["response_format"]["json_schema"]["schema"]
+        schema = protocol()[0]["response_format"]["json_schema"]["schema"]
         provider = Provider("offline-provider", "https://example.invalid/chat", "FIXTURE_API_KEY", "chat-completions-reasoning-v1")
         decision = dict(DECISION, evidence_ids=["X", "Y"])
         for task_id, count in (("different-study-a", 2), ("different-study-b", 4)):

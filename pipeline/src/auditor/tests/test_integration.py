@@ -5,9 +5,9 @@ import unittest
 from auditor.tests.fixtures import pilot_validators, prepare_synthetic
 from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import ACTOR, BRANCH, REPOSITORY, activation_message
-from auditor.storage.journal import GitReservationStore
+from auditor.storage.journal import GitJournal
 from auditor.tests.fixtures import pilot_store
-from auditor.tests.fixtures import make_plan
+from auditor.tests.fixtures import build_plan
 from auditor.tests.rehearsal import simulate_full_batch
 
 from auditor.tests.fixtures import JournalFixture
@@ -19,7 +19,7 @@ class FullIntegrationTests(unittest.TestCase):
     def args(self):
         ps=[prepare_synthetic(n) for n in pilot_validators()]
         caps={"fixture-provider":{"requests":3,"tokens":24000}}
-        plan=make_plan(activation_id="full-fixture",approval_ref="fixture",
+        plan=build_plan(activation_id="full-fixture",approval_ref="fixture",
             rights_ref="fixture",revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=ps,reservations={p.identity["request_sha256"]:
@@ -113,12 +113,12 @@ class MockLifecycleTests(unittest.TestCase):
         calls=[]
         def worker(i):
             other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
-            original=other._git
+            original=other._run_git
             def sync(directory,*args,**kwargs):
                 if args[0]=="push":
                     barrier.wait()
                 return original(directory,*args,**kwargs)
-            other._git=sync
+            other._run_git=sync
             def mock(p):
                 with lock:
                     calls.append(i)
@@ -134,13 +134,13 @@ class MockLifecycleTests(unittest.TestCase):
 
     def test_lost_claim_ack_prevents_any_mock_and_retry(self):
         a=self.args()
-        original=self.fixture.store._git
+        original=self.fixture.store._run_git
         def lost(directory,*args,**kwargs):
             result=original(directory,*args,**kwargs)
             if args[0]=="push":
                 raise ValidationError("git_operation_unknown")
             return result
-        self.fixture.store._git=lost
+        self.fixture.store._run_git=lost
         def forbidden(p):
             self.fail("unexpected callback")
         with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):

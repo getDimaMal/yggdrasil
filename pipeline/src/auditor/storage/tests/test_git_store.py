@@ -8,9 +8,9 @@ import unittest
 from auditor.tests.fixtures import prepare_synthetic
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode
-from auditor.tests.fixtures import make_plan
-from auditor.models.journal import initial
-from auditor.tests.fixtures import GitReservationStore, REF
+from auditor.tests.fixtures import build_plan
+from auditor.models.journal import initial_state
+from auditor.tests.fixtures import GitJournal, REF
 from auditor.tests.fixtures import pilot_store
 
 from auditor.tests.fixtures import JournalFixture
@@ -21,21 +21,21 @@ class GitStoreTests(unittest.TestCase):
 
     def test_git_subprocess_uses_reviewed_timeout(self):
         from unittest.mock import patch
-        from auditor.storage.journal import GitReservationStore
+        from auditor.storage.journal import GitJournal
         config = replace(self.fixture.store.configuration, git_timeout_seconds=17)
-        store = GitReservationStore(checks=self.fixture.store.checks, configuration=config)
+        store = GitJournal(checks=self.fixture.store.checks, configuration=config)
         with patch("auditor.storage.journal.subprocess.run",
                    return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b"")) as run:
-            self.assertEqual(store._git(self.fixture.remote, "status"), b"ok")
+            self.assertEqual(store._run_git(self.fixture.remote, "status"), b"ok")
             self.assertEqual(run.call_args.kwargs["timeout"], 17)
         with patch("auditor.storage.journal.subprocess.run",
                    side_effect=subprocess.TimeoutExpired("git", 17)):
             with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
-                store._git(self.fixture.remote, "status")
+                store._run_git(self.fixture.remote, "status")
 
     def test_persistence_and_replay_across_controllers(self):
         h,s=self.fixture.store.read()
-        self.assertEqual((h,s),(self.fixture.genesis,initial()))
+        self.assertEqual((h,s),(self.fixture.genesis,initial_state()))
         receipt=self.fixture.reserve(h)
         other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
         new,state=other.read()
@@ -57,18 +57,18 @@ class GitStoreTests(unittest.TestCase):
             self.fixture.reserve(self.fixture.genesis)
     def test_nonappend_history_rejected(self):
         first=self.fixture.reserve(self.fixture.genesis)["reservation_commit"]
-        reset=self.fixture.commit(initial(),first)
+        reset=self.fixture.commit(initial_state(),first)
         self.fixture.git("update-ref",REF,reset,first)
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
             self.fixture.store.read()
     def test_racing_write_rejected_by_actual_git_lease(self):
-        original=self.fixture.store._git
-        winner=self.fixture.commit(initial(),self.fixture.genesis)
+        original=self.fixture.store._run_git
+        winner=self.fixture.commit(initial_state(),self.fixture.genesis)
         def race(directory,*args,**kwargs):
             if args[0]=="push":
                 self.fixture.git("update-ref",REF,winner,self.fixture.genesis)
             return original(directory,*args,**kwargs)
-        self.fixture.store._git=race
+        self.fixture.store._run_git=race
         with self.assertRaisesRegex(ValidationError,"git_operation_rejected"):
             self.fixture.reserve(self.fixture.genesis)
         self.assertEqual(self.fixture.git("rev-parse",REF),winner)
@@ -79,7 +79,7 @@ class GitStoreTests(unittest.TestCase):
         old_genesis = self.fixture.commit(unsupported)
         self.fixture.git("update-ref", REF, old_genesis, self.fixture.genesis)
         ordinary = pilot_store(remote=self.fixture.remote, genesis=old_genesis)
-        readonly = GitReservationStore(checks=ordinary.checks,
+        readonly = GitJournal(checks=ordinary.checks,
             configuration=replace(ordinary.configuration, read_only=True))
         for store in (ordinary, readonly):
             with self.assertRaisesRegex(ValidationError, "journal_schema"):

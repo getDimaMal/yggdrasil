@@ -1,7 +1,7 @@
 from copy import deepcopy
 from pathlib import Path
 import unittest
-from auditor.tests.fixtures import WORKFLOW, JOB, observe_workflow, attach_observed_receipt, candidate_publication, pilot_store
+from auditor.tests.fixtures import WORKFLOW, JOB, observe_workflow, attach_observed_receipt, build_publication, pilot_store
 from auditor.tests.fixtures import receipt_lines, validate_live_bundle
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, encode
@@ -18,7 +18,7 @@ class AcademicLiveTests(unittest.TestCase):
             for line in receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)))
         totals=validate_live_bundle(bundle,self.fixture.batch,self.fixture.head)
         self.assertEqual((totals["provisional"],totals["not_run"]),(2,10))
-        state,pointer=candidate_publication(self.fixture.claimed,self.fixture.head,bundle,
+        state,pointer=build_publication(self.fixture.claimed,self.fixture.head,bundle,
             now="2026-01-01T00:10:00+00:00")
         self.assertEqual(state["batches"][-1]["result"],pointer)
         self.assertEqual(pointer["bundle_sha256"],digest(encode(bundle)))
@@ -108,7 +108,7 @@ class AcademicLiveTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError,"controller_observation"):
                 validate(bundle,batch,self.fixture.head)
         with self.assertRaisesRegex(ValidationError,"controller_observation"):
-            candidate_publication(state,self.fixture.head,bundle,now="2026-01-01T00:10:00+00:00")
+            build_publication(state,self.fixture.head,bundle,now="2026-01-01T00:10:00+00:00")
         with self.assertRaisesRegex(ValidationError,"controller_observation"):
             self.fixture.check_claim_readback(after=(self.fixture.head,state))
 
@@ -120,7 +120,7 @@ class AcademicLiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError,"result_schema"):
             pilot_store()._validate_result(invalid,self.fixture.batch,self.fixture.head)
         with self.assertRaisesRegex(ValidationError,"result_schema"):
-            candidate_publication(self.fixture.claimed,self.fixture.head,invalid,
+            build_publication(self.fixture.claimed,self.fixture.head,invalid,
                                   now="2026-01-01T00:10:00+00:00")
         with self.assertRaisesRegex(ValidationError,"result_schema"):
             receipt_lines(runner,self.fixture.batch,self.fixture.head)

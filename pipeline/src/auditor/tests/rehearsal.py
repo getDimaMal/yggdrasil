@@ -1,14 +1,14 @@
 """Isolated integration and reconstruction scenarios; never live authority."""
 from auditor.adapters.transport import _bounded_post
 from auditor.tests.fixtures import RUNTIME
-from auditor.models.infrastructure import StoreConfiguration
+from auditor.models.infrastructure import JournalConfiguration
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import HEX, digest, encode, require, utc
 from auditor.models.receipts import BINDING, result_envelope
-from auditor.models.journal import initial
+from auditor.models.journal import initial_state
 from auditor.services.execution import _execute_prepared
-from auditor.storage.ledger import Ledger
-from auditor.storage.journal import GitReservationStore, StoreChecks
+from auditor.storage.ledger import AttemptLedger
+from auditor.storage.journal import GitJournal, JournalChecks
 from auditor.services import authorization, planning, publication
 from auditor.services.runner import preflight
 from auditor.tests.fixtures import (
@@ -27,19 +27,19 @@ from auditor.tests.fixtures import (
     WORKFLOW,
     _curl_once,
     _fixture_store,
-    _run_batch,
+    _execute_batch,
     _validate_bundle,
-    activation_config,
+    mock_activation,
     activation_message,
-    candidate_claim,
-    candidate_plan,
+    build_claim,
+    experiment_plan,
     envelope,
-    exact_plan,
-    make_plan,
+    verify_plan,
+    build_plan,
     pilot_store,
     prepare_synthetic,
-    validate_frozen_offline_bundle,
-    validate_gate,
+    validate_rehearsal_bundle,
+    validate_mock_gate,
     verify_activation,
     verify_claim_readback,
 )
@@ -62,13 +62,13 @@ def simulate_batch(*, plan, prepared, journal_snapshot, reservation_commit,
     supplied. The exclusive local ledger prevents re-entry on this path;
     production cross-run exactly-once launch is NOT established here.
     """
-    binding = validate_gate(plan, prepared, journal_snapshot, reservation_commit,
+    binding = validate_mock_gate(plan, prepared, journal_snapshot, reservation_commit,
                             activation_sha, event)
     return _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport)
 
 def _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport):
     """Internal offline fixture executor; no public claim receipt entry point."""
-    ledger = Ledger(ledger_path, plan, initialize=True)
+    ledger = AttemptLedger(ledger_path, plan, initialize=True)
     records = _execute_prepared(ledger, tuple(prepared), post=mock_transport,
         experiment=EXPERIMENT, before_attempt=lambda _: True, after_attempt=lambda: None)
     return {"mode":"offline_mock", "binding":binding, "records":records,
@@ -83,7 +83,7 @@ def run_local_mock(*, store, plan, prepared, reservation_commit,
     recovered receipt or create a fresh claim to resume the same batch.
     This is not remote-runner authentication or an inference capability.
     """
-    require(type(store) is GitReservationStore
+    require(type(store) is GitJournal
             and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir(), "local_mock_only")
     # Freeze the caller's inputs before the claim; no mutable plan sharing.
@@ -93,7 +93,7 @@ def run_local_mock(*, store, plan, prepared, reservation_commit,
     prepared = tuple(prepared)
     require(not Path(ledger_path).exists(), "mock_ledger_exists")
     before = store.read()
-    binding = validate_gate(plan, prepared, before, reservation_commit,
+    binding = validate_mock_gate(plan, prepared, before, reservation_commit,
                             activation_sha, event)
     claim = store.claim(plan=plan, prepared=prepared,
                         reservation_commit=reservation_commit,
@@ -122,7 +122,7 @@ def simulate_full_batch(*, store, plan, prepared, reservation_commit,
                         activation_sha, event, ledger_path,
                         fault=None):
     """Consume claim, run hardcoded transport fixture, atomically finalize."""
-    require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
+    require(type(store) is GitJournal and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir() and not store.read_only,"local_mock_only")
     require(fault in (None,"unavailable","invalid_response","overrun"),"mock_fault")
     prepared=tuple(prepared)
@@ -165,7 +165,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
     require(fault in (None,"unavailable","unknown","invalid_response","overrun","short_wait"),
             "academic_fixture_fault")
     prepared=tuple(prepared)
-    exact_plan(plan,prepared,experiment=experiment)
+    verify_plan(plan,prepared,experiment=experiment)
     validators=experiment.validators()
     calls=[]
     waits=[]
@@ -201,7 +201,7 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
     if deployment is not None:
         preflight(plan,prepared,experiment=experiment,transport_run=fixture,
                   deployment=deployment)
-    result=_run_batch(plan,prepared,binding,ledger_path,experiment=experiment,
+    result=_execute_batch(plan,prepared,binding,ledger_path,experiment=experiment,
         post=lambda p:_bounded_post(p,"fixture-only-not-a-real-key",run=fixture,approved_validator=validators[p.validator.id], transport=RUNTIME.transport, policy=experiment.profile.policy),
         clock=lambda:simulated[0],sleep=sleep)
     return result,{"fixture_calls":len(calls),"waits":waits,"simulated_elapsed_seconds":simulated[0],
@@ -210,11 +210,11 @@ def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
 
 def reserve_frozen_local(store, plan, prepared, *, expected_head, experiment=EXPERIMENT):
     """Recompute the exact candidate plan before writing to a fixture only."""
-    require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
+    require(type(store) is GitJournal and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir() and not store.read_only,
             "academic_reservation_local_only")
     prepared = tuple(prepared)
-    expected = candidate_plan(prepared, activation_id=plan["activation_id"],
+    expected = experiment_plan(prepared, activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"], revision=plan["revision"],
         expires_at=plan["expires_at"], rights_ref=plan["rights_ref"], experiment=experiment)
     require(encode(expected) == encode(plan), "academic_plan_binding")
@@ -225,7 +225,7 @@ def verify_local_reservation(prepared, *, revision):
     prepared = tuple(prepared)
     expiry = (datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat()
     def plan(activation):
-        return candidate_plan(prepared, activation_id=activation,
+        return experiment_plan(prepared, activation_id=activation,
             approval_ref="offline-rehearsal-not-authorized", revision=revision,
             expires_at=expiry, rights_ref="offline-rehearsal-not-authorized")
     approved = plan("academic-local-rehearsal")
@@ -234,7 +234,7 @@ def verify_local_reservation(prepared, *, revision):
         root.mkdir()
         store = _fixture_store(root)
         head, before = store.read()
-        require(head == store.genesis and before == initial(), "academic_fixture_genesis")
+        require(head == store.genesis and before == initial_state(), "academic_fixture_genesis")
         receipt = reserve_frozen_local(store, approved, prepared, expected_head=head)
         # New controller instance and full Git history validation.
         reopened = pilot_store(remote=root, genesis=store.genesis)
@@ -266,7 +266,7 @@ def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
                        head, parents, message, changes, experiment=EXPERIMENT,
                        identity=IDENTITY, deployment=DEPLOYMENT):
     """Exercise the exact claim CAS on a local fixture only."""
-    require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
+    require(type(store) is GitJournal and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir() and not store.read_only,
             "academic_claim_local_only")
     before=store.read()
@@ -277,7 +277,7 @@ def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
     nonce=secrets.token_hex(32)
     def transition(current, previous):
         require((current,previous)==before,"store_stale_head")
-        candidate=candidate_claim(previous,binding=binding,nonce=nonce,experiment=experiment)
+        candidate=build_claim(previous,binding=binding,nonce=nonce,experiment=experiment)
         return candidate,None,None
     _,sha,state_hash=store._publish_transition(expected_head=before[0],
         publication_approved=True,build=transition,message="Consume local academic rehearsal claim")
@@ -294,7 +294,7 @@ def verify_local_claim(prepared, *, revision, transport=False, publication=False
     prepared=tuple(prepared)
     count=experiment.profile.policy.max_requests
     window=experiment.profile.policy.max_batch_seconds+300 if review_active_catalog else 600
-    plan=candidate_plan(prepared,activation_id="academic-local-claim-rehearsal",
+    plan=experiment_plan(prepared,activation_id="academic-local-claim-rehearsal",
         approval_ref="offline-rehearsal-not-authorized", revision=revision,
         expires_at=(datetime.now(timezone.utc)+timedelta(seconds=window)).isoformat(),
         rights_ref="offline-rehearsal-not-authorized",experiment=experiment)
@@ -314,7 +314,7 @@ def verify_local_claim(prepared, *, revision, transport=False, publication=False
         event=dict(ref=identity.ref,repository={"full_name":identity.repository},sender={"login":identity.actor},
             created=False,deleted=False,forced=False,before=revision,after=activation,
             head_commit={"id":activation,"message":message})
-        args=dict(plan=plan,prepared=prepared,config=activation_config(plan,reservation),
+        args=dict(plan=plan,prepared=prepared,config=mock_activation(plan,reservation),
             env=env,raw_event=event,head=activation,parents=[revision],message=message,
             changes=["A\t"+identity.activation_path],experiment=experiment,
             identity=identity,deployment=deployment)
@@ -379,7 +379,7 @@ def verify_local_claim(prepared, *, revision, transport=False, publication=False
 
 
 def validate_rehearsal(bundle,plan,prepared,batch,claim_commit,*,experiment=EXPERIMENT):
-    exact_plan(plan,prepared,experiment=experiment)
+    verify_plan(plan,prepared,experiment=experiment)
     require(batch["plan_hash"]==digest(encode(plan)) and batch["attempts"]==plan["attempts"],
             "academic_result_plan")
     return _validate_bundle(bundle,batch,claim_commit,
@@ -452,18 +452,18 @@ def verify_transport_rehearsal(plan,prepared,snapshot,claim,root,*,experiment=EX
             "provider_calls":0,"canonical_changes":0,"execution_authorized":False}
 
 
-class AcademicFixtureStore(GitReservationStore):
+class AcademicFixtureStore(GitJournal):
     def __init__(self, *, remote, genesis, experiment=EXPERIMENT, checks=PILOT_STORE_CHECKS, ref=REF):
         require(isinstance(remote,Path) and remote.is_absolute() and remote.is_dir(),
                 "academic_publication_local_only")
         self.experiment=experiment
         super().__init__(checks=checks,
-            configuration=StoreConfiguration(remote,ref,genesis,45))
+            configuration=JournalConfiguration(remote,ref,genesis,45))
 
     def _validate_result(self,bundle,batch,claim_commit):
         require(Path(self.remote).is_absolute() and Path(self.remote).is_dir(),
                 "academic_publication_local_only")
-        return validate_frozen_offline_bundle(bundle,batch,claim_commit,experiment=self.experiment)
+        return validate_rehearsal_bundle(bundle,batch,claim_commit,experiment=self.experiment)
 
     def finalize_rehearsal(self,result,plan,prepared,*,expected_head):
         require(Path(self.remote).is_absolute() and Path(self.remote).is_dir()
@@ -491,7 +491,7 @@ class AcademicFixtureStore(GitReservationStore):
         return {"result_commit":sha,"state_sha256":state_hash,**pointer}
 
 def verify_atomic_publication(store,plan,prepared,claim,root,*,experiment=EXPERIMENT,deployment=None):
-    require(type(store) is GitReservationStore and Path(store.remote).is_absolute()
+    require(type(store) is GitJournal and Path(store.remote).is_absolute()
             and Path(store.remote).is_dir(),"academic_publication_local_only")
     root=Path(root)
     head,state=store.read()
@@ -553,18 +553,18 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
         actor="fixture", workflow_path=".github/workflows/offline.yml", workflow_id=1,
         workflow_name="Offline rehearsal", job_key="fixture", job_name="Offline fixture",
         activation_path="data/offline-activation.json")
-    checks=StoreChecks(
+    checks=JournalChecks(
         partial(planning.validate_identity,experiment=experiment),
         partial(planning.reserve_batch,experiment=experiment),
-        partial(authorization.validate_gate,experiment=experiment,identity=identity),
-        partial(publication.validate_bundle,experiment=experiment),
+        partial(authorization.validate_mock_gate,experiment=experiment,identity=identity),
+        partial(publication.validate_mock_bundle,experiment=experiment),
         partial(publication.build_bundle,experiment=experiment),
         partial(publication.result_pointer,experiment=experiment))
     def factory(*,remote,genesis):
         require(isinstance(remote,Path) and remote.is_absolute() and remote.is_dir(),
                 "academic_fixture_local_only")
-        return GitReservationStore(checks=checks,
-            configuration=StoreConfiguration(remote,"refs/heads/offline-rehearsal",genesis,45))
+        return GitJournal(checks=checks,
+            configuration=JournalConfiguration(remote,"refs/heads/offline-rehearsal",genesis,45))
     return verify_local_claim(prepared,revision="a"*64,transport=True,publication=True,
         experiment=experiment,identity=identity,deployment=deployment,
         factory=factory,review_active_catalog=True)

@@ -19,7 +19,7 @@ from auditor.models.integrity import HEX, require, utc, encode, digest
 SQLITE_LOCK_TIMEOUT_SECONDS = 5
 
 
-class Ledger:
+class AttemptLedger:
     """One batch, one private persistent file; never recreate on recovery."""
 
     def __init__(self, path, approved_plan, *, initialize=False):

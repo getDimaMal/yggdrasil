@@ -4,9 +4,9 @@ from pathlib import Path, PurePosixPath
 
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.infrastructure import StoreConfiguration, WorkflowIdentity, RuntimePolicy, TransportPolicy
+from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity, RuntimePolicy, TransportPolicy
 from auditor.models.experiment import ExperimentProfile, ExecutionPolicy
-from auditor.models.context import DeploymentTrust
+from auditor.models.context import ExecutionTrust
 from auditor.models.catalog import parse_catalog, resolve_validator
 
 
@@ -19,33 +19,33 @@ def _unique_object(pairs):
     return result
 
 
-def load_reviewed_infrastructure(deployment):
+def load_infrastructure(deployment):
     """Read one independently pinned execution companion; never authorize a run.
 
     The profile is frozen before journal genesis. This companion binds the
     already-created journal and workflow to that profile without a hash cycle.
     """
-    require(type(deployment) is DeploymentTrust, "deployment_trust")
-    raw = _pinned_bytes(deployment.infrastructure_path, deployment.infrastructure_sha256,
+    require(type(deployment) is ExecutionTrust, "deployment_trust")
+    raw = _read_pinned_bytes(deployment.infrastructure_path, deployment.infrastructure_sha256,
                         "infrastructure_digest", blob=False, maximum=100_000)
     try:
-        doc = _fields(json.loads(raw), "schema version profile_blob workflow storage runtime",
+        doc = _require_fields(json.loads(raw), "schema version profile_blob workflow storage runtime",
                       "infrastructure_schema")
         require(doc["schema"] == "experiment-infrastructure"
                 and type(doc["version"]) is int and doc["version"] == 1,
                 "infrastructure_schema")
         require(doc["profile_blob"] == deployment.profile_blob, "infrastructure_profile")
-        workflow = _fields(doc["workflow"], "repository ref actor workflow_path workflow_id "
+        workflow = _require_fields(doc["workflow"], "repository ref actor workflow_path workflow_id "
                             "workflow_name job_key job_name activation_path", "infrastructure_schema")
-        storage = _fields(doc["storage"], "remote ref genesis git_timeout_seconds", "infrastructure_schema")
+        storage = _require_fields(doc["storage"], "remote ref genesis git_timeout_seconds", "infrastructure_schema")
         identity = WorkflowIdentity(**workflow)
-        configuration = StoreConfiguration(**storage, profile_blob=doc["profile_blob"])
+        configuration = JournalConfiguration(**storage, profile_blob=doc["profile_blob"])
         require(configuration.remote == "https://github.com/" + identity.repository + ".git",
                 "execution_storage_repository")
         require(configuration.ref != identity.ref, "infrastructure_journal_ref")
-        runtime_fields = _fields(doc["runtime"],
+        runtime_fields = _require_fields(doc["runtime"],
             "claim_wait_seconds claim_poll_seconds transport checkout_git_timeout_seconds", "infrastructure_schema")
-        transport = TransportPolicy(**_fields(runtime_fields["transport"],
+        transport = TransportPolicy(**_require_fields(runtime_fields["transport"],
             "connect_timeout_seconds request_timeout_seconds", "infrastructure_schema"))
         runtime = RuntimePolicy(runtime_fields["claim_wait_seconds"],
                                 runtime_fields["claim_poll_seconds"], transport,
@@ -57,7 +57,7 @@ def load_reviewed_infrastructure(deployment):
         raise ValidationError("infrastructure_schema") from None
 
 
-def _pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
+def _read_pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
     try:
         with path.open("rb") as stream:
             raw = stream.read(maximum + 1)
@@ -72,7 +72,7 @@ def _pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
         raise ValidationError(code) from None
 
 
-def _profile_file(root, value):
+def _resolve_data_path(root, value):
     """Resolve a canonical repository-relative data path, without escaping data/."""
     require(isinstance(value, str) and "\\" not in value, "profile_path")
     path = PurePosixPath(value)
@@ -84,26 +84,26 @@ def _profile_file(root, value):
     return resolved
 
 
-def _fields(value, names, code):
+def _require_fields(value, names, code):
     require(isinstance(value, dict) and set(value) == set(names.split()), code)
     return value
 
 
-def _reference(root, ref, code, *, blob=True):
+def _read_reference(root, ref, code, *, blob=True):
     key = "git_blob_sha256" if blob else "sha256"
-    _fields(ref, "path " + key, "profile_reference")
+    _require_fields(ref, "path " + key, "profile_reference")
     require(isinstance(ref[key], str) and HEX.fullmatch(ref[key]), "profile_reference")
-    return _pinned_bytes(_profile_file(root, ref["path"]), ref[key], code, blob=blob)
+    return _read_pinned_bytes(_resolve_data_path(root, ref["path"]), ref[key], code, blob=blob)
 
 
-def _load_validators(doc, protocol_id, provider_id):
+def _resolve_validators(doc, protocol_id, provider_id):
     """Resolve the ordered validator set directly from a pinned experiment profile."""
     providers, models = parse_catalog(doc["providers"], doc["models"])
     rows = doc["validators"]
     require(isinstance(rows, list) and bool(rows), "profile_validator_binding")
     validators = []
     for row in rows:
-        _fields(row, "id model_id max_output reasoning_effort", "profile_validator_binding")
+        _require_fields(row, "id model_id max_output reasoning_effort", "profile_validator_binding")
         validators.append(resolve_validator(providers, models, validator_id=row["id"],
             model_id=row["model_id"], protocol_id=protocol_id, max_output=row["max_output"],
             reasoning_effort=row["reasoning_effort"]))
@@ -115,31 +115,31 @@ def _load_validators(doc, protocol_id, provider_id):
     return tuple(validators)
 
 
-def load_experiment_profile(path, *, expected_blob, repository_root):
+def load_profile(path, *, expected_blob, repository_root):
     """Read independently pinned inputs; a profile never grants execution authority."""
     try:
         require(isinstance(expected_blob, str) and HEX.fullmatch(expected_blob), "profile_digest")
         root = Path(repository_root).resolve()
-        raw = _pinned_bytes(_profile_file(root, path), expected_blob, "profile_digest")
+        raw = _read_pinned_bytes(_resolve_data_path(root, path), expected_blob, "profile_digest")
         def read(ref, code, *, blob=True):
-            return _reference(root, ref, code, blob=blob)
-        return _read_profile(raw, expected_blob, read=read)
+            return _read_reference(root, ref, code, blob=blob)
+        return _parse_profile(raw, expected_blob, read=read)
     except ValidationError:
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         raise ValidationError("profile_schema") from None
 
 
-def _read_profile(manifest_bytes, profile_blob, *, read):
+def _parse_profile(manifest_bytes, profile_blob, *, read):
     doc = json.loads(manifest_bytes, object_pairs_hook=_unique_object)
-    _fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs "
+    _require_fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs "
                  "providers models validators execution_policy preparation", "profile_schema")
     require(doc["schema"] == "experiment-profile" and type(doc["version"]) is int
             and doc["version"] == 2 and doc["preparation_schema"] == "experiment-preparation"
             and all(isinstance(doc[k], str) and ID.fullmatch(doc[k])
                     for k in ("experiment_id", "protocol_id", "scope")), "profile_schema")
-    inputs = _fields(doc["inputs"], "protocol tasks source_rights", "profile_schema")
-    limits = _fields(doc["execution_policy"], "provider_id reserved_tokens minute_tokens daily_tokens "
+    inputs = _require_fields(doc["inputs"], "protocol tasks source_rights", "profile_schema")
+    limits = _require_fields(doc["execution_policy"], "provider_id reserved_tokens minute_tokens daily_tokens "
         "spacing_seconds max_batch_seconds max_requests reservation_margin paid_budget "
         "max_daily_requests max_approval_seconds max_request_bytes max_response_bytes max_result_bytes", "profile_schema")
     require(isinstance(limits["provider_id"], str) and ID.fullmatch(limits["provider_id"])
@@ -148,7 +148,7 @@ def _read_profile(manifest_bytes, profile_blob, *, read):
                     if k not in ("provider_id", "paid_budget")), "profile_resource_policy")
     policy = ExecutionPolicy(**limits)
     baseline = read(inputs["protocol"], "baseline_protocol_digest")
-    method = _fields(json.loads(baseline), "schema version protocol_id system_instructions response_format payload",
+    method = _require_fields(json.loads(baseline), "schema version protocol_id system_instructions response_format payload",
                      "scientific_protocol_schema")
     require(method["schema"] == "scientific-protocol" and type(method["version"]) is int
             and method["version"] == 1 and method["protocol_id"] == doc["protocol_id"]
@@ -158,12 +158,12 @@ def _read_profile(manifest_bytes, profile_blob, *, read):
     primary = read(inputs["tasks"], "task_snapshot_digest", blob=False)
     rights_raw = read(inputs["source_rights"], "profile_rights_digest")
     rights = json.loads(rights_raw, object_pairs_hook=_unique_object)
-    _fields(rights, "schema reviewed_at dataset release source_url nodes_sha256 primary_tasks_sha256 "
+    _require_fields(rights, "schema reviewed_at dataset release source_url nodes_sha256 primary_tasks_sha256 "
                     "evidence dataset_catalog permissions decision note execution_authorized",
             "source_rights_schema")
     require(rights["schema"] == "source-rights-v1" and rights["execution_authorized"] is False
             and rights["decision"] == "source_rights_evidence_only", "source_rights_schema")
-    report = _fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
+    report = _require_fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
         "descriptor_count request_validators new_requests provider_calls canonical_changes execution_authorized",
         "experiment_preparation")
     task_sha = inputs["tasks"]["sha256"]
@@ -177,7 +177,7 @@ def _read_profile(manifest_bytes, profile_blob, *, read):
     require(isinstance(selected, list) and selected and all(isinstance(t, str) for t in selected)
             and len(by_id) == len(tasks) and len(selected) == len(set(selected))
             and set(selected) <= set(by_id), "profile_task_selection")
-    validators = _load_validators(doc, doc["protocol_id"], policy.provider_id)
+    validators = _resolve_validators(doc, doc["protocol_id"], policy.provider_id)
     preparation = encode(report)
     return ExperimentProfile(
         experiment_id=doc["experiment_id"], protocol_id=doc["protocol_id"], scope=doc["scope"],
@@ -192,7 +192,7 @@ def _read_profile(manifest_bytes, profile_blob, *, read):
 
 
 
-def require_pinned_profile(profile, expected_blob):
+def verify_profile(profile, expected_blob):
     """Re-resolve the exact pinned bytes at the execution trust boundary.
 
     A frozen dataclass prevents accidental mutation, not construction of a
@@ -214,9 +214,9 @@ def require_pinned_profile(profile, expected_blob):
                   "profile_rights_digest": profile.source_rights_bytes}
         def read(ref, code, *, blob=True):
             key = "git_blob_sha256" if blob else "sha256"
-            _fields(ref, "path " + key, "profile_reference")
+            _require_fields(ref, "path " + key, "profile_reference")
             return checked(values[code], ref[key], code, blob=blob)
-        resolved = _read_profile(raw, expected_blob, read=read)
+        resolved = _parse_profile(raw, expected_blob, read=read)
         require(resolved == profile, "execution_profile_binding")
     except ValidationError:
         raise

@@ -4,14 +4,14 @@ import json
 import unittest
 from unittest.mock import patch
 
-from auditor.tests.fixtures import frozen_tasks, prepare_review, prepare_synthetic, pilot_validators
+from auditor.tests.fixtures import tasks, prepare_review, prepare_synthetic, pilot_validators
 from auditor.models.integrity import ValidationError
 from auditor.models.wire import public_training_body
 from auditor.tests.fixtures import provider_wire_fixture
 
 class PublicTrainingPolicyTests(unittest.TestCase):
     def setUp(self):
-        self.tasks=frozen_tasks()
+        self.tasks=tasks()
         self.tid=self.tasks[0]["task_id"]
         self.render=patch("auditor.protocols.academic_alignment.render_payload",
             return_value=({"fixture":True},("A","B"),("A","B")))
@@ -37,7 +37,7 @@ class PublicTrainingPolicyTests(unittest.TestCase):
         for key,value in (("license","unknown"),("attribution",""),("source_version","other")):
             tasks=copy.deepcopy(self.tasks)
             tasks[0]["washington"]["node"][key]=value
-            with patch("auditor.services.experiment.Experiment.frozen_tasks",return_value=tasks):
+            with patch("auditor.services.experiment.Experiment.tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_provider"):
                     prepare_review("validator-a",self.tid,{},public_training=True)
         self.render_mock.assert_not_called()

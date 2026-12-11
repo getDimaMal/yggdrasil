@@ -4,7 +4,7 @@ import unittest
 
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode
-from auditor.tests.fixtures import GitReservationStore, REF
+from auditor.tests.fixtures import GitJournal, REF
 from auditor.tests.fixtures import pilot_store
 from auditor.tests.rehearsal import run_local_mock
 from auditor.tests.fixtures import envelope
@@ -63,14 +63,14 @@ class ResultStoreTests(unittest.TestCase):
         candidate["batches"][-1]["result"] = pointer
         invalid = dict(bundle, canonical_changes=1)
         pushes = []
-        original = store._git
+        original = store._run_git
 
         def watch(directory, *args, **kwargs):
             if args[0] == "push":
                 pushes.append(args)
             return original(directory, *args, **kwargs)
 
-        store._git = watch
+        store._run_git = watch
         with self.assertRaisesRegex(ValidationError, "store_result_missing"):
             store._publish_transition(expected_head=head, publication_approved=True,
                 build=lambda *_: (candidate, invalid, None), message="invalid fixture")

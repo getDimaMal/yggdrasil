@@ -9,20 +9,20 @@ from dataclasses import dataclass
 from pathlib import Path
 import secrets
 from auditor.services.authorization import (plan_from_approval, validate_reservation_binding,
-    validate_gate)
+    validate_mock_gate)
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
-from auditor.services.publication import (candidate_publication, attach_observed_receipt,
-    validate_live_bundle, validate_bundle, build_bundle, result_pointer)
+from auditor.services.publication import (build_publication, attach_observed_receipt,
+    validate_live_bundle, validate_mock_bundle, build_bundle, result_pointer)
 from auditor.models.receipts import RESULT_SCHEMA
-from auditor.services.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
+from auditor.services.planning import append_validated_plan, verify_transition, claim_batch, reserve_batch
 from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
-from auditor.storage.journal import GitReservationStore, StoreChecks
+from auditor.storage.journal import GitJournal, JournalChecks
 from auditor.models.context import ExecutionContext
-from auditor.models.infrastructure import WorkflowIdentity, StoreConfiguration
+from auditor.models.infrastructure import WorkflowIdentity, JournalConfiguration
 from auditor.services.authorization import require_execution_context, require_reviewed_profile
-from auditor.manifests import load_reviewed_infrastructure
+from auditor.manifests import load_infrastructure
 
 
 @dataclass(frozen=True)
@@ -47,32 +47,32 @@ class _BoundCheck:
         return self.callback(*args, experiment=self.experiment, **kwargs)
 
 
-def store_checks(experiment, identity=None):
+def journal_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    return StoreChecks(_BoundCheck(validate_identity, experiment),
-        _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_gate, experiment),
+    return JournalChecks(_BoundCheck(validate_identity, experiment),
+        _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_mock_gate, experiment),
         _ResultCheck(experiment, identity), _BoundCheck(build_bundle, experiment),
         _BoundCheck(result_pointer, experiment))
 
 
 def require_profile_storage(configuration, experiment):
     """The independently reviewed current journal belongs to exactly one profile."""
-    require(type(configuration) is StoreConfiguration, "store_configuration")
+    require(type(configuration) is JournalConfiguration, "store_configuration")
     expected = experiment.profile.profile_blob
     require(configuration.profile_blob == expected, "execution_storage_profile")
 
 
-def compose_reservation_store(*, configuration, experiment, context=None, deployment=None):
+def compose_journal(*, configuration, experiment, context=None, deployment=None):
     require_profile_storage(configuration, experiment)
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(deployment is None or deployment == context.deployment, "execution_storage_binding")
-    identity, storage, runtime = load_reviewed_infrastructure(context.deployment)
+    identity, storage, runtime = load_infrastructure(context.deployment)
     require(configuration == context.storage == storage, "execution_storage_binding")
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
     require_reviewed_profile(experiment, context.deployment)
-    return GitReservationStore(checks=store_checks(experiment, context.identity),
+    return GitJournal(checks=journal_checks(experiment, context.identity),
                                configuration=configuration)
 
 
@@ -85,7 +85,7 @@ def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,
     observation=observe_workflow(run,job,run_id=binding["run_id"],
                                 activation_sha=binding["activation_sha"],phase="claim",identity=identity)
     candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation,experiment=experiment)
-    verify_extension(snapshot[1],candidate,previous_commit=snapshot[0],experiment=experiment)
+    verify_transition(snapshot[1],candidate,previous_commit=snapshot[0],experiment=experiment)
     return binding,candidate
 
 def observed_result_candidate(snapshot,*,run,job,read_job_logs,identity,experiment):
@@ -104,7 +104,7 @@ def observed_result_candidate(snapshot,*,run,job,read_job_logs,identity,experime
     logs=read_job_logs(observation["repository"],observation["job_id"])
     bundle=attach_observed_receipt(logs,batch=batch,claim_commit=head,
         observation=observation,identity=identity,experiment=experiment)
-    candidate,pointer=candidate_publication(previous,head,bundle,identity=identity,experiment=experiment)
+    candidate,pointer=build_publication(previous,head,bundle,identity=identity,experiment=experiment)
     return candidate,bundle,pointer
 
 class OwnerService:
@@ -115,16 +115,16 @@ class OwnerService:
     writes. A claim belongs only to the observed run, not to a later runner.
     """
     def __init__(self,store,*,experiment,context=None):
-        require(type(store) is GitReservationStore and not store.read_only,
+        require(type(store) is GitJournal and not store.read_only,
                 "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context=require_execution_context(context,store)
-        identity, storage, runtime = load_reviewed_infrastructure(context.deployment)
+        identity, storage, runtime = load_infrastructure(context.deployment)
         require(store.configuration == storage, "execution_storage_binding")
         require(context.identity == identity, "execution_workflow_binding")
         require(context.runtime == runtime, "execution_runtime_binding")
         require_reviewed_profile(experiment, context.deployment)
-        require(store.checks==store_checks(experiment,context.identity),
+        require(store.checks==journal_checks(experiment,context.identity),
                 "controller_store")
         self.experiment=experiment
         self.store=store

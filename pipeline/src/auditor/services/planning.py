@@ -10,8 +10,8 @@ def validate_identity(identity, *, experiment):
     experiment.validate_identity(identity)
 
 
-def index(state, *, experiment):
-    return journal.index(state, identity_check=experiment.validate_identity)
+def index_state(state, *, experiment):
+    return journal.index_state(state, identity_check=experiment.validate_identity)
 
 
 def append_validated_plan(previous, plan, *, experiment, now=None):
@@ -23,12 +23,12 @@ def claim_batch(previous, *, binding, nonce, experiment, now=None, observation=N
         identity_check=experiment.validate_identity, now=now, observation=observation)
 
 
-def verify_extension(previous, candidate, *, experiment, previous_commit=None):
-    return journal.verify_extension(previous, candidate, identity_check=experiment.validate_identity,
+def verify_transition(previous, candidate, *, experiment, previous_commit=None):
+    return journal.verify_transition(previous, candidate, identity_check=experiment.validate_identity,
         previous_commit=previous_commit)
 
 
-def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
+def build_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
               reservations, provider_budgets, rights_ref, experiment, paid_budget=0):
     """Build a manifest to be reviewed by the owner before any execution.
 
@@ -81,11 +81,11 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
             "provider_budgets": provider_budgets,
             "attempts": sorted(attempts, key=lambda a: a["identity"]["request_sha256"])}
 
-def candidate_plan(prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref, experiment):
+def experiment_plan(prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref, experiment):
     prepared = tuple(prepared)
-    reservations = experiment.frozen_reservations(prepared)
+    reservations = experiment.reservations(prepared)
     policy = experiment.profile.policy
-    return make_plan(activation_id=activation_id, approval_ref=approval_ref,
+    return build_plan(activation_id=activation_id, approval_ref=approval_ref,
         revision=revision, expires_at=expires_at, prepared=prepared,
         reservations=reservations, provider_budgets={policy.provider_id:{"requests":policy.max_requests,"tokens":policy.reserved_tokens}},
         rights_ref=rights_ref, paid_budget=policy.paid_budget,experiment=experiment)
@@ -99,7 +99,7 @@ def reserve_batch(previous, approved_plan, prepared, *, experiment, now=None):
     """
     plan = approved_plan
     # Rebuild rather than trusting externally supplied costs or identities.
-    expected = make_plan(activation_id=plan["activation_id"],
+    expected = build_plan(activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"], revision=plan["revision"],
         expires_at=plan["expires_at"], prepared=prepared,
         reservations={a["identity"]["request_sha256"]: a["reserved_tokens"]

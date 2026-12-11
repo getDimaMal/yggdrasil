@@ -5,7 +5,7 @@ from auditor.models.wire import FAILURES
 from auditor.models.integrity import HEX, require, utc, encode
 
 @dataclass(frozen=True)
-class ReceiptIdentity:
+class ReceiptContext:
     identity: dict
     validator: Validator
     primary_ids: tuple

@@ -2,9 +2,9 @@ from dataclasses import replace
 import unittest
 from auditor.models.context import ExecutionContext
 from auditor.models.integrity import ValidationError
-from auditor.storage.journal import GitReservationStore
+from auditor.storage.journal import GitJournal
 from auditor.controllers.owner import OwnerController
-from auditor.services.owner import compose_reservation_store as configured_store
+from auditor.services.owner import compose_journal as configured_store
 from auditor.tests.fixtures import EXPERIMENT
 from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT, RUNTIME
 
@@ -15,7 +15,7 @@ class OwnerControllerTests(unittest.TestCase):
         self.assertIs(OwnerController(store,context=context,experiment=EXPERIMENT).store, store)
         modified = replace(store.checks, gate=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
-            OwnerController(GitReservationStore(checks=modified,configuration=STORAGE),context=context,experiment=EXPERIMENT)
+            OwnerController(GitJournal(checks=modified,configuration=STORAGE),context=context,experiment=EXPERIMENT)
 
     def test_controller_and_runner_import_without_io(self):
         # Both trust-boundary modules must remain importable after refactoring.
@@ -31,8 +31,8 @@ class OwnerControllerTests(unittest.TestCase):
 
 
     def test_execution_context_binds_reviewed_workflow_and_storage(self):
-        from auditor import compose_execution_context
-        context = compose_execution_context(deployment=DEPLOYMENT, reviewed_revision="a"*64)
+        from auditor import compose_context
+        context = compose_context(deployment=DEPLOYMENT, reviewed_revision="a"*64)
         self.assertEqual(context, ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
         store = configured_store(configuration=STORAGE, context=context, experiment=EXPERIMENT)
         altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id+1))
@@ -49,14 +49,14 @@ class OwnerControllerTests(unittest.TestCase):
     def test_owner_rejects_modified_execution_policy(self):
         from auditor.tests.fixtures import EXPERIMENT
         from auditor.services.experiment import Experiment
-        from auditor.services.owner import compose_reservation_store
+        from auditor.services.owner import compose_journal
         context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME)
         reviewed = EXPERIMENT
         changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
         with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
-            compose_reservation_store(configuration=STORAGE, context=context, experiment=unreviewed)
-        store = compose_reservation_store(configuration=STORAGE, context=context, experiment=reviewed)
+            compose_journal(configuration=STORAGE, context=context, experiment=unreviewed)
+        store = compose_journal(configuration=STORAGE, context=context, experiment=reviewed)
         with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
             OwnerController(store, context=context, experiment=unreviewed)
 
@@ -103,7 +103,7 @@ class ExperimentCompositionTests(unittest.TestCase):
             other = compose_experiment(profile_path=PROFILE_PATH, expected_blob=pin,
                 repository_root=root, method=academic_alignment)
             self.assertEqual(other.profile.experiment_id, "offline-fixture")
-            self.assertEqual(other.frozen_receipt_views(), original.frozen_receipt_views())
+            self.assertEqual(other.receipt_contexts(), original.receipt_contexts())
             self.assertEqual(EXPERIMENT, original)
 
 

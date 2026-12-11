@@ -7,12 +7,12 @@ import unittest
 
 from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import REPOSITORY, BRANCH, ACTOR, activation_message
-from auditor.tests.fixtures import GitReservationStore, REF
+from auditor.tests.fixtures import GitJournal, REF
 from auditor.tests.fixtures import pilot_store
-from auditor.tests.fixtures import claim_batch, verify_extension
+from auditor.tests.fixtures import claim_batch, verify_transition
 
 import copy
-from auditor.tests.fixtures import validate_gate
+from auditor.tests.fixtures import validate_mock_gate
 from auditor.models.integrity import require, utc
 from auditor.tests.fixtures import JournalFixture
 
@@ -38,12 +38,12 @@ class ClaimTests(unittest.TestCase):
         barrier = Barrier(2, timeout=10)
         def worker():
             store = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
-            original = store._git
+            original = store._run_git
             def sync(directory,*args,**kwargs):
                 if args[0] == "push":
                     barrier.wait()
                 return original(directory,*args,**kwargs)
-            store._git = sync
+            store._run_git = sync
             try:
                 return store.claim(**a)
             except ValidationError:
@@ -62,13 +62,13 @@ class ClaimTests(unittest.TestCase):
 
     def test_lost_acknowledgment_never_recovers_claim(self):
         a = self.fixture.setup_reservation()
-        original = self.fixture.store._git
+        original = self.fixture.store._run_git
         def lost(directory,*args,**kwargs):
             value = original(directory,*args,**kwargs)
             if args[0] == "push":
                 raise ValidationError("git_operation_unknown")
             return value
-        self.fixture.store._git = lost
+        self.fixture.store._run_git = lost
         with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):
             self.fixture.store.claim(**a)
         other = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
@@ -85,7 +85,7 @@ class ClaimTests(unittest.TestCase):
             claim_batch(claimed,binding={k:r[k] for k in ("run_id","activation_sha",
                         "reservation_commit","plan_sha256")},nonce="f"*64)
         with self.assertRaisesRegex(ValidationError,"claim_parent_binding"):
-            verify_extension(before,claimed,previous_commit="f"*64)
+            verify_transition(before,claimed,previous_commit="f"*64)
         reset = self.fixture.commit(before,r["claim_commit"])
         self.fixture.git("update-ref",REF,reset,r["claim_commit"])
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
@@ -106,7 +106,7 @@ def verify_claim(plan, prepared, reservation, context, event, snapshot):
     claim = batch["claim"]
     prior = copy.deepcopy(state)
     del prior["batches"][0]["claim"]
-    binding = validate_gate(plan,prepared,(reservation,prior),reservation,
+    binding = validate_mock_gate(plan,prepared,(reservation,prior),reservation,
                             context["revision"],event)
     require(head != reservation and claim["reservation_commit"] == reservation
             and claim["activation_sha"] == context["revision"]

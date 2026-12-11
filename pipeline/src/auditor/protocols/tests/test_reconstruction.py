@@ -4,17 +4,17 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from auditor.tests.fixtures import load_frozen_preparation, verify_reconstruction, RESERVED_TOKENS
-from auditor.tests.fixtures import (frozen_receipt_views, profile_checkout,
+from auditor.tests.fixtures import validate_plan, verify_reconstruction, RESERVED_TOKENS
+from auditor.tests.fixtures import (receipt_contexts, profile_checkout,
     PROFILE, PROFILE_PATH, PROFILE_BLOB)
-from auditor.manifests import load_experiment_profile
+from auditor.manifests import load_profile
 from auditor.models.integrity import digest
 from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import EXPERIMENT, PROFILE_ROOT, FIXTURE
 
 class AcademicPlanTests(unittest.TestCase):
     def test_pinned_manifest(self):
-        report = load_frozen_preparation()
+        report = validate_plan()
         self.assertEqual(len(report["new_requests"]), 12)
         self.assertEqual(sum(r["reserved_tokens"] for r in report["new_requests"]), RESERVED_TOKENS)
         self.assertEqual(verify_reconstruction(report), report)
@@ -28,11 +28,11 @@ class AcademicPlanTests(unittest.TestCase):
             doc["preparation"]["new_requests"][0]["reserved_tokens"] += 1
             path.write_text(json.dumps(doc))
             with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_changed_reconstruction_rejected(self):
         for field in ("request_sha256", "reserved_tokens", "payload_sha256"):
-            report = copy.deepcopy(load_frozen_preparation())
+            report = copy.deepcopy(validate_plan())
             report["new_requests"][0][field] = "changed"
             with self.subTest(field=field):
                 with self.assertRaisesRegex(ValidationError, "academic_reconstruction_mismatch"):
@@ -41,7 +41,7 @@ class AcademicPlanTests(unittest.TestCase):
 
 class AcademicReceiptTests(unittest.TestCase):
     def test_exact_frozen_metadata(self):
-        views,attempts=frozen_receipt_views()
+        views,attempts=receipt_contexts()
         self.assertEqual(len(views),12)
         self.assertEqual(sum(a["reserved_tokens"] for a in attempts),RESERVED_TOKENS)
         for a in attempts:
@@ -59,12 +59,12 @@ class ProfileIntegrityTests(unittest.TestCase):
             original = protocol.read_bytes()
             protocol.unlink()
             with self.assertRaisesRegex(ValidationError, "baseline_protocol_digest"):
-                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
             protocol.write_bytes(original)
             rights = root / PROFILE["inputs"]["source_rights"]["path"]
             rights.write_bytes(rights.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
-                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_method_and_rights_cannot_supply_execution_configuration(self):
         for section, changes, error in (
@@ -88,7 +88,7 @@ class ProfileIntegrityTests(unittest.TestCase):
                 profile_path.write_bytes(profile_raw)
                 pin = digest(b"blob " + str(len(profile_raw)).encode() + b"\0" + profile_raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_experiment_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+                    load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
 
     def test_profile_pin_is_independent_of_subordinate_hashes(self):
         with tempfile.TemporaryDirectory() as d:
@@ -98,7 +98,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             doc["execution_policy"]["spacing_seconds"] += 1
             path.write_text(json.dumps(doc))
             with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_profile_schema_and_version_are_explicit(self):
         with tempfile.TemporaryDirectory() as d:
@@ -114,14 +114,14 @@ class ProfileIntegrityTests(unittest.TestCase):
                 pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
                 with self.subTest(changes=changes), self.assertRaisesRegex(
                         ValidationError, "profile_schema"):
-                    load_experiment_profile(PROFILE_PATH, expected_blob=pin,
+                    load_profile(PROFILE_PATH, expected_blob=pin,
                                             repository_root=root)
 
     def test_explicit_profile_selection_and_safe_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
             path = root / PROFILE_PATH
-            profile = load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
+            profile = load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
                                               repository_root=root)
             self.assertEqual(profile, EXPERIMENT.profile)
             doc = json.loads(path.read_bytes())
@@ -129,7 +129,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             raw = json.dumps(doc).encode()
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            other = load_experiment_profile(PROFILE_PATH, expected_blob=pin,
+            other = load_profile(PROFILE_PATH, expected_blob=pin,
                                             repository_root=root)
             self.assertEqual(other.experiment_id, "offline-fixture")
             self.assertEqual(other.selected_tasks_bytes, profile.selected_tasks_bytes)
@@ -138,7 +138,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.assertRaisesRegex(ValidationError, "profile_path"):
-                load_experiment_profile(PROFILE_PATH, expected_blob=pin,
+                load_profile(PROFILE_PATH, expected_blob=pin,
                                         repository_root=root)
 
     def test_mismatched_profile_inputs_and_policy_are_rejected(self):
@@ -206,8 +206,8 @@ class CurrentProfileTests(unittest.TestCase):
     def test_request_coverage_and_bounded_budget(self):
         from auditor.models.integrity import encode
         p = self.profile.policy
-        report = self.experiment.load_frozen_preparation()
-        views, attempts = self.experiment.frozen_receipt_views()
+        report = self.experiment.validate_plan()
+        views, attempts = self.experiment.receipt_contexts()
         task = self.fixture.tasks[0]
         rows = self.fixture.rows
         count = len(rows)
@@ -238,7 +238,7 @@ class CurrentProfileTests(unittest.TestCase):
                 Experiment(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
         for field, value in (("reserved_tokens", True), ("request_bytes", 0),
                              ("payload_sha256", "invalid"), ("validator", "wrong")):
-            report = self.experiment.load_frozen_preparation()
+            report = self.experiment.validate_plan()
             report["new_requests"][0][field] = value
             raw = encode(report)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
@@ -262,7 +262,7 @@ class CurrentProfileTests(unittest.TestCase):
                       daily_requests_available=policy.max_requests)
         kwargs = dict(identity=identity, experiment=self.experiment, now=fixture.now)
         plan = plan_from_approval(record, **kwargs)
-        self.assertEqual(plan["attempts"], self.experiment.frozen_receipt_views()[1])
+        self.assertEqual(plan["attempts"], self.experiment.receipt_contexts()[1])
         self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(record)))
         self.assertEqual(plan["paid_budget"], 0)
         self.assertEqual(plan["provider_budgets"][policy.provider_id],
@@ -286,25 +286,25 @@ class CurrentProfileTests(unittest.TestCase):
     def test_profile_cannot_bind_another_journal(self):
         from dataclasses import replace
         from auditor.models.context import ExecutionContext
-        from auditor.services.owner import compose_reservation_store, store_checks
+        from auditor.services.owner import compose_journal, journal_checks
         from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
-            store_checks(self.experiment)
+            journal_checks(self.experiment)
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
-            compose_reservation_store(configuration=STORAGE, experiment=self.experiment)
+            compose_journal(configuration=STORAGE, experiment=self.experiment)
         bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
         with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
-            compose_reservation_store(configuration=bound, experiment=self.experiment)
+            compose_journal(configuration=bound, experiment=self.experiment)
         context = ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT, RUNTIME)
         # Merely editing a configuration object cannot replace the independent pin.
         with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
-            compose_reservation_store(configuration=bound, context=context, experiment=self.experiment)
+            compose_journal(configuration=bound, context=context, experiment=self.experiment)
 
     def test_profile_bound_store_composes_with_independent_review(self):
         from dataclasses import replace
         from auditor.models.context import ExecutionContext
         from auditor.models.integrity import encode
-        from auditor.services.owner import compose_reservation_store
+        from auditor.services.owner import compose_journal
         from auditor.controllers.owner import OwnerController
         from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         from dataclasses import asdict
@@ -321,13 +321,13 @@ class CurrentProfileTests(unittest.TestCase):
             genesis="b"*64, profile_blob=self.profile.profile_blob)
         context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
-        store = compose_reservation_store(configuration=configuration, experiment=self.experiment, context=context)
+        store = compose_journal(configuration=configuration, experiment=self.experiment, context=context)
         owner = OwnerController(store, context=context, experiment=self.experiment)
         self.assertIs(owner.store, store)
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f"*64))
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
             OwnerController(store, context=context, experiment=other)
-        _, attempts = self.experiment.frozen_receipt_views()
+        _, attempts = self.experiment.receipt_contexts()
         identity = attempts[0]["identity"]
         store.checks.identity(identity)
         for key in ("request_sha256", "payload_sha256", "source_sha256", "tasks_sha256"):
@@ -338,35 +338,35 @@ class CurrentProfileTests(unittest.TestCase):
 
     def test_profile_bound_journal_checks_genesis_and_every_snapshot(self):
         from dataclasses import replace
-        from auditor.models.infrastructure import StoreConfiguration
+        from auditor.models.infrastructure import JournalConfiguration
         from auditor.models.integrity import encode
-        from auditor.models.journal import initial
-        from auditor.services.owner import store_checks
-        from auditor.storage.journal import GitReservationStore, PROFILE_FILE
+        from auditor.models.journal import initial_state
+        from auditor.services.owner import journal_checks
+        from auditor.storage.journal import GitJournal, PROFILE_FILE
         from auditor.tests.fixtures import IDENTITY, _fixture_store
-        checks = store_checks(self.experiment, IDENTITY)
+        checks = journal_checks(self.experiment, IDENTITY)
         pin = self.profile.profile_blob
         def factory(*, remote, genesis):
-            return GitReservationStore(checks=checks, configuration=StoreConfiguration(
+            return GitJournal(checks=checks, configuration=JournalConfiguration(
                 remote, "refs/heads/local-profile", genesis, 45, profile_blob=pin))
         root = self.root / "local-journal.git"
         root.mkdir()
         store = _fixture_store(root, factory=factory)
-        self.assertEqual(store.read(), (store.genesis, initial()))
+        self.assertEqual(store.read(), (store.genesis, initial_state()))
         for wrong in ("0"*64, None):
             with self.subTest(pin=wrong), self.assertRaises(ValidationError):
-                GitReservationStore(checks=checks, configuration=replace(
+                GitJournal(checks=checks, configuration=replace(
                     store.configuration, profile_blob=wrong)).read()
         # A descendant cannot silently replace the immutable profile marker.
-        blob = store._git(root, "hash-object", "-w", "--stdin",
+        blob = store._run_git(root, "hash-object", "-w", "--stdin",
             input_bytes=encode({"profile_blob": "0"*64})).decode().strip()
-        entries = [line for line in store._git(root, "ls-tree", store.genesis).decode().splitlines()
+        entries = [line for line in store._run_git(root, "ls-tree", store.genesis).decode().splitlines()
                    if not line.endswith("\t"+PROFILE_FILE)]
         entries.append("100644 blob "+blob+"\t"+PROFILE_FILE)
-        tree = store._git(root, "mktree", input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
-        changed = store._git(root, "commit-tree", tree, "-p", store.genesis,
+        tree = store._run_git(root, "mktree", input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
+        changed = store._run_git(root, "commit-tree", tree, "-p", store.genesis,
             "-m", "Tampered fixture").decode().strip()
-        store._git(root, "update-ref", store.ref, changed)
+        store._run_git(root, "update-ref", store.ref, changed)
         with self.assertRaisesRegex(ValidationError, "store_profile_binding"):
             store.read()
 
@@ -378,9 +378,9 @@ class CurrentProfileTests(unittest.TestCase):
             report, prepared = experiment.reconstruct(fixture.source_stream, fixture.verify_node)
             self.assertEqual(report, fixture.document["preparation"])
             self.assertEqual(len(prepared), 12)
-            self.assertEqual(set(experiment.frozen_reservations(prepared)),
+            self.assertEqual(set(experiment.reservations(prepared)),
                              {r["request_sha256"] for r in fixture.rows})
-            self.assertEqual(len(experiment.frozen_receipt_views()[0]), 12)
+            self.assertEqual(len(experiment.receipt_contexts()[0]), 12)
             fixture.source_rows[0]["properties"]["description"] = "altered"
             with self.assertRaisesRegex(ValidationError, "fixture_description_binding"):
                 experiment.reconstruct(fixture.source_stream, fixture.verify_node)
@@ -410,7 +410,7 @@ class CurrentProfileTests(unittest.TestCase):
                 raw = json.dumps(dict(self.fixture.document, **changes)).encode()
                 (root / self.entry["profile"]).write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_experiment_profile(self.entry["profile"], expected_blob=blob(raw),
+                    load_profile(self.entry["profile"], expected_blob=blob(raw),
                                             repository_root=root)
 
     def test_additional_current_profile_requires_only_explicit_reviewed_inputs(self):
@@ -439,4 +439,4 @@ class CurrentProfileTests(unittest.TestCase):
             other = compose_experiment(profile_path=path.relative_to(root).as_posix(),
                 expected_blob=blob(raw), repository_root=root, method=academic_alignment)
             self.assertEqual(other.profile.experiment_id, ident)
-            self.assertEqual(other.frozen_receipt_views(), self.experiment.frozen_receipt_views())
+            self.assertEqual(other.receipt_contexts(), self.experiment.receipt_contexts())

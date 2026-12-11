@@ -7,21 +7,21 @@ from pathlib import Path
 from auditor.models.integrity import digest
 
 from auditor.models.integrity import ValidationError
-from auditor.manifests import (_load_validators, load_experiment_profile,
-    load_reviewed_infrastructure)
+from auditor.manifests import (_resolve_validators, load_profile,
+    load_infrastructure)
 from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.models.context import DeploymentTrust
+from auditor.models.context import ExecutionTrust
 from auditor.services.authorization import require_reviewed_profile
 from auditor.tests.fixtures import (PROFILE, PROFILE_ROOT, PROFILE_PATH, PROFILE_BLOB,
     profile_checkout, pilot_validators, PROTOCOL, prepare_synthetic,
-    frozen_receipt_views, load_frozen_preparation, pilot_store,
+    receipt_contexts, validate_plan, pilot_store,
     PROVIDERS, MODELS, DEPLOYMENT, STORAGE, IDENTITY, RUNTIME, AcademicLiveFixture)
 from auditor.tests.fixtures import EXPERIMENT
 
 
 class CatalogTests(unittest.TestCase):
     def test_manifest_catalog_resolves_models_without_deployment_catalog(self):
-        before = frozen_receipt_views()
+        before = receipt_contexts()
         providers, models = parse_catalog(PROVIDERS, MODELS)
         new = dict(MODELS, added={"provider_id": "provider-a", "model_name": "fixture/added"})
         p, m = parse_catalog(PROVIDERS, new)
@@ -30,7 +30,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(validator.model.name, "fixture/added")
         self.assertEqual(validator.provider, providers["provider-a"])
         self.assertNotIn("added", models)
-        self.assertEqual(frozen_receipt_views(), before)
+        self.assertEqual(receipt_contexts(), before)
         with self.assertRaises(TypeError):
             models["added"] = validator.model
 
@@ -83,7 +83,7 @@ class DeploymentTrustTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "deployment_trust"):
             require_reviewed_profile(experiment, None)
         with self.assertRaisesRegex(ValidationError, "deployment_trust"):
-            DeploymentTrust(Path("relative"), "a"*64, "b"*64, "SECRET")
+            ExecutionTrust(Path("relative"), "a"*64, "b"*64, "SECRET")
 
     def test_resolved_profile_cannot_change_while_retaining_old_pin(self):
         from types import SimpleNamespace
@@ -103,12 +103,12 @@ class DeploymentTrustTests(unittest.TestCase):
                 require_reviewed_profile(SimpleNamespace(profile=replace(p, **changes)), DEPLOYMENT)
 
     def test_infrastructure_pin_is_independent(self):
-        self.assertEqual(load_reviewed_infrastructure(DEPLOYMENT), (IDENTITY, STORAGE, RUNTIME))
+        self.assertEqual(load_infrastructure(DEPLOYMENT), (IDENTITY, STORAGE, RUNTIME))
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "infrastructure.json"
             path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
-                load_reviewed_infrastructure(replace(DEPLOYMENT, infrastructure_path=path))
+                load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path))
 
     def test_infrastructure_binds_profile_and_distinct_journal(self):
         doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
@@ -137,7 +137,7 @@ class DeploymentTrustTests(unittest.TestCase):
                 raw = json.dumps(dict(doc, **changes)).encode()
                 path.write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_reviewed_infrastructure(replace(DEPLOYMENT, infrastructure_path=path,
+                    load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path,
                                                         infrastructure_sha256=digest(raw)))
 
 
@@ -159,17 +159,17 @@ class ManifestValidatorTests(unittest.TestCase):
             original = path.read_bytes()
             path.write_bytes(original + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
+                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
                                         repository_root=root)
             raw = b'{"schema":"experiment-profile","schema":"experiment-profile"}'
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
-                load_experiment_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+                load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
 
     def test_manifest_has_one_explicit_ordered_validator_set(self):
         def load(doc):
-            return _load_validators(doc, PROTOCOL, "fixture-provider")
+            return _resolve_validators(doc, PROTOCOL, "fixture-provider")
 
         self.assertEqual(load(PROFILE), EXPERIMENT.profile.validators)
         rows = PROFILE["validators"]
@@ -183,11 +183,11 @@ class ManifestValidatorTests(unittest.TestCase):
                 load(dict(PROFILE, validators=invalid))
 
     def test_receipts_depend_only_on_frozen_inputs(self):
-        before = frozen_receipt_views()
-        manifest = load_frozen_preparation()
+        before = receipt_contexts()
+        manifest = validate_plan()
         fixture = AcademicLiveFixture()
         bundle = fixture.observed()
         expected = pilot_store()._validate_result(bundle, fixture.batch, fixture.head)
-        self.assertEqual(EXPERIMENT.frozen_receipt_views(), before)
-        self.assertEqual(load_frozen_preparation(), manifest)
+        self.assertEqual(EXPERIMENT.receipt_contexts(), before)
+        self.assertEqual(validate_plan(), manifest)
         self.assertEqual(pilot_store()._validate_result(bundle, fixture.batch, fixture.head), expected)

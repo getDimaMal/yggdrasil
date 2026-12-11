@@ -17,9 +17,9 @@ from auditor.models.infrastructure import RuntimePolicy
 from auditor.services.authorization import require_execution_context, require_reviewed_profile
 from auditor.services.publication import receipt_lines
 from auditor.models.receipts import result_envelope
-from auditor.services.execution import _run_batch, exact_plan
+from auditor.services.execution import _execute_batch, verify_plan
 from auditor.models.integrity import encode, require, utc
-from auditor.services.owner import compose_reservation_store
+from auditor.services.owner import compose_journal
 from auditor.services.planning import reconstruct
 from auditor.adapters.transport import _bounded_post, KEY_PATTERN, _curl_version
 
@@ -56,7 +56,7 @@ def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time
 
 def preflight(plan, prepared, *, experiment, transport_run, deployment):
     """Check deterministic and mutable execution prerequisites without credentials."""
-    exact_plan(plan, prepared,experiment=experiment)
+    verify_plan(plan, prepared,experiment=experiment)
     require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
             "academic_execution_window")
     require_reviewed_profile(experiment, deployment)
@@ -76,7 +76,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     # Only an independently reviewed external composition may supply context.
     require(type(context) is ExecutionContext,"execution_context_missing")
     require_reviewed_profile(experiment, context.deployment)
-    store=compose_reservation_store(configuration=context.storage,context=context,experiment=experiment)
+    store=compose_journal(configuration=context.storage,context=context,experiment=experiment)
     require_execution_context(context,store)
     identity=context.identity
     # Runtime consistency is verified using actual Git objects, not inputs.
@@ -115,7 +115,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     raw=read_key()
     key=raw.decode("ascii")
     require(KEY_PATTERN.fullmatch(key),"transport_key")
-    result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
+    result=_execute_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
         work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]], transport=context.runtime.transport, policy=experiment.profile.policy),
         clock=clock,sleep=sleep,mode="academic_live",experiment=experiment,transport=context.runtime.transport)
     bundle=result_envelope(result)

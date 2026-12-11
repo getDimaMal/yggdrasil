@@ -3,11 +3,11 @@ from dataclasses import dataclass
 import re
 from pathlib import Path
 from auditor.models.integrity import HEX, require
-from auditor.models.infrastructure import StoreConfiguration, WorkflowIdentity, RuntimePolicy
+from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity, RuntimePolicy
 
 
 @dataclass(frozen=True)
-class DeploymentTrust:
+class ExecutionTrust:
     """External trust anchors for one reviewed execution, not a catalog."""
     infrastructure_path: Path
     infrastructure_sha256: str
@@ -31,15 +31,15 @@ class ExecutionContext:
     storage configuration. Metadata alone is not execution authority.
     """
     identity: WorkflowIdentity
-    storage: StoreConfiguration
+    storage: JournalConfiguration
     reviewed_revision: str
-    deployment: DeploymentTrust
+    deployment: ExecutionTrust
     runtime: RuntimePolicy
 
     def __post_init__(self):
         require(type(self.identity) is WorkflowIdentity
-                and type(self.storage) is StoreConfiguration
-                and type(self.deployment) is DeploymentTrust
+                and type(self.storage) is JournalConfiguration
+                and type(self.deployment) is ExecutionTrust
                 and type(self.runtime) is RuntimePolicy
                 and not self.storage.read_only
                 and isinstance(self.reviewed_revision, str)

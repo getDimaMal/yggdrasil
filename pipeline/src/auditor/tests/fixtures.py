@@ -2,19 +2,19 @@
 from auditor.adapters import github
 from auditor.adapters.learning_commons import stream_frozen_source, verify_node
 from auditor.adapters.transport import _bounded_post
-from auditor.manifests import load_reviewed_infrastructure
+from auditor.manifests import load_infrastructure
 from auditor.tests.profile_fixture import ProfileFixture
-from auditor.models.infrastructure import StoreConfiguration, WorkflowIdentity
-from auditor.models.context import DeploymentTrust, ExecutionContext
+from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
+from auditor.models.context import ExecutionTrust, ExecutionContext
 from auditor.models.integrity import digest, encode, require
 from auditor.models.receipts import result_envelope
-from auditor.models.journal import initial
+from auditor.models.journal import initial_state
 from auditor.protocols.academic_alignment import render_payload
 from auditor.services import planning, execution, publication, authorization
-from auditor.services.authorization import SCHEMA, activation_config, activation_message
-from auditor.services.owner import compose_reservation_store as configured_store
-from auditor.services.owner import store_checks
-from auditor.storage.journal import GitReservationStore, StoreChecks, FILE
+from auditor.services.authorization import SCHEMA, mock_activation, activation_message
+from auditor.services.owner import compose_journal as configured_store
+from auditor.services.owner import journal_checks
+from auditor.storage.journal import GitJournal, JournalChecks, FILE
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -76,35 +76,35 @@ MOCK_EXPERIMENT = LocalMockExperiment()
 
 
 pilot_validators = EXPERIMENT.validators
-baseline = EXPERIMENT.baseline
-frozen_tasks = EXPERIMENT.frozen_tasks
+protocol = EXPERIMENT.protocol
+tasks = EXPERIMENT.tasks
 prepare = EXPERIMENT.prepare
 prepare_review = EXPERIMENT.prepare_review
 prepare_synthetic = EXPERIMENT.prepare_synthetic
 normalize = EXPERIMENT.normalize
 compare = EXPERIMENT.compare
 validate_identity = partial(planning.validate_identity, experiment=MOCK_EXPERIMENT)
-load_frozen_preparation = EXPERIMENT.load_frozen_preparation
+validate_plan = EXPERIMENT.validate_plan
 verify_reconstruction = EXPERIMENT.verify_reconstruction
-frozen_receipt_views = EXPERIMENT.frozen_receipt_views
+receipt_contexts = EXPERIMENT.receipt_contexts
 
 RESERVED_TOKENS = EXPERIMENT.profile.policy.reserved_tokens
 SPACING_SECONDS = EXPERIMENT.profile.policy.spacing_seconds
 
-make_plan = partial(planning.make_plan, experiment=EXPERIMENT)
-candidate_plan = partial(planning.candidate_plan, experiment=EXPERIMENT)
+build_plan = partial(planning.build_plan, experiment=EXPERIMENT)
+experiment_plan = partial(planning.experiment_plan, experiment=EXPERIMENT)
 reserve_batch = partial(planning.reserve_batch, experiment=MOCK_EXPERIMENT)
-verify_extension = partial(planning.verify_extension, experiment=MOCK_EXPERIMENT)
+verify_transition = partial(planning.verify_transition, experiment=MOCK_EXPERIMENT)
 append_validated_plan = partial(planning.append_validated_plan, experiment=MOCK_EXPERIMENT)
 claim_batch = partial(planning.claim_batch, experiment=MOCK_EXPERIMENT)
-exact_plan = partial(execution.exact_plan, experiment=EXPERIMENT)
+verify_plan = partial(execution.verify_plan, experiment=EXPERIMENT)
 _validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)
-validate_frozen_offline_bundle = partial(publication.validate_frozen_offline_bundle, experiment=EXPERIMENT)
+validate_rehearsal_bundle = partial(publication.validate_rehearsal_bundle, experiment=EXPERIMENT)
 validate_live_bundle = partial(publication.validate_live_bundle, experiment=EXPERIMENT,
     identity=IDENTITY)
 receipt_lines = partial(publication.receipt_lines, experiment=EXPERIMENT)
-candidate_claim = partial(authorization.candidate_claim, experiment=MOCK_EXPERIMENT)
-PILOT_STORE_CHECKS = store_checks(EXPERIMENT, IDENTITY)
+build_claim = partial(authorization.build_claim, experiment=MOCK_EXPERIMENT)
+PILOT_STORE_CHECKS = journal_checks(EXPERIMENT, IDENTITY)
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
@@ -117,36 +117,36 @@ INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure"
         "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60}},
     "storage": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
         "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64, "git_timeout_seconds": 45}}))
-DEPLOYMENT = DeploymentTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
+DEPLOYMENT = ExecutionTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.key_name)
-_, STORAGE, RUNTIME = load_reviewed_infrastructure(DEPLOYMENT)
-_run_batch = partial(execution._run_batch, experiment=EXPERIMENT, transport=RUNTIME.transport)
+_, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT)
+_execute_batch = partial(execution._execute_batch, experiment=EXPERIMENT, transport=RUNTIME.transport)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 PROBE_REF = "refs/heads/test-only-auditor-probe"
 
-validate_gate = partial(authorization.validate_gate, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
-verify_context = partial(github.verify_context, identity=IDENTITY, deployment=DEPLOYMENT)
+validate_mock_gate = partial(authorization.validate_mock_gate, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
+verify_runner_context = partial(github.verify_runner_context, identity=IDENTITY, deployment=DEPLOYMENT)
 verify_activation = partial(authorization.verify_activation, identity=IDENTITY, experiment=EXPERIMENT, deployment=DEPLOYMENT)
 verify_claim_readback = partial(authorization.verify_claim_readback, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
 plan_from_approval = partial(authorization.plan_from_approval, identity=IDENTITY, experiment=EXPERIMENT)
 observe_workflow = partial(github.observe_workflow, identity=IDENTITY)
 attach_observed_receipt = partial(publication.attach_observed_receipt, identity=IDENTITY, experiment=EXPERIMENT)
-candidate_publication = partial(publication.candidate_publication, identity=IDENTITY, experiment=EXPERIMENT)
+build_publication = partial(publication.build_publication, identity=IDENTITY, experiment=EXPERIMENT)
 
 
 def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
     if probe:
-        return GitReservationStore(checks=PILOT_STORE_CHECKS,
+        return GitJournal(checks=PILOT_STORE_CHECKS,
             configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
     if remote == REMOTE:
         return configured_store(configuration=STORAGE, experiment=EXPERIMENT,
             context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
     require(isinstance(remote, Path) and remote.is_absolute(), "local_mock_only")
-    checks = StoreChecks(validate_identity, reserve_batch, validate_gate,
-        partial(publication.validate_bundle, experiment=EXPERIMENT),
+    checks = JournalChecks(validate_identity, reserve_batch, validate_mock_gate,
+        partial(publication.validate_mock_bundle, experiment=EXPERIMENT),
         partial(publication.build_bundle, experiment=EXPERIMENT),
         partial(publication.result_pointer, experiment=EXPERIMENT))
-    return GitReservationStore(checks=checks, configuration=StoreConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
+    return GitJournal(checks=checks, configuration=JournalConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
 
 
 PROVIDERS = {
@@ -194,19 +194,19 @@ def _fixture_store(root, *, factory=pilot_store):
     # Git commands use the existing bounded, silent store helper, never a
     # real remote, credentials, checkout, or hooks.
     seed = factory(remote=root, genesis="a"*64)
-    seed._git(root, "init", "--bare", "--object-format=sha256")
-    blob = seed._git(root, "hash-object", "-w", "--stdin",
-                     input_bytes=encode(initial())).decode().strip()
+    seed._run_git(root, "init", "--bare", "--object-format=sha256")
+    blob = seed._run_git(root, "hash-object", "-w", "--stdin",
+                     input_bytes=encode(initial_state())).decode().strip()
     entries = ["100644 blob "+blob+"\t"+FILE]
     if seed.configuration.profile_blob is not None:
         from auditor.storage.journal import PROFILE_FILE
-        pin = seed._git(root, "hash-object", "-w", "--stdin",
+        pin = seed._run_git(root, "hash-object", "-w", "--stdin",
             input_bytes=encode({"profile_blob": seed.configuration.profile_blob})).decode().strip()
         entries.append("100644 blob "+pin+"\t"+PROFILE_FILE)
-    tree = seed._git(root, "mktree",
+    tree = seed._run_git(root, "mktree",
         input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
-    genesis = seed._git(root, "commit-tree", tree, "-m", "Local academic rehearsal").decode().strip()
-    seed._git(root, "update-ref", seed.ref, genesis)
+    genesis = seed._run_git(root, "commit-tree", tree, "-m", "Local academic rehearsal").decode().strip()
+    seed._run_git(root, "update-ref", seed.ref, genesis)
     return factory(remote=root, genesis=genesis)
 
 
@@ -228,7 +228,7 @@ class JournalFixture:
         tree=self.git("mktree",data=("100644 blob "+blob+"\treservations.json\n").encode())
         return self.git("commit-tree",tree,* (["-p",parent] if parent else []),"-m","fixture")
     def plan(self,activation="a"):
-        return make_plan(activation_id=activation,approval_ref="fixture",revision="a"*64,
+        return build_plan(activation_id=activation,approval_ref="fixture",revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=[self.p],reservations={self.p.identity["request_sha256"]:10000},
             provider_budgets={"fixture-provider":{"requests":1,"tokens":10000}},rights_ref="fixture")
@@ -264,7 +264,7 @@ class AcademicLiveFixture:
             "exclusive_account_window":True,"public_subset_only":True,"publish_normalized_results":True}
         self.now="2026-01-01T00:01:00+00:00"
         self.plan=plan_from_approval(self.approval,now=self.now)
-        self.reserved=append_validated_plan(initial(),self.plan,now=self.now)
+        self.reserved=append_validated_plan(initial_state(),self.plan,now=self.now)
         self.binding={"run_id":"123","activation_sha":"b"*64,"reservation_commit":"c"*64,
                       "plan_sha256":digest(encode(self.plan))}
         self.run,self.job=self.workflow_records()
@@ -278,7 +278,7 @@ class AcademicLiveFixture:
             phase="finalize")
         self.batch=self.claimed["batches"][-1]
         self.head="e"*64
-        views,_=frozen_receipt_views()
+        views,_=receipt_contexts()
         records=[]
         rows=[]
         for n,a in enumerate(self.plan["attempts"]):

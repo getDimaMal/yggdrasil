@@ -9,13 +9,13 @@ from types import SimpleNamespace
 from auditor.tests.fixtures import pilot_validators, prepare_synthetic
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import encode
-from auditor.tests.fixtures import make_plan, candidate_plan
-from auditor.models.journal import initial
+from auditor.tests.fixtures import build_plan, experiment_plan
+from auditor.models.journal import initial_state
 from auditor.tests.fixtures import reserve_batch
-from auditor.tests.fixtures import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
+from auditor.tests.fixtures import activation_message, validate_mock_gate, REPOSITORY, BRANCH, ACTOR
 from auditor.tests.rehearsal import simulate_batch
 from auditor.tests.fixtures import envelope, EXPERIMENT
-from auditor.services.execution import _run_batch
+from auditor.services.execution import _execute_batch
 from auditor.tests.fixtures import RUNTIME
 
 class ExecutionGateTests(unittest.TestCase):
@@ -23,13 +23,13 @@ class ExecutionGateTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.p=[prepare_synthetic(n) for n in pilot_validators()]
-        self.plan=make_plan(activation_id="fixture",approval_ref="mock",
+        self.plan=build_plan(activation_id="fixture",approval_ref="mock",
             revision="a"*64,expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.p,reservations={p.identity["request_sha256"]:10000 for p in self.p},
             provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},rights_ref="mock")
         self.sha="b"*64
         self.reservation="c"*64
-        self.state=reserve_batch(initial(),self.plan,self.p)
+        self.state=reserve_batch(initial_state(),self.plan,self.p)
         self.event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
             run_attempt=1,before=self.plan["revision"],after=self.sha,run_id="123",
             message=activation_message(self.plan,self.reservation))
@@ -64,18 +64,18 @@ class ExecutionGateTests(unittest.TestCase):
             self.assertFalse(self.path.exists())
     def test_unreserved_or_tampered_plan_rejected(self):
         for changes in [dict(journal_snapshot=("d"*64,self.state)),
-                        dict(journal_snapshot=(self.reservation,initial())),
+                        dict(journal_snapshot=(self.reservation,initial_state())),
                         dict(plan=dict(self.plan,approval_ref="other")),
                         dict(prepared=self.p[:-1])]:
             with self.assertRaises(ValidationError):
-                validate_gate(**dict(self.args,**changes))
+                validate_mock_gate(**dict(self.args,**changes))
         bad=copy.deepcopy(self.state)
         bad["batches"][0]["attempts"][0]["reserved_tokens"]+=1
         with self.assertRaisesRegex(ValidationError,"gate_reservation_binding"):
-            validate_gate(**dict(self.args,journal_snapshot=(self.reservation,bad)))
+            validate_mock_gate(**dict(self.args,journal_snapshot=(self.reservation,bad)))
     def test_expired_gate(self):
         with self.assertRaisesRegex(ValidationError,"gate_expiry"):
-            validate_gate(**self.args,now="2099-01-01T00:00:00+00:00")
+            validate_mock_gate(**self.args,now="2099-01-01T00:00:00+00:00")
     def test_unknown_outcome_stops_entire_batch(self):
         calls=[]
         def unknown(p):
@@ -116,9 +116,9 @@ class AcademicPlanTests(unittest.TestCase):
                       rights_ref="fixture", revision="a"*64,
                       expires_at="2099-01-01T00:00:00+00:00")
         with self.assertRaisesRegex(ValidationError, "academic_request_set"):
-            candidate_plan([p], **kwargs)
+            experiment_plan([p], **kwargs)
         with self.assertRaisesRegex(ValidationError, "academic_request_binding"):
-            candidate_plan([p]*12, **kwargs)
+            experiment_plan([p]*12, **kwargs)
 
 
 class BatchExecutorTests(unittest.TestCase):
@@ -137,9 +137,9 @@ class BatchExecutorTests(unittest.TestCase):
         self.experiment = SimpleNamespace(
             profile=SimpleNamespace(policy=policy, scope=EXPERIMENT.profile.scope),
             validators=EXPERIMENT.validators,
-            frozen_reservations=lambda _: dict(self.reservations),
+            reservations=lambda _: dict(self.reservations),
             normalize=EXPERIMENT.normalize)
-        self.plan = make_plan(activation_id="batch-unit-test", approval_ref="fixture",
+        self.plan = build_plan(activation_id="batch-unit-test", approval_ref="fixture",
             rights_ref="fixture", revision="a"*64,
             expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
             prepared=self.prepared, reservations=self.reservations,
@@ -165,7 +165,7 @@ class BatchExecutorTests(unittest.TestCase):
             self.waits.append(seconds)
             self.clock += seconds-1 if fault == "short_wait" else seconds
 
-        return _run_batch(self.plan, self.prepared, self.binding,
+        return _execute_batch(self.plan, self.prepared, self.binding,
             Path(self.tmp.name)/"batch.sqlite3", experiment=self.experiment,
             post=post, clock=lambda: self.clock, sleep=sleep, transport=RUNTIME.transport)
 

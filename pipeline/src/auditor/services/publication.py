@@ -5,11 +5,11 @@ from auditor.models.integrity import digest, encode, HEX, require, utc
 from auditor.models.wire import receipt_usage_counts
 from auditor.models.receipts import (validate_receipt, validate_result_schema,
     result_envelope, MAX_RESULT_BYTES, BINDING)
-from auditor.services.planning import verify_extension
+from auditor.services.planning import verify_transition
 from auditor.adapters.github import (verify_observation_continuity,
     encode_receipt_lines, decode_receipt_lines)
 
-def validate_bundle(bundle, batch, claim_commit,*,experiment):
+def validate_mock_bundle(bundle, batch, claim_commit,*,experiment):
     return _validate_bundle(bundle,batch,claim_commit,academic_prepared=None,experiment=experiment)
 
 def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,academic_live=False):
@@ -34,11 +34,11 @@ def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,ac
 
 def build_bundle(result,batch,claim_commit,*,experiment):
     bundle=json.loads(encode(result_envelope(result)))
-    validate_bundle(bundle,batch,claim_commit,experiment=experiment)
+    validate_mock_bundle(bundle,batch,claim_commit,experiment=experiment)
     return bundle
 
 def result_pointer(bundle,batch,claim_commit,*,experiment,now=None):
-    totals=validate_bundle(bundle,batch,claim_commit,experiment=experiment)
+    totals=validate_mock_bundle(bundle,batch,claim_commit,experiment=experiment)
     now=datetime.now(timezone.utc) if now is None else utc(now)
     require(now>=utc(batch["claim"]["claimed_at"])
         and all(row["finished_at"] is None or utc(row["finished_at"])<=now
@@ -46,13 +46,13 @@ def result_pointer(bundle,batch,claim_commit,*,experiment,now=None):
     return {"claim_commit":claim_commit,"bundle_sha256":digest(encode(bundle)),
             "recorded_at":now.isoformat(),"totals":totals}
 
-def validate_frozen_offline_bundle(bundle,batch,claim_commit,*,experiment):
-    views,expected=experiment.frozen_receipt_views()
+def validate_rehearsal_bundle(bundle,batch,claim_commit,*,experiment):
+    views,expected=experiment.receipt_contexts()
     require(batch["attempts"]==expected,"academic_result_frozen_set")
     return _validate_bundle(bundle,batch,claim_commit,academic_prepared=views,experiment=experiment)
 
 def validate_runner_bundle(bundle,batch,claim_commit,*,experiment):
-    views,expected=experiment.frozen_receipt_views()
+    views,expected=experiment.receipt_contexts()
     require(batch["attempts"]==expected,"academic_result_frozen_set")
     return _validate_bundle(bundle,batch,claim_commit,academic_prepared=views,academic_live=True,experiment=experiment)
 
@@ -82,7 +82,7 @@ def validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity):
     return validate_runner_bundle(runner,batch,claim_commit,experiment=experiment)
 
 
-def candidate_publication(previous,head,bundle,*,identity,experiment,now=None):
+def build_publication(previous,head,bundle,*,identity,experiment,now=None):
     require(bool(previous["batches"]) and isinstance(head,str) and HEX.fullmatch(head),"result_claim")
     batch=previous["batches"][-1]
     require("claim" in batch and "result" not in batch and "closure" not in batch,
@@ -97,5 +97,5 @@ def candidate_publication(previous,head,bundle,*,identity,experiment,now=None):
         "recorded_at":current.isoformat(),"totals":totals}
     candidate=json.loads(encode(previous))
     candidate["batches"][-1]["result"]=pointer
-    verify_extension(previous,candidate,previous_commit=head,experiment=experiment)
+    verify_transition(previous,candidate,previous_commit=head,experiment=experiment)
     return candidate,pointer

@@ -5,7 +5,7 @@ import unittest
 
 from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import REPOSITORY, BRANCH, ACTOR
-from auditor.tests.fixtures import verify_context, IDENTITY, observe_workflow
+from auditor.tests.fixtures import verify_runner_context, IDENTITY, observe_workflow
 from auditor.tests.fixtures import AcademicLiveFixture
 from auditor.tests.fixtures import DEPLOYMENT
 
@@ -27,7 +27,7 @@ class RuntimeTests(unittest.TestCase):
             created=False,deleted=False,forced=False,before=self.before,after=self.after,
             head_commit={"id":self.after,"message":MESSAGE})
     def check(self,env=None,event=None,**changes):
-        return verify_context(self.env if env is None else env,
+        return verify_runner_context(self.env if env is None else env,
             self.event if event is None else event,
             **{**dict(head=self.after,parents=[self.before],message=MESSAGE,
                       expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT,deployment=self.deployment),**changes})

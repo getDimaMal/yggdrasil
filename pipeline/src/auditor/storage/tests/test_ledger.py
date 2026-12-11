@@ -7,8 +7,8 @@ import unittest
 
 from auditor.tests.fixtures import pilot_validators, prepare_synthetic
 from auditor.models.integrity import ValidationError
-from auditor.storage.ledger import Ledger
-from auditor.tests.fixtures import make_plan
+from auditor.storage.ledger import AttemptLedger
+from auditor.tests.fixtures import build_plan
 
 class LedgerTests(unittest.TestCase):
     def setUp(self):
@@ -22,34 +22,34 @@ class LedgerTests(unittest.TestCase):
                          prepared=self.prepared, reservations=self.reservations,
                          provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},
                          rights_ref="synthetic-only")
-        self.plan = make_plan(**self.args)
+        self.plan = build_plan(**self.args)
 
     def test_shared_provider_budget_and_zero_paid_budget(self):
         bad = copy.deepcopy(self.args["provider_budgets"])
         bad["fixture-provider"]["requests"] = 2
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
-            make_plan(**dict(self.args, provider_budgets=bad))
+            build_plan(**dict(self.args, provider_budgets=bad))
         with self.assertRaisesRegex(ValidationError, "paid_budget"):
-            make_plan(**self.args, paid_budget=1)
+            build_plan(**self.args, paid_budget=1)
         with self.assertRaisesRegex(ValidationError, "token_reservation"):
-            make_plan(**dict(self.args, reservations={k:1 for k in self.reservations}))
+            build_plan(**dict(self.args, reservations={k:1 for k in self.reservations}))
 
     def test_reopen_and_unknown_hold(self):
-        ledger = Ledger(self.path, self.plan, initialize=True)
+        ledger = AttemptLedger(self.path, self.plan, initialize=True)
         h = ledger.reserve(self.prepared[0])
-        reopened = Ledger(self.path, self.plan)
+        reopened = AttemptLedger(self.path, self.plan)
         with self.assertRaisesRegex(ValidationError, "already_reserved"):
             reopened.reserve(self.prepared[0])
         reopened.finish(h, status="transport_unknown_outcome")
         self.assertEqual(next(r for r in reopened.snapshot() if r["request_sha256"]==h)["status"], "unknown")
         with self.assertRaisesRegex(ValidationError, "already_reserved"):
-            Ledger(self.path, self.plan).reserve(self.prepared[0])
+            AttemptLedger(self.path, self.plan).reserve(self.prepared[0])
 
     def test_concurrent_reservation(self):
-        Ledger(self.path, self.plan, initialize=True)
+        AttemptLedger(self.path, self.plan, initialize=True)
         def reserve():
             try:
-                Ledger(self.path, self.plan).reserve(self.prepared[1])
+                AttemptLedger(self.path, self.plan).reserve(self.prepared[1])
                 return True
             except ValidationError:
                 return False
@@ -58,22 +58,22 @@ class LedgerTests(unittest.TestCase):
 
     def test_no_implicit_reset_or_plan_change(self):
         with self.assertRaises(Exception):
-            Ledger(self.path, self.plan)
+            AttemptLedger(self.path, self.plan)
         self.assertFalse(self.path.exists())
-        Ledger(self.path, self.plan, initialize=True)
+        AttemptLedger(self.path, self.plan, initialize=True)
         with self.assertRaises(FileExistsError):
-            Ledger(self.path, self.plan, initialize=True)
+            AttemptLedger(self.path, self.plan, initialize=True)
         with self.assertRaisesRegex(ValidationError, "plan_binding"):
-            Ledger(self.path, dict(self.plan, activation_id="different"))
+            AttemptLedger(self.path, dict(self.plan, activation_id="different"))
 
     def test_expired_and_unapproved(self):
-        expired = make_plan(**dict(self.args, expires_at="2000-01-01T00:00:00+00:00"))
-        ledger = Ledger(self.path, expired, initialize=True)
+        expired = build_plan(**dict(self.args, expires_at="2000-01-01T00:00:00+00:00"))
+        ledger = AttemptLedger(self.path, expired, initialize=True)
         with self.assertRaisesRegex(ValidationError, "approval_expired"):
             ledger.reserve(self.prepared[0])
 
     def test_overrun_stops_remaining_and_preserves_metadata(self):
-        ledger = Ledger(self.path, self.plan, initialize=True)
+        ledger = AttemptLedger(self.path, self.plan, initialize=True)
         h = ledger.reserve(self.prepared[0])
         ledger.finish(h, status="provisional", response_sha256="b"*64,
                       usage={"prompt_tokens":10000,"completion_tokens":1,"total_tokens":10001})

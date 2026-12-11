@@ -6,20 +6,20 @@ before invoking the internal executor. No CLI, credentials or retry logic.
 from datetime import datetime, timezone
 import math
 
-from auditor.services.planning import candidate_plan
+from auditor.services.planning import experiment_plan
 from auditor.models.integrity import ValidationError
 from auditor.models.wire import FAILURES
 from auditor.models.integrity import encode, digest, require, utc
 from auditor.models.wire import failure, receipt_usage_counts
-from auditor.storage.ledger import Ledger
+from auditor.storage.ledger import AttemptLedger
 from auditor.models.infrastructure import TransportPolicy
 
 # Conservative spacing from completion, not start, avoids overlapping
 # provider rolling windows even when the prior request takes time.
 
-def exact_plan(plan, prepared, *, experiment):
+def verify_plan(plan, prepared, *, experiment):
     policy=experiment.profile.policy
-    expected=candidate_plan(prepared,activation_id=plan["activation_id"],
+    expected=experiment_plan(prepared,activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"],revision=plan["revision"],
         expires_at=plan["expires_at"],rights_ref=plan["rights_ref"],experiment=experiment)
     require(encode(expected)==encode(plan),"academic_plan_binding")
@@ -66,7 +66,7 @@ def _execute_prepared(ledger, prepared, *, post, experiment, before_attempt, aft
     return records
 
 
-def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock, sleep, transport, mode="academic_offline_rehearsal"):
+def _execute_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock, sleep, transport, mode="academic_offline_rehearsal"):
     """Internal sequential executor; caller must first consume a fresh claim.
 
     The cross-run reservation holds the entire batch even if this process
@@ -77,11 +77,11 @@ def _run_batch(plan, prepared, binding, ledger_path, *, experiment, post, clock,
     require(type(transport) is TransportPolicy, "runtime_transport_policy")
     policy=experiment.profile.policy
     prepared=tuple(prepared)
-    exact_plan(plan,prepared,experiment=experiment)
+    verify_plan(plan,prepared,experiment=experiment)
     require(binding["plan_sha256"]==digest(encode(plan)),"academic_transport_binding")
     by_hash={p.identity["request_sha256"]:p for p in prepared}
     ordered=[by_hash[a["identity"]["request_sha256"]] for a in plan["attempts"]]
-    ledger=Ledger(ledger_path,plan,initialize=True)
+    ledger=AttemptLedger(ledger_path,plan,initialize=True)
     start=clock()
     require(math.isfinite(start),"academic_clock")
     last=start
