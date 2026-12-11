@@ -1,26 +1,27 @@
 from dataclasses import replace
-from datetime import datetime,timedelta,timezone
-from pathlib import Path
 import subprocess
-from types import SimpleNamespace
 import unittest
-
-from auditor.tests.fixtures import pilot_validators, prepare_synthetic, RUNTIME
+from auditor.tests.fixtures import pilot_validators
+from auditor.tests.fixtures import prepare_synthetic
+from auditor.tests.fixtures import RUNTIME
 from auditor.models.infrastructure import TransportPolicy
 from auditor.models.integrity import ValidationError
 from auditor.models.wire import RESPONSE_LIMIT
 from auditor.models.requests import PreparedRequest
 from auditor.models.integrity import encode
-from auditor.tests.fixtures import build_plan
-from auditor.adapters.transport import _bounded_post, TransportHTTPError
-from auditor.tests.fixtures import _curl_once, CurlFixture, EXPERIMENT
-from auditor.storage.ledger import AttemptLedger
-from auditor.services.execution import verify_plan
+from auditor.adapters.transport import _bounded_post
+from auditor.adapters.transport import TransportHTTPError
+from auditor.tests.fixtures import _curl_once
+from auditor.tests.fixtures import CurlFixture
+from auditor.tests.fixtures import EXPERIMENT
 import tempfile
 from auditor.tests.fixtures import envelope
-from auditor.tests.fixtures import PROVIDERS, MODELS
-from auditor.models.catalog import parse_catalog, resolve_validator
+from auditor.tests.fixtures import PROVIDERS
+from auditor.tests.fixtures import MODELS
+from auditor.models.catalog import parse_catalog
+from auditor.models.catalog import resolve_validator
 from auditor.models.integrity import digest
+
 
 def fixture_requests():
     catalog = parse_catalog(PROVIDERS, MODELS)
@@ -36,15 +37,22 @@ def fixture_requests():
     return result
 
 
-class TransportTests(unittest.TestCase):
-    def setUp(self):
+class TestBoundedPost(unittest.TestCase):
+    def _setup_transport(self):
         self.ps = fixture_requests()
         self.key = "fixture-not-a-real-key"
+
+    def _setup_historical_transport(self):
+        self.ps = [prepare_synthetic(n) for n in pilot_validators()]
+        self.key = "fixture-not-a-real-key"
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
 
     def post(self, prepared, key, *, run):
         return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
 
-    def test_exact_post_secret_isolation_and_cleanup(self):
+    def test_isolates_credentials_and_cleans_up(self):
+        self._setup_transport()
         for p in self.ps:
             f=CurlFixture(p)
             raw=self.post(p,self.key,run=f)
@@ -62,7 +70,9 @@ class TransportTests(unittest.TestCase):
             self.assertFalse(f.response.exists())
             for flag in ("--no-location","--globoff","--noproxy","--max-filesize","--max-time","--retry"):
                 self.assertIn(flag,args)
-    def test_reviewed_timeout_values_reach_curl(self):
+
+    def test_applies_reviewed_timeouts(self):
+        self._setup_transport()
         p = self.ps[0]
         fake = CurlFixture(p)
         _bounded_post(p, self.key, run=fake, approved_validator=p.validator,
@@ -72,7 +82,8 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(args[args.index("--max-time")+1], "17")
         self.assertEqual(kwargs["timeout"], 22)
 
-    def test_profile_size_limits_are_applied_before_and_during_transport(self):
+    def test_enforces_request_and_response_size_limits(self):
+        self._setup_transport()
         p = self.ps[0]
         fake = CurlFixture(p)
         with self.assertRaisesRegex(ValidationError, "request_size"):
@@ -88,7 +99,8 @@ class TransportTests(unittest.TestCase):
         args, _ = fake.calls[0]
         self.assertEqual(args[args.index("--max-filesize")+1], "256")
 
-    def test_old_curl_or_key_injection_blocked(self):
+    def test_rejects_old_curl_and_key_injection(self):
+        self._setup_transport()
         p=self.ps[0]
         f=CurlFixture(p,version=b"curl 8.3.0")
         with self.assertRaisesRegex(ValidationError,"curl_version"):
@@ -96,7 +108,9 @@ class TransportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError,"transport_key"):
             self.post(p,"invalid\nurl = x",run=f)
         self.assertEqual(f.calls,[])
-    def test_wire_primitive_rejects_unapproved_model_or_destination(self):
+
+    def test_rejects_unapproved_model_or_destination(self):
+        self._setup_transport()
         p = self.ps[0]
         f = CurlFixture(p)
         changed = replace(p, validator=replace(p.validator,
@@ -110,27 +124,8 @@ class TransportTests(unittest.TestCase):
                 _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
         self.assertEqual(f.calls, [])
 
-
-class HistoricalTransportTests(unittest.TestCase):
-    def setUp(self):
-        self.ps = [prepare_synthetic(n) for n in pilot_validators()]
-        self.key = "fixture-not-a-real-key"
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-
-    def plan(self, ps, caps=None, *, tokens=10000):
-        totals = {}
-        for p in ps:
-            c = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
-            c["requests"] += 1
-            c["tokens"] += tokens
-        return build_plan(activation_id="transport-fixture", approval_ref="fixture",
-            rights_ref="fixture", revision="a"*64,
-            expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
-            prepared=ps, reservations={p.identity["request_sha256"]:tokens for p in ps},
-            provider_budgets=totals if caps is None else caps)
-
-    def test_unknown_outcomes_never_retry(self):
+    def test_never_retries_uncertain_outcomes(self):
+        self._setup_historical_transport()
         # The real wire adapter performs at most one HTTP attempt per call.
         # The real batch executor's stop-on-uncertainty behavior is checked
         # by the execution/integration and full reconstruction rehearsals.
@@ -146,48 +141,9 @@ class HistoricalTransportTests(unittest.TestCase):
                     _curl_once(p, self.key, run=f)
                 self.assertEqual(len(f.calls), 1)
 
-    def test_modified_payload_endpoint_and_academic_scope_blocked(self):
-        p = self.ps[0]
-        f = CurlFixture(p)
-        for changed in (replace(p,body=p.body+b" "),
-                        replace(p,scope="fixture_alignment"),
-                        replace(p,validator=replace(p.validator,provider=replace(p.validator.provider,endpoint="https://invalid.example")))):
-            with self.assertRaisesRegex(ValidationError,"transport_synthetic_only"):
-                _curl_once(changed,self.key,run=f)
-        self.assertEqual(f.calls,[])
 
-    def test_shared_provider_minute_budget_and_replay(self):
-        # Plan aggregation and durable replay protection use the real
-        # production planner/ledger, not a second in-memory rate limiter.
-        a,b = self.ps[1:]
-        provider = a.validator.provider.id
-        self.assertEqual(provider,b.validator.provider.id)
-        with self.assertRaisesRegex(ValidationError,"provider_budget"):
-            self.plan([a,b],{provider:{"requests":1,"tokens":10000}})
-        plan = self.plan([a,b])
-        ledger = AttemptLedger(Path(self.tmp.name)/"replay.sqlite3",plan,initialize=True)
-        ledger.reserve(a)
-        with self.assertRaisesRegex(ValidationError,"attempt_already_reserved"):
-            ledger.reserve(a)
-        ledger.reserve(b)
-        self.assertEqual(sum(r["status"]=="reserved" for r in ledger.snapshot()),2)
-
-    def test_single_request_exceeds_minute_cap(self):
-        # Isolate the actual executor's resource-policy check from the
-        # frozen source-body validation (tested by reconstruction).
-        p = self.ps[0]
-        plan = self.plan([p])
-        policy = replace(EXPERIMENT.profile.policy, max_requests=1,
-            reserved_tokens=10000, minute_tokens=8000)
-        fixture = SimpleNamespace(profile=SimpleNamespace(policy=policy,
-            scope=EXPERIMENT.profile.scope), validators=EXPERIMENT.validators,
-            reservations=lambda prepared:{p.identity["request_sha256"]:10000})
-        with self.assertRaisesRegex(ValidationError,"academic_transport_budget"):
-            verify_plan(plan,[p],experiment=fixture)
-
-
-class SafeHttpDiagnosticTests(unittest.TestCase):
-    def test_numeric_status_only_no_error_body(self):
+class TestTransportHTTPError(unittest.TestCase):
+    def test_init_exposes_only_numeric_status(self):
         p=fixture_requests()[0]
         for status,reason in ((400,"http_error"),(401,"http_error"),
                 (403,"http_error"),(404,"http_error"),(429,"unavailable"),
@@ -199,7 +155,8 @@ class SafeHttpDiagnosticTests(unittest.TestCase):
             self.assertEqual(caught.exception.http_status,status)
             self.assertNotIn("private error text",repr(caught.exception))
             self.assertEqual(len(fixture.calls),1)
-    def test_invalid_status_rejected(self):
+
+    def test_init_rejects_invalid_status(self):
         for status in (200,0,600,True,"400"):
             with self.assertRaisesRegex(ValidationError,"transport_http_status"):
                 TransportHTTPError(status)

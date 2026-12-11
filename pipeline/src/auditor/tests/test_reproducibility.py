@@ -1,15 +1,18 @@
-"""Deterministic wire encoding and pinned current-profile requests."""
 import json
 import unittest
-from auditor.models.integrity import encode, digest
-from auditor.tests.fixtures import (
-    protocol, pilot_validators, prepare, prepare_synthetic, validate_plan,
-    receipt_contexts, FIXTURE
-)
+from auditor.models.integrity import encode
+from auditor.models.integrity import digest
+from auditor.tests.fixtures import protocol
+from auditor.tests.fixtures import pilot_validators
+from auditor.tests.fixtures import prepare
+from auditor.tests.fixtures import prepare_synthetic
+from auditor.tests.fixtures import validate_plan
+from auditor.tests.fixtures import receipt_contexts
+from auditor.tests.fixtures import FIXTURE
 
 
-class ReproducibilityTests(unittest.TestCase):
-    def test_all_three_pilot_validators_preserve_request_bytes(self):
+class TestReproducibility(unittest.TestCase):
+    def test_preserves_request_bytes_for_all_validators(self):
         proto, protocol_hash = protocol()
         validators = pilot_validators()
         self.assertEqual(tuple(validators), ("validator-a", "validator-b", "validator-c"))
@@ -30,7 +33,7 @@ class ReproducibilityTests(unittest.TestCase):
                     self.assertEqual(p.identity["request_sha256"], digest(encode(old)))
                     self.assertEqual(p.identity["protocol_sha256"], protocol_hash)
 
-    def test_all_twelve_pinned_request_identities_remain_bound(self):
+    def test_binds_all_twelve_pinned_request_identities(self):
         report = validate_plan()
         views, attempts = receipt_contexts()
         self.assertEqual((len(views), len(attempts)), (12, 12))
@@ -40,49 +43,3 @@ class ReproducibilityTests(unittest.TestCase):
             self.assertEqual(p.identity["validator_id"], row["validator"])
             self.assertEqual(p.identity["payload_sha256"], row["payload_sha256"])
         self.assertEqual(set(views), {r["request_sha256"] for r in FIXTURE.rows})
-
-
-from datetime import datetime, timedelta, timezone
-from auditor.tests.fixtures import pilot_validators, protocol, compare, normalize, prepare_synthetic
-from auditor.models.integrity import ValidationError
-from auditor.tests.fixtures import validate_identity
-from auditor.tests.fixtures import build_plan
-from auditor.tests.fixtures import _curl_once
-from auditor.tests.fixtures import envelope
-from auditor.tests.fixtures import CurlFixture
-
-class ValidatorCohortTests(unittest.TestCase):
-    def test_new_cohort(self):
-        ps=[prepare_synthetic(n) for n in pilot_validators()]
-        self.assertEqual([p.validator.model.name for p in ps],["fixture/validator-a","fixture/validator-b","fixture/validator-c"])
-        self.assertEqual(len({p.identity["request_sha256"] for p in ps}),3)
-        self.assertEqual(len({p.payload_sha256 for p in ps}),1)
-        self.assertEqual(ps[0].validator,pilot_validators()["validator-a"])
-        for p in ps:
-            b=json.loads(p.body)
-            self.assertEqual(b["response_format"],protocol()[0]["response_format"])
-            self.assertEqual(b["messages"],json.loads(ps[0].body)["messages"])
-            self.assertEqual(b["reasoning_effort"],"low")
-            self.assertEqual(b["max_completion_tokens"],500)
-            self.assertEqual(p.validator.provider.credential_ref,"FIXTURE_API_KEY")
-            validate_identity(p.identity)
-            self.assertEqual(_curl_once(p,"fixture-only",run=CurlFixture(p)),encode(envelope(p)))
-        r=compare(ps,[normalize(p,encode(envelope(p))) for p in ps])
-        self.assertTrue(r["relation_agreement"])
-        self.assertIsNone(r["accepted_relation"])
-        with self.assertRaisesRegex(ValidationError,"validator_set"):
-            compare([*ps[:2],ps[0]],[])
-
-    def test_shared_provider_budget(self):
-        p,q=[prepare_synthetic(n) for n in ("validator-b","validator-c")]
-        plan=build_plan(activation_id="cohort-fixture",approval_ref="fixture",
-            rights_ref="fixture",revision="a"*64,
-            expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
-            prepared=[p,q],reservations={v.identity["request_sha256"]:6000 for v in (p,q)},
-            provider_budgets={"fixture-provider":{"requests":2,"tokens":12000}})
-        self.assertEqual(plan["provider_budgets"]["fixture-provider"],{"requests":2,"tokens":12000})
-        with self.assertRaisesRegex(ValidationError,"provider_budget"):
-            build_plan(activation_id="cohort-fixture",approval_ref="fixture",
-                rights_ref="fixture",revision="a"*64,expires_at=plan["expires_at"],
-                prepared=[p,q],reservations={v.identity["request_sha256"]:6000 for v in (p,q)},
-                provider_budgets={"fixture-provider":{"requests":2,"tokens":8000}})

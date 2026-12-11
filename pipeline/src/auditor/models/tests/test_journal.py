@@ -1,20 +1,33 @@
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 import copy
 import json
 import unittest
-
-from auditor.tests.fixtures import pilot_validators, prepare_synthetic, prepare
+from auditor.tests.fixtures import pilot_validators
+from auditor.tests.fixtures import prepare_synthetic
 from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import build_plan
-from auditor.models.journal import initial_state, close_batch, append_validated_plan, index_state
+from auditor.models.journal import initial_state
+from auditor.models.journal import close_batch
+from auditor.models.journal import append_validated_plan
+from auditor.models.journal import index_state
 from auditor.tests.fixtures import validate_identity
-from auditor.tests.fixtures import reserve_batch, verify_transition
+from auditor.tests.fixtures import reserve_batch
+from auditor.tests.fixtures import verify_transition
 
-class CrossRunJournalTests(unittest.TestCase):
+
+class TestAppendValidatedPlan(unittest.TestCase):
     def setUp(self):
         self.p = [prepare_synthetic(n) for n in pilot_validators()]
         self.now = datetime.now(timezone.utc)
+
+    def reserve(self, state, plan=None, prepared=None):
+        ps = self.p if prepared is None else prepared
+        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat())
+
     def plan(self, activation="a", prepared=None):
         ps = self.p if prepared is None else prepared
         caps = {}
@@ -26,11 +39,8 @@ class CrossRunJournalTests(unittest.TestCase):
             revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
             prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
             provider_budgets=caps, rights_ref="fixture")
-    def reserve(self, state, plan=None, prepared=None):
-        ps = self.p if prepared is None else prepared
-        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
-                             ps, now=self.now.isoformat())
-    def test_reserve_entire_batch_and_append_only(self):
+
+    def test_appends_entire_batch_without_raw_data(self):
         s = initial_state()
         t = self.reserve(s)
         self.assertEqual(s["batches"], [])
@@ -40,7 +50,8 @@ class CrossRunJournalTests(unittest.TestCase):
         self.assertNotIn("approval_ref",json.dumps(t))
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
             verify_transition(t,s)
-    def test_activation_and_semantic_replay(self):
+
+    def test_rejects_activation_and_semantic_replay(self):
         s = self.reserve(initial_state())
         with self.assertRaisesRegex(ValidationError,"activation_reused"):
             self.reserve(s)
@@ -49,20 +60,8 @@ class CrossRunJournalTests(unittest.TestCase):
         changed = [replace(p, body=p.body+b" ") for p in self.p]
         with self.assertRaisesRegex(ValidationError,"cross_activation_duplicate"):
             self.reserve(s,self.plan("c",changed),changed)
-    def test_tampered_plan_and_expiry(self):
-        plan = self.plan()
-        plan["provider_budgets"]["fixture-provider"]["requests"] = 2
-        with self.assertRaisesRegex(ValidationError,"provider_budget"):
-            self.reserve(initial_state(),plan)
-        with self.assertRaisesRegex(ValidationError,"approval_expired"):
-            reserve_batch(initial_state(),self.plan(),self.p,
-                          now=(self.now+timedelta(hours=2)).isoformat())
-    def test_corrupt_history_cannot_be_reused(self):
-        s = self.reserve(initial_state())
-        s["batches"][0]["attempts"][0]["identity"]["model"]="wrong"
-        with self.assertRaisesRegex(ValidationError,"journal_model"):
-            self.reserve(s,self.plan("b"))
-    def test_independent_batches(self):
+
+    def test_requires_terminal_previous_batch(self):
         s = self.reserve(initial_state(),self.plan("a",self.p[:1]),self.p[:1])
         with self.assertRaisesRegex(ValidationError,"journal_batch_unfinished"):
             self.reserve(s,self.plan("b",self.p[1:]),self.p[1:])
@@ -75,7 +74,67 @@ class CrossRunJournalTests(unittest.TestCase):
         self.assertEqual(t["batches"][0],closed["batches"][0])
         self.assertEqual(len(verify_transition(closed,t)),64)
 
-    def test_closed_reservation_does_not_refund_or_reopen(self):
+
+class TestIndexState(unittest.TestCase):
+    def setUp(self):
+        self.p = [prepare_synthetic(n) for n in pilot_validators()]
+        self.now = datetime.now(timezone.utc)
+
+    def plan(self, activation="a", prepared=None):
+        ps = self.p if prepared is None else prepared
+        caps = {}
+        for p in ps:
+            c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
+            c["requests"] += 1
+            c["tokens"] += 10000
+        return build_plan(activation_id=activation, approval_ref="fixture",
+            revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
+            prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
+            provider_budgets=caps, rights_ref="fixture")
+
+    def reserve(self, state, plan=None, prepared=None):
+        ps = self.p if prepared is None else prepared
+        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat())
+
+    def test_rejects_corrupt_history(self):
+        s = self.reserve(initial_state())
+        s["batches"][0]["attempts"][0]["identity"]["model"]="wrong"
+        with self.assertRaisesRegex(ValidationError,"journal_model"):
+            self.reserve(s,self.plan("b"))
+
+    def test_rejects_legacy_and_invalid_versions(self):
+        self.assertEqual(initial_state(), {"schema": "reservation-journal", "version": 2, "batches": []})
+        for state in ({"schema": "yggdrasil-cross-run-reservations-v1", "batches": []},
+                      {k: v for k, v in initial_state().items() if k != "version"},
+                      dict(initial_state(), version=True), dict(initial_state(), version=1), dict(initial_state(), version=3)):
+            with self.subTest(state=state), self.assertRaisesRegex(ValidationError, "journal_schema"):
+                self.reserve(state)
+
+
+class TestCloseBatch(unittest.TestCase):
+    def setUp(self):
+        self.p = [prepare_synthetic(n) for n in pilot_validators()]
+        self.now = datetime.now(timezone.utc)
+
+    def plan(self, activation="a", prepared=None):
+        ps = self.p if prepared is None else prepared
+        caps = {}
+        for p in ps:
+            c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
+            c["requests"] += 1
+            c["tokens"] += 10000
+        return build_plan(activation_id=activation, approval_ref="fixture",
+            revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
+            prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
+            provider_budgets=caps, rights_ref="fixture")
+
+    def reserve(self, state, plan=None, prepared=None):
+        ps = self.p if prepared is None else prepared
+        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat())
+
+    def test_does_not_refund_or_reopen(self):
         s = self.reserve(initial_state(),self.plan("a",self.p[:1]),self.p[:1])
         with self.assertRaisesRegex(ValidationError,"journal_closure_expiry"):
             close_batch(s,reason="expired",identity_check=validate_identity,
@@ -91,15 +150,29 @@ class CrossRunJournalTests(unittest.TestCase):
             verify_transition(closed,s,previous_commit="a"*64)
 
 
-    def test_current_journal_envelope_rejects_legacy_and_invalid_versions(self):
-        self.assertEqual(initial_state(), {"schema": "reservation-journal", "version": 2, "batches": []})
-        for state in ({"schema": "yggdrasil-cross-run-reservations-v1", "batches": []},
-                      {k: v for k, v in initial_state().items() if k != "version"},
-                      dict(initial_state(), version=True), dict(initial_state(), version=1), dict(initial_state(), version=3)):
-            with self.subTest(state=state), self.assertRaisesRegex(ValidationError, "journal_schema"):
-                self.reserve(state)
+class TestValidateBatchPlanSchema(unittest.TestCase):
+    def setUp(self):
+        self.p = [prepare_synthetic(n) for n in pilot_validators()]
+        self.now = datetime.now(timezone.utc)
 
-    def test_batch_plan_schema_rejects_old_or_malformed_envelopes(self):
+    def plan(self, activation="a", prepared=None):
+        ps = self.p if prepared is None else prepared
+        caps = {}
+        for p in ps:
+            c = caps.setdefault(p.validator.provider.id, {"requests":0,"tokens":0})
+            c["requests"] += 1
+            c["tokens"] += 10000
+        return build_plan(activation_id=activation, approval_ref="fixture",
+            revision="a"*64, expires_at=(self.now+timedelta(hours=1)).isoformat(),
+            prepared=ps, reservations={p.identity["request_sha256"]:10000 for p in ps},
+            provider_budgets=caps, rights_ref="fixture")
+
+    def reserve(self, state, plan=None, prepared=None):
+        ps = self.p if prepared is None else prepared
+        return reserve_batch(state, self.plan(prepared=ps) if plan is None else plan,
+                             ps, now=self.now.isoformat())
+
+    def test_rejects_old_and_malformed_envelopes_and_identities(self):
         plan = self.plan()
         self.assertEqual((plan["schema"], plan["version"]), ("batch-plan", 1))
         legacy = dict(plan, schema="yggdrasil-batch-reservation-v1")

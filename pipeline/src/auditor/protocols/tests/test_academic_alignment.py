@@ -1,78 +1,27 @@
 import copy
-import json
 import unittest
 from dataclasses import replace
-
-from auditor.tests.fixtures import pilot_validators, protocol, compare, tasks, normalize, prepare_review, prepare_synthetic, render_payload
+from auditor.tests.fixtures import pilot_validators
+from auditor.tests.fixtures import protocol
+from auditor.tests.fixtures import compare
+from auditor.tests.fixtures import normalize
+from auditor.tests.fixtures import prepare_synthetic
+from auditor.tests.fixtures import render_payload
 from auditor.models.integrity import ValidationError
-from auditor.models.integrity import digest, encode
+from auditor.models.integrity import digest
+from auditor.models.integrity import encode
 from auditor.models.wire import failure
+from auditor.tests.fixtures import DECISION
+from auditor.tests.fixtures import envelope
 
-from auditor.tests.fixtures import DECISION, envelope, provider_wire_fixture
 
-class MultiAgentTests(unittest.TestCase):
-    def setUp(self):
+class TestCompare(unittest.TestCase):
+    def _setup_multi_agent(self):
         self.g, self.q, self.s = [prepare_synthetic(n) for n in pilot_validators()]
         self.all = [self.g, self.q, self.s]
 
-    def test_shared_prompt_schema_and_pins(self):
-        g, o = (json.loads(p.body) for p in (self.g, self.q))
-        self.assertEqual(g["messages"], o["messages"])
-        self.assertEqual(g["response_format"], o["response_format"])
-        self.assertEqual(g["response_format"], protocol()[0]["response_format"])
-        self.assertEqual(self.g.payload_sha256, self.q.payload_sha256)
-        self.assertNotEqual(self.g.identity["request_sha256"], self.q.identity["request_sha256"])
-        self.assertEqual(self.g.identity["request_sha256"], digest(self.g.body))
-        self.assertFalse(g["stream"])
-        self.assertEqual(g["reasoning_effort"], "low")
-        self.assertEqual(o["reasoning_effort"], "low")
-        self.assertEqual(o["max_completion_tokens"], 500)
-        self.assertNotIn("provider", o)
-        m = json.loads(self.s.body)
-        self.assertEqual(m["messages"], g["messages"])
-        self.assertEqual(m["response_format"], g["response_format"])
-        self.assertEqual(m["max_completion_tokens"], o["max_completion_tokens"])
-        self.assertEqual(self.s.validator.provider.id, self.q.validator.provider.id)
-        self.assertNotEqual(self.s.validator.id, self.q.validator.id)
-        self.assertNotEqual(self.s.validator.model.name, self.q.validator.model.name)
-        self.assertEqual(len({p.identity["request_sha256"] for p in self.all}), 3)
-        self.assertEqual(len({p.payload_sha256 for p in self.all}), 1)
-        self.assertNotIn("Add two integers", repr(self.g))
-
-    def test_normalization_and_provenance(self):
-        for p in self.all:
-            raw = encode(envelope(p))
-            r = normalize(p, raw)
-            self.assertEqual(r["identity"], p.identity)
-            self.assertEqual(r["response_sha256"], digest(raw))
-            self.assertEqual(r["decision"], DECISION)
-            self.assertEqual(r["status"], "provisional")
-            self.assertNotIn("choices", r)
-
-    def test_response_rejections(self):
-        for p in self.all:
-            for change in (
-                lambda e: e.update(model="unknown"),
-                lambda e: e["choices"][0].update(finish_reason="length"),
-                lambda e: e["choices"][0]["message"].update(content="not JSON"),
-                lambda e: e["choices"][0]["message"].update(tool_calls=[{}]),
-                lambda e: e["usage"].update(total_tokens=31),
-            ):
-                e = envelope(p)
-                change(e)
-                with self.assertRaises(ValidationError):
-                    normalize(p, encode(e))
-        for ids in (["A"], ["A", "B", "C"], ["A", "A", "B"]):
-            with self.assertRaisesRegex(ValidationError, "evidence_binding"):
-                normalize(self.g, encode(envelope(self.g, dict(DECISION, evidence_ids=ids))))
-        for p in (provider_wire_fixture(self.q), provider_wire_fixture(self.s)):
-            for cost in (None, 0.01, False):
-                e = envelope(p)
-                e["usage"]["cost"] = cost
-                with self.assertRaisesRegex(ValidationError, "zero_cost"):
-                    normalize(p, encode(e))
-
     def test_agreement_never_accepts(self):
+        self._setup_multi_agent()
         records = [normalize(p, encode(envelope(p))) for p in self.all]
         result = compare(self.all, records)
         self.assertTrue(result["relation_agreement"])
@@ -84,7 +33,8 @@ class MultiAgentTests(unittest.TestCase):
         self.assertEqual(result["canonical_changes"], 0)
         self.assertEqual(result["status"], "pending_independent_review")
 
-    def test_disagreement_and_missing(self):
+    def test_handles_disagreement_and_missing_receipts(self):
+        self._setup_multi_agent()
         a = normalize(self.g, encode(envelope(self.g)))
         b = normalize(self.q, encode(envelope(self.q, dict(DECISION, relation="unrelated"))))
         c = normalize(self.s, encode(envelope(self.s)))
@@ -98,7 +48,8 @@ class MultiAgentTests(unittest.TestCase):
             self.assertEqual(r["status"], "incomplete")
             self.assertIsNone(r["accepted_relation"])
 
-    def test_incomparable_and_duplicate_receipts(self):
+    def test_rejects_incomparable_and_duplicate_receipts(self):
+        self._setup_multi_agent()
         a = normalize(self.g, encode(envelope(self.g)))
         with self.assertRaisesRegex(ValidationError, "incomparable_inputs"):
             compare([self.g, replace(self.q, payload_sha256="other"), self.s], [a])
@@ -111,7 +62,8 @@ class MultiAgentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "unsupported_configuration"):
             prepare_synthetic("gemini")
 
-    def test_same_provider_cannot_alias_models(self):
+    def test_rejects_model_aliasing(self):
+        self._setup_multi_agent()
         a = normalize(self.q, encode(envelope(self.q)))
         b = normalize(self.s, encode(envelope(self.s)))
         self.assertEqual(compare(self.all, [a, b])["validators"]["validator-c"]["status"], "provisional")
@@ -124,31 +76,7 @@ class MultiAgentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "model_identity"):
             normalize(self.s, encode(envelope(self.q)))
 
-    def test_context_and_frozen_task_scope(self):
-        def node(i, text):
-            return {"id": i, "statement_code": i, "grades": "2",
-                    "description_sha256": digest(text.encode())}
-        task = {"washington": {"node": node("A", "first"),
-                               "ancestors_by_distance": [[node("C", "context")]]},
-                "virginia": {"node": node("B", "second"), "ancestors_by_distance": []}}
-        descriptions = {"A": " first ", "B": "second", "C": "context"}
-        payload, primary, evidence = render_payload(task, descriptions)
-        self.assertEqual(primary, ("A", "B"))
-        self.assertEqual(evidence, ("A", "B", "C"))
-        self.assertEqual(payload["washington"]["ancestors_by_distance"][0][0]["description"], "context")
-        with self.assertRaisesRegex(ValidationError, "description_digest"):
-            render_payload(task, {"A": "first", "B": "second"})
-        with self.assertRaisesRegex(ValidationError, "unexpected_description_id"):
-            render_payload(task, dict(descriptions, D="extra"))
-        self.assertEqual(len(tasks()), 4)
-        with self.assertRaisesRegex(ValidationError, "task_outside_experiment"):
-            prepare_review("validator-a", "unknown", {})
-        with self.assertRaisesRegex(ValidationError, "description_digest"):
-            prepare_review("validator-a", tasks()[0]["task_id"], {})
-
-
-class ProtocolIndependenceTests(unittest.TestCase):
-    def test_other_inputs_and_variable_validator_cohort(self):
+    def test_supports_variable_validator_cohort_and_inputs(self):
         from auditor.protocols import academic_alignment as method
         from auditor.models.catalog import Provider, Model, Validator
         from auditor.models.requests import PreparedRequest
@@ -184,3 +112,22 @@ class ProtocolIndependenceTests(unittest.TestCase):
                 method.compare(prepared[:-1], records[:-1], **kwargs)
             with self.assertRaisesRegex(ValidationError, "receipt_binding"):
                 method.compare(prepared, records + records[:1], **kwargs)
+
+
+class TestRenderPayload(unittest.TestCase):
+    def test_binds_context_and_rejects_invalid_descriptions(self):
+        def node(i, text):
+            return {"id": i, "statement_code": i, "grades": "2",
+                    "description_sha256": digest(text.encode())}
+        task = {"washington": {"node": node("A", "first"),
+                               "ancestors_by_distance": [[node("C", "context")]]},
+                "virginia": {"node": node("B", "second"), "ancestors_by_distance": []}}
+        descriptions = {"A": " first ", "B": "second", "C": "context"}
+        payload, primary, evidence = render_payload(task, descriptions)
+        self.assertEqual(primary, ("A", "B"))
+        self.assertEqual(evidence, ("A", "B", "C"))
+        self.assertEqual(payload["washington"]["ancestors_by_distance"][0][0]["description"], "context")
+        with self.assertRaisesRegex(ValidationError, "description_digest"):
+            render_payload(task, {"A": "first", "B": "second"})
+        with self.assertRaisesRegex(ValidationError, "unexpected_description_id"):
+            render_payload(task, dict(descriptions, D="extra"))

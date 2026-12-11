@@ -15,7 +15,7 @@ def production_modules():
             if "tests" not in p.relative_to(ROOT).parts and p != ROOT / "__init__.py"}
 
 
-class ArchitectureTests(unittest.TestCase):
+class TestArchitecture(unittest.TestCase):
     def test_production_import_graph(self):
         modules = production_modules()
         graph = {}
@@ -147,3 +147,37 @@ with ExitStack() as stack:
             env={**os.environ, "PYTHONPATH": str(ROOT.parent)},
             capture_output=True, text=True, timeout=30)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_controller_and_runner_import_without_io(self):
+        # Both trust-boundary modules must remain importable after refactoring.
+        import importlib
+        from unittest.mock import patch
+        with patch("subprocess.run", side_effect=AssertionError("unexpected subprocess")):
+            controller=importlib.import_module("auditor.controllers.owner")
+            runner=importlib.import_module("auditor.controllers.runner")
+        self.assertTrue(callable(controller.OwnerController))
+        self.assertTrue(callable(runner.main))
+        service=importlib.import_module("auditor.services.runner")
+        self.assertTrue(callable(service.wait_for_claim))
+
+    def test_retired_pilot_workflow_boundary(self):
+        # The completed pilot is historical; the active tree must not
+        # reinstall its one-shot launch configuration or activation file.
+        root=ROOT.parents[2]
+        self.assertFalse((root/".github/workflows/ygg046-academic-pilot.yml").exists())
+        self.assertFalse((root/"pipeline/.academic-activation.json").exists())
+
+    def test_unit_test_filenames_mirror_production_modules(self):
+        exceptions = {"test_architecture.py", "test_integration.py", "test_reproducibility.py"}
+        for path in ROOT.rglob("test_*.py"):
+            parts = path.relative_to(ROOT).parts
+            self.assertEqual(parts[-2], "tests", path)
+            if len(parts) == 2 and path.name in exceptions:
+                continue
+            self.assertTrue(path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path)
+            tree = ast.parse(path.read_text())
+            for node in tree.body:
+                if isinstance(node, ast.ClassDef) and any(isinstance(base, ast.Attribute)
+                        and base.attr == "TestCase" for base in node.bases):
+                    self.assertTrue(node.name.startswith("Test"), (path, node.name))
+

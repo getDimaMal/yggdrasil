@@ -1,0 +1,390 @@
+import copy
+import json
+import tempfile
+import unittest
+from unittest.mock import patch
+from auditor.models.integrity import ValidationError
+from dataclasses import replace
+from pathlib import Path
+import subprocess
+from auditor.models.integrity import encode
+from auditor.models.journal import initial_state
+from auditor.tests.fixtures import GitJournal
+from auditor.tests.fixtures import REF
+from auditor.tests.fixtures import pilot_store
+from auditor.tests.fixtures import JournalFixture
+from auditor.tests.fixtures import _fixture_store
+from auditor.tests.fixtures import GENESIS
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from auditor.tests.fixtures import claim_batch
+from auditor.tests.fixtures import verify_transition
+from auditor.tests.rehearsal import run_local_mock
+from auditor.tests.fixtures import envelope
+
+
+class TestGitJournal(unittest.TestCase):
+    def _setup_current_profile(self):
+        from pathlib import Path
+        from auditor.tests.profile_fixture import ProfileFixture
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.fixture = ProfileFixture(self.root)
+        self.entry = self.fixture.entry
+        self.experiment = self.fixture.experiment
+        self.profile = self.experiment.profile
+
+    def _setup_git_store(self):
+        self.fixture = JournalFixture(self.addCleanup)
+
+    def execute(self,callback=None):
+        a=self.fixture.setup_reservation()
+        del a["publication_approved"]
+        r=run_local_mock(**a,store=self.fixture.store,
+            ledger_path=Path(self.fixture.tmp.name)/"result.sqlite3",
+            mock_transport=callback or (lambda p:encode(envelope(p))))
+        return r
+
+    def finalize(self,r):
+        return self.fixture.store.finalize_mock(r,expected_head=r["binding"]["claim_commit"])
+
+    def test_read_checks_profile_binding_in_every_snapshot(self):
+        self._setup_current_profile()
+        from dataclasses import replace
+        from auditor.models.infrastructure import JournalConfiguration
+        from auditor.models.integrity import encode
+        from auditor.models.journal import initial_state
+        from auditor.services.owner import journal_checks
+        from auditor.storage.journal import GitJournal, PROFILE_FILE
+        from auditor.tests.fixtures import IDENTITY, _fixture_store
+        checks = journal_checks(self.experiment, IDENTITY)
+        pin = self.profile.profile_blob
+        def factory(*, remote, genesis):
+            return GitJournal(checks=checks, configuration=JournalConfiguration(
+                remote, "refs/heads/local-profile", genesis, 45, profile_blob=pin))
+        root = self.root / "local-journal.git"
+        root.mkdir()
+        store = _fixture_store(root, factory=factory)
+        self.assertEqual(store.read(), (store.genesis, initial_state()))
+        for wrong in ("0"*64, None):
+            with self.subTest(pin=wrong), self.assertRaises(ValidationError):
+                GitJournal(checks=checks, configuration=replace(
+                    store.configuration, profile_blob=wrong)).read()
+        # A descendant cannot silently replace the immutable profile marker.
+        blob = store._run_git(root, "hash-object", "-w", "--stdin",
+            input_bytes=encode({"profile_blob": "0"*64})).decode().strip()
+        entries = [line for line in store._run_git(root, "ls-tree", store.genesis).decode().splitlines()
+                   if not line.endswith("\t"+PROFILE_FILE)]
+        entries.append("100644 blob "+blob+"\t"+PROFILE_FILE)
+        tree = store._run_git(root, "mktree", input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
+        changed = store._run_git(root, "commit-tree", tree, "-p", store.genesis,
+            "-m", "Tampered fixture").decode().strip()
+        store._run_git(root, "update-ref", store.ref, changed)
+        with self.assertRaisesRegex(ValidationError, "store_profile_binding"):
+            store.read()
+
+    def test_run_git_uses_reviewed_timeout(self):
+        self._setup_git_store()
+        from unittest.mock import patch
+        from auditor.storage.journal import GitJournal
+        config = replace(self.fixture.store.configuration, git_timeout_seconds=17)
+        store = GitJournal(checks=self.fixture.store.checks, configuration=config)
+        with patch("auditor.storage.journal.subprocess.run",
+                   return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b"")) as run:
+            self.assertEqual(store._run_git(self.fixture.remote, "status"), b"ok")
+            self.assertEqual(run.call_args.kwargs["timeout"], 17)
+        with patch("auditor.storage.journal.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired("git", 17)):
+            with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
+                store._run_git(self.fixture.remote, "status")
+
+    def test_reserve_persists_and_rejects_replay(self):
+        self._setup_git_store()
+        h,s=self.fixture.store.read()
+        self.assertEqual((h,s),(self.fixture.genesis,initial_state()))
+        receipt=self.fixture.reserve(h)
+        other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        new,state=other.read()
+        self.assertEqual(new,receipt["reservation_commit"])
+        self.assertEqual(len(state["batches"]),1)
+        with self.assertRaisesRegex(ValidationError,"cross_activation_duplicate"):
+            other.reserve(self.fixture.plan("b"),[self.fixture.p],expected_head=new,publication_approved=True)
+
+    def test_reserve_rejects_stale_head_and_missing_approval(self):
+        self._setup_git_store()
+        with self.assertRaisesRegex(ValidationError,"publication_approval"):
+            self.fixture.reserve(self.fixture.genesis,approved=False)
+        self.fixture.reserve(self.fixture.genesis)
+        with self.assertRaisesRegex(ValidationError,"store_stale_head"):
+            self.fixture.reserve(self.fixture.genesis,"b")
+
+    def test_read_never_reinitializes_deleted_ref(self):
+        self._setup_git_store()
+        self.fixture.git("update-ref","-d",REF)
+        with self.assertRaises(ValidationError):
+            self.fixture.store.read()
+        with self.assertRaises(ValidationError):
+            self.fixture.reserve(self.fixture.genesis)
+
+    def test_read_rejects_nonappend_history(self):
+        self._setup_git_store()
+        first=self.fixture.reserve(self.fixture.genesis)["reservation_commit"]
+        reset=self.fixture.commit(initial_state(),first)
+        self.fixture.git("update-ref",REF,reset,first)
+        with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
+            self.fixture.store.read()
+
+    def test_reserve_rejects_racing_write(self):
+        self._setup_git_store()
+        original=self.fixture.store._run_git
+        winner=self.fixture.commit(initial_state(),self.fixture.genesis)
+        def race(directory,*args,**kwargs):
+            if args[0]=="push":
+                self.fixture.git("update-ref",REF,winner,self.fixture.genesis)
+            return original(directory,*args,**kwargs)
+        self.fixture.store._run_git=race
+        with self.assertRaisesRegex(ValidationError,"git_operation_rejected"):
+            self.fixture.reserve(self.fixture.genesis)
+        self.assertEqual(self.fixture.git("rev-parse",REF),winner)
+
+    def test_read_rejects_unsupported_schema_even_read_only(self):
+        self._setup_git_store()
+        unsupported = {"schema": "unsupported-reservation-journal", "batches": []}
+        old_genesis = self.fixture.commit(unsupported)
+        self.fixture.git("update-ref", REF, old_genesis, self.fixture.genesis)
+        ordinary = pilot_store(remote=self.fixture.remote, genesis=old_genesis)
+        readonly = GitJournal(checks=ordinary.checks,
+            configuration=replace(ordinary.configuration, read_only=True))
+        for store in (ordinary, readonly):
+            with self.assertRaisesRegex(ValidationError, "journal_schema"):
+                store.read()
+        with self.assertRaisesRegex(ValidationError, "store_probe_read_only"):
+            readonly.close(expected_head=old_genesis, reason="interrupted", publication_approved=True)
+        self.assertEqual(self.fixture.git("rev-parse", REF), old_genesis)
+
+    def test_reserve_and_claim_reject_remote_writes(self):
+        store = pilot_store()
+        with patch.object(store, "_load", side_effect=AssertionError("remote read")):
+            with self.assertRaisesRegex(ValidationError, "store_reservation_local_only"):
+                store.reserve({}, [], expected_head=GENESIS, publication_approved=True)
+            with self.assertRaisesRegex(ValidationError, "store_claim_local_only"):
+                store.claim(plan={}, prepared=[], reservation_commit=GENESIS,
+                    activation_sha="b"*64, event={}, publication_approved=True)
+
+    def test_claim_is_permanent_across_controllers(self):
+        self._setup_git_store()
+        a = self.fixture.setup_reservation()
+        r = self.fixture.store.claim(**a)
+        other = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        head,state = other.read()
+        self.assertEqual(head,r["claim_commit"])
+        self.assertEqual(state["batches"][-1]["claim"]["nonce"],r["claim_nonce"])
+        with self.assertRaisesRegex(ValidationError,"store_stale_head"):
+            other.claim(**a)
+        # A new run ID cannot consume the same reservation.
+        with self.assertRaisesRegex(ValidationError,"store_stale_head"):
+            other.claim(**dict(a,event=dict(a["event"],run_id="124")))
+
+    def test_claim_allows_only_one_git_lease_winner(self):
+        self._setup_git_store()
+        a = self.fixture.setup_reservation()
+        barrier = Barrier(2, timeout=10)
+        def worker():
+            store = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+            original = store._run_git
+            def sync(directory,*args,**kwargs):
+                if args[0] == "push":
+                    barrier.wait()
+                return original(directory,*args,**kwargs)
+            store._run_git = sync
+            try:
+                return store.claim(**a)
+            except ValidationError:
+                return None
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _:worker(),range(2)))
+        winners = [x for x in outcomes if x is not None]
+        self.assertEqual(len(winners),1)
+        self.assertEqual(self.fixture.store.read()[0],winners[0]["claim_commit"])
+
+    def test_claim_rejects_invalid_event_without_consuming(self):
+        self._setup_git_store()
+        a = self.fixture.setup_reservation()
+        with self.assertRaisesRegex(ValidationError,"gate_event"):
+            self.fixture.store.claim(**dict(a,event=dict(a["event"],run_attempt=2)))
+        self.assertEqual(self.fixture.store.read()[0],a["reservation_commit"])
+
+    def test_claim_never_recovers_lost_acknowledgment(self):
+        self._setup_git_store()
+        a = self.fixture.setup_reservation()
+        original = self.fixture.store._run_git
+        def lost(directory,*args,**kwargs):
+            value = original(directory,*args,**kwargs)
+            if args[0] == "push":
+                raise ValidationError("git_operation_unknown")
+            return value
+        self.fixture.store._run_git = lost
+        with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):
+            self.fixture.store.claim(**a)
+        other = pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        self.assertIn("claim",other.read()[1]["batches"][-1])
+        with self.assertRaisesRegex(ValidationError,"store_stale_head"):
+            other.claim(**a)
+
+    def test_read_rejects_rewritten_claim_history(self):
+        self._setup_git_store()
+        a = self.fixture.setup_reservation()
+        before = self.fixture.store.read()[1]
+        r = self.fixture.store.claim(**a)
+        claimed = self.fixture.store.read()[1]
+        with self.assertRaisesRegex(ValidationError,"claim_already_consumed"):
+            claim_batch(claimed,binding={k:r[k] for k in ("run_id","activation_sha",
+                        "reservation_commit","plan_sha256")},nonce="f"*64)
+        with self.assertRaisesRegex(ValidationError,"claim_parent_binding"):
+            verify_transition(before,claimed,previous_commit="f"*64)
+        reset = self.fixture.commit(before,r["claim_commit"])
+        self.fixture.git("update-ref",REF,reset,r["claim_commit"])
+        with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
+            self.fixture.store.read()
+
+    def test_claim_requires_publication_approval(self):
+        self._setup_git_store()
+        a = self.fixture.setup_reservation()
+        with self.assertRaisesRegex(ValidationError,"publication_approval"):
+            self.fixture.store.claim(**dict(a,publication_approved=False))
+        self.assertEqual(self.fixture.store.read()[0],a["reservation_commit"])
+
+    def test_reserve_and_claim_reject_probe_writes(self):
+        self._setup_git_store()
+        p=pilot_store(probe=True)
+        with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):
+            p.reserve({},[],expected_head="a"*64,publication_approved=True)
+        with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):
+            p.claim(plan={},prepared=[],reservation_commit="a"*64,
+                    activation_sha="b"*64,event={},publication_approved=True)
+
+    def test_finalize_mock_persists_bundle_and_receipt_atomically(self):
+        self._setup_git_store()
+        r=self.execute()
+        receipt=self.finalize(r)
+        other=pilot_store(remote=self.fixture.remote,genesis=self.fixture.genesis)
+        head,state=other.read()
+        self.assertEqual(head,receipt["result_commit"])
+        self.assertEqual(state["batches"][-1]["result"]["totals"]["reported_tokens"],30)
+        b=other.read_result(receipt["bundle_sha256"])
+        self.assertEqual(b["records"],r["records"])
+        self.assertEqual(b["canonical_changes"],0)
+        self.assertEqual((b["schema"],b["version"],b["mode"]),("execution-results",2,"mock"))
+        batch=state["batches"][-1]
+        self.assertEqual(other._validate_result(b,batch,batch["result"]["claim_commit"]),
+                         receipt["totals"])
+        unsupported=dict(b,schema="unsupported-results")
+        del unsupported["version"]
+        with self.assertRaisesRegex(ValidationError,"result_schema"):
+            other._validate_result(unsupported,batch,batch["result"]["claim_commit"])
+        with self.assertRaises(ValidationError):
+            other._validate_result(dict(b,mode="rehearsal"),
+                                   batch,batch["result"]["claim_commit"])
+        with self.assertRaisesRegex(ValidationError,"store_stale_head"):
+            self.finalize(r)
+        with self.assertRaisesRegex(ValidationError,"result_already_finalized"):
+            other.finalize_mock(r,expected_head=head)
+
+    def test_publish_transition_rejects_invalid_bundle_before_push(self):
+        self._setup_git_store()
+        r = self.execute()
+        store = self.fixture.store
+        head, previous = store.read()
+        batch = previous["batches"][-1]
+        bundle = store.checks.build_mock(r, batch, head)
+        pointer = store.checks.mock_pointer(bundle, batch, head)
+        candidate = copy.deepcopy(previous)
+        candidate["batches"][-1]["result"] = pointer
+        invalid = dict(bundle, canonical_changes=1)
+        pushes = []
+        original = store._run_git
+
+        def watch(directory, *args, **kwargs):
+            if args[0] == "push":
+                pushes.append(args)
+            return original(directory, *args, **kwargs)
+
+        store._run_git = watch
+        with self.assertRaisesRegex(ValidationError, "store_result_missing"):
+            store._publish_transition(expected_head=head, publication_approved=True,
+                build=lambda *_: (candidate, invalid, None), message="invalid fixture")
+        self.assertEqual(pushes, [])
+        self.assertEqual(store.read(), (head, previous))
+
+    def test_finalize_mock_distinguishes_unknown_usage(self):
+        self._setup_git_store()
+        def fail(p):
+            raise TimeoutError()
+        r=self.execute(fail)
+        totals=self.finalize(r)["totals"]
+        self.assertEqual(totals["usage_unknown"],1)
+        self.assertEqual(totals["provisional"],0)
+        self.assertEqual(totals["reported_tokens"],0)
+        self.assertEqual(totals["reserved_tokens"],10000)
+
+    def test_finalize_mock_rejects_tampered_record_or_ledger(self):
+        self._setup_git_store()
+        r=self.execute()
+        head=r["binding"]["claim_commit"]
+        for mutate in (lambda b:b["binding"].update(run_id="999"),
+                lambda b:b["records"][0]["usage"].update(total_tokens=31),
+                lambda b:b["ledger"][0]["receipt"].update(response_sha256="d"*64),
+                lambda b:b["records"][0]["identity"].update(model="other"),
+                lambda b:b.update(canonical_changes=1),
+                lambda b:b.update(records=[]),
+                lambda b:b["records"][0].update(raw_response="forbidden")):
+            b=copy.deepcopy(r)
+            mutate(b)
+            with self.assertRaises(ValidationError):
+                self.finalize(b)
+            self.assertEqual(self.fixture.store.read()[0],head)
+
+    def test_read_rejects_missing_bundle(self):
+        self._setup_git_store()
+        r=self.execute()
+        receipt=self.finalize(r)
+        head,state=self.fixture.store.read()
+        tampered=self.fixture.commit(state,head)
+        self.fixture.git("update-ref",REF,tampered,head)
+        with self.assertRaisesRegex(ValidationError,"store_result_missing"):
+            self.fixture.store.read()
+
+    def test_read_rejects_changed_bundle(self):
+        self._setup_git_store()
+        r=self.execute()
+        receipt=self.finalize(r)
+        head=receipt["result_commit"]
+        entries=self.fixture.git("ls-tree",head).splitlines()
+        blob=self.fixture.git("hash-object","-w","--stdin",data=b"{}")
+        entries=[line if line.endswith("\treservations.json") else
+            "100644 blob "+blob+"\t"+line.split("\t")[1] for line in entries]
+        tree=self.fixture.git("mktree",data=("\n".join(entries)+"\n").encode())
+        bad=self.fixture.git("commit-tree",tree,"-p",head,"-m","tampered")
+        self.fixture.git("update-ref",REF,bad,head)
+        with self.assertRaisesRegex(ValidationError,"store_result_digest"):
+            self.fixture.store.read()
+
+    def test_finalize_mock_preserves_overrun_receipt(self):
+        self._setup_git_store()
+        def overrun(p):
+            e=envelope(p)
+            e["usage"].update(prompt_tokens=10001,completion_tokens=1,total_tokens=10002)
+            return encode(e)
+        r=self.execute(overrun)
+        totals=self.finalize(r)["totals"]
+        self.assertEqual(totals["overruns"],1)
+        self.assertEqual(totals["reported_tokens"],10002)
+        self.assertEqual(totals["reserved_tokens"],10000)
+
+    def test_finalize_mock_rejects_remote_and_probe_writes(self):
+        self._setup_git_store()
+        for store in (pilot_store(),pilot_store(probe=True)):
+            with self.assertRaisesRegex(ValidationError,"result_local_only"):
+                store.finalize_mock({},expected_head="a"*64)

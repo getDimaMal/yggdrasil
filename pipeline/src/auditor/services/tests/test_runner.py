@@ -1,13 +1,13 @@
-"""Claim polling obeys the reviewed runtime policy without real waiting."""
 import unittest
 from types import SimpleNamespace
-from auditor.models.infrastructure import RuntimePolicy, TransportPolicy
+from auditor.models.infrastructure import RuntimePolicy
+from auditor.models.infrastructure import TransportPolicy
 from auditor.models.integrity import ValidationError
 from auditor.services.runner import wait_for_claim
 
 
-class ClaimWaitTests(unittest.TestCase):
-    def test_poll_interval_and_deadline_follow_runtime(self):
+class TestWaitForClaim(unittest.TestCase):
+    def test_obeys_runtime_poll_interval_and_deadline(self):
         for wait, poll, expected in ((7, 3, [3, 3, 1]), (4, 2, [2, 2])):
             with self.subTest(wait=wait, poll=poll):
                 now = 0
@@ -31,7 +31,7 @@ class ClaimWaitTests(unittest.TestCase):
                 self.assertEqual(now, wait)
                 self.assertTrue(all(t < wait for t in reads))
 
-    def test_claim_read_returning_after_deadline_is_rejected(self):
+    def test_rejects_read_after_deadline(self):
         now = 0
         def read():
             nonlocal now
