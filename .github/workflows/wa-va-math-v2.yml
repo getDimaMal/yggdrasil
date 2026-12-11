@@ -1,0 +1,19 @@
+name: WA-VA mathematics alignment v2
+
+on:
+  push:
+    branches:
+      - 'feature/ai-auditor/ygg-046-multi-agent-validation'
+    paths:
+      - '.github/workflows/wa-va-math-v2.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  registration:
+    name: Register experiment workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Registration only; no checkout, credentials or provider requests.'
