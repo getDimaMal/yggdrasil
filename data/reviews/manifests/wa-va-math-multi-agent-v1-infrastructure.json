@@ -1,1 +1,11 @@
-{"activation_path":"pipeline/.academic-activation.json","actor":"getDimaMal","job_key":"academic_pilot","job_name":"YGG-046 authorized academic pilot","ref":"refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation","repository":"getDimaMal/yggdrasil","workflow_id":448506226,"workflow_name":"YGG-046 academic pilot","workflow_path":".github/workflows/ygg046-academic-pilot.yml"}
+{
+  "activation_path": "pipeline/.academic-activation.json",
+  "actor": "getDimaMal",
+  "job_key": "academic_pilot",
+  "job_name": "YGG-046 authorized academic pilot",
+  "ref": "refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation",
+  "repository": "getDimaMal/yggdrasil",
+  "workflow_id": 448506226,
+  "workflow_name": "YGG-046 academic pilot",
+  "workflow_path": ".github/workflows/ygg046-academic-pilot.yml"
+}

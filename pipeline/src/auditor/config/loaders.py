@@ -49,7 +49,7 @@ def load_storage_configuration():
 
 
 HISTORICAL_CONFIG = Path(__file__).parents[4] / "data/reviews/manifests/wa-va-math-multi-agent-v1-infrastructure.json"
-HISTORICAL_SHA256 = "bf180d2d6dc60dcefd3bb4838f2282a7e44149908d8728815c60319e690889bc"
+HISTORICAL_SHA256 = "1ba075b0aeec37197b915fa7c3442da9af6cca0b4bcb6b80d5e4092a3c69a900"
 
 def load_historical_identity():
     """Read the pinned reconstructed provenance independently of active settings."""
