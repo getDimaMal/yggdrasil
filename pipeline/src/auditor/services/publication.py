@@ -1,4 +1,4 @@
-"""Versioned v1 receipt policy and publication metadata; not an execution grant."""
+"""Execution result validation and publication."""
 import json
 from datetime import datetime, timezone
 from auditor.models.integrity import digest, encode, HEX, require, utc
