@@ -83,40 +83,28 @@ class AcademicLiveTests(unittest.TestCase):
             attach_observed_receipt("\n".join(receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head)),
                 batch=self.fixture.batch,claim_commit=self.fixture.head,observation=other)
 
-    def test_legacy_receipt_is_verifiable_but_not_publishable(self):
+    def test_unobserved_receipt_cannot_be_read_or_published(self):
         state=deepcopy(self.fixture.claimed)
         batch=state["batches"][-1]
         del batch["claim"]["observation"]
-        runner=dict(self.fixture.runner, schema="yggdrasil-academic-live-results-v1")
-        del runner["version"]
-        bundle={**runner,"origin":{"run_id":"123","job_id":"456",
-            "workflow":WORKFLOW,"job":JOB,"run_attempt":1,
-            "receipt_sha256":digest(encode(runner))}}
-        before=encode(bundle)
-        self.assertEqual(pilot_store()._validate_result(bundle,batch,self.fixture.head)["provisional"],2)
-        self.assertEqual(encode(bundle),before)
-        with self.assertRaisesRegex(ValidationError,"controller_observation"):
-            validate_live_bundle(bundle,batch,self.fixture.head)
-        # Current results may not claim the old, unobserved provenance shape.
-        current={**self.fixture.runner,"origin":dict(bundle["origin"],
-            receipt_sha256=digest(encode(self.fixture.runner)))}
-        with self.assertRaisesRegex(ValidationError,"controller_observation"):
-            pilot_store()._validate_result(current,batch,self.fixture.head)
+        bundle=self.fixture.observed()
+        for validate in (validate_live_bundle, pilot_store()._validate_result):
+            with self.assertRaisesRegex(ValidationError,"controller_observation"):
+                validate(bundle,batch,self.fixture.head)
         with self.assertRaisesRegex(ValidationError,"controller_observation"):
             candidate_publication(state,self.fixture.head,bundle,now="2026-01-01T00:10:00+00:00")
         with self.assertRaisesRegex(ValidationError,"controller_observation"):
             self.fixture.check_claim_readback(after=(self.fixture.head,state))
 
-    def test_legacy_observed_result_is_read_only_even_with_current_observation(self):
+    def test_unsupported_receipt_format_cannot_be_read_or_published(self):
         original=self.fixture.observed()
         runner={k:v for k,v in original.items() if k not in ("origin","version")}
-        runner["schema"]="yggdrasil-academic-live-results-v1"
-        legacy={**runner,"origin":dict(original["origin"],receipt_sha256=digest(encode(runner)))}
-        before=encode(legacy)
-        self.assertEqual(pilot_store()._validate_result(legacy,self.fixture.batch,self.fixture.head)["provisional"],2)
-        self.assertEqual(encode(legacy),before)
+        runner["schema"]="unsupported-execution-results"
+        invalid={**runner,"origin":dict(original["origin"],receipt_sha256=digest(encode(runner)))}
         with self.assertRaisesRegex(ValidationError,"result_schema"):
-            candidate_publication(self.fixture.claimed,self.fixture.head,legacy,
+            pilot_store()._validate_result(invalid,self.fixture.batch,self.fixture.head)
+        with self.assertRaisesRegex(ValidationError,"result_schema"):
+            candidate_publication(self.fixture.claimed,self.fixture.head,invalid,
                                   now="2026-01-01T00:10:00+00:00")
         with self.assertRaisesRegex(ValidationError,"result_schema"):
             receipt_lines(runner,self.fixture.batch,self.fixture.head)
@@ -125,9 +113,6 @@ class AcademicLiveTests(unittest.TestCase):
             attach_observed_receipt("\n".join(encode_receipt_lines(runner)),
                 batch=self.fixture.batch,claim_commit=self.fixture.head,
                 observation=self.fixture.final_observation)
-        legacy["origin"]["receipt_sha256"]=original["origin"]["receipt_sha256"]
-        with self.assertRaisesRegex(ValidationError,"live_result_origin"):
-            pilot_store()._validate_result(legacy,self.fixture.batch,self.fixture.head)
 
     def test_current_schema_is_strict_and_old_marker_cannot_publish(self):
         missing=dict(self.fixture.runner)

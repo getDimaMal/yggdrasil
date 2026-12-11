@@ -27,10 +27,10 @@ Provider endpoints, model names, credential references, wire protocols and valid
 
 ## Contracts
 
-- Approval metadata: `owner-approval`, version 2 binds a new profile by its exact Git blob digest and the reviewed revision. Version 1 is retained for historical plan reconstruction and compatibility. Valid metadata alone is not an execution grant. New profiles require a separately reviewed, profile-bound journal; they cannot access the historical journal.
+- Approval metadata: `owner-approval`, version 2 is the only supported contract; it binds the exact profile Git blob digest and reviewed revision. Unsupported versions are rejected. Valid metadata alone is not an execution grant. New profiles require a separately reviewed, profile-bound journal; they cannot access the historical journal.
 - Journal: `reservation-journal`, version 1; unsupported schemas are rejected even in read-only mode. New profiles require an independent storage pin, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
 - Wire protocols select reviewed request/response semantics independently of provider ID.
-- New results: `execution-results`, version 1, with distinct validation for `offline_mock`, `academic_offline_rehearsal` and `academic_live`.
+- Results: `execution-results`, version 1 is the only supported contract, with distinct validation for `offline_mock`, `academic_offline_rehearsal` and `academic_live`. Live receipts require explicit workflow identity and observed claim/job continuity; no retired envelope or unobserved provenance is accepted.
 - Receipt framing: `AUDITOR-LIVE-RECEIPT` in the GitHub adapter.
 - Unreleased trial formats are being removed. Remaining trial evidence readers are transitional, not first-release compatibility contracts. Previous trial evidence remains available in Git history.
 

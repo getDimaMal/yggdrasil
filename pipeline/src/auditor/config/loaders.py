@@ -5,10 +5,8 @@ from pathlib import Path, PurePosixPath
 
 from auditor.models.contracts import ValidationError, REASONING_WIRE, ZERO_COST_WIRE
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.context import (StoreConfiguration, WorkflowIdentity, ExperimentProfile, HistoricalEvidence, ExecutionPolicy, DeploymentTrust,
-    OWNER_APPROVAL_FIELDS, OWNER_APPROVAL_SCHEMA, OWNER_APPROVAL_VERSION, validate_owner_approval_schema)
+from auditor.models.context import (StoreConfiguration, WorkflowIdentity, ExperimentProfile, HistoricalEvidence, ExecutionPolicy, DeploymentTrust)
 from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.models.receipts import RESULT_FIELDS, result_envelope
 
 
 def _unique_object(pairs):
@@ -249,28 +247,3 @@ def _read_profile(root, doc, profile_blob, historical, *, snapshot=None):
         selected_tasks_bytes=encode([by_id[tid] for tid in selected]), preparation_bytes=preparation,
         validators=validators, policy=policy, profile_blob=profile_blob, historical=historical)
 
-
-def decode_historical_owner_approval(record):
-    """Decode only the retired approval format for read-only historical replay.
-
-    Return the original canonical hash separately. Never use a converted
-    historical record as a new activation or execution authorization.
-    """
-    require(isinstance(record, dict) and set(record) == OWNER_APPROVAL_FIELDS
-            and record.get("schema") == "yggdrasil-ygg046-owner-approval-v1",
-            "historical_owner_approval")
-    original_hash = digest(encode(record))
-    decoded = dict(record, schema=OWNER_APPROVAL_SCHEMA, version=OWNER_APPROVAL_VERSION)
-    validate_owner_approval_schema(decoded)
-    return decoded, original_hash
-
-
-def decode_historical_result(bundle, *, mode):
-    """Read an exact legacy envelope without mutating its content-addressed source."""
-    schemas = {"offline_mock": "yggdrasil-mock-results-v1",
-               "academic_live": "yggdrasil-academic-live-results-v1",
-               "academic_offline_rehearsal": "yggdrasil-academic-offline-results-v1"}
-    require(isinstance(bundle, dict) and set(bundle) == RESULT_FIELDS | {"schema"}
-            and mode in schemas and bundle.get("schema") == schemas[mode]
-            and bundle.get("mode") == mode, "historical_result_schema")
-    return result_envelope({k: v for k, v in bundle.items() if k != "schema"})

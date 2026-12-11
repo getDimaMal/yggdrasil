@@ -18,39 +18,24 @@ class AcademicLiveTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             plan_from_approval(self.fixture.approval,now="2026-01-01T01:00:00+00:00")
         self.assertEqual(self.fixture.plan["approval_ref"],"owner-approval-"+digest(encode(self.fixture.approval)))
-    def test_approval_schema_version_and_legacy_hash(self):
-        from auditor.services.research import reconstruct_historical_approval_plan
-        from auditor.tests.fixtures import EXPERIMENT
+    def test_approval_requires_current_schema_and_exact_profile(self):
+        from auditor.tests.fixtures import PROFILE_BLOB
         current = self.fixture.approval
-        self.assertEqual(current["schema"], "owner-approval")
-        self.assertEqual(current["version"], 1)
-        legacy = dict(current, schema="yggdrasil-ygg046-owner-approval-v1")
-        del legacy["version"]
-        original = deepcopy(legacy)
-        plan = reconstruct_historical_approval_plan(legacy, experiment=EXPERIMENT,
-                                                     now=self.fixture.now)
-        self.assertEqual(legacy, original)
-        self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(original)))
-        self.assertNotEqual(plan_from_approval(current, now=self.fixture.now)["approval_ref"],
-                            plan["approval_ref"])
-        # Legacy metadata is not accepted by the live approval boundary.
-        with self.assertRaisesRegex(ValidationError, "owner_approval"):
-            plan_from_approval(legacy, now=self.fixture.now)
-        for record in (current, dict(legacy, version=1), dict(legacy, extra=True)):
-            with self.assertRaisesRegex(ValidationError, "historical_owner_approval"):
-                reconstruct_historical_approval_plan(record, experiment=EXPERIMENT,
-                                                    now=self.fixture.now)
-        with self.assertRaises(ValidationError):
-            reconstruct_historical_approval_plan(dict(legacy, paid_budget=1),
-                                                experiment=EXPERIMENT, now=self.fixture.now)
-        missing = dict(current)
-        del missing["version"]
-        invalid = [missing, dict(legacy, version=1), dict(current, schema="unknown"),
-                   dict(current, extra=True)]
-        invalid += [dict(current, version=v) for v in (0, 2, True, "1", None)]
+        self.assertEqual((current["schema"], current["version"]), ("owner-approval", 2))
+        self.assertEqual(current["profile_blob"], PROFILE_BLOB)
+        self.assertEqual(plan_from_approval(current, now=self.fixture.now), self.fixture.plan)
+        for key in ("version", "profile_blob"):
+            missing = dict(current)
+            del missing[key]
+            with self.assertRaisesRegex(ValidationError, "owner_approval"):
+                plan_from_approval(missing, now=self.fixture.now)
+        invalid = [dict(current, schema="unknown"), dict(current, extra=True)]
+        invalid += [dict(current, version=v) for v in (0, 1, 3, True, "2", None)]
         for record in invalid:
             with self.subTest(record=record), self.assertRaisesRegex(ValidationError, "owner_approval"):
                 plan_from_approval(record, now=self.fixture.now)
+        with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
+            plan_from_approval(dict(current, profile_blob="0"*64), now=self.fixture.now)
 
     def test_verified_claim_readback_is_not_execution_authority(self):
         result=self.fixture.check_claim_readback()

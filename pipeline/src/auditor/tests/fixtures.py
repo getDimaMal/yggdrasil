@@ -75,7 +75,8 @@ exact_plan = partial(execution.exact_plan, experiment=EXPERIMENT)
 _run_batch = partial(execution._run_batch, experiment=EXPERIMENT)
 _validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)
 validate_frozen_offline_bundle = partial(publication.validate_frozen_offline_bundle, experiment=EXPERIMENT)
-validate_live_bundle = partial(publication.validate_live_bundle, experiment=EXPERIMENT)
+validate_live_bundle = partial(publication.validate_live_bundle, experiment=EXPERIMENT,
+    identity=EXPERIMENT.profile.historical.identity)
 receipt_lines = partial(publication.receipt_lines, experiment=EXPERIMENT)
 candidate_claim = partial(authorization.candidate_claim, experiment=EXPERIMENT)
 PILOT_STORE_CHECKS = store_checks(EXPERIMENT)
@@ -217,7 +218,8 @@ APPROVAL_SCHEMA = SCHEMA
 
 class AcademicLiveFixture:
     def __init__(self):
-        self.approval={"schema":APPROVAL_SCHEMA,"version":1,"activation_id":"unit-test-only",
+        self.approval={"schema":APPROVAL_SCHEMA,"version":2,"profile_blob":PROFILE_BLOB,
+            "activation_id":"unit-test-only",
             "revision":"a"*64,"approved_at":"2026-01-01T00:00:00+00:00",
             "expires_at":"2026-01-01T01:00:00+00:00","owner":"getDimaMal",
             "rights_ref":"test-rights","account_ref":"test-account","environment_ref":"test-env",

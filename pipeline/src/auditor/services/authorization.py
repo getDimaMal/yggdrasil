@@ -1,6 +1,5 @@
 """Owner approval, runtime context and durable claim validation.
 
-Historical pilot identifiers are retained exactly for receipt provenance.
 Metadata checks are not independent attestation or execution authority.
 """
 from datetime import datetime, timezone
@@ -77,8 +76,7 @@ def validate_approval(record,*,identity,experiment,now=None):
     profile=experiment.profile
     policy=profile.policy
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    validate_owner_approval_schema(record, expected_profile_blob=(
-        profile.profile_blob if profile.historical is None else None))
+    validate_owner_approval_schema(record, expected_profile_blob=profile.profile_blob)
     require(record["owner"] == identity.actor, "owner_approval")
     require(all(isinstance(record[k],str) and ID.fullmatch(record[k])
         and not any(x in record[k].lower() for x in ("fixture","not-authorized","rehearsal","offline"))

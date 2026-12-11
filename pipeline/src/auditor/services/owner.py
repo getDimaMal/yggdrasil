@@ -12,9 +12,8 @@ from auditor.services.authorization import (plan_from_approval, validate_reserva
     validate_gate)
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.services.publication import (candidate_publication, attach_observed_receipt,
-    validate_live_bundle, validate_historical_live_bundle, validate_bundle, build_bundle, result_pointer)
+    validate_live_bundle, validate_bundle, build_bundle, result_pointer)
 from auditor.models.receipts import RESULT_SCHEMA
-from auditor.config.loaders import decode_historical_result
 from auditor.services.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
 from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
@@ -31,29 +30,15 @@ class _ResultCheck:
     identity: WorkflowIdentity | None = None
 
     def __call__(self,bundle,batch,claim_commit):
-        require(isinstance(bundle, dict), "result_schema")
-        current = bundle.get("schema") == RESULT_SCHEMA
-        if self.experiment.profile.historical is None:
-            require(current and bundle.get("mode") == "academic_live", "result_schema")
+        require(isinstance(bundle, dict) and bundle.get("schema") == RESULT_SCHEMA,
+                "result_schema")
+        if bundle.get("mode") == "academic_live":
+            require(type(self.identity) is WorkflowIdentity, "execution_identity_missing")
             return validate_live_bundle(bundle,batch,claim_commit,identity=self.identity,
                                         experiment=self.experiment)
-        if bundle.get("mode") == "academic_live":
-            identity = self.identity
-            observation = batch.get("claim", {}).get("observation")
-            if identity is not None and isinstance(observation, dict):
-                # An archived workflow remains bound to its pinned provenance,
-                # not to a later reviewed launch context. Full observation
-                # validation still checks all fields against the selected identity.
-                historical = self.experiment.profile.historical.identity
-                if all(observation.get(k) == v for k, v in (
-                    ("repository", historical.repository), ("workflow", historical.workflow),
-                    ("workflow_id", historical.workflow_id), ("workflow_name", historical.workflow_name),
-                    ("job", historical.job_name), ("branch", historical.ref))):
-                    identity = historical
-            validator = validate_live_bundle if current else validate_historical_live_bundle
-            return validator(bundle,batch,claim_commit,identity=identity,experiment=self.experiment)
-        if not current:
-            bundle = decode_historical_result(bundle, mode="offline_mock")
+        # Transitional synthetic fixtures only. A reviewed execution profile
+        # may publish only current, observed academic receipts.
+        require(self.experiment.profile.historical is not None, "result_schema")
         return validate_bundle(bundle,batch,claim_commit,experiment=self.experiment)
 
 
@@ -68,8 +53,10 @@ class _BoundCheck:
 
 def store_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
-    if experiment.profile.historical is None:
-        require(type(identity) is WorkflowIdentity, "execution_identity_missing")
+    if identity is None and experiment.profile.historical is not None:
+        # Temporary fixture composition until the old experiment profile is removed.
+        identity = experiment.profile.historical.identity
+    require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     return StoreChecks(_BoundCheck(validate_identity, experiment),
         _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_gate, experiment),
         _ResultCheck(experiment, identity), _BoundCheck(build_bundle, experiment),

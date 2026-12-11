@@ -1,4 +1,4 @@
-"""Pinned evidence reading and historical approval reconstruction."""
+"""Transitional pinned trial evidence reading."""
 import json
 from auditor.models.integrity import digest, require
 
@@ -21,16 +21,3 @@ def read_historical_evidence(*, experiment, manifest):
         records.append(json.loads(raw))
     return tuple(records)
 
-
-def reconstruct_historical_approval_plan(record, *, experiment, now):
-    """Reconstruct archived plan metadata only, never grant execution.
-
-    Validate the decoded fields at the explicitly supplied historical time,
-    but bind the plan to the unmodified archived approval representation.
-    """
-    from auditor.config.loaders import decode_historical_owner_approval
-    from auditor.services.authorization import plan_from_approval
-    decoded, original_hash = decode_historical_owner_approval(record)
-    plan = plan_from_approval(decoded, identity=experiment.profile.historical.identity,
-                              experiment=experiment, now=now)
-    return dict(plan, approval_ref="owner-approval-" + original_hash)

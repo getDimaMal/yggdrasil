@@ -5,7 +5,6 @@ from auditor.models.integrity import digest, encode, HEX, require, utc
 from auditor.models.wire import receipt_usage_counts
 from auditor.models.receipts import (validate_receipt, validate_result_schema,
     result_envelope, MAX_RESULT_BYTES, BINDING)
-from auditor.config.loaders import decode_historical_result
 from auditor.services.planning import verify_extension
 from auditor.adapters.github import (verify_observation_continuity,
     encode_receipt_lines, decode_receipt_lines)
@@ -66,44 +65,18 @@ def attach_observed_receipt(logs,*,batch,claim_commit,observation,identity,exper
     validate_runner_bundle(runner,batch,claim_commit,experiment=experiment)
     return {**runner,"origin":{**observation,"receipt_sha256":sha}}
 
-def validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity=None):
-    return _validate_live_bundle(bundle,batch,claim_commit,experiment=experiment,identity=identity)
-
-
-def validate_historical_live_bundle(bundle,batch,claim_commit,*,experiment,identity=None):
-    """Read-only legacy verification; never a candidate publication path."""
-    return _validate_live_bundle(bundle,batch,claim_commit,experiment=experiment,
-                                 identity=identity,historical=True)
-
-
-def _validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity,historical=False):
+def validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity):
     require(isinstance(bundle,dict) and "origin" in bundle,"live_result_origin")
     o=bundle["origin"]
     runner={k:v for k,v in bundle.items() if k!="origin"}
     require(isinstance(o,dict) and o.get("receipt_sha256")==digest(encode(runner)),
             "live_result_origin")
-    if "observation" in batch["claim"]:
-        require(identity is not None or experiment.profile.historical is not None,
-                "execution_identity_missing")
-        verify_observation_continuity(batch["claim"],
-            {k:v for k,v in o.items() if k!="receipt_sha256"},
-            identity=experiment.profile.historical.identity if identity is None else identity)
-    else:
-        # Only the historical reader may validate the retired provenance shape.
-        require(historical, "controller_observation")
-        require(experiment.profile.historical is not None, "historical_evidence_required")
-        historical_identity = experiment.profile.historical.identity
-        require(set(o)=={"run_id","job_id","workflow","job","run_attempt","receipt_sha256"}
-            and o["run_id"]==batch["claim"]["run_id"]
-            and o["workflow"]==historical_identity.workflow and o["job"]==historical_identity.job_key
-            and type(o["run_attempt"]) is int and o["run_attempt"]==1
-            and isinstance(o["job_id"],str) and o["job_id"].isascii() and o["job_id"].isdigit()
-            and 0<len(o["job_id"])<=24 and o["job_id"][0]!="0","live_result_origin")
+    require("observation" in batch["claim"], "controller_observation")
+    verify_observation_continuity(batch["claim"],
+        {k:v for k,v in o.items() if k!="receipt_sha256"}, identity=identity)
     require(len(encode(bundle))<=MAX_RESULT_BYTES,"result_size")
-    # Verify origin against the ORIGINAL bytes before interpreting legacy fields.
-    if historical:
-        runner=decode_historical_result(runner,mode="academic_live")
     return validate_runner_bundle(runner,batch,claim_commit,experiment=experiment)
+
 
 def candidate_publication(previous,head,bundle,*,identity,experiment,now=None):
     require(bool(previous["batches"]) and isinstance(head,str) and HEX.fullmatch(head),"result_claim")

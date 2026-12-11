@@ -49,30 +49,6 @@ class ReproducibilityTests(unittest.TestCase):
         self.assertEqual(len(attempts), 8)
 
 
-    def test_archived_owner_plan_hash_is_preserved(self):
-        # Actual archived activation metadata (not a new authorization).
-        # Source: b0298aa8ede1b834fe469cb44ea92b8fd3ca7956c7eab374f35770962ede5202
-        from auditor.services.research import reconstruct_historical_approval_plan
-        from auditor.tests.fixtures import EXPERIMENT
-        approval = {
-            "account_ref": "owner-confirmed-free-quota-exclusive-20261210",
-            "activation_id": "ygg046-academic-20261210-150500",
-            "approved_at": "2026-12-10T15:05:00+00:00",
-            "daily_requests_available": 8, "daily_tokens_available": 43362,
-            "environment_ref": "owner-confirmed-ai-auditor-20261210",
-            "exclusive_account_window": True, "expires_at": "2026-12-10T16:05:00+00:00",
-            "minute_tokens": 8000, "owner": "getDimaMal", "paid_budget": 0,
-            "public_subset_only": True, "publish_normalized_results": True,
-            "requests": 8, "reserved_tokens": 43362,
-            "revision": "480c2398fa34c4086ac12ebe74cb995720757e67c2b11041d1650edfc31b0544",
-            "rights_ref": "cc-by-35-descriptors-owner-approved-20261210",
-            "schema": "yggdrasil-ygg046-owner-approval-v1",
-        }
-        plan = reconstruct_historical_approval_plan(approval, experiment=EXPERIMENT,
-                                                  now="2026-12-10T15:06:00+00:00")
-        self.assertEqual(digest(encode(plan)),
-            "6fea96a77454d4a72153a27d1e5a266e19e23ab1f48dfd07d8c8e6fad46919cb")
-        self.assertEqual(len(plan["attempts"]), 8)
 
 
 from datetime import datetime, timedelta, timezone
