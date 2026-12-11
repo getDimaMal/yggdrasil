@@ -247,7 +247,7 @@
     },
     {
       "path": "pipeline/src/validate_manifest.py",
-      "git_blob_sha256": "df23e742062ab829f2663d18cbfe7d40fec07f4169c2f722f751ff8dedf46204"
+      "git_blob_sha256": "65cc96a4df51e66a7b7968ab00f0e6ce02970af562b7225234eac1b2adab651a"
     },
     {
       "path": "pipeline/src/validate_data.py",

@@ -126,7 +126,10 @@ def verify(root,m,*,read_file=None,generated_root=None):
             and rights["release"]==nodes["release"] and rights["primary_tasks_sha256"]==expected["primary_tasks.json"]
             and rights["schema"]=="source-rights-v1"
             and rights["execution_authorized"] is False
-            and not ({"activation","groq"} & rights.keys()),"rights_binding")
+            and rights["decision"]=="source_rights_evidence_only"
+            and set(rights)=={"schema","reviewed_at","dataset","release","source_url",
+                "nodes_sha256","primary_tasks_sha256","evidence","dataset_catalog",
+                "permissions","decision","note","execution_authorized"},"rights_binding")
     protocol=json.loads(evidence[m["scientific_protocol"]["path"]])
     schema=protocol["response_format"]["json_schema"]["schema"]
     require(set(protocol)=={"schema","version","protocol_id","system_instructions","response_format","payload"}

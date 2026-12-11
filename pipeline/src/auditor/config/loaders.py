@@ -157,9 +157,11 @@ def _read_profile(root, doc, profile_blob):
             "scientific_protocol_schema")
     primary = _reference(root, inputs["tasks"], "task_snapshot_digest", blob=False)
     rights = json.loads(_reference(root, inputs["source_rights"], "profile_rights_digest"))
-    require(isinstance(rights, dict) and rights.get("schema") == "source-rights-v1"
-            and rights.get("execution_authorized") is False
-            and not ({"activation", "groq"} & rights.keys()), "source_rights_schema")
+    _fields(rights, "schema reviewed_at dataset release source_url nodes_sha256 primary_tasks_sha256 "
+                    "evidence dataset_catalog permissions decision note execution_authorized",
+            "source_rights_schema")
+    require(rights["schema"] == "source-rights-v1" and rights["execution_authorized"] is False
+            and rights["decision"] == "source_rights_evidence_only", "source_rights_schema")
     snapshot = json.loads(_reference(root, inputs["validator_snapshot"], "validator_config_digest"))
     report = _fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
         "descriptor_count request_validators new_requests provider_calls canonical_changes execution_authorized",

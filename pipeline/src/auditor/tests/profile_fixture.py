@@ -104,7 +104,10 @@ class ProfileFixture:
         tasks_ref = reference("tasks", self.tasks, raw_sha=True)
         rights = {"schema": "source-rights-v1", "execution_authorized": False,
                   "nodes_sha256": self.source_sha, "primary_tasks_sha256": tasks_ref["sha256"],
-                  "source_url": self.url, "release": self.version}
+                  "source_url": self.url, "release": self.version,
+                  "reviewed_at": "2026-01-01", "dataset": "Synthetic fixture",
+                  "evidence": [], "dataset_catalog": {}, "permissions": {},
+                  "decision": "source_rights_evidence_only", "note": "No real source rights or execution authority."}
         self.document = {"schema": "experiment-profile", "version": 2,
             "experiment_id": self.experiment_id, "protocol_id": self.protocol_id,
             "scope": self.scope, "preparation_schema": "experiment-preparation",

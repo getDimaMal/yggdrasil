@@ -72,7 +72,8 @@ class ProfileIntegrityTests(unittest.TestCase):
                 ("protocol", {"protocol_id": "other-method"}, "scientific_protocol_schema"),
                 ("protocol", {"version": True}, "scientific_protocol_schema"),
                 ("source_rights", {"execution_authorized": True}, "source_rights_schema"),
-                ("source_rights", {"activation": {}}, "source_rights_schema")):
+                ("source_rights", {"activation": {}}, "source_rights_schema"),
+                ("source_rights", {"arbitrary_provider": {}}, "source_rights_schema")):
             with self.subTest(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
                 root = profile_checkout(d)
                 profile_path = root / PROFILE_PATH
