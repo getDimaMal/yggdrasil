@@ -20,7 +20,7 @@ from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
 from auditor.storages.store import GitReservationStore, StoreChecks
-from auditor.models.context import ExecutionContext, WorkflowIdentity, ExperimentProfile
+from auditor.models.context import ExecutionContext, WorkflowIdentity
 from auditor.services.authorization import require_execution_context
 from auditor.config.loaders import load_storage_configuration
 
@@ -40,7 +40,7 @@ class _ResultCheck:
                 # An archived workflow remains bound to its pinned provenance,
                 # not to a later reviewed launch context. Full observation
                 # validation still checks all fields against the selected identity.
-                historical = self.experiment.profile.historical_identity
+                historical = self.experiment.profile.historical.identity
                 if all(observation.get(k) == v for k, v in (
                     ("repository", historical.repository), ("workflow", historical.workflow),
                     ("workflow_id", historical.workflow_id), ("workflow_name", historical.workflow_name),
@@ -64,7 +64,7 @@ class _BoundCheck:
 
 def store_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
-    require(type(experiment.profile) is ExperimentProfile, "prospective_execution_disabled")
+    require(experiment.profile.historical is not None, "prospective_execution_disabled")
     return StoreChecks(_BoundCheck(validate_identity, experiment),
         _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_gate, experiment),
         _ResultCheck(experiment, identity), _BoundCheck(build_bundle, experiment),
@@ -72,7 +72,7 @@ def store_checks(experiment, identity=None):
 
 
 def pilot_store(*, configuration, experiment, context=None):
-    require(type(experiment.profile) is ExperimentProfile, "prospective_execution_disabled")
+    require(experiment.profile.historical is not None, "prospective_execution_disabled")
     # Network destinations come from the reviewed deployment configuration.
     if not isinstance(configuration.remote, Path):
         require(configuration==load_storage_configuration(),"execution_storage_binding")
@@ -122,7 +122,7 @@ class OwnerService:
     writes. A claim belongs only to the observed run, not to a later runner.
     """
     def __init__(self,store,*,experiment,context=None):
-        require(type(experiment.profile) is ExperimentProfile, "prospective_execution_disabled")
+        require(experiment.profile.historical is not None, "prospective_execution_disabled")
         require(type(store) is GitReservationStore and not store.read_only,
                 "controller_store")
         self.context=require_execution_context(context,store)

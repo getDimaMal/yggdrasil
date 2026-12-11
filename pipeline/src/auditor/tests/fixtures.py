@@ -61,8 +61,8 @@ prepare_synthetic = EXPERIMENT.prepare_synthetic
 normalize = EXPERIMENT.normalize
 compare = EXPERIMENT.compare
 validate_identity = partial(planning.validate_identity, experiment=EXPERIMENT)
-load_frozen_preparation = EXPERIMENT.load_frozen_preparation
-verify_reconstruction = EXPERIMENT.verify_reconstruction
+load_frozen_preparation = EXPERIMENT.historical_preparation
+verify_reconstruction = EXPERIMENT.verify_historical_reconstruction
 frozen_receipt_views = EXPERIMENT.frozen_receipt_views
 
 RESERVED_TOKENS = EXPERIMENT.profile.policy.reserved_tokens
@@ -75,8 +75,7 @@ verify_extension = partial(planning.verify_extension, experiment=EXPERIMENT)
 append_validated_plan = partial(planning.append_validated_plan, experiment=EXPERIMENT)
 claim_batch = partial(planning.claim_batch, experiment=EXPERIMENT)
 def reconstruct(*, groq_pilot=False):
-    return planning.reconstruct(experiment=EXPERIMENT, source_stream=stream_frozen_source,
-        verify_node=verify_node, include_new=groq_pilot)
+    return EXPERIMENT.reconstruct_historical(stream_frozen_source, verify_node, include_new=groq_pilot)
 exact_plan = partial(execution.exact_plan, experiment=EXPERIMENT)
 _run_batch = partial(execution._run_batch, experiment=EXPERIMENT)
 _validate_bundle = partial(publication._validate_bundle, experiment=EXPERIMENT)
@@ -87,7 +86,7 @@ candidate_claim = partial(authorization.candidate_claim, experiment=EXPERIMENT)
 PILOT_STORE_CHECKS = store_checks(EXPERIMENT)
 
 
-IDENTITY = EXPERIMENT.profile.historical_identity
+IDENTITY = EXPERIMENT.profile.historical.identity
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name

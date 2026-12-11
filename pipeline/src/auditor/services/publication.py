@@ -83,13 +83,16 @@ def _validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity,histor
     require(isinstance(o,dict) and o.get("receipt_sha256")==digest(encode(runner)),
             "live_result_origin")
     if "observation" in batch["claim"]:
+        require(identity is not None or experiment.profile.historical is not None,
+                "execution_identity_missing")
         verify_observation_continuity(batch["claim"],
             {k:v for k,v in o.items() if k!="receipt_sha256"},
-            identity=experiment.profile.historical_identity if identity is None else identity)
+            identity=experiment.profile.historical.identity if identity is None else identity)
     else:
         # Only the historical reader may validate the retired provenance shape.
         require(historical, "controller_observation")
-        historical_identity = experiment.profile.historical_identity
+        require(experiment.profile.historical is not None, "historical_evidence_required")
+        historical_identity = experiment.profile.historical.identity
         require(set(o)=={"run_id","job_id","workflow","job","run_attempt","receipt_sha256"}
             and o["run_id"]==batch["claim"]["run_id"]
             and o["workflow"]==historical_identity.workflow and o["job"]==historical_identity.job_key

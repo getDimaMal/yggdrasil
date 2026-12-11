@@ -129,7 +129,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             (dict(task_sha256="0"*64), "profile_task_digest"),
             (dict(validators=p.validators[:-1]), "profile_validator_binding"),
             (dict(preparation_bytes=p.preparation_bytes + b" "), "profile_evidence_digest"),
-            (dict(history_bytes=p.history_bytes + b" "), "profile_evidence_digest"),
+            (dict(historical=replace(p.historical, history_bytes=p.historical.history_bytes + b" ")), "profile_evidence_digest"),
             (dict(policy=replace(p.policy, minute_tokens=p.policy.minute_tokens+1)), "academic_evidence_scope"),
             (dict(source_version="other"), "profile_source_version"),
         )
@@ -159,12 +159,13 @@ class ProspectiveProfileTests(unittest.TestCase):
         from shutil import copyfile
         from auditor.config.loaders import load_experiment_registry
         from auditor.controllers.composition import ROOT, compose_experiment
-        from auditor.models.context import ProspectiveProfile
+        from auditor.models.context import ExperimentProfile
         entry = load_experiment_registry()["experiments"][self.profile.experiment_id]
         doc = json.loads((ROOT / entry["profile"]).read_bytes())
-        self.assertIs(type(self.profile), ProspectiveProfile)
+        self.assertIs(type(self.profile), ExperimentProfile)
+        self.assertIs(type(historical_experiment().profile), ExperimentProfile)
         self.assertNotIn("evidence", doc)
-        self.assertFalse(hasattr(self.profile, "historical_identity"))
+        self.assertIsNone(self.profile.historical)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for path in [entry["profile"], *(r["path"] for r in doc["inputs"].values())]:
@@ -186,7 +187,7 @@ class ProspectiveProfileTests(unittest.TestCase):
         self.assertEqual(report["descriptor_count"], 35)
         self.assertIs(report["execution_authorized"], False)
         historical = historical_experiment()
-        original = historical.load_frozen_preparation()
+        original = historical.historical_preparation()
         self.assertEqual(set(views), {r["request_sha256"] for t in original["tasks"]
                                      for r in t["requests"]})
         self.assertEqual(self.profile.selected_tasks_bytes, historical.profile.selected_tasks_bytes)
@@ -228,10 +229,73 @@ class ProspectiveProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "prospective_execution_disabled"):
                 call()
 
-    def test_prospective_source_reconstruction_requires_full_cohort(self):
-        def reader(*args, **kwargs):
-            self.fail("source must not be read for partial prospective preparation")
-        with self.assertRaisesRegex(ValidationError, "prospective_full_cohort_required"):
-            self.experiment.reconstruct(reader, None)
+    def test_source_reconstruction_fails_on_missing_descriptors(self):
         with self.assertRaisesRegex(ValidationError, "source_missing"):
-            self.experiment.reconstruct(lambda *a, **k: None, None, include_new=True)
+            self.experiment.reconstruct(lambda *a, **k: None, None)
+        with self.assertRaisesRegex(ValidationError, "historical_evidence_required"):
+            self.experiment.reconstruct_historical(
+                lambda *a, **k: self.fail("historical reader invoked"), None)
+
+    def test_current_profile_cannot_use_legacy_validator_schema(self):
+        from pathlib import Path
+        from shutil import copyfile
+        from auditor.config.loaders import load_experiment_registry
+        from auditor.controllers.composition import ROOT
+        entry = load_experiment_registry()["experiments"][self.profile.experiment_id]
+        doc = json.loads((ROOT / entry["profile"]).read_bytes())
+        self.assertEqual(doc["version"], 2)
+        snapshot = json.loads((ROOT / doc["inputs"]["validator_snapshot"]["path"]).read_bytes())
+        self.assertEqual(snapshot["schema"], "validator-config-snapshot")
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for ref in doc["inputs"].values():
+                path = root / ref["path"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                copyfile(ROOT / ref["path"], path)
+            doc["inputs"]["validator_snapshot"] = copy.deepcopy(PROFILE["inputs"]["validator_snapshot"])
+            path = root / doc["inputs"]["validator_snapshot"]["path"]
+            copyfile(ROOT / doc["inputs"]["validator_snapshot"]["path"], path)
+            raw = json.dumps(doc).encode()
+            profile_path = root / entry["profile"]
+            profile_path.write_bytes(raw)
+            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
+                load_experiment_profile(entry["profile"], expected_blob=pin, repository_root=root)
+
+    def test_additional_current_profile_requires_only_data_and_registry(self):
+        from pathlib import Path
+        from shutil import copyfile
+        from auditor.config.loaders import load_experiment_registry
+        from auditor.controllers.composition import ROOT, compose_experiment
+        from auditor.models.integrity import encode
+        registry = load_experiment_registry()
+        entry = registry["experiments"][self.profile.experiment_id]
+        doc = json.loads((ROOT / entry["profile"]).read_bytes())
+        ident = "third-experiment-fixture"
+        doc["experiment_id"] = doc["preparation"]["experiment_id"] = ident
+
+        def blob(raw):
+            return digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for ref in doc["inputs"].values():
+                target = root / ref["path"]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                copyfile(ROOT / ref["path"], target)
+            path = (root / entry["profile"]).with_name(ident + ".json")
+            raw = encode(doc)
+            path.write_bytes(raw)
+            registry["experiments"][ident] = {
+                "method": entry["method"], "profile": path.relative_to(root).as_posix(),
+                "git_blob_sha256": blob(raw)}
+            registry_path = root / "experiments.json"
+            raw = encode(registry)
+            registry_path.write_bytes(raw)
+            with patch("auditor.controllers.composition.ROOT", root), \
+                 patch("auditor.config.loaders.EXPERIMENTS_CONFIG", registry_path), \
+                 patch("auditor.config.loaders.EXPERIMENTS_BLOB", blob(raw)):
+                other = compose_experiment(ident)
+                self.assertEqual(other.profile.experiment_id, ident)
+                self.assertIsNone(other.profile.historical)
+                self.assertEqual(other.frozen_receipt_views(), self.experiment.frozen_receipt_views())

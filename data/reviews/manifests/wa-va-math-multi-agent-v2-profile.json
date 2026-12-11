@@ -1,7 +1,6 @@
 {
   "schema": "experiment-profile",
-  "version": 1,
-  "stage": "prospective",
+  "version": 2,
   "experiment_id": "wa-va-math-multi-agent-v2",
   "protocol_id": "wa-va-multi-agent-v1",
   "scope": "frozen_wa_va",
@@ -20,8 +19,8 @@
       "git_blob_sha256": "c01eafd5ce3e2625cdbb586f38516b37d93ff433386826c0cc8e7b41327c3993"
     },
     "validator_snapshot": {
-      "path": "data/reviews/manifests/wa-va-math-multi-agent-v1-config.json",
-      "git_blob_sha256": "dd4ba2504f4308a13b61c4ab2dfe4455808d6a241dac55cd9f2abe9a8767c3ec"
+      "path": "data/reviews/manifests/wa-va-math-multi-agent-v2-config.json",
+      "git_blob_sha256": "6ff14907070f77720265530434ceb90a48cdbbb6744e9c5779b8a086737c50e6"
     }
   },
   "validators": {
@@ -48,7 +47,7 @@
   "preparation": {
     "schema": "experiment-preparation",
     "version": 1,
-    "mode": "prospective_plan",
+    "mode": "prepared_plan",
     "experiment_id": "wa-va-math-multi-agent-v2",
     "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
     "task_ids": [
@@ -170,6 +169,11 @@
     ],
     "provider_calls": 0,
     "canonical_changes": 0,
-    "execution_authorized": false
+    "execution_authorized": false,
+    "request_validators": [
+      "groq",
+      "groq_qwen",
+      "groq_oss20"
+    ]
   }
 }

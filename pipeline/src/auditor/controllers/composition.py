@@ -2,7 +2,6 @@
 from pathlib import Path
 from auditor.config.loaders import load_experiment_profile, load_experiment_registry
 from auditor.models.integrity import require
-from auditor.models.context import ExperimentProfile
 from auditor.protocols import academic_alignment
 from auditor.services.experiment import Experiment
 from auditor.services.owner import pilot_store as configured_store
@@ -35,7 +34,7 @@ def historical_experiment():
     """Compatibility entry point for the retired, reviewed historical pilot."""
     registry = load_experiment_registry()
     experiment = _compose(registry["historical_experiment"], registry)
-    require(type(experiment.profile) is ExperimentProfile, "experiment_registry_historical")
+    require(experiment.profile.historical is not None, "experiment_registry_historical")
     return experiment
 
 

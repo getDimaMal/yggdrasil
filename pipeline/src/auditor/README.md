@@ -28,7 +28,7 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 | [experiments.json](config/experiments.json) | Registered methods and pinned profiles |
 | [storage.json](config/storage.json) | Reviewed journal configuration |
 
-`compose_experiment(id)` selects a reviewed profile and scientific method. `auditor.verify_research()` currently verifies the historical experiment. Owner/runner controllers require separately reviewed execution context for live operation. Catalog or registry membership is not authorization. Prospective profiles pin input and request metadata before results exist; live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
+`compose_experiment(id)` selects a reviewed profile and scientific method. `auditor.verify_research()` currently verifies the historical experiment. Owner/runner controllers require separately reviewed execution context for live operation. Catalog or registry membership is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; new profiles require the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
 
 ## Contracts
 

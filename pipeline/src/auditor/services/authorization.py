@@ -6,7 +6,7 @@ Metadata checks are not independent attestation or execution authority.
 from datetime import datetime, timezone
 
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
-from auditor.models.context import (ExecutionContext, WorkflowIdentity, ExperimentProfile,
+from auditor.models.context import (ExecutionContext, WorkflowIdentity,
     OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema)
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
 from auditor.adapters.github import validate_observation, verify_context
@@ -73,7 +73,7 @@ def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
     return binding
 
 def validate_approval(record,*,identity,experiment,now=None):
-    require(type(experiment.profile) is ExperimentProfile, "prospective_execution_disabled")
+    require(experiment.profile.historical is not None, "prospective_execution_disabled")
     policy=experiment.profile.policy
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     validate_owner_approval_schema(record)

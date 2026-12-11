@@ -100,8 +100,28 @@ class ExecutionPolicy:
 
 
 @dataclass(frozen=True)
-class ExperimentInputs:
-    """Immutable scientific inputs and preparation, independent of results."""
+class HistoricalEvidence:
+    """Original, immutable research records decoded only for historical verification."""
+    preparation_schema: str
+    preparation_blob: str
+    preparation_bytes: bytes
+    history_blob: str
+    comparison_blob: str
+    assessment_blob: str
+    history_path: str
+    comparison_path: str
+    assessment_path: str
+    history_bytes: bytes
+    comparison_bytes: bytes
+    assessment_bytes: bytes
+    baseline_validator: str
+    new_validators: tuple
+    identity: WorkflowIdentity
+
+
+@dataclass(frozen=True)
+class ExperimentProfile:
+    """Immutable experiment inputs and prepared plan, independent of results."""
     experiment_id: str
     protocol_id: str
     scope: str
@@ -118,29 +138,8 @@ class ExperimentInputs:
     preparation_bytes: bytes
     validators: tuple
     policy: ExecutionPolicy
-
-
-@dataclass(frozen=True)
-class ExperimentProfile(ExperimentInputs):
-    """Completed historical research and its immutable provenance."""
-    history_blob: str
-    comparison_blob: str
-    assessment_blob: str
-    history_path: str
-    comparison_path: str
-    assessment_path: str
-    history_bytes: bytes
-    comparison_bytes: bytes
-    assessment_bytes: bytes
-    baseline_validator: str
-    new_validators: tuple
-    historical_identity: WorkflowIdentity
-
-
-@dataclass(frozen=True)
-class ProspectiveProfile(ExperimentInputs):
-    """Reviewed preparation only; no result, execution context or authority."""
     profile_blob: str
+    historical: HistoricalEvidence | None = None
 
 
 OWNER_APPROVAL_SCHEMA = "owner-approval"

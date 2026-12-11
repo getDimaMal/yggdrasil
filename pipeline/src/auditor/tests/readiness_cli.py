@@ -31,12 +31,11 @@ def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, ver
 def verify_prospective(experiment_id):
     """Network-enabled source verification only; never authorize or execute."""
     from auditor.controllers.composition import compose_experiment
-    from auditor.models.context import ProspectiveProfile
     from auditor.adapters.sources import stream_frozen_source, verify_node
     from auditor.services.planning import candidate_plan
     experiment = compose_experiment(experiment_id)
-    require(type(experiment.profile) is ProspectiveProfile, "prospective_profile_required")
-    report, prepared = experiment.reconstruct(stream_frozen_source, verify_node, include_new=True)
+    require(experiment.profile.historical is None, "prospective_profile_required")
+    report, prepared = experiment.reconstruct(stream_frozen_source, verify_node)
     plan = candidate_plan(prepared, experiment=experiment,
         activation_id="offline-check", approval_ref="not-authorized",
         revision="0"*64, expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")

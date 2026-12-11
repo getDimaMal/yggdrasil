@@ -6,6 +6,7 @@ def verify_research(*, experiment, manifest, task_id):
     """Verify the explicitly selected historical evidence contract offline."""
     from validate_manifest import HEX, blob_sha, digest, require, sha
     profile = experiment.profile
+    require(profile.historical is not None, "historical_evidence_required")
 
     def unique(rows, key, code):
         require(isinstance(rows, list), code)
@@ -53,11 +54,11 @@ def verify_research(*, experiment, manifest, task_id):
     ids = {t["task_id"] for t in frozen}
     nodes, evidence = experiment.method.descriptors(frozen)
     validators = experiment.pilot_validators()
-    prepared = experiment.load_frozen_preparation()
+    prepared = experiment.historical_preparation()
     preparation = unique(prepared["tasks"], "task_id", "research_preparation_duplicate")
-    old = pinned_json(profile.history_bytes, profile.history_path, pins)
-    comparison = pinned_json(profile.comparison_bytes, profile.comparison_path, pins)
-    assessment = pinned_json(profile.assessment_bytes, profile.assessment_path, pins)
+    old = pinned_json(profile.historical.history_bytes, profile.historical.history_path, pins)
+    comparison = pinned_json(profile.historical.comparison_bytes, profile.historical.comparison_path, pins)
+    assessment = pinned_json(profile.historical.assessment_bytes, profile.historical.assessment_path, pins)
     old_attempts = unique(old["attempts"], "task_id", "research_history_duplicate")
     old_comparisons = unique(old["comparisons"], "task_id", "research_history_comparison_duplicate")
     results = unique(comparison["tasks"], "task_id", "research_comparison_duplicate")
@@ -80,9 +81,9 @@ def verify_research(*, experiment, manifest, task_id):
             profile.task_sha256 and assessment["source"] == comparison["source"],
             "research_source_binding")
     require(assessment["protocol"]["baseline_blob"] == profile.protocol_blob
-            and assessment["verification"]["comparison_blob"] == pins[profile.comparison_path]
-            and comparison["historical"]["path"] == profile.history_path
-            and comparison["historical"]["blob"] == pins[profile.history_path] == profile.history_blob,
+            and assessment["verification"]["comparison_blob"] == pins[profile.historical.comparison_path]
+            and comparison["historical"]["path"] == profile.historical.history_path
+            and comparison["historical"]["blob"] == pins[profile.historical.history_path] == profile.historical.history_blob,
             "research_lineage")
     live = comparison["live"]
     require(assessment["verification"]["journal_head"] == live["result_commit"]
@@ -126,10 +127,10 @@ def verify_research(*, experiment, manifest, task_id):
         old_labels = labels(old_decision, schema)
         usage = historical["usage"]
         require(attempt["state"] == "provisional" and identity["task_id"] == tid
-                and identity["provider"] == attempt["provider"] == validators[profile.baseline_validator].provider.id
-                and identity["model"] == validators[profile.baseline_validator].model.name
+                and identity["provider"] == attempt["provider"] == validators[profile.historical.baseline_validator].provider.id
+                and identity["model"] == validators[profile.historical.baseline_validator].model.name
                 and attempt["attempt_id"] == digest(identity)
-                and identity["request_sha256"] == attempt["request_sha256"] == requests[profile.baseline_validator]["request_sha256"]
+                and identity["request_sha256"] == attempt["request_sha256"] == requests[profile.historical.baseline_validator]["request_sha256"]
                 and historical["source_sha256"] == profile.source_sha256
                 and historical["primary_tasks_sha256"] == profile.task_sha256,
                 "research_history_binding")
@@ -137,7 +138,7 @@ def verify_research(*, experiment, manifest, task_id):
                 and usage["total_tokens"] == usage["input_tokens"] + usage["output_tokens"]
                 and attempt["actual_tokens"] == usage["total_tokens"] == prep["historical_actual_tokens"]
                 and attempt["token_reservation"] == prep["historical_reserved_tokens"] ==
-                requests[profile.baseline_validator]["reservation_floor"], "research_history_tokens")
+                requests[profile.historical.baseline_validator]["reservation_floor"], "research_history_tokens")
         require((old_comparison["groq_relation"], old_comparison["groq_grade"]) == old_labels
                 and old_comparison["prior_relation"] in schema["properties"]["relation"]["enum"]
                 and old_comparison["prior_grade"] in schema["properties"]["grade_comparison"]["enum"]
@@ -181,7 +182,7 @@ def verify_research(*, experiment, manifest, task_id):
             require(labels(scored, schema) == model_labels, "research_assessment_model_labels")
             relations.append(model_labels[0])
             grades.append(model_labels[1])
-            if name == profile.baseline_validator:
+            if name == profile.historical.baseline_validator:
                 require(row["origin"] == "historical_frozen"
                         and model_labels == old_labels and row["tokens"] == attempt["actual_tokens"],
                         "research_historical_result")
@@ -258,6 +259,6 @@ def reconstruct_historical_approval_plan(record, *, experiment, now):
     from auditor.config.loaders import decode_historical_owner_approval
     from auditor.services.authorization import plan_from_approval
     decoded, original_hash = decode_historical_owner_approval(record)
-    plan = plan_from_approval(decoded, identity=experiment.profile.historical_identity,
+    plan = plan_from_approval(decoded, identity=experiment.profile.historical.identity,
                               experiment=experiment, now=now)
     return dict(plan, approval_ref="owner-approval-" + original_hash)

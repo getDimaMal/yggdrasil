@@ -108,6 +108,6 @@ def reserve_batch(previous, approved_plan, prepared, *, experiment, now=None):
     require(encode(expected) == encode(plan), "plan_binding")
     return append_validated_plan(previous,plan,now=now,experiment=experiment)
 
-def reconstruct(*, experiment, source_stream, verify_node, include_new=False):
+def reconstruct(*, experiment, source_stream, verify_node):
     """Explicit source acquisition; the application receives a bounded reader."""
-    return experiment.reconstruct(source_stream, verify_node, include_new=include_new)
+    return experiment.reconstruct(source_stream, verify_node)

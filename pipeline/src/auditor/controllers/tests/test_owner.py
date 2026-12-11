@@ -35,7 +35,7 @@ class OwnerControllerTests(unittest.TestCase):
         from auditor.services.owner import pilot_store
         context = ExecutionContext(IDENTITY, STORAGE, "a"*64)
         reviewed = historical_experiment()
-        changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=1))
+        changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
         store = pilot_store(configuration=STORAGE, context=context, experiment=unreviewed)
         with self.assertRaisesRegex(ValidationError, "controller_store"):

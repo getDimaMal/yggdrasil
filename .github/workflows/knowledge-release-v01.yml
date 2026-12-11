@@ -102,16 +102,16 @@ jobs:
           from auditor.storages.store import GitReservationStore
           report = json.loads(Path(sys.argv[1]).read_bytes())
           experiment = historical_experiment()
-          experiment.verify_reconstruction(report)
+          experiment.verify_historical_reconstruction(report)
           rehearsal = report["publication_rehearsal"]
           assert report["frozen_match"] and rehearsal["atomic_pointer_and_bundle"]
           assert rehearsal["provider_calls"] == rehearsal["production_journal_writes"] == 0
           assert rehearsal["execution_authorized"] is False
           config = replace(load_storage_configuration(), read_only=True)
           store = GitReservationStore(configuration=config,
-              checks=store_checks(experiment, experiment.profile.historical_identity))
+              checks=store_checks(experiment, experiment.profile.historical.identity))
           head, state = store.read()
-          live = json.loads(experiment.profile.comparison_bytes)["live"]
+          live = json.loads(experiment.profile.historical.comparison_bytes)["live"]
           batch, = [b for b in state["batches"]
                     if b.get("result", {}).get("bundle_sha256") == live["bundle_sha256"]]
           bundle = store.read_result(live["bundle_sha256"])

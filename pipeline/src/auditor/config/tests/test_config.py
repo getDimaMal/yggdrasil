@@ -8,7 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auditor.models.contracts import ValidationError
-from auditor.config.loaders import load_reviewed_providers, _load_validator_snapshot
+from auditor.config.loaders import (load_reviewed_providers, _load_validator_snapshot,
+    decode_historical_validator_snapshot)
 from auditor.adapters.catalog import check_destination, credential_names
 from auditor.adapters.catalog import (CONFIG, configured_validator, load_catalog,
     resolve_validator, _read_config, load_active_catalog)
@@ -165,9 +166,13 @@ class HistoricalCatalogTests(unittest.TestCase):
         def load(doc):
             return _load_validator_snapshot(doc, PROTOCOL, "pilot", expected, "groq")
 
-        legacy = load(snapshot)
+        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
+            load(snapshot)
+        legacy = load(decode_historical_validator_snapshot(snapshot))
         current = dict(snapshot, schema="validator-config-snapshot", version=1)
         self.assertEqual(load(current), legacy)
+        with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
+            decode_historical_validator_snapshot(dict(snapshot, version=1))
         for version in (0, 2, True, "1", None):
             with self.subTest(version=version), self.assertRaisesRegex(
                     ValidationError, "historical_config_schema"):

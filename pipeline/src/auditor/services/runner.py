@@ -79,7 +79,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     require(encode(plan)==encode(obj["plan"]),"owner_approval_plan")
     event=read_event(env["GITHUB_EVENT_PATH"])
     checkout=read_checkout()
-    report,prepared=reconstruct(experiment=experiment,source_stream=source_stream,verify_node=verify_node,include_new=True)
+    report,prepared=reconstruct(experiment=experiment,source_stream=source_stream,verify_node=verify_node)
     experiment.verify_reconstruction(report)
     before=store.read_reservation(obj["reservation_commit"])
     binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
