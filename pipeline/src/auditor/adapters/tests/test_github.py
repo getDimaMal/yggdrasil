@@ -144,9 +144,9 @@ class TestDecodeReceiptLines(unittest.TestCase):
                 publication.attach_observed_receipt("\n".join(rows),batch=self.fixture.batch,claim_commit=self.fixture.head,
                     observation=self.fixture.final_observation, experiment=EXPERIMENT, identity=IDENTITY)
 
-    def test_rejects_retired_marker(self):
+    def test_rejects_unsupported_marker(self):
         lines=publication.receipt_lines(self.fixture.runner,self.fixture.batch,self.fixture.head, experiment=EXPERIMENT)
-        old="\n".join(line.replace("AUDITOR-LIVE-RECEIPT","YGG046-LIVE-RECEIPT") for line in lines)
+        old="\n".join(line.replace("AUDITOR-LIVE-RECEIPT","LEGACY-LIVE-RECEIPT") for line in lines)
         from auditor.adapters.github import decode_receipt_lines
         with self.assertRaisesRegex(ValidationError,"live_log_chunks"):
             decode_receipt_lines(old)

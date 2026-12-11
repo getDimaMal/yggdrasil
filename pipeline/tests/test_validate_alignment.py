@@ -1,6 +1,5 @@
 """Offline candidate validation using synthetic inputs only."""
 from dataclasses import replace
-from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
