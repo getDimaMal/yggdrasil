@@ -86,6 +86,7 @@ class AcademicRoutingPrivacyTests(unittest.TestCase):
                     response["usage"]["cost"] = cost
                     with self.assertRaisesRegex(ValidationError, "zero_cost_not_confirmed"):
                         normalize(request, encode(response), validate_decision=lambda _, value: value)
-            bad = replace(validator, provider=replace(provider, wire_protocol="unknown"))
+            bad = replace(validator, provider=replace(provider, wire_protocol="unknown"),
+                          reasoning_effort=None)
             with self.assertRaisesRegex(ValidationError, "request_provider_contract"):
                 build_request(bad, "", {}, {})

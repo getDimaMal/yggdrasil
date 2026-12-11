@@ -141,7 +141,7 @@ class MultiAgentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "unexpected_description_id"):
             render_payload(task, dict(descriptions, D="extra"))
         self.assertEqual(len(frozen_tasks()), 4)
-        with self.assertRaisesRegex(ValidationError, "task_outside_pilot"):
+        with self.assertRaisesRegex(ValidationError, "task_outside_experiment"):
             prepare_review("validator-a", "unknown", {})
         with self.assertRaisesRegex(ValidationError, "description_digest"):
             prepare_review("validator-a", frozen_tasks()[0]["task_id"], {})
