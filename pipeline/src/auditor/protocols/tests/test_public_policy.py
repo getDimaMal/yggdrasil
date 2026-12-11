@@ -15,7 +15,7 @@ class PublicTrainingPolicyTests(unittest.TestCase):
         self.tid=self.tasks[0]["task_id"]
         self.render=patch("auditor.protocols.wa_va_multi_agent_v1.render_payload",
             return_value=({"fixture":True},("A","B"),("A","B")))
-        self.render.start()
+        self.render_mock=self.render.start()
         self.addCleanup(self.render.stop)
 
     def test_explicit_opt_in_is_rejected(self):
@@ -40,7 +40,7 @@ class PublicTrainingPolicyTests(unittest.TestCase):
             with patch("auditor.protocols.wa_va_multi_agent_v1.frozen_tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_provider"):
                     prepare_review("groq",self.tid,{},public_training=True)
-        self.render.assert_not_called()
+        self.render_mock.assert_not_called()
 
 
 class AcademicRoutingPrivacyTests(unittest.TestCase):

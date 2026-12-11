@@ -9,9 +9,11 @@ from auditor.protocols.wa_va_multi_agent_v1 import (
 
 
 class ReproducibilityTests(unittest.TestCase):
-    def test_all_five_historical_validators_preserve_request_bytes(self):
+    def test_all_three_historical_validators_preserve_request_bytes(self):
         proto, protocol_hash = baseline()
-        for ident, validator in historical_validators().items():
+        validators = historical_validators()
+        self.assertEqual(tuple(validators), ("groq", "groq_qwen", "groq_oss20"))
+        for ident, validator in validators.items():
             fixture = prepare_synthetic(ident)
             payload = json.loads(json.loads(fixture.body)["messages"][1]["content"])
             for scope in ("synthetic", "frozen_wa_va"):
@@ -20,14 +22,8 @@ class ReproducibilityTests(unittest.TestCase):
                         {"role": "system", "content": proto["system_instructions"]},
                         {"role": "user", "content": encode(payload).decode()}],
                         "stream": False, "response_format": proto["response_format"]}
-                    if validator.provider.id == "groq":
-                        old.update(reasoning_effort="low", max_completion_tokens=validator.max_output)
-                    else:
-                        old.update(max_tokens=validator.max_output, provider={
-                            "allow_fallbacks": False, "require_parameters": True,
-                            "max_price": {"prompt": 0, "completion": 0, "request": 0}})
-                        if scope == "frozen_wa_va":
-                            old["provider"].update(data_collection="deny", zdr=True)
+                    self.assertEqual(validator.provider.id, "groq")
+                    old.update(reasoning_effort="low", max_completion_tokens=validator.max_output)
                     p = prepare(ident, fixture.task_id, payload, fixture.primary_ids,
                                 fixture.evidence_ids, scope)
                     self.assertEqual(p.body, encode(old))
