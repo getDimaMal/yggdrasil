@@ -1,8 +1,4 @@
-"""Offline semantic consistency of the frozen WA/VA multi-agent research.
-
-This complements the pinned v0.1 release verifier. It does not reconstruct
-unexported source text, fetch GitHub receipts, adjudicate relations or run models.
-"""
+"""Research evidence verification and historical reconstruction."""
 from collections import Counter
 import json
 
