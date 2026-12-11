@@ -1,5 +1,4 @@
 """Explicit bounded configuration readers and independent reviewed pins."""
-import hashlib
 import json
 from pathlib import Path, PurePosixPath
 
@@ -16,23 +15,6 @@ def _unique_object(pairs):
             raise ValidationError("config_duplicate_key")
         result[key] = value
     return result
-
-
-def _read_config(path, *, expected_blob=None, digest_error="validator_config_digest"):
-    try:
-        with path.open("rb") as stream:
-            raw = stream.read(100_001)
-        if not 0 < len(raw) <= 100_000:
-            raise ValidationError("config_size")
-        if expected_blob is not None:
-            actual = hashlib.sha256(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
-            if actual != expected_blob:
-                raise ValidationError(digest_error)
-        return json.loads(raw, object_pairs_hook=_unique_object)
-    except ValidationError:
-        raise
-    except (OSError, ValueError, TypeError):
-        raise ValidationError("config_read") from None
 
 
 def load_storage_configuration(path, *, expected_sha256):
@@ -92,22 +74,22 @@ def _reference(root, ref, code, *, blob=True):
     return _pinned_bytes(_profile_file(root, ref["path"]), ref[key], code, blob=blob)
 
 
-def _load_validator_snapshot(snapshot, protocol_id, cohort, expected, provider_id):
-    _fields(snapshot, "schema version protocol_id providers models validators cohorts",
-            "validator_config_schema")
-    require(snapshot["schema"] == "validator-config-snapshot"
-            and type(snapshot["version"]) is int and snapshot["version"] == 1
-            and snapshot["protocol_id"] == protocol_id, "validator_config_schema")
-    providers, models = parse_catalog(snapshot["providers"], snapshot["models"])
-    validators = {ident: resolve_validator(providers, models, validator_id=ident,
-                    protocol_id=protocol_id, **row)
-                  for ident, row in snapshot["validators"].items()}
-    cohorts = snapshot["cohorts"]
-    require(set(cohorts) == {cohort} and tuple(cohorts[cohort]) == tuple(validators)
-            and tuple(validators) == expected and set(providers) == {provider_id}
-            and {v.model.id for v in validators.values()} == set(models),
-            "validator_config_cohorts")
-    return tuple(validators.values())
+def _load_validators(doc, protocol_id, provider_id):
+    """Resolve the ordered validator set directly from a pinned experiment profile."""
+    providers, models = parse_catalog(doc["providers"], doc["models"])
+    rows = doc["validators"]
+    require(isinstance(rows, list) and bool(rows), "profile_validator_binding")
+    validators = []
+    for row in rows:
+        _fields(row, "id model_id max_output", "profile_validator_binding")
+        validators.append(resolve_validator(providers, models, validator_id=row["id"],
+            model_id=row["model_id"], protocol_id=protocol_id, max_output=row["max_output"]))
+    require(len({v.id for v in validators}) == len(validators)
+            and len({v.model.id for v in validators}) == len(validators)
+            and set(providers) == {provider_id}
+            and {v.model.id for v in validators} == set(models),
+            "profile_validator_binding")
+    return tuple(validators)
 
 
 def load_experiment_profile(path, *, expected_blob, repository_root):
@@ -127,18 +109,12 @@ def load_experiment_profile(path, *, expected_blob, repository_root):
 
 def _read_profile(root, doc, profile_blob):
     _fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs "
-                 "validators execution_policy preparation", "profile_schema")
+                 "providers models validators execution_policy preparation", "profile_schema")
     require(doc["schema"] == "experiment-profile" and type(doc["version"]) is int
             and doc["version"] == 2 and doc["preparation_schema"] == "experiment-preparation"
             and all(isinstance(doc[k], str) and ID.fullmatch(doc[k])
                     for k in ("experiment_id", "protocol_id", "scope")), "profile_schema")
-    inputs = _fields(doc["inputs"], "protocol tasks source_rights validator_snapshot", "profile_schema")
-    cohort = _fields(doc["validators"], "cohort ids", "profile_validator_binding")
-    ids = cohort["ids"]
-    require(isinstance(cohort["cohort"], str) and ID.fullmatch(cohort["cohort"])
-            and isinstance(ids, list) and ids
-            and all(isinstance(v, str) and ID.fullmatch(v) for v in ids)
-            and len(ids) == len(set(ids)), "profile_validator_binding")
+    inputs = _fields(doc["inputs"], "protocol tasks source_rights", "profile_schema")
     limits = _fields(doc["execution_policy"], "provider_id reserved_tokens minute_tokens daily_tokens "
         "spacing_seconds max_batch_seconds max_requests reservation_margin paid_budget "
         "max_daily_requests max_approval_seconds", "profile_schema")
@@ -162,7 +138,6 @@ def _read_profile(root, doc, profile_blob):
             "source_rights_schema")
     require(rights["schema"] == "source-rights-v1" and rights["execution_authorized"] is False
             and rights["decision"] == "source_rights_evidence_only", "source_rights_schema")
-    snapshot = json.loads(_reference(root, inputs["validator_snapshot"], "validator_config_digest"))
     report = _fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
         "descriptor_count request_validators new_requests provider_calls canonical_changes execution_authorized",
         "experiment_preparation")
@@ -177,8 +152,7 @@ def _read_profile(root, doc, profile_blob):
     require(isinstance(selected, list) and selected and all(isinstance(t, str) for t in selected)
             and len(by_id) == len(tasks) and len(selected) == len(set(selected))
             and set(selected) <= set(by_id), "profile_task_selection")
-    validators = _load_validator_snapshot(snapshot, doc["protocol_id"],
-                                           cohort["cohort"], tuple(ids), policy.provider_id)
+    validators = _load_validators(doc, doc["protocol_id"], policy.provider_id)
     preparation = encode(report)
     return ExperimentProfile(
         experiment_id=doc["experiment_id"], protocol_id=doc["protocol_id"], scope=doc["scope"],

@@ -14,7 +14,7 @@ def blob(raw):
 
 
 def write_json(root, path, value):
-    # Validator ordering is part of the current snapshot contract.
+    # Validator order is explicit in the profile's list.
     raw = json.dumps(value, ensure_ascii=False).encode()
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -72,23 +72,22 @@ class ProfileFixture:
                         **{k: {"type": "array", "items": {"type": "string"}}
                            for k in ("wa_components", "va_components", "evidence_ids")}}}}}}
         names = ["validator-a", "validator-b", "validator-c"]
-        self.snapshot = {"schema": "validator-config-snapshot", "version": 1,
-            "protocol_id": self.protocol_id,
+        catalog = {
             "providers": {"fixture-provider": {"endpoint": "https://provider.example.invalid/v1/chat",
                 "key_name": "FIXTURE_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"}},
             "models": {v: {"provider_id": "fixture-provider", "model_name": "fixture/" + v}
                        for v in names},
-            "validators": {v: {"model_id": v, "max_output": 500} for v in names},
-            "cohorts": {"fixture": names}}
-        providers, models = parse_catalog(self.snapshot["providers"], self.snapshot["models"])
+            "validators": [{"id": v, "model_id": v, "max_output": 500} for v in names]}
+        providers, models = parse_catalog(catalog["providers"], catalog["models"])
         self.rows = []
         for task in self.tasks:
             descriptions = {node: self.descriptions[node]
                             for node in academic_alignment.evidence_ids(task)[1]}
             payload, _, _ = academic_alignment.render_payload(task, descriptions)
-            for name in names:
+            for row in catalog["validators"]:
+                name = row["id"]
                 validator = resolve_validator(providers, models, validator_id=name,
-                    protocol_id=self.protocol_id, **self.snapshot["validators"][name])
+                    protocol_id=self.protocol_id, model_id=row["model_id"], max_output=row["max_output"])
                 body = build_request(validator, self.protocol["system_instructions"],
                     self.protocol["response_format"], payload, strict_privacy=True)
                 floor = len(body) + validator.max_output
@@ -112,9 +111,8 @@ class ProfileFixture:
             "experiment_id": self.experiment_id, "protocol_id": self.protocol_id,
             "scope": self.scope, "preparation_schema": "experiment-preparation",
             "inputs": {"protocol": reference("protocol", self.protocol), "tasks": tasks_ref,
-                       "source_rights": reference("rights", rights),
-                       "validator_snapshot": reference("validator-snapshot", self.snapshot)},
-            "validators": {"cohort": "fixture", "ids": names},
+                       "source_rights": reference("rights", rights)},
+            **catalog,
             "execution_policy": {"provider_id": "fixture-provider", "spacing_seconds": 61,
                 "max_batch_seconds": 1800, "reservation_margin": self.margin,
                 "max_daily_requests": 1000, "max_approval_seconds": 3600,

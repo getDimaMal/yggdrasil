@@ -61,9 +61,9 @@ class ProfileIntegrityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "baseline_protocol_digest"):
                 load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
             protocol.write_bytes(original)
-            snapshot = root / PROFILE["inputs"]["validator_snapshot"]["path"]
-            snapshot.write_bytes(snapshot.read_bytes() + b" ")
-            with self.assertRaisesRegex(ValidationError, "validator_config_digest"):
+            rights = root / PROFILE["inputs"]["source_rights"]["path"]
+            rights.write_bytes(rights.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
                 load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
     def test_method_and_rights_cannot_supply_execution_configuration(self):
@@ -385,32 +385,29 @@ class CurrentProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "source_missing"):
             self.experiment.reconstruct(lambda *a, **k: None, None)
 
-    def test_current_profile_rejects_unsupported_validator_schema(self):
-        from pathlib import Path
-        from shutil import copyfile
-        entry = self.entry
-        doc = json.loads((self.root / entry["profile"]).read_bytes())
-        self.assertEqual(doc["version"], 2)
-        snapshot = json.loads((self.root / doc["inputs"]["validator_snapshot"]["path"]).read_bytes())
-        self.assertEqual(snapshot["schema"], "validator-config-snapshot")
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            for ref in doc["inputs"].values():
-                path = root / ref["path"]
-                path.parent.mkdir(parents=True, exist_ok=True)
-                copyfile(self.root / ref["path"], path)
-            path = root / doc["inputs"]["validator_snapshot"]["path"]
-            invalid = dict(snapshot, schema="unsupported-validator-snapshot")
-            raw_snapshot = json.dumps(invalid).encode()
-            path.write_bytes(raw_snapshot)
-            doc["inputs"]["validator_snapshot"]["git_blob_sha256"] = digest(
-                b"blob " + str(len(raw_snapshot)).encode() + b"\0" + raw_snapshot)
-            raw = json.dumps(doc).encode()
-            profile_path = root / entry["profile"]
-            profile_path.write_bytes(raw)
-            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            with self.assertRaisesRegex(ValidationError, "validator_config_schema"):
-                load_experiment_profile(entry["profile"], expected_blob=pin, repository_root=root)
+    def test_profile_rejects_external_catalog_and_duplicate_validator_specifications(self):
+        from auditor.tests.profile_fixture import blob
+        for changes, error in (
+                ({"inputs": dict(self.fixture.document["inputs"], validator_snapshot={})},
+                 "profile_schema"),
+                ({"validators": {"cohort": "fixture", "ids": ["validator-a"]}},
+                 "profile_validator_binding"),
+                ({"validators": [*self.fixture.document["validators"],
+                                  self.fixture.document["validators"][0]]},
+                 "profile_validator_binding")):
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
+                from pathlib import Path
+                from shutil import copyfile
+                root = Path(d)
+                for ref in self.fixture.document["inputs"].values():
+                    path = root / ref["path"]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    copyfile(self.root / ref["path"], path)
+                raw = json.dumps(dict(self.fixture.document, **changes)).encode()
+                (root / self.entry["profile"]).write_bytes(raw)
+                with self.assertRaisesRegex(ValidationError, error):
+                    load_experiment_profile(self.entry["profile"], expected_blob=blob(raw),
+                                            repository_root=root)
 
     def test_additional_current_profile_requires_only_explicit_reviewed_inputs(self):
         from pathlib import Path

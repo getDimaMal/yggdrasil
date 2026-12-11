@@ -34,8 +34,6 @@ PROFILE = FIXTURE.document
 PROFILE_PATH = FIXTURE.entry["profile"]
 PROFILE_BLOB = FIXTURE.entry["git_blob_sha256"]
 PROTOCOL = EXPERIMENT.profile.protocol_id
-VALIDATOR_CONFIG = PROFILE_ROOT / PROFILE["inputs"]["validator_snapshot"]["path"]
-VALIDATOR_CONFIG_BLOB = PROFILE["inputs"]["validator_snapshot"]["git_blob_sha256"]
 
 IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/test-only",
     actor="fixture-owner", workflow_path=".github/workflows/test-fixture.yml",

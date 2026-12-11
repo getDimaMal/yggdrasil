@@ -4,15 +4,16 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from auditor.models.integrity import digest
 
 from auditor.models.contracts import ValidationError
-from auditor.config.loaders import (_read_config, _load_validator_snapshot,
+from auditor.config.loaders import (_load_validators, load_experiment_profile,
     load_reviewed_storage)
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.context import DeploymentTrust
 from auditor.services.authorization import require_reviewed_profile
-from auditor.tests.fixtures import (VALIDATOR_CONFIG, VALIDATOR_CONFIG_BLOB,
-    pilot_validators, PROTOCOL, prepare_synthetic,
+from auditor.tests.fixtures import (PROFILE, PROFILE_ROOT, PROFILE_PATH, PROFILE_BLOB,
+    profile_checkout, pilot_validators, PROTOCOL, prepare_synthetic,
     frozen_receipt_views, load_frozen_preparation, pilot_store,
     PROVIDERS, MODELS, DEPLOYMENT, STORAGE, AcademicLiveFixture)
 from auditor.tests.fixtures import EXPERIMENT
@@ -74,31 +75,36 @@ class DeploymentTrustTests(unittest.TestCase):
                 load_reviewed_storage(replace(DEPLOYMENT, storage_path=path))
 
 
-class ValidatorSnapshotTests(unittest.TestCase):
-    def test_frozen_snapshot_digest_and_duplicate_json_keys(self):
+class ManifestValidatorTests(unittest.TestCase):
+    def test_profile_digest_and_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "config.json"
-            path.write_bytes(VALIDATOR_CONFIG.read_bytes() + b" ")
-            with self.assertRaisesRegex(ValidationError, "validator_config_digest"):
-                _read_config(path, expected_blob=VALIDATOR_CONFIG_BLOB)
-            path.write_text('{"groq": {}, "groq": {}}')
+            root = profile_checkout(d)
+            path = root / PROFILE_PATH
+            original = path.read_bytes()
+            path.write_bytes(original + b" ")
+            with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
+                                        repository_root=root)
+            raw = b'{"schema":"experiment-profile","schema":"experiment-profile"}'
+            path.write_bytes(raw)
+            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
-                _read_config(path)
+                load_experiment_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
 
-    def test_validator_snapshot_accepts_only_current_schema(self):
-        snapshot = json.loads(VALIDATOR_CONFIG.read_bytes())
-        expected = tuple(pilot_validators())
-
+    def test_manifest_has_one_explicit_ordered_validator_set(self):
         def load(doc):
-            return _load_validator_snapshot(doc, PROTOCOL, "fixture", expected, "fixture-provider")
+            return _load_validators(doc, PROTOCOL, "fixture-provider")
 
-        self.assertEqual(load(snapshot), EXPERIMENT.profile.validators)
-        for version in (0, 2, True, "1", None):
-            with self.subTest(version=version), self.assertRaisesRegex(
-                    ValidationError, "validator_config_schema"):
-                load(dict(snapshot, version=version))
-        with self.assertRaisesRegex(ValidationError, "validator_config_schema"):
-            load(dict(snapshot, schema="unsupported"))
+        self.assertEqual(load(PROFILE), EXPERIMENT.profile.validators)
+        rows = PROFILE["validators"]
+        self.assertEqual(load(dict(PROFILE, validators=list(reversed(rows)))),
+                         tuple(reversed(EXPERIMENT.profile.validators)))
+        for invalid in ([], rows + [rows[0]], rows[:-1],
+                        [dict(rows[0], id="other"), *rows],
+                        [dict(rows[0], cohort="other"), *rows[1:]]):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(
+                    ValidationError, "profile_validator_binding"):
+                load(dict(PROFILE, validators=invalid))
 
     def test_receipts_depend_only_on_frozen_inputs(self):
         before = frozen_receipt_views()
