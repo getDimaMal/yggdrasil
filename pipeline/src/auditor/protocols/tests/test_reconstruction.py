@@ -150,7 +150,7 @@ class ProfileIntegrityTests(unittest.TestCase):
             (dict(protocol_id="wrong"), "profile_validator_binding"),
             (dict(source_sha256="0"*64), "experiment_preparation"),
             (dict(tasks_sha256="0"*64), "profile_task_digest"),
-            (dict(validators=p.validators[:-1]), "profile_validator_binding"),
+            (dict(validators=p.validators[:-1]), "academic_request_set"),
             (dict(preparation_bytes=p.preparation_bytes + b" "), "profile_evidence_digest"),
             (dict(policy=replace(p.policy, minute_tokens=1)), "academic_reservation"),
             (dict(source_version="other"), "profile_source_version"),
