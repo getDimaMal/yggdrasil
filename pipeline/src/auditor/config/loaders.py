@@ -5,7 +5,7 @@ from pathlib import Path, PurePosixPath
 
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
-from auditor.models.context import (StoreConfiguration, WorkflowIdentity, ExperimentProfile, ExecutionPolicy,
+from auditor.models.context import (StoreConfiguration, WorkflowIdentity, ExperimentProfile, ProspectiveProfile, ExecutionPolicy,
     OWNER_APPROVAL_FIELDS, OWNER_APPROVAL_SCHEMA, OWNER_APPROVAL_VERSION, validate_owner_approval_schema)
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.receipts import RESULT_FIELDS, result_envelope
@@ -105,7 +105,7 @@ def _reference(root, ref, code, *, blob=True):
 # Registry selection is reviewed independently of the mutable release index.
 # A registry entry is data, never permission to execute a request.
 EXPERIMENTS_CONFIG = Path(__file__).parent / "experiments.json"
-EXPERIMENTS_BLOB = "7d68fa202b1dd68a590062ff4fe0c138632a2d2f07467cbbb1ce74930cd307fd"
+EXPERIMENTS_BLOB = "30cc96008f0e5a37ec67f41db345442a77861ca4e827543ec5e2e4c1aafbf0b8"
 
 
 def load_experiment_registry():
@@ -155,7 +155,7 @@ def _load_validator_snapshot(snapshot, protocol_id, cohort, expected, provider_i
 
 
 def load_experiment_profile(path, *, expected_blob, repository_root):
-    """Read an explicitly selected, independently pinned historical profile.
+    """Read an explicitly selected, independently pinned experiment profile.
 
     The caller supplies the reviewed trust anchor, never the document itself.
     This loader does not authorize live execution or consult active settings.
@@ -166,6 +166,8 @@ def load_experiment_profile(path, *, expected_blob, repository_root):
         root = Path(repository_root).resolve()
         doc = json.loads(_pinned_bytes(_profile_file(root, path), expected_blob,
                                       "profile_digest"))
+        if isinstance(doc, dict) and doc.get("stage") == "prospective":
+            return _load_prospective_profile(root, doc, expected_blob)
         _fields(doc, "schema version experiment_id protocol_id scope preparation_schema inputs evidence "
                      "validators execution_policy", "profile_schema")
         require(doc["schema"] == "experiment-profile"
@@ -239,6 +241,61 @@ def load_experiment_profile(path, *, expected_blob, repository_root):
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         raise ValidationError("profile_schema") from None
+
+
+def _load_prospective_profile(root, doc, profile_blob):
+    """Read a plan with exact inputs and requests, never future results."""
+    _fields(doc, "schema version stage experiment_id protocol_id scope preparation_schema inputs "
+                 "validators execution_policy preparation", "profile_schema")
+    require(doc["schema"] == "experiment-profile" and type(doc["version"]) is int
+            and doc["version"] == 1 and doc["stage"] == "prospective"
+            and doc["preparation_schema"] == "experiment-preparation"
+            and all(isinstance(doc[k], str) and ID.fullmatch(doc[k])
+                    for k in ("experiment_id", "protocol_id", "scope")), "profile_schema")
+    inputs = _fields(doc["inputs"], "protocol tasks source_rights validator_snapshot", "profile_schema")
+    cohort = _fields(doc["validators"], "cohort ids", "profile_validator_binding")
+    ids = cohort["ids"]
+    require(isinstance(cohort["cohort"], str) and ID.fullmatch(cohort["cohort"])
+            and isinstance(ids, list) and ids
+            and all(isinstance(v, str) and ID.fullmatch(v) for v in ids)
+            and len(ids) == len(set(ids)), "profile_validator_binding")
+    limits = _fields(doc["execution_policy"], "provider_id reserved_tokens minute_tokens daily_tokens "
+        "spacing_seconds max_batch_seconds max_requests reservation_margin paid_budget "
+        "max_daily_requests max_approval_seconds", "profile_schema")
+    require(isinstance(limits["provider_id"], str) and ID.fullmatch(limits["provider_id"])
+            and type(limits["paid_budget"]) is int and limits["paid_budget"] == 0
+            and all(type(v) is int and v > 0 for k, v in limits.items()
+                    if k not in ("provider_id", "paid_budget")), "profile_resource_policy")
+    policy = ExecutionPolicy(**limits)
+    baseline = _reference(root, inputs["protocol"], "baseline_protocol_digest")
+    primary = _reference(root, inputs["tasks"], "task_snapshot_digest", blob=False)
+    rights = json.loads(_reference(root, inputs["source_rights"], "profile_rights_digest"))
+    snapshot = json.loads(_reference(root, inputs["validator_snapshot"], "historical_config_digest"))
+    report = _fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
+        "descriptor_count new_requests provider_calls canonical_changes execution_authorized", "prospective_preparation")
+    task_sha = inputs["tasks"]["sha256"]
+    source_sha = rights["nodes_sha256"]
+    require(isinstance(source_sha, str) and HEX.fullmatch(source_sha)
+            and rights["primary_tasks_sha256"] == task_sha
+            and report["source_sha256"] == source_sha, "profile_source_binding")
+    tasks = json.loads(primary)
+    by_id = {t["task_id"]: t for t in tasks}
+    selected = report["task_ids"]
+    require(isinstance(selected, list) and selected and all(isinstance(t, str) for t in selected)
+            and len(by_id) == len(tasks) and len(selected) == len(set(selected))
+            and set(selected) <= set(by_id), "profile_task_selection")
+    validators = _load_validator_snapshot(snapshot, doc["protocol_id"],
+                                           cohort["cohort"], tuple(ids), policy.provider_id)
+    preparation = encode(report)
+    return ProspectiveProfile(
+        experiment_id=doc["experiment_id"], protocol_id=doc["protocol_id"], scope=doc["scope"],
+        preparation_schema=doc["preparation_schema"], source_url=rights["source_url"],
+        source_version=rights["release"], source_sha256=source_sha, task_sha256=task_sha,
+        protocol_blob=inputs["protocol"]["git_blob_sha256"],
+        preparation_blob=digest(b"blob " + str(len(preparation)).encode() + b"\0" + preparation),
+        protocol_bytes=baseline, primary_bytes=primary,
+        selected_tasks_bytes=encode([by_id[tid] for tid in selected]), preparation_bytes=preparation,
+        validators=validators, policy=policy, profile_blob=profile_blob)
 
 
 def decode_historical_owner_approval(record):

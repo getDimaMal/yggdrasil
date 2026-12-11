@@ -146,3 +146,92 @@ class ProfileIntegrityTests(unittest.TestCase):
             # Missing source descriptors must fail before any request is built.
         with patch("common.RELEASE", "unrelated-release"), self.assertRaisesRegex(ValidationError, "source_missing"):
             experiment.reconstruct(reader, lambda node, props, **kw: self.fail("unexpected record"))
+
+
+class ProspectiveProfileTests(unittest.TestCase):
+    def setUp(self):
+        from auditor.controllers.composition import compose_experiment
+        self.experiment = compose_experiment("wa-va-math-multi-agent-v2")
+        self.profile = self.experiment.profile
+
+    def test_profile_is_independent_of_completed_results(self):
+        from pathlib import Path
+        from shutil import copyfile
+        from auditor.config.loaders import load_experiment_registry
+        from auditor.controllers.composition import ROOT, compose_experiment
+        from auditor.models.context import ProspectiveProfile
+        entry = load_experiment_registry()["experiments"][self.profile.experiment_id]
+        doc = json.loads((ROOT / entry["profile"]).read_bytes())
+        self.assertIs(type(self.profile), ProspectiveProfile)
+        self.assertNotIn("evidence", doc)
+        self.assertFalse(hasattr(self.profile, "historical_identity"))
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for path in [entry["profile"], *(r["path"] for r in doc["inputs"].values())]:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                copyfile(ROOT / path, target)
+            with patch("auditor.controllers.composition.ROOT", root):
+                self.assertEqual(compose_experiment(self.profile.experiment_id), self.experiment)
+
+    def test_all_twelve_requests_and_bounded_budget(self):
+        from auditor.models.integrity import encode
+        p = self.profile.policy
+        report = self.experiment.load_frozen_preparation()
+        views, attempts = self.experiment.frozen_receipt_views()
+        self.assertEqual((len(views), len(attempts), p.max_requests), (12, 12, 12))
+        self.assertEqual(sum(r["reserved_tokens"] for r in attempts), 65051)
+        self.assertEqual(max(r["reserved_tokens"] for r in attempts), 5712)
+        self.assertEqual(p.paid_budget, 0)
+        self.assertEqual(report["descriptor_count"], 35)
+        self.assertIs(report["execution_authorized"], False)
+        historical = historical_experiment()
+        original = historical.load_frozen_preparation()
+        self.assertEqual(set(views), {r["request_sha256"] for t in original["tasks"]
+                                     for r in t["requests"]})
+        self.assertEqual(self.profile.selected_tasks_bytes, historical.profile.selected_tasks_bytes)
+        self.assertEqual(self.profile.protocol_bytes, historical.profile.protocol_bytes)
+        self.assertEqual(len(historical.frozen_receipt_views()[0]), 8)
+        altered = copy.deepcopy(report)
+        altered["new_requests"][0]["request_sha256"] = "0"*64
+        with self.assertRaisesRegex(ValidationError, "academic_reconstruction_mismatch"):
+            self.experiment.verify_reconstruction(altered)
+
+    def test_invalid_prospective_policy_and_request_metadata(self):
+        from dataclasses import replace
+        from auditor.models.integrity import encode
+        from auditor.services.experiment import Experiment
+        p = self.profile
+        for changes in (dict(max_batch_seconds=1100), dict(spacing_seconds=1),
+                        dict(max_requests=13), dict(reserved_tokens=65052),
+                        dict(minute_tokens=4000), dict(paid_budget=1)):
+            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+                Experiment(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
+        for field, value in (("reserved_tokens", True), ("request_bytes", 0),
+                             ("payload_sha256", "invalid"), ("validator", "wrong")):
+            report = self.experiment.load_frozen_preparation()
+            report["new_requests"][0][field] = value
+            raw = encode(report)
+            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            with self.subTest(field=field), self.assertRaises(ValidationError):
+                Experiment(replace(p, preparation_bytes=raw, preparation_blob=pin),
+                           self.experiment.method)
+
+    def test_prospective_profile_cannot_authorize_or_bind_old_journal(self):
+        from auditor.services.authorization import validate_approval
+        from auditor.services.owner import pilot_store, store_checks
+        from auditor.config.loaders import load_storage_configuration
+        for call in (lambda: validate_approval({}, identity=None, experiment=self.experiment),
+                     lambda: store_checks(self.experiment),
+                     lambda: pilot_store(configuration=load_storage_configuration(),
+                                         experiment=self.experiment)):
+            with self.assertRaisesRegex(ValidationError, "prospective_execution_disabled"):
+                call()
+
+    def test_prospective_source_reconstruction_requires_full_cohort(self):
+        def reader(*args, **kwargs):
+            self.fail("source must not be read for partial prospective preparation")
+        with self.assertRaisesRegex(ValidationError, "prospective_full_cohort_required"):
+            self.experiment.reconstruct(reader, None)
+        with self.assertRaisesRegex(ValidationError, "source_missing"):
+            self.experiment.reconstruct(lambda *a, **k: None, None, include_new=True)

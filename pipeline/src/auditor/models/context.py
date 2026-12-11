@@ -100,8 +100,8 @@ class ExecutionPolicy:
 
 
 @dataclass(frozen=True)
-class ExperimentProfile:
-    """Immutable verified inputs. Bytes preserve the original JSON contracts."""
+class ExperimentInputs:
+    """Immutable scientific inputs and preparation, independent of results."""
     experiment_id: str
     protocol_id: str
     scope: str
@@ -112,24 +112,35 @@ class ExperimentProfile:
     task_sha256: str
     protocol_blob: str
     preparation_blob: str
+    protocol_bytes: bytes
+    primary_bytes: bytes
+    selected_tasks_bytes: bytes
+    preparation_bytes: bytes
+    validators: tuple
+    policy: ExecutionPolicy
+
+
+@dataclass(frozen=True)
+class ExperimentProfile(ExperimentInputs):
+    """Completed historical research and its immutable provenance."""
     history_blob: str
     comparison_blob: str
     assessment_blob: str
     history_path: str
     comparison_path: str
     assessment_path: str
-    protocol_bytes: bytes
-    primary_bytes: bytes
-    selected_tasks_bytes: bytes
-    preparation_bytes: bytes
     history_bytes: bytes
     comparison_bytes: bytes
     assessment_bytes: bytes
-    validators: tuple
     baseline_validator: str
     new_validators: tuple
-    policy: ExecutionPolicy
     historical_identity: WorkflowIdentity
+
+
+@dataclass(frozen=True)
+class ProspectiveProfile(ExperimentInputs):
+    """Reviewed preparation only; no result, execution context or authority."""
+    profile_blob: str
 
 
 OWNER_APPROVAL_SCHEMA = "owner-approval"

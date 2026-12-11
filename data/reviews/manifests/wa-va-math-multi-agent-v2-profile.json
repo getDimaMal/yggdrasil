@@ -1,0 +1,175 @@
+{
+  "schema": "experiment-profile",
+  "version": 1,
+  "stage": "prospective",
+  "experiment_id": "wa-va-math-multi-agent-v2",
+  "protocol_id": "wa-va-multi-agent-v1",
+  "scope": "frozen_wa_va",
+  "preparation_schema": "experiment-preparation",
+  "inputs": {
+    "protocol": {
+      "path": "data/reviews/wa-va-math/protocol.json",
+      "git_blob_sha256": "57f386462b17d9a568e3b361af921068e8d237ccb0fbde897c3c369be11a560e"
+    },
+    "tasks": {
+      "path": "data/reviews/wa-va-math/primary_tasks.json",
+      "sha256": "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902"
+    },
+    "source_rights": {
+      "path": "data/sources/learning-commons/wa-va-lc-v1.17.0.json",
+      "git_blob_sha256": "c01eafd5ce3e2625cdbb586f38516b37d93ff433386826c0cc8e7b41327c3993"
+    },
+    "validator_snapshot": {
+      "path": "data/reviews/manifests/wa-va-math-multi-agent-v1-config.json",
+      "git_blob_sha256": "dd4ba2504f4308a13b61c4ab2dfe4455808d6a241dac55cd9f2abe9a8767c3ec"
+    }
+  },
+  "validators": {
+    "cohort": "pilot",
+    "ids": [
+      "groq",
+      "groq_qwen",
+      "groq_oss20"
+    ]
+  },
+  "execution_policy": {
+    "provider_id": "groq",
+    "spacing_seconds": 61,
+    "max_batch_seconds": 1600,
+    "reservation_margin": 256,
+    "max_daily_requests": 1000,
+    "max_approval_seconds": 3600,
+    "reserved_tokens": 65051,
+    "minute_tokens": 8000,
+    "daily_tokens": 200000,
+    "max_requests": 12,
+    "paid_budget": 0
+  },
+  "preparation": {
+    "schema": "experiment-preparation",
+    "version": 1,
+    "mode": "prospective_plan",
+    "experiment_id": "wa-va-math-multi-agent-v2",
+    "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+    "task_ids": [
+      "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827"
+    ],
+    "descriptor_count": 35,
+    "new_requests": [
+      {
+        "request_bytes": 3452,
+        "request_sha256": "a2caba3dc9c17a9a2569e617a2fb8362290bd100cc1d3848f192a226d958261f",
+        "reservation_floor": 4652,
+        "validator": "groq",
+        "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+        "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+        "reserved_tokens": 4908
+      },
+      {
+        "request_bytes": 3449,
+        "request_sha256": "9b533e415f99d54dfd77a802df36356d8da67b63a81d4516b9d1462f0211217b",
+        "reservation_floor": 4649,
+        "validator": "groq_qwen",
+        "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+        "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+        "reserved_tokens": 4905
+      },
+      {
+        "request_bytes": 3451,
+        "request_sha256": "0fbb49af38b3e1b5c08288fc58641ba27db7578893320e71e4fa21284644a7a6",
+        "reservation_floor": 4651,
+        "validator": "groq_oss20",
+        "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+        "payload_sha256": "5ed9e81eab5742766616827038d8b6f3043e9d126c3886aab285390a7783c63a",
+        "reserved_tokens": 4907
+      },
+      {
+        "request_bytes": 4038,
+        "request_sha256": "7617809cd339d5b8ea840e64746ec16f3d09b0d2757f0e7dd112f828c465ab0c",
+        "reservation_floor": 5238,
+        "validator": "groq",
+        "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+        "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+        "reserved_tokens": 5494
+      },
+      {
+        "request_bytes": 4035,
+        "request_sha256": "6f2e0650ec8a928fa91b114b607092f3ece2e40034404329e59a497080687268",
+        "reservation_floor": 5235,
+        "validator": "groq_qwen",
+        "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+        "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+        "reserved_tokens": 5491
+      },
+      {
+        "request_bytes": 4037,
+        "request_sha256": "c1f0f0e3a6bae7ee11022443292099773c3e6406334d0abbfd6435e68c82e989",
+        "reservation_floor": 5237,
+        "validator": "groq_oss20",
+        "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+        "payload_sha256": "0583cbdee65cca24bb3a4aa7d683091508d625ba739cf47206f11344dd0563c5",
+        "reserved_tokens": 5493
+      },
+      {
+        "request_bytes": 4119,
+        "request_sha256": "5e15d0cd623add4c70090edbdf8790f4ecdba423aa3cd5413c7ec3a97483c03f",
+        "reservation_floor": 5319,
+        "validator": "groq",
+        "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+        "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+        "reserved_tokens": 5575
+      },
+      {
+        "request_bytes": 4116,
+        "request_sha256": "43be99cfa299a4a9cca8dbbeda773e69ea50bba2ba90931501cf8e704df25aff",
+        "reservation_floor": 5316,
+        "validator": "groq_qwen",
+        "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+        "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+        "reserved_tokens": 5572
+      },
+      {
+        "request_bytes": 4118,
+        "request_sha256": "47b43e294e2439ccfec01fe576dedfb3fa4f51a858f9fc5c13deaf5b793e7c57",
+        "reservation_floor": 5318,
+        "validator": "groq_oss20",
+        "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+        "payload_sha256": "8e45d298faf9304594f22a4509e4f0467efe04eaead85cc274ff4bad8b34d633",
+        "reserved_tokens": 5574
+      },
+      {
+        "request_bytes": 4256,
+        "request_sha256": "3a64a91e11bdb5487a243d642ba987f12749bb12fbbcb8f4b7ceef2bc644f903",
+        "reservation_floor": 5456,
+        "validator": "groq",
+        "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+        "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+        "reserved_tokens": 5712
+      },
+      {
+        "request_bytes": 4253,
+        "request_sha256": "6d629d5abb82203973890d33e5e779476bd60ae888d474634c45b545989dc342",
+        "reservation_floor": 5453,
+        "validator": "groq_qwen",
+        "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+        "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+        "reserved_tokens": 5709
+      },
+      {
+        "request_bytes": 4255,
+        "request_sha256": "df0dbb3fbaadf909503a96143f7de4344db4998d49ece6ff17ea967be89f09bd",
+        "reservation_floor": 5455,
+        "validator": "groq_oss20",
+        "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+        "payload_sha256": "5c50e9b0cef73fed4b96b715b3a1a23b889c491b262eb8333a937f71da41a6eb",
+        "reserved_tokens": 5711
+      }
+    ],
+    "provider_calls": 0,
+    "canonical_changes": 0,
+    "execution_authorized": false
+  }
+}

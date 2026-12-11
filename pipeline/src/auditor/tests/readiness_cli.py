@@ -28,9 +28,32 @@ def main(*, groq_pilot=False, verify_frozen=False, verify_reservation=False, ver
             new_prepared, revision=candidate["revision"], transport=verify_transport, publication=verify_publication)
     print(json.dumps(report,sort_keys=True))
 
+def verify_prospective(experiment_id):
+    """Network-enabled source verification only; never authorize or execute."""
+    from auditor.controllers.composition import compose_experiment
+    from auditor.models.context import ProspectiveProfile
+    from auditor.adapters.sources import stream_frozen_source, verify_node
+    from auditor.services.planning import candidate_plan
+    experiment = compose_experiment(experiment_id)
+    require(type(experiment.profile) is ProspectiveProfile, "prospective_profile_required")
+    report, prepared = experiment.reconstruct(stream_frozen_source, verify_node, include_new=True)
+    plan = candidate_plan(prepared, experiment=experiment,
+        activation_id="offline-check", approval_ref="not-authorized",
+        revision="0"*64, expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")
+    print(json.dumps({"experiment_id": experiment_id,
+        "verified_descriptors": report["descriptor_count"], "request_hashes_verified": len(prepared),
+        "reserved_tokens": experiment.profile.policy.reserved_tokens,
+        "candidate_plan_sha256": digest(encode(plan)), "provider_calls": 0,
+        "production_journal_writes": 0, "canonical_changes": 0, "execution_authorized": False},
+        sort_keys=True))
+
+
 if __name__=="__main__":
     try:
         import sys
+        if len(sys.argv) == 3 and sys.argv[1] == "--verify-prospective":
+            verify_prospective(sys.argv[2])
+            raise SystemExit(0)
         require(sys.argv[1:] in ([],["--groq-pilot"],["--verify-frozen-groq"],["--verify-frozen-reservation"],["--verify-frozen-claim"],["--verify-frozen-transport"],["--verify-frozen-publication"]),"arguments")
         main(groq_pilot=bool(sys.argv[1:]), verify_frozen=sys.argv[1:] in (["--verify-frozen-groq"],["--verify-frozen-reservation"],["--verify-frozen-claim"],["--verify-frozen-transport"],["--verify-frozen-publication"]),
              verify_reservation=sys.argv[1:]==["--verify-frozen-reservation"],

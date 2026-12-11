@@ -6,28 +6,34 @@ The frozen v1 serialization remains unchanged; no execution authority here.
 from dataclasses import dataclass
 import json
 from types import MappingProxyType
-from auditor.models.context import ExperimentProfile
-from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError
-from auditor.models.integrity import encode, digest, HEX, require
+from auditor.models.context import ExperimentInputs, ExperimentProfile, ProspectiveProfile
+from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError, REQUEST_LIMIT
+from auditor.models.integrity import encode, digest, HEX, require, positive
 from auditor.models.wire import build_request, normalize as normalize_response
+from auditor.adapters.transport import TOTAL_SECONDS
 
 
 @dataclass(frozen=True)
 class Experiment:
-    profile: ExperimentProfile
+    profile: ExperimentInputs
     method: object
 
     def __post_init__(self):
-        require(type(self.profile) is ExperimentProfile, "experiment_profile")
+        require(type(self.profile) in (ExperimentProfile, ProspectiveProfile), "experiment_profile")
         profile = self.profile
         # The composition loader independently verifies these anchors. Also
         # reject inconsistent immutable views passed across service boundaries.
         require(digest(profile.primary_bytes) == profile.task_sha256, "profile_task_digest")
-        for raw, pin in ((profile.protocol_bytes, profile.protocol_blob),
-                         (profile.preparation_bytes, profile.preparation_blob),
-                         (profile.history_bytes, profile.history_blob),
+        pins = [(profile.protocol_bytes, profile.protocol_blob),
+                (profile.preparation_bytes, profile.preparation_blob)]
+        if type(profile) is ExperimentProfile:
+            pins.extend(((profile.history_bytes, profile.history_blob),
                          (profile.comparison_bytes, profile.comparison_blob),
-                         (profile.assessment_bytes, profile.assessment_blob)):
+                         (profile.assessment_bytes, profile.assessment_blob)))
+        else:
+            require(isinstance(profile.profile_blob, str) and HEX.fullmatch(profile.profile_blob),
+                    "profile_digest")
+        for raw, pin in pins:
             require(digest(b"blob " + str(len(raw)).encode() + b"\0" + raw) == pin,
                     "profile_evidence_digest")
         selected = self.frozen_tasks()
@@ -42,7 +48,8 @@ class Experiment:
                 "profile_resource_policy")
         validators = self.historical_validators()
         require(len(validators) == len(self.profile.validators)
-                and tuple(validators) == (self.profile.baseline_validator, *self.profile.new_validators)
+                and (type(profile) is ProspectiveProfile
+                    or tuple(validators) == (profile.baseline_validator, *profile.new_validators))
                 and all(v.protocol_id == self.profile.protocol_id for v in validators.values()),
                 "profile_validator_binding")
         self.load_frozen_preparation()
@@ -106,6 +113,8 @@ class Experiment:
         return self.prepare(validator_id, task_id, payload, primary, evidence, self.profile.scope)
 
     def load_frozen_preparation(self):
+        if type(self.profile) is ProspectiveProfile:
+            return self._prospective_preparation()
         report = json.loads(self.profile.preparation_bytes)
         policy = self.profile.policy
         require(report["schema"] == self.profile.preparation_schema
@@ -141,9 +150,71 @@ class Experiment:
                         and expected["reserved_tokens"] <= policy.minute_tokens, "academic_reservation")
         return report
 
+    def _prospective_preparation(self):
+        """Check exact request coverage and conservative bounds without outcomes."""
+        profile = self.profile
+        policy = profile.policy
+        report = json.loads(profile.preparation_bytes)
+        ids = [t["task_id"] for t in self.frozen_tasks()]
+        validators = self.pilot_validators()
+        require(isinstance(report, dict) and set(report) == {
+                    "schema", "version", "mode", "experiment_id", "source_sha256",
+                    "task_ids", "descriptor_count", "new_requests", "provider_calls",
+                    "canonical_changes", "execution_authorized"}
+                and report["schema"] == profile.preparation_schema == "experiment-preparation"
+                and type(report["version"]) is int and report["version"] == 1
+                and report["mode"] == "prospective_plan"
+                and report["experiment_id"] == profile.experiment_id
+                and report["source_sha256"] == profile.source_sha256
+                and report["task_ids"] == ids
+                and type(report["descriptor_count"]) is int
+                and report["descriptor_count"] == len(self.method.descriptors(self.frozen_tasks())[0])
+                and type(report["provider_calls"]) is int and report["provider_calls"] == 0
+                and type(report["canonical_changes"]) is int and report["canonical_changes"] == 0
+                and report["execution_authorized"] is False, "prospective_preparation")
+        require(profile.scope != "synthetic" and
+                all(v.provider.id == policy.provider_id for v in validators.values())
+                and all(positive(getattr(policy, k)) for k in (
+                    "reserved_tokens", "minute_tokens", "daily_tokens", "spacing_seconds",
+                    "max_batch_seconds", "max_requests", "reservation_margin",
+                    "max_daily_requests", "max_approval_seconds"))
+                and type(policy.paid_budget) is int and policy.paid_budget == 0
+                and 0 < policy.max_requests <= min(12, policy.max_daily_requests)
+                and policy.spacing_seconds >= 61
+                and policy.max_batch_seconds >= (
+                    policy.max_requests * (TOTAL_SECONDS + 10)
+                    + (policy.max_requests - 1) * policy.spacing_seconds)
+                and policy.max_batch_seconds < policy.max_approval_seconds
+                and policy.reserved_tokens <= policy.daily_tokens, "prospective_resource_policy")
+        rows = report["new_requests"]
+        require(isinstance(rows, list) and all(isinstance(r, dict) and set(r) == {
+                    "validator", "request_bytes", "request_sha256", "reservation_floor",
+                    "task_id", "payload_sha256", "reserved_tokens"} for r in rows),
+                "academic_request_set")
+        require(len(rows) == policy.max_requests and
+                [(r["task_id"], r["validator"]) for r in rows] ==
+                [(tid, v) for tid in ids for v in validators], "academic_request_set")
+        for r in rows:
+            require(isinstance(r["request_sha256"], str) and HEX.fullmatch(r["request_sha256"])
+                    and isinstance(r["payload_sha256"], str) and HEX.fullmatch(r["payload_sha256"])
+                    and positive(r["request_bytes"]) and r["request_bytes"] <= REQUEST_LIMIT
+                    and positive(r["reservation_floor"])
+                    and r["reservation_floor"] == r["request_bytes"] + validators[r["validator"]].max_output
+                    and positive(r["reserved_tokens"])
+                    and r["reserved_tokens"] == r["reservation_floor"] + policy.reservation_margin
+                    and r["reserved_tokens"] <= policy.minute_tokens, "academic_reservation")
+        require(len({r["request_sha256"] for r in rows}) == policy.max_requests
+                and sum(r["reserved_tokens"] for r in rows) == policy.reserved_tokens
+                and all(len({r["payload_sha256"] for r in rows if r["task_id"] == tid}) == 1
+                        for tid in ids), "academic_reservation")
+        return report
+
     def verify_reconstruction(self, report):
         """Check the live source reconstruction metadata against pinned evidence."""
         frozen = self.load_frozen_preparation()
+        if type(self.profile) is ProspectiveProfile:
+            require(encode(report) == encode(frozen), "academic_reconstruction_mismatch")
+            return frozen
         require(all(encode(report.get(k)) == encode(frozen[k]) for k in (
             "mode", "cohort", "source_sha256", "verified_descriptors",
             "historical_matches", "tasks", "new_requests", "allocated_requests",
@@ -179,6 +250,8 @@ class Experiment:
 
     def reconstruct(self, source_stream, verify_node, *, include_new=False):
         """Reconstruct verified source in memory; no model calls or output."""
+        if type(self.profile) is ProspectiveProfile:
+            require(include_new, "prospective_full_cohort_required")
         tasks=self.frozen_tasks()
         nodes,groups=self.method.descriptors(tasks)
         found={}
@@ -189,6 +262,8 @@ class Experiment:
                 found[ident]=verify_node(nodes[ident],row["properties"],source_version=self.profile.source_version)
         source_stream(consume, self.profile.source_sha256, url=self.profile.source_url)
         require(set(found)==set(nodes),"source_missing")
+        if type(self.profile) is ProspectiveProfile:
+            return self._reconstruct_prospective(tasks, groups, found, len(nodes))
         old=json.loads(self.profile.history_bytes)
         policy=self.profile.policy
         require(old["source"]["nodes_sha256"]==self.profile.source_sha256
@@ -235,6 +310,31 @@ class Experiment:
                           paid_budget=0,execution_authorized=False,
                           reservation_note="byte count plus output cap plus 256; local estimate, not provider token guarantee")
         return report,tuple(new_prepared)
+
+    def _reconstruct_prospective(self, tasks, groups, found, descriptor_count):
+        prepared = []
+        rows = []
+        policy = self.profile.policy
+        for task in tasks:
+            tid = task["task_id"]
+            descriptions = {k: found[k] for k in groups[tid]}
+            for validator in self.pilot_validators():
+                p = self.prepare_review(validator, tid, descriptions)
+                floor = len(p.body) + p.validator.max_output
+                rows.append({"task_id": tid, "validator": validator,
+                    "payload_sha256": p.payload_sha256, "request_sha256": p.identity["request_sha256"],
+                    "request_bytes": len(p.body), "reservation_floor": floor,
+                    "reserved_tokens": floor + policy.reservation_margin})
+                prepared.append(p)
+        report = {"schema": self.profile.preparation_schema, "version": 1,
+            "mode": "prospective_plan", "experiment_id": self.profile.experiment_id,
+            "source_sha256": self.profile.source_sha256,
+            "task_ids": [t["task_id"] for t in tasks], "descriptor_count": descriptor_count,
+            "new_requests": rows, "provider_calls": 0, "canonical_changes": 0,
+            "execution_authorized": False}
+        self.verify_reconstruction(report)
+        self.frozen_reservations(prepared)
+        return report, tuple(prepared)
 
     def frozen_receipt_views(self):
         tasks={t["task_id"]:t for t in self.frozen_tasks()}
