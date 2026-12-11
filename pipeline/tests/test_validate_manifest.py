@@ -29,10 +29,10 @@ class ManifestTests(unittest.TestCase):
             shape(m)
     def test_actual_manifest(self):
         report=verify(ROOT,self.m)
-        self.assertEqual(report["provisional_reviews_verified"],4)
-        self.assertEqual(report["relation_agreements"],1)
-        self.assertEqual(report["grade_agreements"],4)
-        self.assertEqual(report["total_tokens"],5883)
+        self.assertEqual(report["generated_files_verified"],7)
+        self.assertEqual(report["evidence_files_verified"],2)
+        self.assertEqual(report["accepted_labels"],0)
+        self.assertFalse(report["git_history_required"])
         self.assertEqual(report["api_calls"],0)
     def test_tampered_evidence(self):
         with self.assertRaisesRegex(ValueError,"evidence_blob_mismatch"):
@@ -42,12 +42,20 @@ class ManifestTests(unittest.TestCase):
             verify(ROOT,self.m,read_file=lambda path:(ROOT/path).read_bytes()+
                    (b"\n" if path.startswith("pipeline/src/") else b""))
 
-    def test_wrong_summary(self):
-        m=copy.deepcopy(self.m)
-        m["inference"]["total_tokens"]=0
-        with self.assertRaisesRegex(ValueError,"summary_binding"):
-            verify(ROOT,m)
+    def test_source_and_method_are_not_execution_authority(self):
+        for section,key in (("scientific_protocol","execution_authorized"),
+                            ("operational_scope","live_inference")):
+            m=copy.deepcopy(self.m)
+            m[section][key]=True
+            with self.assertRaisesRegex(ValueError,"execution_not_authorized"):
+                shape(m)
 
+    def test_trial_evidence_cannot_enter_release_manifest(self):
+        m=copy.deepcopy(self.m)
+        m["evidence_objects"].append({"path":"data/trial.json",
+            "git_blob_sha256":"a"*64,"role":"trial_results"})
+        with self.assertRaisesRegex(ValueError,"evidence_set"):
+            shape(m)
 
     def test_frozen_data_structure(self):
         from validate_data import verify_data
