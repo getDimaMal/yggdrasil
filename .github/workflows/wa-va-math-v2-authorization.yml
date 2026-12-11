@@ -1,6 +1,7 @@
 name: WA-VA mathematics v2 authorization preparation
 
-# Historical claim validation only: read-only, no execution or credentials.
+# Offline regression of frozen profile only. No secret, protected environment,
+# real inference, production journal mutation or live result publication.
 on:
   push:
     branches:
@@ -10,67 +11,145 @@ on:
 permissions:
   contents: read
 jobs:
-  inspect_claim:
-    name: Verify the recorded claim without execution
+  rehearse:
+    name: Repeat frozen-profile rehearsal after claim race fix
     if: github.event_name == 'push' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
-      - name: Checkout exact historical activation
+      - name: Checkout exact repaired revision
         run: |
           set -euo pipefail
           git init --object-format=sha256 .
           git remote add origin https://github.com/getDimaMal/yggdrasil.git
-          git fetch --no-tags --depth=2 origin 'e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad'
+          git fetch --no-tags --depth=1 origin '9f3867e0c6bd1130c57cc2978b520b8efaca7583c7bca2b0633546d72490190b'
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = 'e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad'
+          test "$(git rev-parse HEAD)" = '9f3867e0c6bd1130c57cc2978b520b8efaca7583c7bca2b0633546d72490190b'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate recorded claim and journal history
+      - name: Rehearse delayed observed claim and exact frozen requests
         run: |
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$PWD/pipeline/src"
+          export GIT_ALLOW_PROTOCOL=file
+          export GIT_TERMINAL_PROMPT=0
           python - <<'PY'
+          from dataclasses import replace
+          from datetime import datetime, timedelta, timezone
           import json
           from pathlib import Path
-          from auditor import compose_context, compose_experiment
-          from auditor.models.context import ExecutionTrust
-          from auditor.models.integrity import ValidationError, require
+          import tempfile
+          from unittest.mock import patch
+          from auditor import compose_experiment
+          from auditor.adapters.learning_commons import stream_frozen_source, verify_node
+          from auditor.models.infrastructure import JournalConfiguration
+          from auditor.models.integrity import ValidationError, digest, encode, require
+          from auditor.models.receipts import BINDING
           from auditor.protocols import academic_alignment
-          from auditor.services.owner import compose_journal
-          from auditor.services.authorization import plan_from_approval, verify_claim_readback
+          from auditor.services import authorization, planning
+          from auditor.services.owner import journal_checks, observed_claim_candidate
+          from auditor.services.runner import wait_for_claim
+          from auditor.storage.journal import GitJournal
+          from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, init_local_journal, workflow_records
+          from auditor.tests.rehearsal import (
+              RehearsalJournal, reserve_frozen_local, rehearse_transport,
+              verify_profile_rehearsal)
+
           root = Path.cwd()
-          trust = ExecutionTrust(root / "data/reviews/wa-va-math-v2/infrastructure.json",
-              "72a1483f086fd9f46b90a9311020f96d7b9b7ec4d22b7e66c5b54967be992df9",
-              "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f", "GROQ_API_KEY")
-          context = compose_context(deployment=trust,
-              reviewed_revision="4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e")
-          experiment = compose_experiment(profile_path="data/reviews/wa-va-math-v2/profile.json",
-              expected_blob=trust.profile_blob, repository_root=root, method=academic_alignment)
-          store = compose_journal(configuration=context.journal, experiment=experiment, context=context)
-          obj = json.loads((root / context.identity.activation_path).read_bytes())
-          historical_now = "2026-12-11T22:42:23+00:00"
-          plan = plan_from_approval(obj["approval"], identity=context.identity,
-              experiment=experiment, now=historical_now)
-          require(plan == obj["plan"], "owner_approval_plan")
-          before = store.read_reservation(obj["reservation_commit"])
-          after = store.read()
-          require(after[0] == "7a8ab5cdb5172b0015ba28ad019de0c8401d39f9c43db11293749b7ad91ec7f5",
-              "unexpected_journal_head")
-          binding = {
-              "activation_sha": "e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad",
-              "reservation_commit": obj["reservation_commit"],
-              "plan_sha256": "d2ee8d5508974f416b31d08ded73672ffb3d2958fb2b9d08173f7cb10b43b345",
-              "run_id": "48891067384",
-          }
-          receipt = verify_claim_readback(before=before, after=after, binding=binding,
-              nonce=after[1]["batches"][-1]["claim"]["nonce"], experiment=experiment,
-              identity=context.identity, observed_required=True, now=historical_now)
-          require(store.read() == after and receipt["execution_authorized"] is False,
-              "inspection_mutation")
-          print(json.dumps({"historical_claim_valid": True, "claim_commit": after[0],
-              "state_sha256": receipt["state_sha256"], "provider_calls": 0,
-              "production_journal_writes": 0, "execution_authorized": False}, sort_keys=True))
+          experiment = compose_experiment(
+              profile_path="data/reviews/wa-va-math-v2/profile.json",
+              expected_blob="2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f",
+              repository_root=root, method=academic_alignment)
+          report, prepared = experiment.reconstruct(stream_frozen_source, verify_node)
+          experiment.verify_reconstruction(report)
+          require(len(prepared) == 12 and report["descriptor_count"] == 35,
+              "rehearsal_scope")
+          full = verify_profile_rehearsal(experiment, prepared, deployment=DEPLOYMENT)
+          identity = replace(IDENTITY, repository="fixture/rehearsal",
+              ref="refs/heads/offline", actor="fixture", workflow_path=".github/workflows/offline.yml",
+              workflow_id=1, workflow_name="Offline rehearsal", job_key="fixture",
+              job_name="Offline fixture", activation_path="data/offline-activation.json")
+          deployment = replace(DEPLOYMENT, profile_blob=experiment.profile.profile_blob,
+              credential_ref=experiment.profile.validators[0].provider.credential_ref)
+          checks = journal_checks(experiment, identity)
+          plan = planning.experiment_plan(prepared, experiment=experiment,
+              activation_id="offline-race-rehearsal", approval_ref="not-authorized",
+              revision="a"*64, expires_at=(datetime.now(timezone.utc)+timedelta(minutes=40)).isoformat(),
+              rights_ref="not-authorized")
+          require(sum(a["reserved_tokens"] for a in plan["attempts"]) == 65915,
+              "rehearsal_budget")
+          with tempfile.TemporaryDirectory() as directory:
+              local = Path(directory)/"journal.git"
+              local.mkdir()
+              def factory(*, remote, genesis):
+                  require(remote == local and remote.is_dir(), "fixture_local_only")
+                  return GitJournal(checks=checks, configuration=JournalConfiguration(
+                      remote, "refs/heads/offline-race", genesis, 45))
+              store = init_local_journal(local, factory=factory)
+              reservation = reserve_frozen_local(store, plan, prepared,
+                  expected_head=store.genesis, experiment=experiment)["reservation_commit"]
+              before = store.read()
+              owner = factory(remote=local, genesis=store.genesis)
+              activation = "b"*64
+              event = dict(repository=identity.repository, ref=identity.ref,
+                  actor=identity.actor, event_name="push", run_attempt=1,
+                  before=plan["revision"], after=activation, run_id="123",
+                  message=authorization.activation_message(plan, reservation))
+              run_record, job_record = workflow_records(identity, activation)
+              binding = authorization.validate_reservation_binding(plan, before,
+                  reservation, activation, event, identity=identity, experiment=experiment)
+              elapsed, delays, raced = 0, [], []
+              original = store._read_head
+              def read_head(directory):
+                  if not raced:
+                      raced.append(True)
+                      def transition(head, previous):
+                          require((head, previous) == before, "fixture_snapshot")
+                          bound, candidate = observed_claim_candidate((head, previous), plan,
+                              event=event, activation_sha=activation, run=run_record,
+                              job=job_record, nonce="c"*64, identity=identity, experiment=experiment)
+                          require(bound == binding, "fixture_claim_binding")
+                          return candidate, None, None
+                      owner._publish_transition(expected_head=reservation, publication_approved=True,
+                          build=transition, message="Consume isolated fixture claim")
+                  return original(directory)
+              def sleep(seconds):
+                  global elapsed
+                  delays.append(seconds)
+                  elapsed += seconds
+              with patch.object(store, "_read_head", side_effect=read_head):
+                  after, receipt = wait_for_claim(store, before, binding, identity=identity,
+                      experiment=experiment, runtime=RUNTIME, clock=lambda: elapsed, sleep=sleep)
+              require(raced == [True] and delays == [RUNTIME.claim_poll_seconds]
+                  and receipt["execution_authorized"] is False and store.read() == after,
+                  "fixture_race_recovery")
+              result, stats = rehearse_transport(plan, prepared, {k:receipt[k] for k in BINDING},
+                  Path(directory)/"race.sqlite3", experiment=experiment, deployment=deployment)
+              require(result["mode"] == "rehearsal" and stats["fixture_calls"] == 12,
+                  "fixture_transport")
+              publication = RehearsalJournal(remote=local, genesis=store.genesis,
+                  experiment=experiment, checks=checks, ref=store.ref)
+              pointer = publication.finalize_rehearsal(result, plan, prepared, expected_head=after[0])
+              reopened = RehearsalJournal(remote=local, genesis=store.genesis,
+                  experiment=experiment, checks=checks, ref=store.ref)
+              persisted = reopened.read_result(pointer["bundle_sha256"])
+              require(reopened.read()[0] == pointer["result_commit"]
+                  and persisted["mode"] == "rehearsal"
+                  and pointer["totals"]["provisional"] == 12, "fixture_readback")
+              try:
+                  store.read()
+              except ValidationError as exc:
+                  require(str(exc) == "result_schema", "fixture_isolation")
+              else:
+                  raise ValidationError("fixture_isolation")
+              print(json.dumps({"revision": "9f3867e0c6bd1130c57cc2978b520b8efaca7583c7bca2b0633546d72490190b", "descriptors": report["descriptor_count"],
+                  "request_hashes": len(prepared), "reserved_tokens": 65915,
+                  "delayed_claim_race_recovered": True, "claim_poll_delays": delays,
+                  "fixture_calls": stats["fixture_calls"], "transport_waits": stats["waits"],
+                  "receipt_mode": persisted["mode"], "atomic_readback": True,
+                  "ordinary_store_rejected_fixture": True, "full_rehearsal": full,
+                  "provider_calls": 0, "production_journal_writes": 0,
+                  "canonical_changes": 0, "execution_authorized": False}, sort_keys=True))
           PY
