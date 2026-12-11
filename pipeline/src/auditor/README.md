@@ -9,7 +9,7 @@ scientific relations or modify the canonical graph.
 **Current status:** the retired development pilot is historical. The active tree
 contains a metadata-only alignment v2 candidate and a guarded workflow, not an
 authorized live deployment. Local tests are not execution authorization. Account,
-protected environment and external trust pins require independent owner review.
+protected environment and reviewed workflow pins require independent owner review.
 
 ## Architecture
 
@@ -96,12 +96,18 @@ Reviewed provisioning order (not a provisioning command):
 
 The current candidate is in `data/reviews/wa-va-math-v2/`. Its workflow is
 `.github/workflows/ygg046-alignment-v2.yml`; it accepts only a first owner push
-adding the exact activation file. Keep repository variable `AUDITOR_V2_ENABLED`
-unset or false until separate live approval. Supply `AUDITOR_V2_REVIEWED_REVISION`,
-`AUDITOR_V2_PROFILE_BLOB` and `AUDITOR_V2_INFRASTRUCTURE_SHA256` as independent
-owner-reviewed Actions variables; never calculate trust anchors from the
-activation or an unchecked companion. The `ai-auditor` environment and the
-scope of `GROQ_API_KEY` still require verification. The companion is not a grant.
+adding the exact activation file. The reviewed workflow carries the explicit
+profile and infrastructure pins, outside the auditor domain. No manually
+maintained Actions variables are needed. The GitHub event and checked-out
+parent identify a candidate revision, not authority to execute it. Before the
+secret-bearing step, the workflow verifies the exact approved plan and revision
+against the independently maintained protected journal. The owner controller
+must independently select the reviewed revision and pins when reserving and
+claiming; never derive its trust from an activation, event or unchecked
+companion. The `ai-auditor` environment requires owner approval. The subsequent
+runner repeats verification and reads the key only after the actual durable
+claim. The companion, workflow pins and environment approval alone do not grant
+execution authority. Keep the activation absent until separate live approval.
 
 This avoids a circular profile/infrastructure hash. No missing-state bootstrap,
 archive reuse or automatic provisioning is provided by the auditor.

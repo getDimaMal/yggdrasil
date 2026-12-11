@@ -61,5 +61,18 @@ class DataInventoryTests(unittest.TestCase):
         self.assertFalse((ROOT/context.identity.activation_path).exists())
 
 
+    def test_alignment_workflow_uses_reviewed_pins_without_repository_variables(self):
+        workflow = (ROOT / ".github/workflows/ygg046-alignment-v2.yml").read_text()
+        self.assertIn(f"AUDITOR_PROFILE_BLOB: '{EXPERIMENT_PROFILE_BLOB}'", workflow)
+        self.assertIn(f"AUDITOR_INFRASTRUCTURE_SHA256: '{INFRASTRUCTURE_SHA256}'", workflow)
+        self.assertNotIn("vars.", workflow)
+        self.assertIn("environment: ai-auditor", workflow)
+        self.assertIn("contents: read", workflow)
+        reservation_check = workflow.index("validate_reservation_binding(plan, store.read()")
+        secret = workflow.index("secrets.GROQ_API_KEY")
+        self.assertLess(reservation_check, secret)
+        self.assertIn("env -u GROQ_API_KEY python", workflow)
+
+
 if __name__=="__main__":
     unittest.main()
