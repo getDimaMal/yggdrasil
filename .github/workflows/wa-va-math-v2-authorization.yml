@@ -1,73 +1,76 @@
 name: WA-VA mathematics v2 authorization preparation
 
-# Only public reads and metadata construction. No deployment environment, secrets,
-# model requests, production journal writes or execution approval in this job.
+# Historical claim validation only: read-only, no execution or credentials.
 on:
   push:
     branches:
       - 'feature/ai-auditor/wa-va-math-v2-authorization'
     paths:
       - '.github/workflows/wa-va-math-v2-authorization.yml'
-
 permissions:
   contents: read
-
 jobs:
-  prepare:
-    name: Validate owner-approved reservation metadata
+  inspect_claim:
+    name: Verify the recorded claim without execution
     if: github.event_name == 'push' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout reviewed revision
+      - name: Checkout exact historical activation
         run: |
           set -euo pipefail
           git init --object-format=sha256 .
           git remote add origin https://github.com/getDimaMal/yggdrasil.git
-          git fetch --no-tags --depth=1 origin '4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e'
+          git fetch --no-tags --depth=2 origin 'e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad'
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = '4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e'
+          test "$(git rev-parse HEAD)" = 'e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Construct and verify append-only candidate without writing
+      - name: Validate recorded claim and journal history
         run: |
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$PWD/pipeline/src"
           python - <<'PY'
           import json
-          from datetime import datetime, timezone
           from pathlib import Path
           from auditor import compose_context, compose_experiment
           from auditor.models.context import ExecutionTrust
-          from auditor.models.integrity import digest, encode, require
-          from auditor.models.journal import initial_state
+          from auditor.models.integrity import ValidationError, require
           from auditor.protocols import academic_alignment
-          from auditor.services.owner import compose_journal, reservation_candidate
-          from auditor.services.planning import verify_transition
+          from auditor.services.owner import compose_journal
+          from auditor.services.authorization import plan_from_approval, verify_claim_readback
           root = Path.cwd()
-          approval = json.loads('{"schema":"owner-approval","version":2,"profile_blob":"2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f","activation_id":"wa-va-math-v2-20261212-0134","revision":"4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e","approved_at":"2026-12-11T22:34:43+00:00","expires_at":"2026-12-11T23:34:43+00:00","owner":"getDimaMal","rights_ref":"rights-dd976ca984bc22d89433afa87a12323ae5dd627be323219dea2c14eb9f8cda06","account_ref":"owner-confirmation-20261212-0134-pr6","environment_ref":"owner-confirmation-environment-48888960938","paid_budget":0,"requests":12,"reserved_tokens":65915,"minute_tokens":8000,"daily_tokens_available":65915,"daily_requests_available":12,"exclusive_account_window":true,"public_subset_only":true,"publish_normalized_results":true}')
           trust = ExecutionTrust(root / "data/reviews/wa-va-math-v2/infrastructure.json",
-              "72a1483f086fd9f46b90a9311020f96d7b9b7ec4d22b7e66c5b54967be992df9", "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f", "GROQ_API_KEY")
-          context = compose_context(deployment=trust, reviewed_revision="4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e")
+              "72a1483f086fd9f46b90a9311020f96d7b9b7ec4d22b7e66c5b54967be992df9",
+              "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f", "GROQ_API_KEY")
+          context = compose_context(deployment=trust,
+              reviewed_revision="4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e")
           experiment = compose_experiment(profile_path="data/reviews/wa-va-math-v2/profile.json",
               expected_blob=trust.profile_blob, repository_root=root, method=academic_alignment)
           store = compose_journal(configuration=context.journal, experiment=experiment, context=context)
-          previous_head, previous = store.read()
-          require(previous_head == "3c28c3c1ce98e86f0a4afc1abd0308c37a951cd297acf316bfb86f99c3d66cde" and previous == initial_state(), "fresh_journal_required")
-          require(approval["revision"] == context.reviewed_revision, "execution_revision")
-          plan, candidate = reservation_candidate(previous, approval, identity=context.identity,
-              experiment=experiment)
-          state_digest = verify_transition(previous, candidate, experiment=experiment,
-              previous_commit=previous_head)
-          require(store.read() == (previous_head, previous), "journal_changed")
-          require(len(plan["attempts"]) == 12 and sum(a["reserved_tokens"] for a in plan["attempts"]) == 65915,
-              "batch_scope_changed")
-          print("AUDITOR-RESERVATION-CANDIDATE " + encode({
-              "approval": approval, "plan": plan, "candidate": candidate,
-              "genesis": previous_head, "state_sha256": state_digest,
-              "plan_sha256": digest(encode(plan)), "revision": context.reviewed_revision,
-              "provider_calls": 0, "production_journal_writes": 0
-          }).decode())
+          obj = json.loads((root / context.identity.activation_path).read_bytes())
+          historical_now = "2026-12-11T22:42:23+00:00"
+          plan = plan_from_approval(obj["approval"], identity=context.identity,
+              experiment=experiment, now=historical_now)
+          require(plan == obj["plan"], "owner_approval_plan")
+          before = store.read_reservation(obj["reservation_commit"])
+          after = store.read()
+          require(after[0] == "7a8ab5cdb5172b0015ba28ad019de0c8401d39f9c43db11293749b7ad91ec7f5",
+              "unexpected_journal_head")
+          binding = {
+              "activation_sha": "e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad",
+              "reservation_commit": obj["reservation_commit"],
+              "plan_sha256": "d2ee8d5508974f416b31d08ded73672ffb3d2958fb2b9d08173f7cb10b43b345",
+              "run_id": "48891067384",
+          }
+          receipt = verify_claim_readback(before=before, after=after, binding=binding,
+              nonce=after[1]["batches"][-1]["claim"]["nonce"], experiment=experiment,
+              identity=context.identity, observed_required=True, now=historical_now)
+          require(store.read() == after and receipt["execution_authorized"] is False,
+              "inspection_mutation")
+          print(json.dumps({"historical_claim_valid": True, "claim_commit": after[0],
+              "state_sha256": receipt["state_sha256"], "provider_calls": 0,
+              "production_journal_writes": 0, "execution_authorized": False}, sort_keys=True))
           PY
