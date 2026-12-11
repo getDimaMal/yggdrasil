@@ -87,7 +87,7 @@ REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
 DEPLOYMENT = DeploymentTrust(ROOT / "pipeline/src/auditor/config",
-    "139c472f089f4f9ae58dc483a2fee502409af1be14d39f839efefe6d5fd6d87c",
+    "018dace35a28536a693465011df52fbbe851fd9664a7a23e7da0b523a4d94fa5",
     "6189e2f2e7bb10fbdc8c6d8805fcd9c92e89d0ae70171b27d61389fa1d340ab3",
     "4b1c0b25c5fe96b1d8b241ca963b855477e52fcf38d28044218378a6101535d5")
 STORAGE = load_reviewed_storage(DEPLOYMENT)
@@ -116,9 +116,9 @@ def pilot_store(*, remote=REMOTE, genesis=GENESIS, probe=False):
 
 PROVIDERS = {
     "provider-a": {"endpoint": "https://provider-a.example/v1/chat",
-                   "key_name": "PROVIDER_A_API_KEY"},
+                   "key_name": "PROVIDER_A_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"},
     "provider-b": {"endpoint": "https://provider-b.example/v2/chat",
-                   "key_name": "PROVIDER_B_SECRET"},
+                   "key_name": "PROVIDER_B_SECRET", "wire_protocol": "chat-completions-zero-cost-v1"},
 }
 MODELS = {
     "model-a": {"provider_id": "provider-a", "model_name": "fixture/model-a"},
@@ -147,7 +147,8 @@ def reviewed_catalog(providers=None, models=None):
 @contextmanager
 def historical_catalog():
     """Rehearse frozen inputs without relying on today's provider catalog."""
-    snapshot = json.loads(HISTORICAL_CONFIG.read_bytes())
+    from auditor.config.loaders import decode_historical_validator_snapshot
+    snapshot = decode_historical_validator_snapshot(json.loads(HISTORICAL_CONFIG.read_bytes()))
     with reviewed_catalog(snapshot["providers"], snapshot["models"]) as deployment:
         yield deployment
 
@@ -160,7 +161,7 @@ def envelope(p, decision=None):
     return {"model": p.validator.model.name, "choices": [{"finish_reason": "stop",
             "message": {"content": json.dumps(DECISION if decision is None else decision)}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30,
-                      **({"cost": 0} if p.validator.provider.id == "openrouter" else {})}}
+                      **({"cost": 0} if p.validator.provider.wire_protocol == "chat-completions-zero-cost-v1" else {})}}
 
 
 def provider_wire_fixture(prepared):
@@ -170,7 +171,7 @@ def provider_wire_fixture(prepared):
     from auditor.models.contracts import Provider, Model
     from auditor.models.wire import build_request
 
-    provider = Provider("openrouter", "https://example.invalid/chat", "FIXTURE_API_KEY")
+    provider = Provider("wire-fixture-provider", "https://example.invalid/chat", "FIXTURE_API_KEY", "chat-completions-zero-cost-v1")
     model = Model("wire-fixture", provider.id, "fixture/not-a-real-model")
     validator = replace(prepared.validator, id="wire-fixture", model=model, provider=provider)
     original = json.loads(prepared.body)

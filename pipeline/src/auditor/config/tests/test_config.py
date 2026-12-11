@@ -90,7 +90,8 @@ class CatalogTests(unittest.TestCase):
     def test_reject_invalid_provider_destination_and_secret_name(self):
         for field, value in (("endpoint", "https://invalid.example"),
                              ("key_name", "OTHER_API_KEY"),
-                             ("endpoint", "http://provider-a.example/v1/chat")):
+                             ("endpoint", "http://provider-a.example/v1/chat"),
+                             ("wire_protocol", "unknown")):
             with self.subTest(field=field,value=value), self.assertRaisesRegex(ValidationError,"config_provider"):
                 load_catalog({**self.providers, "provider-a": dict(
                     self.providers["provider-a"], **{field:value})}, self.models, deployment=self.deployment)
@@ -190,7 +191,7 @@ class HistoricalCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
             load(snapshot)
         legacy = load(decode_historical_validator_snapshot(snapshot))
-        current = dict(snapshot, schema="validator-config-snapshot", version=1)
+        current = decode_historical_validator_snapshot(snapshot)
         self.assertEqual(load(current), legacy)
         with self.assertRaisesRegex(ValidationError, "historical_config_schema"):
             decode_historical_validator_snapshot(dict(snapshot, version=1))

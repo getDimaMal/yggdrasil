@@ -10,6 +10,7 @@ class StoreConfiguration:
     ref: str
     genesis: str
     read_only: bool = False
+    historical_journal: bool = False
 
     def __post_init__(self):
         require((isinstance(self.remote, Path) and self.remote.is_absolute())
@@ -24,6 +25,8 @@ class StoreConfiguration:
                 and not self.ref.endswith("/"), "store_ref")
         require(isinstance(self.genesis, str) and HEX.fullmatch(self.genesis), "store_genesis")
         require(type(self.read_only) is bool, "store_read_only")
+        require(type(self.historical_journal) is bool
+                and (not self.historical_journal or self.read_only), "historical_journal_read_only")
 
 
 @dataclass(frozen=True)

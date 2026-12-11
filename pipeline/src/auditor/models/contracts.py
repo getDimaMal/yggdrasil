@@ -6,11 +6,17 @@ import hashlib
 class ValidationError(ValueError):
     """Fixed diagnostic, not provider data."""
 
+REASONING_WIRE = "chat-completions-reasoning-v1"
+ZERO_COST_WIRE = "chat-completions-zero-cost-v1"
+WIRE_PROTOCOLS = frozenset((REASONING_WIRE, ZERO_COST_WIRE))
+
+
 @dataclass(frozen=True)
 class Provider:
     id: str
     endpoint: str
     key_name: str
+    wire_protocol: str
 
 
 @dataclass(frozen=True)

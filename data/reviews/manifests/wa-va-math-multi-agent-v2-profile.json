@@ -20,7 +20,7 @@
     },
     "validator_snapshot": {
       "path": "data/reviews/manifests/wa-va-math-multi-agent-v2-config.json",
-      "git_blob_sha256": "6ff14907070f77720265530434ceb90a48cdbbb6744e9c5779b8a086737c50e6"
+      "git_blob_sha256": "23ec41c3d626357f21dc8243f3145c9f13dbff3f290ad324ec95ed6c583a3ed6"
     }
   },
   "validators": {

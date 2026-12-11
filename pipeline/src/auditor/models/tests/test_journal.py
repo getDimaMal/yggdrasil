@@ -89,3 +89,12 @@ class CrossRunJournalTests(unittest.TestCase):
             self.reserve(closed,self.plan("b",self.p[:1]),self.p[:1])
         with self.assertRaisesRegex(ValidationError,"journal_not_append_only"):
             verify_extension(closed,s,previous_commit="a"*64)
+
+
+    def test_current_journal_envelope_rejects_legacy_and_invalid_versions(self):
+        self.assertEqual(initial(), {"schema": "reservation-journal", "version": 1, "batches": []})
+        for state in ({"schema": "yggdrasil-cross-run-reservations-v1", "batches": []},
+                      {k: v for k, v in initial().items() if k != "version"},
+                      dict(initial(), version=True), dict(initial(), version=2)):
+            with self.subTest(state=state), self.assertRaisesRegex(ValidationError, "journal_schema"):
+                self.reserve(state)

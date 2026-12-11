@@ -59,3 +59,33 @@ class AcademicRoutingPrivacyTests(unittest.TestCase):
                          {k:v for k,v in public.items() if k!="provider"})
         with self.assertRaisesRegex(ValidationError,"unsupported_configuration"):
             prepare_synthetic(p.validator.id)
+
+
+    def test_wire_contract_is_independent_of_provider_identifier(self):
+        from dataclasses import replace
+        from auditor.models.wire import build_request, normalize, receipt_usage_counts
+        from auditor.tests.fixtures import envelope
+        from auditor.models.integrity import encode
+
+        for p in (prepare_synthetic("groq"), provider_wire_fixture(prepare_synthetic("groq"))):
+            original = json.loads(p.body)
+            provider = replace(p.validator.provider, id="independent-provider")
+            validator = replace(p.validator, provider=provider,
+                                model=replace(p.validator.model, provider_id=provider.id))
+            rebuilt = build_request(validator, original["messages"][0]["content"],
+                original["response_format"], json.loads(original["messages"][1]["content"]),
+                strict_privacy=True)
+            self.assertEqual(rebuilt, p.body)
+            request = replace(p, validator=validator, body=rebuilt)
+            response = envelope(request)
+            result = normalize(request, encode(response), validate_decision=lambda _, value: value)
+            self.assertEqual(receipt_usage_counts(request, result["usage"]),
+                {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30})
+            if "cost" in response["usage"]:
+                for cost in (None, True, 0.1):
+                    response["usage"]["cost"] = cost
+                    with self.assertRaisesRegex(ValidationError, "zero_cost_not_confirmed"):
+                        normalize(request, encode(response), validate_decision=lambda _, value: value)
+            bad = replace(validator, provider=replace(provider, wire_protocol="unknown"))
+            with self.assertRaisesRegex(ValidationError, "request_provider_contract"):
+                build_request(bad, "", {}, {})

@@ -4,16 +4,16 @@ No network, credentials, destination policy or execution authority. The
 adapter and the versioned scientific protocol share these exact encodings.
 """
 import json
-from auditor.models.contracts import ValidationError, REQUEST_LIMIT, RESPONSE_LIMIT, FAILURES
+from auditor.models.contracts import ValidationError, REQUEST_LIMIT, RESPONSE_LIMIT, FAILURES, REASONING_WIRE, ZERO_COST_WIRE, WIRE_PROTOCOLS
 from auditor.models.integrity import encode, digest, require
 
 def build_request(validator, instructions, response_format, payload, *, strict_privacy=False):
-    require(validator.provider.id in ("groq", "openrouter"), "request_provider_contract")
+    require(validator.provider.wire_protocol in WIRE_PROTOCOLS, "request_provider_contract")
     body = {"model": validator.model.name, "messages": [
         {"role": "system", "content": instructions},
         {"role": "user", "content": encode(payload).decode()}],
         "stream": False, "response_format": response_format}
-    if validator.provider.id == "groq":
+    if validator.provider.wire_protocol == REASONING_WIRE:
         body.update(reasoning_effort="low", max_completion_tokens=validator.max_output)
     else:
         body.update(max_tokens=validator.max_output, provider={
@@ -28,7 +28,7 @@ def build_request(validator, instructions, response_format, payload, *, strict_p
 
 def public_training_body(prepared):
     """Frame an explicitly reviewed public-data option; no execution grant."""
-    require(prepared.validator.provider.id == "openrouter", "public_training_provider")
+    require(prepared.validator.provider.wire_protocol == ZERO_COST_WIRE, "public_training_provider")
     body = json.loads(prepared.body)
     body["provider"]["data_collection"] = "allow"
     body["provider"].pop("zdr")
@@ -40,6 +40,7 @@ def public_training_body(prepared):
 
 def normalize(prepared, raw, *, validate_decision):
     """Return validated structured output, not the raw envelope or reasoning."""
+    require(prepared.validator.provider.wire_protocol in WIRE_PROTOCOLS, "request_provider_contract")
     if not isinstance(raw, bytes) or len(raw) > RESPONSE_LIMIT:
         raise ValidationError("response_size")
     try:
@@ -62,7 +63,7 @@ def normalize(prepared, raw, *, validate_decision):
         counts = {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "total_tokens")}
         if any(type(v) is not int or v < 0 for v in counts.values()) or counts["total_tokens"] != counts["prompt_tokens"] + counts["completion_tokens"]:
             raise ValidationError("usage_binding")
-        if prepared.validator.provider.id == "openrouter":
+        if prepared.validator.provider.wire_protocol == ZERO_COST_WIRE:
             cost = usage.get("cost")
             if type(cost) not in (float, int) or cost != 0:
                 raise ValidationError("zero_cost_not_confirmed")
@@ -81,8 +82,9 @@ def failure(prepared, reason):
 
 def receipt_usage_counts(prepared, usage):
     """Validate technical usage for the historical normalized wire format."""
+    require(prepared.validator.provider.wire_protocol in WIRE_PROTOCOLS, "request_provider_contract")
     keys = {"prompt_tokens", "completion_tokens", "total_tokens"}
-    extra = {"reported_zero_cost"} if prepared.validator.provider.id == "openrouter" else set()
+    extra = {"reported_zero_cost"} if prepared.validator.provider.wire_protocol == ZERO_COST_WIRE else set()
     require(isinstance(usage,dict) and set(usage)==keys|extra,"result_usage")
     if extra:
         require(usage["reported_zero_cost"] is True,"result_cost")

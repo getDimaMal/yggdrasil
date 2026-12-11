@@ -154,7 +154,7 @@ class ProspectiveProfileTests(unittest.TestCase):
         from auditor.protocols import academic_alignment
         from validate_research import ROOT
         self.entry = {"profile": "data/reviews/manifests/wa-va-math-multi-agent-v2-profile.json",
-            "git_blob_sha256": "f2c712d58ef2c4a987828ac77603e7c95f28517686f8462e49ec9bc8602d0871"}
+            "git_blob_sha256": "94b043ed47cf65feda3af3434d841513e4c447b182aaebf1e8ad06ebcba87a7a"}
         self.experiment = compose_experiment(profile_path=self.entry["profile"],
             expected_blob=self.entry["git_blob_sha256"], repository_root=ROOT, method=academic_alignment)
         self.profile = self.experiment.profile

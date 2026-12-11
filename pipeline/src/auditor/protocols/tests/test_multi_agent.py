@@ -156,7 +156,7 @@ class ProtocolIndependenceTests(unittest.TestCase):
             return {"id": i, "statement_code": i, "grades": "6",
                     "description_sha256": digest(description.encode())}
         schema = baseline()[0]["response_format"]["json_schema"]["schema"]
-        provider = Provider("offline-provider", "https://example.invalid/chat", "FIXTURE_API_KEY")
+        provider = Provider("offline-provider", "https://example.invalid/chat", "FIXTURE_API_KEY", "chat-completions-reasoning-v1")
         decision = dict(DECISION, evidence_ids=["X", "Y"])
         for task_id, count in (("different-study-a", 2), ("different-study-b", 4)):
             task = {"task_id": task_id,

@@ -1,7 +1,7 @@
 """Pure provider/model catalog and validator resolution contracts."""
 import re
 from types import MappingProxyType
-from auditor.models.contracts import Provider, Model, Validator, ValidationError
+from auditor.models.contracts import Provider, Model, Validator, ValidationError, WIRE_PROTOCOLS
 
 def _identifier(value):
     return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", value)
@@ -14,13 +14,15 @@ def parse_catalog(provider_rows, model_rows, *, provider_check=None):
     providers = {}
     for ident, row in provider_rows.items():
         if (not _identifier(ident) or not isinstance(row, dict)
-                or set(row) != {"endpoint", "key_name"}
+                or set(row) != {"endpoint", "key_name", "wire_protocol"}
+                or not isinstance(row["wire_protocol"], str)
+                or row["wire_protocol"] not in WIRE_PROTOCOLS
                 or not isinstance(row["endpoint"], str)
                 or not re.fullmatch(r"https://[^\s/?#@]+(?:/[^\s?#]*)?", row["endpoint"])
                 or not isinstance(row["key_name"], str)
                 or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,127}", row["key_name"])):
             raise ValidationError("config_provider")
-        provider = Provider(ident, row["endpoint"], row["key_name"])
+        provider = Provider(ident, row["endpoint"], row["key_name"], row["wire_protocol"])
         if provider_check is not None:
             provider_check(provider)
         providers[ident] = provider

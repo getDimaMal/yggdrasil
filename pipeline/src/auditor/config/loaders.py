@@ -3,7 +3,7 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 
-from auditor.models.contracts import ValidationError
+from auditor.models.contracts import ValidationError, REASONING_WIRE, ZERO_COST_WIRE
 from auditor.models.integrity import digest, require, encode, HEX, ID
 from auditor.models.context import (StoreConfiguration, WorkflowIdentity, ExperimentProfile, HistoricalEvidence, ExecutionPolicy, DeploymentTrust,
     OWNER_APPROVAL_FIELDS, OWNER_APPROVAL_SCHEMA, OWNER_APPROVAL_VERSION, validate_owner_approval_schema)
@@ -114,7 +114,15 @@ def decode_historical_validator_snapshot(snapshot):
     _fields(snapshot, "schema protocol_id providers models validators cohorts", "historical_config_schema")
     require(snapshot["schema"] == "yggdrasil-validator-config-snapshot-v1",
             "historical_config_schema")
-    return dict(snapshot, schema="validator-config-snapshot", version=1)
+    rows = snapshot["providers"]
+    contracts = {"groq": REASONING_WIRE, "openrouter": ZERO_COST_WIRE}
+    require(isinstance(rows, dict), "historical_config_schema")
+    providers = {}
+    for ident, row in rows.items():
+        _fields(row, "endpoint key_name", "historical_config_schema")
+        require(ident in contracts, "historical_config_schema")
+        providers[ident] = dict(row, wire_protocol=contracts[ident])
+    return dict(snapshot, schema="validator-config-snapshot", version=1, providers=providers)
 
 
 def _load_validator_snapshot(snapshot, protocol_id, cohort, expected, provider_id):

@@ -98,6 +98,14 @@ class ArchitectureTests(unittest.TestCase):
         self.assertNotIn("from common import RELEASE", adapter.read_text())
         self.assertNotIn("from common import URL", adapter.read_text())
 
+    def test_provider_wire_and_historical_verification_boundaries(self):
+        wire = (ROOT / "models" / "wire.py").read_text()
+        self.assertNotIn(".provider.id", wire)
+        research = (ROOT / "services" / "research.py").read_text()
+        for legacy in ("wa-va-pilot-snapshot-v1", "yggdrasil-ygg046-pilot-comparison-v1",
+                       "groq_relation", "groq_grade"):
+            self.assertNotIn(legacy, research)
+
     def test_no_deployment_pins_in_domain(self):
         import re
         for path in production_modules().values():

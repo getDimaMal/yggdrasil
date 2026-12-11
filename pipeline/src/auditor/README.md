@@ -23,15 +23,17 @@ Models and protocols are pure; infrastructure depends on models/config as approp
 
 | Configuration | Purpose |
 |---|---|
-| [providers.json](config/providers.json) | Approved credential destinations and secret names |
+| [providers.json](config/providers.json) | Approved credential destinations, secret names and wire protocols |
 | [models.json](config/models.json) | Model catalog |
 | [storage.json](config/storage.json) | Reviewed journal configuration |
 
-`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (configuration directory and independent provider, model and storage pins); the auditor has no default deployment pins. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; new profiles require the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
+`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies DeploymentTrust (configuration directory and independent provider, model and storage pins); the auditor has no default deployment pins. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. Historical evidence is decoded separately; project-specific historical comparison verification lives in the external `validate_research.py` entry point. New profiles require explicit wire protocols in the current validator snapshot schema. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
 
 ## Contracts
 
 - New approval: `owner-approval`, version 1.
+- New journal: `reservation-journal`, version 1; historical format is explicitly read-only.
+- Wire protocols select reviewed request/response semantics independently of provider ID.
 - New results: `execution-results`, version 1, with distinct validation for `offline_mock`, `academic_offline_rehearsal` and `academic_live`.
 - Receipt framing: `AUDITOR-LIVE-RECEIPT` in the GitHub adapter.
 - Legacy formats are read-only compatibility contracts. Preserve original bytes, hashes and provenance; they do not authorize new execution/publication.

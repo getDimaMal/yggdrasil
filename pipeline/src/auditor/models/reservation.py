@@ -9,7 +9,8 @@ import json
 
 from auditor.models.integrity import HEX, ID, require, utc, positive, digest, encode
 
-SCHEMA = "yggdrasil-cross-run-reservations-v1"
+SCHEMA = "reservation-journal"
+VERSION = 1
 IDENTITY = {"protocol", "baseline_protocol_sha256", "scope", "task_id",
             "source_sha256", "tasks_sha256", "payload_sha256", "validator_id",
             "provider", "model", "request_sha256"}
@@ -21,7 +22,15 @@ OBSERVATION_FIELDS = {"repository", "workflow", "workflow_id", "workflow_name",
 
 def initial():
     """Only for explicit first-time initialization, never missing-state recovery."""
-    return {"schema": SCHEMA, "batches": []}
+    return {"schema": SCHEMA, "version": VERSION, "batches": []}
+
+def decode_historical_journal(state):
+    """Normalize an archived envelope for read-only validation of its transitions."""
+    require(isinstance(state, dict) and set(state) == {"schema", "batches"}
+            and state["schema"] == "yggdrasil-cross-run-reservations-v1"
+            and isinstance(state["batches"], list), "historical_journal_schema")
+    return {"schema": SCHEMA, "version": VERSION, "batches": state["batches"]}
+
 
 def semantic_key(i):
     # Exclude activation ID, revision and transport/request parameters so
@@ -43,8 +52,9 @@ def terminal(batch):
 
 def index(state, *, identity_check):
     """Validate metadata-only snapshots; reject duplicate and malformed history."""
-    require(isinstance(state, dict) and set(state) == {"schema", "batches"}
-            and state["schema"] == SCHEMA and isinstance(state["batches"], list),
+    require(isinstance(state, dict) and set(state) == {"schema", "version", "batches"}
+            and state["schema"] == SCHEMA and type(state["version"]) is int
+            and state["version"] == VERSION and isinstance(state["batches"], list),
             "journal_schema")
     activations, requests, semantic = set(), set(), set()
     run_ids, nonces, job_ids = set(), set(), set()
@@ -167,7 +177,7 @@ def append_validated_plan(previous,plan,*,identity_check,now=None):
               "revision": plan["revision"], "reserved_at": now.isoformat(),
               "expires_at": plan["expires_at"], "attempts": plan["attempts"]}
     # Return detached, canonical JSON; no raw prompts, source text or credentials.
-    result = json.loads(encode({"schema": SCHEMA, "batches": previous["batches"] + [record]}))
+    result = json.loads(encode({"schema": SCHEMA, "version": VERSION, "batches": previous["batches"] + [record]}))
     index(result, identity_check=identity_check)
     return result
 
