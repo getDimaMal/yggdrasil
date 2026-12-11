@@ -148,8 +148,18 @@ def _read_profile(root, doc, profile_blob):
                     if k not in ("provider_id", "paid_budget")), "profile_resource_policy")
     policy = ExecutionPolicy(**limits)
     baseline = _reference(root, inputs["protocol"], "baseline_protocol_digest")
+    method = _fields(json.loads(baseline), "schema version protocol_id system_instructions response_format payload",
+                     "scientific_protocol_schema")
+    require(method["schema"] == "scientific-protocol" and type(method["version"]) is int
+            and method["version"] == 1 and method["protocol_id"] == doc["protocol_id"]
+            and isinstance(method["system_instructions"], str) and bool(method["system_instructions"].strip())
+            and isinstance(method["response_format"], dict) and isinstance(method["payload"], dict),
+            "scientific_protocol_schema")
     primary = _reference(root, inputs["tasks"], "task_snapshot_digest", blob=False)
     rights = json.loads(_reference(root, inputs["source_rights"], "profile_rights_digest"))
+    require(isinstance(rights, dict) and rights.get("schema") == "source-rights-v1"
+            and rights.get("execution_authorized") is False
+            and not ({"activation", "groq"} & rights.keys()), "source_rights_schema")
     snapshot = json.loads(_reference(root, inputs["validator_snapshot"], "validator_config_digest"))
     report = _fields(doc["preparation"], "schema version mode experiment_id source_sha256 task_ids "
         "descriptor_count request_validators new_requests provider_calls canonical_changes execution_authorized",

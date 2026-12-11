@@ -54,7 +54,9 @@ class ProfileFixture:
         self.source_rows = [{"identifier": ident, "properties": {"description": value}}
                             for ident, value in self.descriptions.items()]
         self.source_sha = digest(encode(self.source_rows))
-        self.protocol = {"system_instructions": "Compare the supplied fixture requirements.",
+        self.protocol = {"schema": "scientific-protocol", "version": 1,
+            "protocol_id": self.protocol_id, "payload": {"sides": ["washington", "virginia"]},
+            "system_instructions": "Compare the supplied fixture requirements.",
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "educational_relation", "strict": True,
                 "schema": {"type": "object", "additionalProperties": False,
@@ -100,7 +102,8 @@ class ProfileFixture:
             return {"path": path, ("sha256" if raw_sha else "git_blob_sha256"):
                     digest(raw) if raw_sha else blob(raw)}
         tasks_ref = reference("tasks", self.tasks, raw_sha=True)
-        rights = {"nodes_sha256": self.source_sha, "primary_tasks_sha256": tasks_ref["sha256"],
+        rights = {"schema": "source-rights-v1", "execution_authorized": False,
+                  "nodes_sha256": self.source_sha, "primary_tasks_sha256": tasks_ref["sha256"],
                   "source_url": self.url, "release": self.version}
         self.document = {"schema": "experiment-profile", "version": 2,
             "experiment_id": self.experiment_id, "protocol_id": self.protocol_id,

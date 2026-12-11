@@ -123,13 +123,15 @@ def verify(root,m,*,read_file=None,generated_root=None):
     require(expected==pins,"generated_pin_mismatch")
     # Retain source provenance and methodology, never a trial execution grant.
     require(rights["nodes_sha256"]==nodes["sha256"] and rights["source_url"]==nodes["url"]
-            and rights["release"]==nodes["release"] and rights["primary_tasks_sha256"]==expected["primary_tasks.json"],
-            "rights_binding")
+            and rights["release"]==nodes["release"] and rights["primary_tasks_sha256"]==expected["primary_tasks.json"]
+            and rights["schema"]=="source-rights-v1"
+            and rights["execution_authorized"] is False
+            and not ({"activation","groq"} & rights.keys()),"rights_binding")
     protocol=json.loads(evidence[m["scientific_protocol"]["path"]])
     schema=protocol["response_format"]["json_schema"]["schema"]
-    require(protocol["source_sha256"]==nodes["sha256"]
-            and protocol["primary_tasks_sha256"]==expected["primary_tasks.json"]
-            and protocol["limits"]["new_calls_authorized"] is False
+    require(set(protocol)=={"schema","version","protocol_id","system_instructions","response_format","payload"}
+            and protocol["schema"]=="scientific-protocol" and type(protocol["version"]) is int
+            and protocol["version"]==1 and protocol["protocol_id"]==m["scientific_protocol"]["protocol_id"]
             and bool(protocol["system_instructions"].strip())
             and set(schema["properties"]["relation"]["enum"])==set(literal(packet,"LABELS"))
             and set(schema["properties"]["grade_comparison"]["enum"])==set(literal(packet,"GRADE_LABELS")),

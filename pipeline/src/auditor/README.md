@@ -27,6 +27,8 @@ Provider endpoints, model names, credential references, wire protocols and valid
 
 ## Contracts
 
+- Scientific protocol: `scientific-protocol`, version 1, specifies the method identifier, instructions, response schema and payload semantics; it has no provider, model, selected task, quota or launch parameters. The source-rights record documents source evidence and cannot authorize execution. The profile binds these independently pinned inputs to its execution specification.
+
 - Approval metadata: `owner-approval`, version 2 is the only supported contract; it binds the exact profile Git blob digest and reviewed revision. Unsupported versions are rejected. Valid metadata alone is not an execution grant. Every live execution requires a separately reviewed, profile-bound journal.
 - Journal: `reservation-journal`, version 1; unsupported schemas are rejected even in read-only mode. Execution requires an independent storage pin, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
 - Wire protocols select reviewed request/response semantics independently of provider ID.

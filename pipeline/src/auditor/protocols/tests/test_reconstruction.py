@@ -66,6 +66,29 @@ class ProfileIntegrityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "validator_config_digest"):
                 load_experiment_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
 
+    def test_method_and_rights_cannot_supply_execution_configuration(self):
+        for section, changes, error in (
+                ("protocol", {"provider": "unreviewed"}, "scientific_protocol_schema"),
+                ("protocol", {"protocol_id": "other-method"}, "scientific_protocol_schema"),
+                ("protocol", {"version": True}, "scientific_protocol_schema"),
+                ("source_rights", {"execution_authorized": True}, "source_rights_schema"),
+                ("source_rights", {"activation": {}}, "source_rights_schema")):
+            with self.subTest(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
+                root = profile_checkout(d)
+                profile_path = root / PROFILE_PATH
+                doc = json.loads(profile_path.read_bytes())
+                ref = doc["inputs"][section]
+                path = root / ref["path"]
+                modified = dict(json.loads(path.read_bytes()), **changes)
+                raw = json.dumps(modified).encode()
+                path.write_bytes(raw)
+                ref["git_blob_sha256"] = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+                profile_raw = json.dumps(doc).encode()
+                profile_path.write_bytes(profile_raw)
+                pin = digest(b"blob " + str(len(profile_raw)).encode() + b"\0" + profile_raw)
+                with self.assertRaisesRegex(ValidationError, error):
+                    load_experiment_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+
     def test_profile_pin_is_independent_of_subordinate_hashes(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)

@@ -20,20 +20,8 @@
       "finding": "CC BY 4.0 permits reproduction and adaptation subject to applicable conditions including attribution when sharing."
     },
     {
-      "url": "https://console.groq.com/docs/legal/services-agreement",
-      "finding": "Section 4.2 requires rights to submit inputs; no training without permission; limited service and reliability retention."
-    },
-    {
-      "url": "https://console.groq.com/docs/your-data",
-      "finding": "Chat completions eligible for ZDR; optional reliability logging up to 30 days by default."
-    },
-    {
       "url": "https://docs.learningcommons.org/knowledge-graph/resources/license",
       "finding": "Official documentation reviewed 2026-12-09: U.S. academic standards are included among Open datasets; license and attribution vary by state and are defined at row level. Open datasets are included in comprehensive Knowledge Graph download."
-    },
-    {
-      "workflow_run": "48355645471",
-      "finding": "Successful dry preflight verified 35 primary/ancestor descriptors against pinned v1.17.0 source, including CC BY 4.0 and nonempty attribution for all; four requests prepared, zero oversize, zero API calls."
     }
   ],
   "dataset_catalog": {
@@ -42,21 +30,10 @@
     "note": "Owner-provided authenticated catalog screenshots on 2026-12-09 show U.S. academic standards > Math standards > OPEN, Download JSONL, and explicit use cases for AI grounding and cross-state alignment and coverage. Screenshots identify current catalog access, not the precise versioned full export. No blanket license assertion for unrelated datasets."
   },
   "permissions": {
-    "external_api_processing": "supported_for_verified_four_pair_subset_subject_to_cc_by_terms_and_activation_review",
-    "public_derivative_output": "conditional_on_retaining_attribution_license_source_and_change_notice_for_verified_subset"
+    "external_api_processing": "requires_review_of_selected_source_rows_provider_terms_and_explicit_authorization",
+    "public_derivative_output": "conditional_on_retaining_attribution_license_source_and_change_notice_for_verified_rows"
   },
-  "groq": {
-    "account_zdr": "inference_apis_enabled_owner_screenshot_2026-12-09",
-    "model": "openai/gpt-oss-120b",
-    "tier": "owner_confirmed_free"
-  },
-  "decision": "approved_bounded_four_pair_pilot",
-  "note": "Limited engineering approval based on owner screenshots, open catalog and verified CC BY rows. Preserve author/source credits, license link and adaptation notice. No blanket approval of other datasets or general scheduling. Account configuration observed in screenshot, not queried via API.",
-  "activation": {
-    "scope": "first four frozen primary tasks only, GPT-OSS-120B Chat Completions, no training, no paid fallback",
-    "owner_authorization": "Owner enabled inference ZDR and requested continuation of the explicitly described four-pair M3 pilot on 2026-12-09",
-    "max_attempts": 4,
-    "source_text_publication": false,
-    "provisional_outputs_only": true
-  }
+  "decision": "source_rights_evidence_only",
+  "note": "Source-specific evidence reviewed on the recorded date, not permission for any new experiment. Verify selected row licenses and attribution, source version, applicable provider terms and privacy configuration before seeking separate execution authorization. No blanket permission or raw source text publication.",
+  "execution_authorized": false
 }

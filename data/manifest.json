@@ -219,12 +219,12 @@
     {
       "path": "data/sources/learning-commons/wa-va-lc-v1.17.0.json",
       "original_path": "pipeline/source_rights/wa-va-lc-v1.17.0.json",
-      "git_blob_sha256": "c01eafd5ce3e2625cdbb586f38516b37d93ff433386826c0cc8e7b41327c3993",
+      "git_blob_sha256": "0e94de94ff6f7934d5f687103886df7287b766fc58fda0a8cd08c8a3c77c70ac",
       "role": "rights_evidence"
     },
     {
       "path": "data/reviews/wa-va-math/protocol.json",
-      "git_blob_sha256": "57f386462b17d9a568e3b361af921068e8d237ccb0fbde897c3c369be11a560e",
+      "git_blob_sha256": "da96852f830c5ad23c1c67f7d2c42620894df94af53a41e35365ac6a111e88f0",
       "role": "inference_protocol"
     }
   ],
@@ -247,7 +247,7 @@
     },
     {
       "path": "pipeline/src/validate_manifest.py",
-      "git_blob_sha256": "2be91d845fceb2874bb11b385a27cbdc143ff36e5b3fdad90e652e3d517fcb6f"
+      "git_blob_sha256": "df23e742062ab829f2663d18cbfe7d40fec07f4169c2f722f751ff8dedf46204"
     },
     {
       "path": "pipeline/src/validate_data.py",
@@ -257,6 +257,7 @@
   "scientific_protocol": {
     "path": "data/reviews/wa-va-math/protocol.json",
     "kind": "academic_alignment_method",
-    "execution_authorized": false
+    "execution_authorized": false,
+    "protocol_id": "wa-va-academic-alignment-v1"
   }
 }
