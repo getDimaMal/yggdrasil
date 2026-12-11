@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from auditor.protocols.wa_va_multi_agent_v1 import frozen_tasks, prepare_review, prepare_synthetic, pilot_validators
+from auditor.tests.support.experiment import frozen_tasks, prepare_review, prepare_synthetic, pilot_validators
 from auditor.models.contracts import ValidationError
 from auditor.models.wire import public_training_body
 from auditor.tests.support.responses import provider_wire_fixture
@@ -37,7 +37,7 @@ class PublicTrainingPolicyTests(unittest.TestCase):
         for key,value in (("license","unknown"),("attribution",""),("source_version","other")):
             tasks=copy.deepcopy(self.tasks)
             tasks[0]["washington"]["ancestors_by_distance"][0][0][key]=value
-            with patch("auditor.protocols.wa_va_multi_agent_v1.frozen_tasks",return_value=tasks):
+            with patch("auditor.services.experiment.Experiment.frozen_tasks",return_value=tasks):
                 with self.assertRaisesRegex(ValidationError,"public_training_provider"):
                     prepare_review("groq",self.tid,{},public_training=True)
         self.render_mock.assert_not_called()

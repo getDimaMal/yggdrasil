@@ -296,8 +296,8 @@ pipeline/src/auditor/
                 loaders.py, tests/
   models/       contracts.py, integrity.py, context.py, catalog.py,
                 reservation.py, receipts.py, wire.py, tests/
-  controllers/  owner.py, runner.py, tests/
-  services/     planning.py, authorization.py, owner.py,
+  controllers/  composition.py, owner.py, runner.py, tests/
+  services/     experiment.py, planning.py, authorization.py, owner.py,
                 execution.py, runner.py, publication.py, research.py, tests/
   storages/     store.py, ledger.py, tests/
   adapters/     catalog.py, transport.py, github.py, sources.py, tests/
@@ -312,8 +312,8 @@ Dependency direction (arrows are imports):
   of Git, SQLite, HTTP and the application services.
 - Configuration loaders depend on models. Historical JSON loading is explicit,
   bounded and hash-checked. No active launch configuration is provided.
-- Protocols depend on models and the bounded JSON reader, not adapters,
-  storage, services or current execution policy. The pure wire contract is
+- Protocols depend only on pure models, not file readers, adapters,
+  storage, services, provider selection or current execution policy. The pure wire contract is
   retained in models/wire.py to preserve exact historical request bodies and
   normalized receipt formats. It does not grant transport authority.
 - Adapters depend on models and configuration readers. Active catalogs enforce
@@ -325,13 +325,17 @@ Dependency direction (arrows are imports):
 - Storages depend on models and their own persistence mechanisms. Scientific
   identity and result checks are passed through StoreChecks. Git atomic
   compare-and-swap, history, readback and SQLite accounting remain here.
-- Services coordinate the existing bounded pilot: planning, authorization,
-  execution, owner transitions, claim waiting, result publication and semantic
-  verification. Owner lifecycle transitions use a checked storage transaction
+- Services coordinate the existing bounded pilot with an explicitly passed
+  immutable experiment profile and scientific method: request preparation,
+  reconstruction, planning, authorization, execution, owner transitions,
+  claim waiting, result publication and semantic verification. No service
+  imports the concrete WA/VA method or selects its historical profile. Owner lifecycle transitions use a checked storage transaction
   instead of directly manipulating temporary Git repositories. The runner
   receives the external readers, transport process, clock and output sink
   explicitly from its controller.
 - Controllers expose the existing owner command boundary and one-shot runner.
+  The explicit historical composition is in controllers/composition.py; it
+  chooses the verified WA/VA profile and method and injects dependencies.
   The retired runner has no default execution authority. No separate view is
   warranted: receipt lines are machine-readable historical contracts, not UI.
 
@@ -339,16 +343,47 @@ The public verification boundary is `auditor.verify_research()`; the existing
 `pipeline/src/validate_research.py` entry point delegates to it. Owner commands
 are exposed by `auditor.controllers.owner.OwnerController`, and the reviewed
 runner entry point is `auditor.controllers.runner.main`. The bounded pilot
-composition is `auditor.services.owner.pilot_store(configuration=...)`.
+composition is `auditor.controllers.composition.pilot_store(configuration=...)`.
 Storage, wire, adapter and service internals are not cross-domain APIs.
 
 Historical provider/model parsing uses only the pinned catalog. Current
 destination policy is read from the pinned providers.json by adapters/catalog.py
 and enforced again by transport.
-Protocol source hashes, task preparation, scientific schema, comparison and
-exact pilot policy remain in protocols/wa_va_multi_agent_v1.py. The v1
-authorization, schema, budget and timing rules remain pilot-specific. No new
-execution scope, storage backend, provider or launch workflow is introduced.
+Protocol and experiment are distinct:
+- **Protocol:** `protocols/wa_va_multi_agent_v1.py` is the pure versioned
+  academic alignment methodology with the historical WA/VA field and label
+  codec. It renders context, validates decisions/evidence and compares an
+  explicitly supplied cohort without fixed task IDs, provider, model count
+  or a privileged reference validator. No I/O occurs in the method.
+- **Experiment:** `config/loaders.py::load_wa_va_profile()` explicitly resolves
+  existing paths, verifies independent reviewed blob/file pins and the source
+  rights record, parses the historical validator catalog and constructs an
+  immutable `ExperimentProfile` (models/context.py). The profile stores original
+  verified bytes and the selected task subset, model identities, source URL and
+  version, preparation/history/comparison/assessment references and provenance.
+  The existing preparation manifest supplies pinned resource values; reviewed
+  execution-only constraints (61 seconds, 1100 seconds, margin and approval
+  limits) form its `ExecutionPolicy`. No new data file or editable trust index
+  is needed. The v1 journal codec retains its existing bound of 12 attempts.
+- **Execution:** `services/experiment.py::Experiment` combines the explicitly
+  passed profile and method, builds the preserved wire requests, reconstructs
+  inputs with an injected bounded reader/verifier and binds receipt identities.
+  Planning, authorization, publication and runner services receive the
+  experiment explicitly; no global mutable cache, registry or container.
+- **Evidence:** Original research bytes, request/payload hashes, receipts,
+  result and assessment schemas, journal and archive provenance are unchanged.
+  The historical semantic verifier checks the selected profile against the
+  release index; the independently reviewed pins are the trust source, not
+  the mutable index. Receipt/approval schema names and the historical scope
+  remain serialized v1 compatibility contracts, not new universal contracts.
+
+The source adapter is still a temporary bridge to the existing Learning
+Commons pipeline. The selected profile supplies the pinned URL, source digest
+and release, not today's global URL or RELEASE. Complete source registry and
+adapter separation remain YGG-049/050. The old scientific direction labels
+remain until YGG-059; full universal data/engine work and physical data migration
+remain outside YGG-046. No new provider, execution scope, storage backend or
+launch workflow is introduced.
 
 Infrastructure is separate from the scientific protocol:
 - `storage.json` defines the exact current remote, journal ref, genesis and
@@ -364,8 +399,8 @@ Infrastructure is separate from the scientific protocol:
   workflow identity from reviewed source and observed workflow metadata, not
   an original capture of launch configuration. Existing run/job IDs, revision,
   receipts and experiment manifests remain in their original historical records.
-  Legacy receipt verification loads this snapshot, never current storage or
-  execution configuration. The store also selects the pinned historical identity
+  Legacy receipt verification receives this snapshot through the immutable
+  historical profile, never current storage or execution configuration. The store also selects the pinned historical identity
   for observed receipts with the exact archived workflow provenance. The snapshot cannot authorize execution.
 - There is intentionally no active runtime.json or live launch configuration.
   Metadata validation takes an explicit `WorkflowIdentity`. A live runner or
@@ -388,9 +423,10 @@ Infrastructure is separate from the scientific protocol:
 Local rehearsal helpers live in auditor/tests/support; the remote handoff
 and empty-journal diagnostic probes are retained only in the
 [historical archive](https://github.com/getDimaMal/yggdrasil/tree/1d92cd64172ed9fbcd6d476434023479e32c1cffe1cfb13d9c0012784d7777e2/pipeline/src).
-Tests guard import-time I/O, dependency direction and cycles, catalog isolation,
-byte-identical historical request framing, frozen identities, durable claim
-and receipt validation. The 35 pinned public descriptors are reconstructed
+Tests guard import-time I/O, dependency direction and cycles, pure protocol
+independence with unrelated synthetic inputs and varying cohort sizes,
+profile integrity and isolation, byte-identical historical request framing,
+archived owner plan hash, frozen identities, durable claim and receipt validation. The 35 pinned public descriptors are reconstructed
 only when explicitly requested through the existing read-only source path;
 ordinary CI does not acquire source text for the pilot.
 

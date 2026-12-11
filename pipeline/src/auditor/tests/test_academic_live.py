@@ -2,7 +2,7 @@ from copy import deepcopy
 from pathlib import Path
 import unittest
 from auditor.tests.support.deployment import WORKFLOW, JOB, observe_workflow, attach_observed_receipt, candidate_publication, pilot_store
-from auditor.services.publication import receipt_lines, validate_live_bundle
+from auditor.tests.support.experiment import receipt_lines, validate_live_bundle
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.tests.support.academic_live import AcademicLiveFixture

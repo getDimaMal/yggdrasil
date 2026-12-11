@@ -7,11 +7,11 @@ from threading import Lock
 from types import SimpleNamespace
 import time
 
-from auditor.protocols.wa_va_multi_agent_v1 import historical_validators, prepare_synthetic
+from auditor.tests.support.experiment import historical_validators, prepare_synthetic
 from auditor.models.integrity import encode
-from auditor.services.planning import make_plan
+from auditor.tests.support.experiment import make_plan
 from auditor.models.integrity import require, utc, positive
-from auditor.services.execution import exact_plan, _run_batch
+from auditor.tests.support.experiment import exact_plan, _run_batch
 from auditor.adapters.transport import _bounded_post
 from auditor.tests.support.responses import envelope
 

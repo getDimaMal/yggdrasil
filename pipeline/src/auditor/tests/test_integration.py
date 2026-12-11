@@ -2,12 +2,12 @@ from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic
+from auditor.tests.support.experiment import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import ACTOR, BRANCH, REPOSITORY, activation_message
 from auditor.storages.store import GitReservationStore
 from auditor.tests.support.deployment import pilot_store
-from auditor.services.planning import make_plan
+from auditor.tests.support.experiment import make_plan
 from auditor.tests.support.integration import simulate_full_batch
 
 from auditor.tests.support.journal import JournalFixture

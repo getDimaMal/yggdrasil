@@ -10,7 +10,7 @@ from pathlib import Path
 import tempfile
 from copy import deepcopy
 
-from auditor.services.publication import validate_frozen_offline_bundle
+from auditor.tests.support.experiment import validate_frozen_offline_bundle
 from auditor.tests.support.academic_results import SCHEMA, validate_rehearsal
 from auditor.tests.support.transport import rehearse_transport
 from auditor.models.contracts import ValidationError
@@ -18,7 +18,7 @@ from auditor.models.integrity import digest, encode
 from auditor.storages.store import GitReservationStore
 from auditor.models.context import StoreConfiguration
 from auditor.tests.support.deployment import REF
-from auditor.services.owner import PILOT_STORE_CHECKS
+from auditor.tests.support.experiment import PILOT_STORE_CHECKS
 from auditor.models.integrity import HEX, require, utc
 from auditor.models.receipts import BINDING
 

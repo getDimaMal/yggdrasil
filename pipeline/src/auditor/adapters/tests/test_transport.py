@@ -5,10 +5,10 @@ import subprocess
 from types import SimpleNamespace
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic
+from auditor.tests.support.experiment import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError, RESPONSE_LIMIT
 from auditor.models.integrity import encode
-from auditor.services.planning import make_plan
+from auditor.tests.support.experiment import make_plan
 from auditor.adapters.transport import _bounded_post, TransportHTTPError
 from auditor.tests.support.transport import TransportSession, _curl_once, CurlFixture
 from auditor.tests.support.responses import envelope

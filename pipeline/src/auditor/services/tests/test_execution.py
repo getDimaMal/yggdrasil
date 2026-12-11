@@ -4,12 +4,12 @@ import copy
 import tempfile
 import unittest
 
-from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, prepare_synthetic
+from auditor.tests.support.experiment import pilot_validators, prepare_synthetic
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import encode
-from auditor.services.planning import make_plan, candidate_plan
+from auditor.tests.support.experiment import make_plan, candidate_plan
 from auditor.models.reservation import initial
-from auditor.services.planning import reserve_batch
+from auditor.tests.support.experiment import reserve_batch
 from auditor.tests.support.deployment import activation_message, validate_gate, REPOSITORY, BRANCH, ACTOR
 from auditor.tests.support.execution import simulate_batch
 from auditor.tests.support.responses import envelope

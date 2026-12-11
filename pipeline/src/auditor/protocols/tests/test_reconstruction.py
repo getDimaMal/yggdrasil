@@ -4,9 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.protocols.wa_va_multi_agent_v1 import load_frozen_preparation, verify_reconstruction, EVIDENCE, RESERVED_TOKENS
-from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
+from auditor.tests.support.experiment import load_frozen_preparation, verify_reconstruction, EVIDENCE, RESERVED_TOKENS
+from auditor.tests.support.experiment import frozen_receipt_views
 from auditor.models.contracts import ValidationError
+from auditor.controllers.composition import historical_experiment
 
 class AcademicPlanTests(unittest.TestCase):
     def test_pinned_manifest(self):
@@ -20,9 +21,9 @@ class AcademicPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "changed.json"
             path.write_bytes(EVIDENCE.read_bytes() + b" ")
-            with patch("auditor.protocols.wa_va_multi_agent_v1.EVIDENCE", path):
+            with patch("auditor.config.loaders.EVIDENCE", path):
                 with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
-                    load_frozen_preparation()
+                    historical_experiment()
 
     def test_changed_reconstruction_rejected(self):
         for field in ("request_sha256", "reserved_tokens", "payload_sha256"):
@@ -43,3 +44,46 @@ class AcademicReceiptTests(unittest.TestCase):
             self.assertEqual(p.identity,a["identity"])
             self.assertTrue(set(p.primary_ids)<=set(p.evidence_ids))
             self.assertFalse(hasattr(p,"body"))
+
+
+class ProfileIntegrityTests(unittest.TestCase):
+    def test_missing_and_modified_profile_inputs_fail_closed(self):
+        from auditor.config import loaders
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "missing.json"
+            with patch.object(loaders, "EVIDENCE", path):
+                with self.assertRaisesRegex(ValidationError, "academic_evidence_digest"):
+                    historical_experiment()
+            path.write_bytes(loaders.VALIDATOR_CONFIG.read_bytes() + b" ")
+            with patch.object(loaders, "VALIDATOR_CONFIG", path):
+                with self.assertRaisesRegex(ValidationError, "historical_config_digest"):
+                    historical_experiment()
+
+    def test_mismatched_profile_inputs_and_policy_are_rejected(self):
+        from dataclasses import replace
+        from auditor.services.experiment import Experiment
+        experiment = historical_experiment()
+        p = experiment.profile
+        cases = (
+            (dict(protocol_id="wrong"), "profile_validator_binding"),
+            (dict(source_sha256="0"*64), "academic_evidence_scope"),
+            (dict(task_sha256="0"*64), "profile_task_digest"),
+            (dict(validators=p.validators[:-1]), "profile_validator_binding"),
+            (dict(preparation_bytes=p.preparation_bytes + b" "), "profile_evidence_digest"),
+            (dict(history_bytes=p.history_bytes + b" "), "profile_evidence_digest"),
+            (dict(policy=replace(p.policy, minute_tokens=p.policy.minute_tokens+1)), "academic_evidence_scope"),
+            (dict(source_version="other"), "profile_source_version"),
+        )
+        for changes, error in cases:
+            with self.subTest(changes=list(changes)), self.assertRaisesRegex(ValidationError, error):
+                Experiment(replace(p, **changes), experiment.method)
+
+    def test_explicit_source_reader_uses_pinned_version_and_url(self):
+        experiment = historical_experiment()
+        profile = experiment.profile
+        def reader(consume, sha, *, url):
+            self.assertEqual(sha, profile.source_sha256)
+            self.assertEqual(url, profile.source_url)
+            # Missing source descriptors must fail before any request is built.
+        with patch("common.RELEASE", "unrelated-release"), self.assertRaisesRegex(ValidationError, "source_missing"):
+            experiment.reconstruct(reader, lambda node, props, **kw: self.fail("unexpected record"))

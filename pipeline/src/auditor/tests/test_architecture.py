@@ -23,10 +23,10 @@ class ArchitectureTests(unittest.TestCase):
             "models": {"models"},
             "config": {"models", "config"},
             "adapters": {"models", "config", "adapters"},
-            "protocols": {"models", "config", "protocols"},
+            "protocols": {"models", "protocols"},
             "storages": {"models", "storages"},
-            "services": {"models", "config", "adapters", "protocols", "storages", "services"},
-            "controllers": {"adapters", "services", "controllers"},
+            "services": {"models", "config", "adapters", "storages", "services"},
+            "controllers": {"models", "config", "protocols", "adapters", "services", "controllers"},
         }
         # Include the public package boundary in the test-import prohibition,
         # without treating its intentional service export as a subsystem edge.
@@ -47,9 +47,6 @@ class ArchitectureTests(unittest.TestCase):
                         self.assertNotIn("tests", base.split("."), (name, base))
                         for alias in node.names:
                             self.assertNotIn("tests", alias.name.split("."), (name, base, alias.name))
-                    if name.startswith("auditor.protocols.") and base.startswith("auditor.config"):
-                        self.assertEqual(base, "auditor.config.loaders")
-                        self.assertEqual({a.name for a in node.names}, {"_read_config"})
                     if base.startswith("auditor."):
                         deps.update(base + "." + alias.name if base + "." + alias.name in modules
                                     else base for alias in node.names)
@@ -63,8 +60,6 @@ class ArchitectureTests(unittest.TestCase):
             owner = name.split(".")[1]
             for dep in deps:
                 self.assertIn(dep.split(".")[1], allowed[owner], (name, dep))
-                if owner == "protocols" and dep.startswith("auditor.config."):
-                    self.assertEqual(dep, "auditor.config.loaders")
             graph[name] = deps
         visiting, visited = set(), set()
 
@@ -80,6 +75,28 @@ class ArchitectureTests(unittest.TestCase):
 
         for name in graph:
             visit(name)
+
+    def test_scientific_method_has_no_io_or_experiment_selection(self):
+        for name, path in production_modules().items():
+            parsed = ast.parse(path.read_text())
+            if name.startswith("auditor.protocols."):
+                for node in ast.walk(parsed):
+                    if isinstance(node, ast.ImportFrom):
+                        self.assertTrue(node.module == "itertools" or
+                                        node.module.startswith("auditor.models."), (name, node.module))
+                    elif isinstance(node, ast.Import):
+                        self.fail((name, "unexpected scientific module import", node.names))
+                    elif isinstance(node, ast.Call):
+                        self.assertNotIn(getattr(node.func, "id", None), {"open", "Path", "eval", "exec"})
+                        self.assertNotIn(getattr(node.func, "attr", None),
+                            {"read_bytes", "read_text", "open", "request", "urlopen", "connect", "run"})
+            if name.startswith("auditor.services."):
+                for node in ast.walk(parsed):
+                    if isinstance(node, ast.ImportFrom):
+                        self.assertNotIn("load_wa_va_profile", {a.name for a in node.names})
+        adapter = ROOT / "adapters" / "sources.py"
+        self.assertNotIn("from common import RELEASE", adapter.read_text())
+        self.assertNotIn("from common import URL", adapter.read_text())
 
     def test_fresh_imports_do_not_open_config_or_use_network(self):
         # Interpreter/module-loader reads are unavoidable; block application I/O.

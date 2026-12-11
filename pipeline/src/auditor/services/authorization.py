@@ -6,8 +6,6 @@ Metadata checks are not independent attestation or execution authority.
 from datetime import datetime, timezone
 
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
-from auditor.protocols.wa_va_multi_agent_v1 import (pilot_validators, prepare_synthetic,
-    frozen_receipt_views, RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS)
 from auditor.models.context import ExecutionContext, WorkflowIdentity
 from auditor.services.planning import candidate_plan, index, claim_batch, verify_extension
 from auditor.adapters.github import validate_observation, verify_context
@@ -20,7 +18,7 @@ def activation_message(plan, reservation_commit):
            digest(encode(plan)) + " " + reservation_commit
 
 def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                 activation_sha, event, *, identity, now=None):
+                                 activation_sha, event, *, identity, experiment, now=None):
     """Validate metadata binding only; never an execution authorization.
 
     Inputs representing the event and snapshot must originate from trusted
@@ -43,7 +41,7 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
             "gate_message")
     head, state = journal_snapshot
     require(head == reservation_commit, "gate_journal_head")
-    index(state)
+    index(state,experiment=experiment)
     require(bool(state["batches"]), "gate_unreserved")
     b = state["batches"][-1]
     require("claim" not in b and "closure" not in b, "claim_already_consumed")
@@ -59,15 +57,15 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
             "reservation_commit":reservation_commit, "plan_sha256":digest(encode(plan))}
 
 def validate_gate(plan, prepared, journal_snapshot, reservation_commit,
-                  activation_sha, event, *, identity=None, now=None):
+                  activation_sha, event, *, identity=None, experiment, now=None):
     """Synthetic-only execution boundary; not an academic authorization."""
     binding = validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                           activation_sha, event, now=now, identity=identity)
+                                           activation_sha, event, now=now, identity=identity,experiment=experiment)
     # The only executable scope at present is a regenerated synthetic mock.
     require(plan["scope"] == "synthetic", "live_execution_disabled")
-    require(0 < len(prepared) <= len(pilot_validators()), "gate_batch_size")
+    require(0 < len(prepared) <= len(experiment.pilot_validators()), "gate_batch_size")
     for p in prepared:
-        require(p == prepare_synthetic(p.validator.id), "gate_prepared")
+        require(p == experiment.prepare_synthetic(p.validator.id), "gate_prepared")
     expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])
     require(encode(expected) == encode([a["identity"] for a in plan["attempts"]]),
             "gate_request_set")
@@ -79,7 +77,8 @@ FIELDS={"schema","activation_id","revision","approved_at","expires_at","owner",
         "reserved_tokens","minute_tokens","daily_tokens_available",
         "daily_requests_available","exclusive_account_window","public_subset_only","publish_normalized_results"}
 
-def validate_approval(record,*,identity,now=None):
+def validate_approval(record,*,identity,experiment,now=None):
+    policy=experiment.profile.policy
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     require(isinstance(record,dict) and set(record)==FIELDS
         and record["schema"]==SCHEMA and record["owner"]==identity.actor,"owner_approval")
@@ -91,33 +90,34 @@ def validate_approval(record,*,identity,now=None):
             "owner_approval_revision")
     current=datetime.now(timezone.utc) if now is None else utc(now)
     approved,expiry=utc(record["approved_at"]),utc(record["expires_at"])
-    require(approved<=current<expiry and 0<(expiry-approved).total_seconds()<=3600,
+    require(approved<=current<expiry and 0<(expiry-approved).total_seconds()<=policy.max_approval_seconds,
             "owner_approval_window")
     require(all(type(record[k]) is int for k in ("paid_budget","requests","reserved_tokens",
         "minute_tokens","daily_tokens_available","daily_requests_available"))
-        and record["paid_budget"]==0 and record["requests"]==8
-        and record["reserved_tokens"]==RESERVED_TOKENS and record["minute_tokens"]==MINUTE_TOKENS
-        and RESERVED_TOKENS<=record["daily_tokens_available"]<=DAILY_TOKENS
-        and 8<=record["daily_requests_available"]<=1000
+        and record["paid_budget"]==policy.paid_budget and record["requests"]==policy.max_requests
+        and record["reserved_tokens"]==policy.reserved_tokens and record["minute_tokens"]==policy.minute_tokens
+        and policy.reserved_tokens<=record["daily_tokens_available"]<=policy.daily_tokens
+        and policy.max_requests<=record["daily_requests_available"]<=policy.max_daily_requests
         and record["exclusive_account_window"] is True and record["public_subset_only"] is True
         and record["publish_normalized_results"] is True,
         "owner_approval_budget")
     return record
 
-def plan_from_approval(record,*,identity,now=None):
-    validate_approval(record,identity=identity,now=now)
-    _,attempts=frozen_receipt_views()
+def plan_from_approval(record,*,identity,experiment,now=None):
+    policy=experiment.profile.policy
+    validate_approval(record,identity=identity,now=now,experiment=experiment)
+    _,attempts=experiment.frozen_receipt_views()
     return {"schema":"yggdrasil-batch-reservation-v1","activation_id":record["activation_id"],
         "approval_ref":"owner-approval-"+digest(encode(record)),"rights_ref":record["rights_ref"],
         "revision":record["revision"],"expires_at":utc(record["expires_at"]).isoformat(),
-        "paid_budget":0,"scope":"frozen_wa_va",
-        "provider_budgets":{"groq":{"requests":8,"tokens":RESERVED_TOKENS}},
+        "paid_budget":policy.paid_budget,"scope":experiment.profile.scope,
+        "provider_budgets":{policy.provider_id:{"requests":policy.max_requests,"tokens":policy.reserved_tokens}},
         "attempts":attempts}
 
-def live_config(record,reservation_commit,*,identity,now=None):
+def live_config(record,reservation_commit,*,identity,experiment,now=None):
     require(isinstance(reservation_commit,str) and HEX.fullmatch(reservation_commit),
             "academic_reservation_head")
-    return encode({"approval":record,"plan":plan_from_approval(record,identity=identity,now=now),
+    return encode({"approval":record,"plan":plan_from_approval(record,identity=identity,now=now,experiment=experiment),
                    "reservation_commit":reservation_commit})
 
 MAX_CONFIG_BYTES = 32_768
@@ -128,7 +128,7 @@ def activation_config(plan, reservation_commit):
     return encode({"plan":plan,"reservation_commit":reservation_commit})
 
 def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
-                      head, parents, message, changes, identity, now=None, approval=None):
+                      head, parents, message, changes, identity, experiment, now=None, approval=None):
     """Validate immutable activation metadata, not an attestation or grant.
 
     Activation must add only a canonical metadata file to a previously
@@ -138,14 +138,14 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
     prepared=tuple(prepared)
     expected=candidate_plan(prepared, activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"], revision=plan["revision"],
-        expires_at=plan["expires_at"], rights_ref=plan["rights_ref"])
+        expires_at=plan["expires_at"], rights_ref=plan["rights_ref"],experiment=experiment)
     require(encode(plan)==encode(expected),"academic_plan_binding")
     reservation=snapshot[0]
     if approval is None:
         expected_config=activation_config(plan,reservation)
     else:
-        require(encode(plan)==encode(plan_from_approval(approval,identity=identity,now=now)),"owner_approval_plan")
-        expected_config=live_config(approval,reservation,identity=identity,now=now)
+        require(encode(plan)==encode(plan_from_approval(approval,identity=identity,now=now,experiment=experiment)),"owner_approval_plan")
+        expected_config=live_config(approval,reservation,identity=identity,now=now,experiment=experiment)
     require(isinstance(config,bytes) and len(config)<=MAX_CONFIG_BYTES
             and config==expected_config,"academic_activation_config")
     require(changes==["A\t"+identity.activation_path] and env.get("GITHUB_JOB")==identity.job_key,
@@ -156,21 +156,21 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
         actor=env["GITHUB_ACTOR"],event_name="push",run_attempt=1,
         before=raw_event["before"],after=raw_event["after"],message=message,
         run_id=context["run_id"])
-    return validate_reservation_binding(plan,snapshot,reservation,head,event,identity=identity,now=now)
+    return validate_reservation_binding(plan,snapshot,reservation,head,event,identity=identity,now=now,experiment=experiment)
 
-def candidate_claim(previous, *, binding, nonce, now=None):
+def candidate_claim(previous, *, binding, nonce, experiment, now=None):
     """Construct the next metadata snapshot, not publish it."""
-    candidate=claim_batch(previous,binding=binding,nonce=nonce,now=now)
-    verify_extension(previous,candidate,previous_commit=binding["reservation_commit"])
+    candidate=claim_batch(previous,binding=binding,nonce=nonce,now=now,experiment=experiment)
+    verify_extension(previous,candidate,previous_commit=binding["reservation_commit"],experiment=experiment)
     return candidate
 
-def verify_claim_readback(*, before, after, binding, nonce, now=None, observed_required=False, identity=None):
+def verify_claim_readback(*, before, after, binding, nonce, experiment, now=None, observed_required=False, identity=None):
     """Validate the exact claim transition and binding, not authorize inference."""
     old_head,previous=before
     head,state=after
     require(old_head==binding["reservation_commit"] and head!=old_head
             and isinstance(head,str) and HEX.fullmatch(head),"academic_claim_head")
-    require(verify_extension(previous,state,previous_commit=old_head)==digest(encode(state)),
+    require(verify_extension(previous,state,previous_commit=old_head,experiment=experiment)==digest(encode(state)),
             "academic_claim_transition")
     require(len(previous["batches"])==len(state["batches"]),"academic_claim_transition")
     batch=state["batches"][-1]

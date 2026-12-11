@@ -9,8 +9,8 @@ import secrets
 from pathlib import Path
 import tempfile
 
-from auditor.services.planning import candidate_plan
-from auditor.protocols.wa_va_multi_agent_v1 import RESERVED_TOKENS
+from auditor.tests.support.experiment import candidate_plan
+from auditor.tests.support.experiment import RESERVED_TOKENS
 from auditor.tests.support.deployment import FILE_ACTIVATION as ACTIVATION_FILE, WORKFLOW, JOB, activation_config, verify_activation, candidate_claim, verify_claim_readback
 from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.models.contracts import ValidationError

@@ -4,9 +4,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
+from auditor.tests.support.experiment import prepare_synthetic
 from auditor.models.integrity import encode
-from auditor.services.planning import make_plan
+from auditor.tests.support.experiment import make_plan
 from auditor.models.reservation import initial
 from auditor.tests.support.deployment import REF, REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.tests.support.deployment import pilot_store

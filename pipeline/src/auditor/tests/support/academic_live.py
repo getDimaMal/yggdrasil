@@ -2,11 +2,11 @@
 from auditor.tests.support.deployment import (SCHEMA as APPROVAL_SCHEMA, plan_from_approval,
     REPOSITORY, BRANCH, WORKFLOW, WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME,
     observe_workflow, attach_observed_receipt, verify_claim_readback)
-from auditor.protocols.wa_va_multi_agent_v1 import frozen_receipt_views
-from auditor.services.publication import LIVE_SCHEMA as SCHEMA, receipt_lines
+from auditor.tests.support.experiment import frozen_receipt_views
+from auditor.tests.support.experiment import LIVE_SCHEMA as SCHEMA, receipt_lines
 from auditor.models.integrity import digest, encode
 from auditor.models.reservation import initial
-from auditor.services.planning import append_validated_plan, claim_batch
+from auditor.tests.support.experiment import append_validated_plan, claim_batch
 
 class AcademicLiveFixture:
     def __init__(self):

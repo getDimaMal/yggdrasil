@@ -3,7 +3,7 @@ import json
 import unittest
 from dataclasses import replace
 
-from auditor.protocols.wa_va_multi_agent_v1 import pilot_validators, baseline, compare, frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload
+from auditor.tests.support.experiment import pilot_validators, baseline, compare, frozen_tasks, normalize, prepare_review, prepare_synthetic, render_payload
 from auditor.models.contracts import ValidationError
 from auditor.models.integrity import digest, encode
 from auditor.models.wire import failure
@@ -145,3 +145,41 @@ class MultiAgentTests(unittest.TestCase):
             prepare_review("groq", "unknown", {})
         with self.assertRaisesRegex(ValidationError, "description_digest"):
             prepare_review("groq", frozen_tasks()[0]["task_id"], {})
+
+
+class ProtocolIndependenceTests(unittest.TestCase):
+    def test_other_inputs_and_variable_validator_cohort(self):
+        from auditor.protocols import wa_va_multi_agent_v1 as method
+        from auditor.models.contracts import Provider, Model, Validator, PreparedRequest
+        # Same codec, unrelated synthetic data, provider and protocol identity.
+        def node(i, description):
+            return {"id": i, "statement_code": i, "grades": "6",
+                    "description_sha256": digest(description.encode())}
+        schema = baseline()[0]["response_format"]["json_schema"]["schema"]
+        provider = Provider("offline-provider", "https://example.invalid/chat", "FIXTURE_API_KEY")
+        decision = dict(DECISION, evidence_ids=["X", "Y"])
+        for task_id, count in (("different-study-a", 2), ("different-study-b", 4)):
+            task = {"task_id": task_id,
+                    "washington": {"node": node("X", "first"), "ancestors_by_distance": []},
+                    "virginia": {"node": node("Y", "second"), "ancestors_by_distance": []}}
+            payload, primary, evidence = method.render_payload(task, {"X": "first", "Y": "second"})
+            cohort = {}
+            prepared = []
+            for i in range(count):
+                v = Validator("validator-" + str(i), Model("model-" + str(i), provider.id,
+                    "fixture/model-" + str(i)), provider, "alignment-test-v1", 50)
+                cohort[v.id] = v
+                prepared.append(PreparedRequest(v, task_id, "synthetic", "", "", "a"*64,
+                    digest(encode(payload)), primary, evidence, encode({"model": v.model.name, "payload": payload})))
+            records = [{"identity": p.identity, "status": "provisional", "decision": decision} for p in prepared]
+            kwargs = dict(expected_validators=cohort, schema=schema, protocol_id="alignment-test-v1")
+            result = method.compare(prepared, records, **kwargs)
+            self.assertEqual(len(result["pairwise"]), count*(count-1)//2)
+            self.assertTrue(result["relation_agreement"])
+            self.assertIsNone(result["accepted_relation"])
+            self.assertEqual(result["canonical_changes"], 0)
+            self.assertEqual(method.compare(prepared, records[:-1], **kwargs)["status"], "incomplete")
+            with self.assertRaisesRegex(ValidationError, "validator_set"):
+                method.compare(prepared[:-1], records[:-1], **kwargs)
+            with self.assertRaisesRegex(ValidationError, "receipt_binding"):
+                method.compare(prepared, records + records[:1], **kwargs)

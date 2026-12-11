@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import json
 
 from auditor.models.integrity import encode
-from auditor.protocols.wa_va_multi_agent_v1 import prepare_synthetic
+from auditor.tests.support.experiment import prepare_synthetic
 from auditor.tests.support.controller import run_local_mock
 from auditor.storages.store import GitReservationStore
 from auditor.tests.support.deployment import pilot_store

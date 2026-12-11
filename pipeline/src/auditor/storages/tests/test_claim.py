@@ -9,7 +9,7 @@ from auditor.models.contracts import ValidationError
 from auditor.tests.support.deployment import REPOSITORY, BRANCH, ACTOR, activation_message
 from auditor.tests.support.deployment import GitReservationStore, REF
 from auditor.tests.support.deployment import pilot_store
-from auditor.services.planning import claim_batch, verify_extension
+from auditor.tests.support.experiment import claim_batch, verify_extension
 
 import copy
 from auditor.tests.support.deployment import validate_gate

@@ -71,3 +71,11 @@ FAILURES = frozenset(("http_error", "transport_unknown_outcome", "invalid_respon
 # Existing wire size limits; not a scientific protocol.
 REQUEST_LIMIT = 6000
 RESPONSE_LIMIT = 1_000_000
+
+
+@dataclass(frozen=True)
+class ReceiptIdentity:
+    identity: dict
+    validator: Validator
+    primary_ids: tuple
+    evidence_ids: tuple

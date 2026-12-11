@@ -1,7 +1,7 @@
 """Synthetic execution fixtures; never a production execution entry point."""
 from auditor.models.contracts import FAILURES, ValidationError
 from auditor.models.wire import failure
-from auditor.protocols.wa_va_multi_agent_v1 import normalize
+from auditor.tests.support.experiment import normalize
 from auditor.tests.support.deployment import validate_gate
 from auditor.storages.ledger import Ledger
 

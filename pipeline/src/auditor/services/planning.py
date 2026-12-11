@@ -1,25 +1,34 @@
 """Plan assembly for the frozen v1 pilot. No new execution scope."""
-from functools import partial
 from auditor.models.contracts import REQUEST_LIMIT
 from auditor.models.integrity import HEX, ID, require, utc, positive, encode, digest
-from auditor.protocols.wa_va_multi_agent_v1 import (historical_validators, frozen_reservations,
-    RESERVED_TOKENS, MINUTE_TOKENS, DAILY_TOKENS, validate_identity as validate_protocol_identity)
-from auditor.protocols import wa_va_multi_agent_v1 as protocol
 from auditor.models import reservation as journal
-from auditor.adapters.sources import stream_frozen_source
 
-# The v1 journal uses the frozen validator contract, not the active catalog.
-def validate_identity(identity):
+# Bind journal identities to the explicitly selected historical contract.
+def validate_identity(identity, *, experiment):
     journal.validate_identity_shape(identity)
-    validate_protocol_identity(identity)
+    experiment.validate_identity(identity)
 
-index = partial(journal.index, identity_check=validate_protocol_identity)
-append_validated_plan = partial(journal.append_validated_plan, identity_check=validate_protocol_identity)
-claim_batch = partial(journal.claim_batch, identity_check=validate_protocol_identity)
-verify_extension = partial(journal.verify_extension, identity_check=validate_protocol_identity)
+
+def index(state, *, experiment):
+    return journal.index(state, identity_check=experiment.validate_identity)
+
+
+def append_validated_plan(previous, plan, *, experiment, now=None):
+    return journal.append_validated_plan(previous, plan, identity_check=experiment.validate_identity, now=now)
+
+
+def claim_batch(previous, *, binding, nonce, experiment, now=None, observation=None):
+    return journal.claim_batch(previous, binding=binding, nonce=nonce,
+        identity_check=experiment.validate_identity, now=now, observation=observation)
+
+
+def verify_extension(previous, candidate, *, experiment, previous_commit=None):
+    return journal.verify_extension(previous, candidate, identity_check=experiment.validate_identity,
+        previous_commit=previous_commit)
+
 
 def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
-              reservations, provider_budgets, rights_ref, paid_budget=0):
+              reservations, provider_budgets, rights_ref, experiment, paid_budget=0):
     """Build a manifest to be reviewed by the owner before any execution.
 
     reservations maps request hashes to conservative reviewed token bounds.
@@ -36,8 +45,8 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
     totals = {}
     scope = prepared[0].scope
     for p in prepared:
-        require(p.scope == scope and scope in ("synthetic", "frozen_wa_va"), "mixed_scope")
-        require(p.validator == historical_validators().get(p.validator.id), "validator_configuration")
+        require(p.scope == scope and scope in ("synthetic", experiment.profile.scope), "mixed_scope")
+        require(p.validator == experiment.historical_validators().get(p.validator.id), "validator_configuration")
         require(len(p.body) <= REQUEST_LIMIT, "request_size")
         identity = p.identity
         key = (p.task_id, p.validator.id)
@@ -71,16 +80,17 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
             "provider_budgets": provider_budgets,
             "attempts": sorted(attempts, key=lambda a: a["identity"]["request_sha256"])}
 
-def candidate_plan(prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref):
+def candidate_plan(prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref, experiment):
     prepared = tuple(prepared)
-    reservations = frozen_reservations(prepared)
+    reservations = experiment.frozen_reservations(prepared)
+    policy = experiment.profile.policy
     return make_plan(activation_id=activation_id, approval_ref=approval_ref,
         revision=revision, expires_at=expires_at, prepared=prepared,
-        reservations=reservations, provider_budgets={"groq":{"requests":8,"tokens":RESERVED_TOKENS}},
-        rights_ref=rights_ref, paid_budget=0)
+        reservations=reservations, provider_budgets={policy.provider_id:{"requests":policy.max_requests,"tokens":policy.reserved_tokens}},
+        rights_ref=rights_ref, paid_budget=policy.paid_budget,experiment=experiment)
 
 
-def reserve_batch(previous, approved_plan, prepared, *, now=None):
+def reserve_batch(previous, approved_plan, prepared, *, experiment, now=None):
     """Construct an append-only replacement; caller MUST atomically publish it.
 
     All attempts are held before launch, even if the job crashes or never
@@ -94,10 +104,10 @@ def reserve_batch(previous, approved_plan, prepared, *, now=None):
         reservations={a["identity"]["request_sha256"]: a["reserved_tokens"]
                       for a in plan["attempts"]},
         provider_budgets=plan["provider_budgets"], rights_ref=plan["rights_ref"],
-        paid_budget=plan["paid_budget"])
+        paid_budget=plan["paid_budget"],experiment=experiment)
     require(encode(expected) == encode(plan), "plan_binding")
-    return append_validated_plan(previous,plan,now=now)
+    return append_validated_plan(previous,plan,now=now,experiment=experiment)
 
-def reconstruct(*,groq_pilot=False):
-    """Explicit source acquisition; the protocol receives a bounded reader."""
-    return protocol.reconstruct(stream_frozen_source, groq_pilot=groq_pilot)
+def reconstruct(*, experiment, source_stream, verify_node, include_new=False):
+    """Explicit source acquisition; the application receives a bounded reader."""
+    return experiment.reconstruct(source_stream, verify_node, include_new=include_new)

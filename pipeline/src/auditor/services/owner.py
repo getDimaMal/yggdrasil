@@ -5,7 +5,7 @@ and retrieve actual run/job metadata from GitHub before calling claim or
 finalize. These methods do not authenticate caller-supplied API metadata.
 No CLI accepts an arbitrary log file as an execution authorization.
 """
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 import secrets
 from auditor.services.authorization import (plan_from_approval, validate_reservation_binding,
@@ -14,17 +14,18 @@ from auditor.adapters.github import observe_workflow, verify_observation_continu
 from auditor.services.publication import (candidate_publication, attach_observed_receipt,
     LIVE_SCHEMA, validate_live_bundle, validate_bundle, build_bundle, result_pointer)
 from auditor.services.planning import append_validated_plan, verify_extension, claim_batch, reserve_batch
-from auditor.protocols.wa_va_multi_agent_v1 import validate_identity
+from auditor.services.planning import validate_identity
+from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
 from auditor.storages.store import GitReservationStore, StoreChecks
 from auditor.models.context import ExecutionContext, WorkflowIdentity
 from auditor.services.authorization import require_execution_context
 from auditor.config.loaders import load_storage_configuration
-from auditor.config.loaders import load_historical_identity
 
 
 @dataclass(frozen=True)
 class _ResultCheck:
+    experiment: Experiment
     identity: WorkflowIdentity | None = None
 
     def __call__(self,bundle,batch,claim_commit):
@@ -35,47 +36,57 @@ class _ResultCheck:
                 # An archived workflow remains bound to its pinned provenance,
                 # not to a later reviewed launch context. Full observation
                 # validation still checks all fields against the selected identity.
-                historical = load_historical_identity()
+                historical = self.experiment.profile.historical_identity
                 if all(observation.get(k) == v for k, v in (
                     ("repository", historical.repository), ("workflow", historical.workflow),
                     ("workflow_id", historical.workflow_id), ("workflow_name", historical.workflow_name),
                     ("job", historical.job_name), ("branch", historical.ref))):
                     identity = historical
-            return validate_live_bundle(bundle,batch,claim_commit,identity=identity)
-        return validate_bundle(bundle,batch,claim_commit)
+            return validate_live_bundle(bundle,batch,claim_commit,identity=identity,experiment=self.experiment)
+        return validate_bundle(bundle,batch,claim_commit,experiment=self.experiment)
 
 
-# Explicit composition of the historical contract; no I/O at import.
-PILOT_STORE_CHECKS = StoreChecks(validate_identity, reserve_batch, validate_gate,
-                                _ResultCheck(), build_bundle, result_pointer)
+@dataclass(frozen=True)
+class _BoundCheck:
+    callback: object
+    experiment: Experiment
+
+    def __call__(self, *args, **kwargs):
+        return self.callback(*args, experiment=self.experiment, **kwargs)
 
 
-def pilot_store(*, configuration, context=None):
-    # Network destinations come from the reviewed deployment configuration,
-    # not from the activation, plan, event or an arbitrary remote override.
+def store_checks(experiment, identity=None):
+    """Bind immutable, explicitly selected verification dependencies."""
+    return StoreChecks(_BoundCheck(validate_identity, experiment),
+        _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_gate, experiment),
+        _ResultCheck(experiment, identity), _BoundCheck(build_bundle, experiment),
+        _BoundCheck(result_pointer, experiment))
+
+
+def pilot_store(*, configuration, experiment, context=None):
+    # Network destinations come from the reviewed deployment configuration.
     if not isinstance(configuration.remote, Path):
         require(configuration==load_storage_configuration(),"execution_storage_binding")
-    checks=PILOT_STORE_CHECKS
     if context is not None:
         require(type(context) is ExecutionContext and configuration==context.storage,
                 "execution_storage_binding")
-        checks=replace(checks,result=_ResultCheck(context.identity))
+    checks=store_checks(experiment, None if context is None else context.identity)
     return GitReservationStore(checks=checks, configuration=configuration)
 
 
-def reservation_candidate(previous,approval,*,identity):
-    plan=plan_from_approval(approval,identity=identity)
-    return plan,append_validated_plan(previous,plan)
+def reservation_candidate(previous,approval,*,identity,experiment):
+    plan=plan_from_approval(approval,identity=identity,experiment=experiment)
+    return plan,append_validated_plan(previous,plan,experiment=experiment)
 
-def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,identity):
-    binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event,identity=identity)
+def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,identity,experiment):
+    binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event,identity=identity,experiment=experiment)
     observation=observe_workflow(run,job,run_id=binding["run_id"],
                                 activation_sha=binding["activation_sha"],phase="claim",identity=identity)
-    candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation)
-    verify_extension(snapshot[1],candidate,previous_commit=snapshot[0])
+    candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation,experiment=experiment)
+    verify_extension(snapshot[1],candidate,previous_commit=snapshot[0],experiment=experiment)
     return binding,candidate
 
-def observed_result_candidate(snapshot,*,run,job,read_job_logs,identity):
+def observed_result_candidate(snapshot,*,run,job,read_job_logs,identity,experiment):
     head,previous=snapshot
     require(bool(previous["batches"]),"result_claim")
     batch=previous["batches"][-1]
@@ -90,8 +101,8 @@ def observed_result_candidate(snapshot,*,run,job,read_job_logs,identity):
     require(callable(read_job_logs),"controller_job_log_reader")
     logs=read_job_logs(observation["repository"],observation["job_id"])
     bundle=attach_observed_receipt(logs,batch=batch,claim_commit=head,
-        observation=observation,identity=identity)
-    candidate,pointer=candidate_publication(previous,head,bundle,identity=identity)
+        observation=observation,identity=identity,experiment=experiment)
+    candidate,pointer=candidate_publication(previous,head,bundle,identity=identity,experiment=experiment)
     return candidate,bundle,pointer
 
 class OwnerService:
@@ -101,19 +112,20 @@ class OwnerService:
     metadata and normalized results may be published. Do not retry ambiguous
     writes. A claim belongs only to the observed run, not to a later runner.
     """
-    def __init__(self,store,*,context=None):
+    def __init__(self,store,*,experiment,context=None):
         require(type(store) is GitReservationStore and not store.read_only,
                 "controller_store")
         self.context=require_execution_context(context,store)
         require(store.configuration==load_storage_configuration(),"execution_storage_binding")
-        require(store.checks==replace(PILOT_STORE_CHECKS,result=_ResultCheck(context.identity)),
+        require(store.checks==store_checks(experiment,context.identity),
                 "controller_store")
+        self.experiment=experiment
         self.store=store
     def reserve(self,approval,*,expected_head,publication_approved=False):
         require_execution_context(self.context,self.store)
         def transition(head, previous):
             require(approval.get("revision")==self.context.reviewed_revision,"execution_revision")
-            plan,candidate=reservation_candidate(previous,approval,identity=self.context.identity)
+            plan,candidate=reservation_candidate(previous,approval,identity=self.context.identity,experiment=self.experiment)
             return candidate,None,plan
         plan,sha,state_hash=self.store._publish_transition(
             expected_head=expected_head,publication_approved=publication_approved,
@@ -126,7 +138,7 @@ class OwnerService:
             require(plan.get("revision")==self.context.reviewed_revision,"execution_revision")
             binding,candidate=observed_claim_candidate((head,previous),plan,event=event,
                 activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32),
-                identity=self.context.identity)
+                identity=self.context.identity,experiment=self.experiment)
             return candidate,None,binding
         binding,sha,state_hash=self.store._publish_transition(
             expected_head=expected_head,publication_approved=publication_approved,
@@ -145,7 +157,7 @@ class OwnerService:
             require(bool(previous["batches"]) and previous["batches"][-1]["revision"]
                     ==self.context.reviewed_revision,"execution_revision")
             candidate,bundle,pointer=observed_result_candidate((head,previous),
-                run=run,job=job,read_job_logs=read_job_logs,identity=self.context.identity)
+                run=run,job=job,read_job_logs=read_job_logs,identity=self.context.identity,experiment=self.experiment)
             return candidate,bundle,pointer
         pointer,sha,state_hash=self.store._publish_transition(
             expected_head=expected_head,publication_approved=publication_approved,

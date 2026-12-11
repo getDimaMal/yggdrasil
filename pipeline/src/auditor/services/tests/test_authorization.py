@@ -50,7 +50,7 @@ class AcademicLiveTests(unittest.TestCase):
                 self.fixture.check_claim_readback(now=now)
 
     def test_claim_cannot_be_consumed_twice(self):
-        from auditor.services.authorization import candidate_claim
+        from auditor.tests.support.experiment import candidate_claim
         with self.assertRaises(ValidationError):
             candidate_claim(self.fixture.claimed,binding=self.fixture.binding,nonce="f"*64,
                             now="2026-01-01T00:02:01+00:00")

@@ -81,3 +81,52 @@ class ExecutionContext:
                 and HEX.fullmatch(self.reviewed_revision), "execution_context")
         require(self.storage.remote == "https://github.com/" + self.identity.repository + ".git",
                 "execution_storage_repository")
+
+
+@dataclass(frozen=True)
+class ExecutionPolicy:
+    """Reviewed experiment-specific limits; no universal defaults."""
+    provider_id: str
+    reserved_tokens: int
+    minute_tokens: int
+    daily_tokens: int
+    spacing_seconds: int
+    max_batch_seconds: int
+    max_requests: int
+    reservation_margin: int
+    paid_budget: int
+    max_daily_requests: int
+    max_approval_seconds: int
+
+
+@dataclass(frozen=True)
+class ExperimentProfile:
+    """Immutable verified inputs. Bytes preserve the original JSON contracts."""
+    experiment_id: str
+    protocol_id: str
+    scope: str
+    preparation_schema: str
+    source_url: str
+    source_version: str
+    source_sha256: str
+    task_sha256: str
+    protocol_blob: str
+    preparation_blob: str
+    history_blob: str
+    comparison_blob: str
+    assessment_blob: str
+    history_path: str
+    comparison_path: str
+    assessment_path: str
+    protocol_bytes: bytes
+    primary_bytes: bytes
+    selected_tasks_bytes: bytes
+    preparation_bytes: bytes
+    history_bytes: bytes
+    comparison_bytes: bytes
+    assessment_bytes: bytes
+    validators: tuple
+    baseline_validator: str
+    new_validators: tuple
+    policy: ExecutionPolicy
+    historical_identity: WorkflowIdentity

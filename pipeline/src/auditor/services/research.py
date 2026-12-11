@@ -6,19 +6,10 @@ unexported source text, fetch GitHub receipts, adjudicate relations or run model
 from collections import Counter
 import json
 
-from auditor.protocols import wa_va_multi_agent_v1 as protocol
-
-COMPARISON = "data/reviews/results/wa-va-math-multi-agent-v1.json"
-ASSESSMENT = "data/reviews/assessments/wa-va-math-multi-agent-v1.json"
-HISTORY = "data/reviews/wa-va-math/ai/wa_va_groq_pilot_v1.json"
-
-
-def verify_research():
-    """Verify the pinned research snapshot without Git or provider calls."""
-    # The existing pipeline manifest and review helpers are acquired explicitly.
-    # In particular validate_manifest resolves its root when imported.
-    from validate_manifest import ROOT, MANIFEST, HEX, blob_sha, digest, require, sha
-    from review import task_id
+def verify_research(*, experiment, manifest, task_id):
+    """Verify the explicitly selected historical evidence contract offline."""
+    from validate_manifest import HEX, blob_sha, digest, require, sha
+    profile = experiment.profile
 
     def unique(rows, key, code):
         require(isinstance(rows, list), code)
@@ -27,8 +18,7 @@ def verify_research():
         return result
 
 
-    def pinned_json(path, pins):
-        raw = (ROOT / path).read_bytes()
+    def pinned_json(raw, path, pins):
         require(blob_sha(raw) == pins[path], "research_blob:" + path)
         return json.loads(raw)
 
@@ -53,31 +43,30 @@ def verify_research():
         return {"code": node["statement_code"], "grades": node["grades"],
                 "case_uri": node["case_uri"]}
 
-    manifest = json.loads((ROOT / MANIFEST).read_bytes())
     pins = {o["path"]: o["git_blob_sha256"] for o in manifest["evidence_objects"]}
-    primary_raw = (protocol.BASE / "primary_tasks.json").read_bytes()
-    require(sha(primary_raw) == protocol.TASK_SHA, "research_primary_digest")
+    primary_raw = profile.primary_bytes
+    require(sha(primary_raw) == profile.task_sha256, "research_primary_digest")
     primary = json.loads(primary_raw)
     primary_by_id = unique(primary, "task_id", "research_primary_duplicate")
-    require(len(primary_by_id) == 96, "research_primary_population")
+    require(len(primary_by_id) == len(primary), "research_primary_population")
     for t in primary:
         require(t["task_id"] == task_id(t["washington"]["node"]["id"],
                                          t["virginia"]["node"]["id"]), "research_task_identity")
 
-    frozen = protocol.frozen_tasks()
+    frozen = experiment.frozen_tasks()
     ids = {t["task_id"] for t in frozen}
-    nodes, evidence = protocol.descriptors(frozen)
-    validators = protocol.pilot_validators()
-    prepared = protocol.load_frozen_preparation()
+    nodes, evidence = experiment.method.descriptors(frozen)
+    validators = experiment.pilot_validators()
+    prepared = experiment.load_frozen_preparation()
     preparation = unique(prepared["tasks"], "task_id", "research_preparation_duplicate")
-    old = pinned_json(HISTORY, pins)
-    comparison = pinned_json(COMPARISON, pins)
-    assessment = pinned_json(ASSESSMENT, pins)
+    old = pinned_json(profile.history_bytes, profile.history_path, pins)
+    comparison = pinned_json(profile.comparison_bytes, profile.comparison_path, pins)
+    assessment = pinned_json(profile.assessment_bytes, profile.assessment_path, pins)
     old_attempts = unique(old["attempts"], "task_id", "research_history_duplicate")
     old_comparisons = unique(old["comparisons"], "task_id", "research_history_comparison_duplicate")
     results = unique(comparison["tasks"], "task_id", "research_comparison_duplicate")
     reviews = unique(assessment["tasks"], "task_id", "research_assessment_duplicate")
-    require(len(ids) == 4 and ids <= set(primary_by_id)
+    require(len(ids) == len(frozen) and ids <= set(primary_by_id)
             and all(set(rows) == ids for rows in
                     (preparation, old_attempts, old_comparisons, results, reviews)),
             "research_task_coverage")
@@ -90,14 +79,14 @@ def verify_research():
             and assessment["mode"] == "provisional_scientific_adjudication",
             "research_schema")
     require(old["source"]["nodes_sha256"] == prepared["source_sha256"] ==
-            comparison["source"]["nodes_sha256"] == protocol.SOURCE_SHA
+            comparison["source"]["nodes_sha256"] == profile.source_sha256
             and old["source"]["primary_tasks_sha256"] == comparison["source"]["tasks_sha256"] ==
-            protocol.TASK_SHA and assessment["source"] == comparison["source"],
+            profile.task_sha256 and assessment["source"] == comparison["source"],
             "research_source_binding")
-    require(assessment["protocol"]["baseline_blob"] == protocol.PROTOCOL_BLOB
-            and assessment["verification"]["comparison_blob"] == pins[COMPARISON]
-            and comparison["historical"]["path"] == HISTORY
-            and comparison["historical"]["blob"] == pins[HISTORY] == protocol.HISTORY_BLOB,
+    require(assessment["protocol"]["baseline_blob"] == profile.protocol_blob
+            and assessment["verification"]["comparison_blob"] == pins[profile.comparison_path]
+            and comparison["historical"]["path"] == profile.history_path
+            and comparison["historical"]["blob"] == pins[profile.history_path] == profile.history_blob,
             "research_lineage")
     live = comparison["live"]
     require(assessment["verification"]["journal_head"] == live["result_commit"]
@@ -107,14 +96,14 @@ def verify_research():
             and type(live["job_id"]) is int and live["job_id"] > 0,
             "research_live_lineage")
 
-    schema = protocol.baseline()[0]["response_format"]["json_schema"]["schema"]
+    schema = experiment.decision_schema()
     request_hashes = set()
     historical_tokens = live_tokens = old_relation_matches = old_grade_matches = 0
     relation_unanimous = grade_unanimous = no_model_match = majority_disagrees = 0
     agreement = {v: {"relation_matches": 0, "grade_matches": 0, "both_match": 0, "n": 0}
                  for v in validators}
     new_requests = {(r["task_id"], r["validator"]): r for r in prepared["new_requests"]}
-    require(len(new_requests) == len(prepared["new_requests"]) == 8,
+    require(len(new_requests) == len(prepared["new_requests"]) == profile.policy.max_requests,
             "research_new_request_duplicate")
     for tid in sorted(ids):
         task = primary_by_id[tid]
@@ -141,18 +130,18 @@ def verify_research():
         old_labels = labels(old_decision, schema)
         usage = historical["usage"]
         require(attempt["state"] == "provisional" and identity["task_id"] == tid
-                and identity["provider"] == attempt["provider"] == validators["groq"].provider.id
-                and identity["model"] == validators["groq"].model.name
+                and identity["provider"] == attempt["provider"] == validators[profile.baseline_validator].provider.id
+                and identity["model"] == validators[profile.baseline_validator].model.name
                 and attempt["attempt_id"] == digest(identity)
-                and identity["request_sha256"] == attempt["request_sha256"] == requests["groq"]["request_sha256"]
-                and historical["source_sha256"] == protocol.SOURCE_SHA
-                and historical["primary_tasks_sha256"] == protocol.TASK_SHA,
+                and identity["request_sha256"] == attempt["request_sha256"] == requests[profile.baseline_validator]["request_sha256"]
+                and historical["source_sha256"] == profile.source_sha256
+                and historical["primary_tasks_sha256"] == profile.task_sha256,
                 "research_history_binding")
         require(all(count(usage[k]) for k in ("input_tokens", "output_tokens", "total_tokens"))
                 and usage["total_tokens"] == usage["input_tokens"] + usage["output_tokens"]
                 and attempt["actual_tokens"] == usage["total_tokens"] == prep["historical_actual_tokens"]
                 and attempt["token_reservation"] == prep["historical_reserved_tokens"] ==
-                requests["groq"]["reservation_floor"], "research_history_tokens")
+                requests[profile.baseline_validator]["reservation_floor"], "research_history_tokens")
         require((old_comparison["groq_relation"], old_comparison["groq_grade"]) == old_labels
                 and old_comparison["prior_relation"] in schema["properties"]["relation"]["enum"]
                 and old_comparison["prior_grade"] in schema["properties"]["grade_comparison"]["enum"]
@@ -187,7 +176,7 @@ def verify_research():
             require(HEX.fullmatch(req_hash) and req_hash not in request_hashes
                     and row["request_sha256"] == req_hash
                     and row["model"] == scored["model"] == validator.model.name
-                    and validator.provider.id == "groq"
+                    and validator.provider.id == profile.policy.provider_id
                     and count(req["request_bytes"]) and req["request_bytes"] > 0
                     and req["reservation_floor"] == req["request_bytes"] + validator.max_output
                     and count(row["tokens"]), "research_request_binding")
@@ -196,7 +185,7 @@ def verify_research():
             require(labels(scored, schema) == model_labels, "research_assessment_model_labels")
             relations.append(model_labels[0])
             grades.append(model_labels[1])
-            if name == "groq":
+            if name == profile.baseline_validator:
                 require(row["origin"] == "historical_frozen"
                         and model_labels == old_labels and row["tokens"] == attempt["actual_tokens"],
                         "research_historical_result")
@@ -204,7 +193,7 @@ def verify_research():
             else:
                 new = new_requests.pop((tid, name), None)
                 require(new == dict(req, task_id=tid, payload_sha256=prep["payload_sha256"],
-                                    reserved_tokens=req["reservation_floor"] + 256)
+                                    reserved_tokens=req["reservation_floor"] + profile.policy.reservation_margin)
                         and row["origin"] == "live_" + str(live["run_id"])
                         and row["tokens"] <= new["reserved_tokens"], "research_live_result")
                 live_tokens += row["tokens"]
@@ -235,7 +224,7 @@ def verify_research():
             and old["summary"]["grade_agreements"] == old_grade_matches
             and live["results"] == prepared["allocated_requests"] == n * (len(validators) - 1)
             and live["reported_tokens"] == live_tokens
-            and live["reserved_tokens"] == prepared["allocated_tokens"] == protocol.RESERVED_TOKENS
+            and live["reserved_tokens"] == prepared["allocated_tokens"] == profile.policy.reserved_tokens
             and live["overruns"] == 0, "research_token_and_count_totals")
     require(comparison["comparison"] == {"tasks": n, "results": len(request_hashes),
             "relation_unanimous": relation_unanimous, "grade_unanimous": grade_unanimous,
