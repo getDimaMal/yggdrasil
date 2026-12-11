@@ -150,24 +150,78 @@ class ProfileIntegrityTests(unittest.TestCase):
 
 class ProspectiveProfileTests(unittest.TestCase):
     def setUp(self):
+        """Generate a one-task, offline-only current-format profile from pinned inputs."""
+        from pathlib import Path
+        from shutil import copyfile
         from auditor import compose_experiment
+        from auditor.config.loaders import decode_historical_validator_snapshot
         from auditor.protocols import academic_alignment
         from validate_research import ROOT
-        self.entry = {"profile": "data/reviews/manifests/wa-va-math-multi-agent-v2-profile.json",
-            "git_blob_sha256": "94b043ed47cf65feda3af3434d841513e4c447b182aaebf1e8ad06ebcba87a7a"}
-        self.experiment = compose_experiment(profile_path=self.entry["profile"],
-            expected_blob=self.entry["git_blob_sha256"], repository_root=ROOT, method=academic_alignment)
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = root = Path(directory.name)
+
+        def write(path, value):
+            # Preserve the explicit validator ordering in the snapshot.
+            raw = json.dumps(value, ensure_ascii=False).encode()
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+            return digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+
+        original = historical_experiment()
+        policy = original.profile.policy
+        inputs = {key: copy.deepcopy(ref) for key, ref in PROFILE["inputs"].items()
+                  if key not in ("infrastructure", "validator_snapshot")}
+        for ref in inputs.values():
+            target = root / ref["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(ROOT / ref["path"], target)
+        snapshot = decode_historical_validator_snapshot(json.loads(
+            (ROOT / PROFILE["inputs"]["validator_snapshot"]["path"]).read_bytes()))
+        snapshot_path = "data/fixtures/validator-snapshot.json"
+        inputs["validator_snapshot"] = {
+            "path": snapshot_path, "git_blob_sha256": write(snapshot_path, snapshot)}
+        task = original.frozen_tasks()[0]
+        record = next(t for t in original.historical_preparation()["tasks"]
+                      if t["task_id"] == task["task_id"])
+        validators = list(snapshot["validators"])
+        rows = [dict(row, task_id=task["task_id"], payload_sha256=record["payload_sha256"],
+                     reserved_tokens=row["reservation_floor"] + policy.reservation_margin)
+                for row in record["requests"]]
+        ident = "prospective-test-fixture"
+        doc = {
+            "schema": "experiment-profile", "version": 2, "experiment_id": ident,
+            "protocol_id": original.profile.protocol_id, "scope": original.profile.scope,
+            "preparation_schema": "experiment-preparation", "inputs": inputs,
+            "validators": {"cohort": PROFILE["validators"]["cohort"], "ids": validators},
+            "execution_policy": dict(PROFILE["execution_policy"],
+                reserved_tokens=sum(r["reserved_tokens"] for r in rows),
+                minute_tokens=policy.minute_tokens, daily_tokens=policy.daily_tokens,
+                max_requests=len(rows), paid_budget=0),
+            "preparation": {
+                "schema": "experiment-preparation", "version": 1, "mode": "prepared_plan",
+                "experiment_id": ident, "source_sha256": original.profile.source_sha256,
+                "task_ids": [task["task_id"]],
+                "descriptor_count": len(academic_alignment.descriptors([task])[0]),
+                "request_validators": validators, "new_requests": rows,
+                "provider_calls": 0, "canonical_changes": 0, "execution_authorized": False}}
+        path = "data/fixtures/experiment-profile.json"
+        self.entry = {"profile": path, "git_blob_sha256": write(path, doc)}
+        self.experiment = compose_experiment(profile_path=path,
+            expected_blob=self.entry["git_blob_sha256"], repository_root=root,
+            method=academic_alignment)
         self.profile = self.experiment.profile
 
     def test_profile_is_independent_of_completed_results(self):
         from pathlib import Path
         from shutil import copyfile
-        from validate_research import ROOT
         from auditor import compose_experiment
         from auditor.protocols import academic_alignment
         from auditor.models.context import ExperimentProfile
         entry = self.entry
-        doc = json.loads((ROOT / entry["profile"]).read_bytes())
+        doc = json.loads((self.root / entry["profile"]).read_bytes())
         self.assertIs(type(self.profile), ExperimentProfile)
         self.assertIs(type(historical_experiment().profile), ExperimentProfile)
         self.assertNotIn("evidence", doc)
@@ -177,27 +231,30 @@ class ProspectiveProfileTests(unittest.TestCase):
             for path in [entry["profile"], *(r["path"] for r in doc["inputs"].values())]:
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                copyfile(ROOT / path, target)
+                copyfile(self.root / path, target)
             self.assertEqual(compose_experiment(profile_path=entry["profile"],
                 expected_blob=entry["git_blob_sha256"], repository_root=root,
                 method=academic_alignment), self.experiment)
 
-    def test_all_twelve_requests_and_bounded_budget(self):
+    def test_request_coverage_and_bounded_budget(self):
         from auditor.models.integrity import encode
         p = self.profile.policy
         report = self.experiment.load_frozen_preparation()
         views, attempts = self.experiment.frozen_receipt_views()
-        self.assertEqual((len(views), len(attempts), p.max_requests), (12, 12, 12))
-        self.assertEqual(sum(r["reserved_tokens"] for r in attempts), 65051)
-        self.assertEqual(max(r["reserved_tokens"] for r in attempts), 5712)
-        self.assertEqual(p.paid_budget, 0)
-        self.assertEqual(report["descriptor_count"], 35)
-        self.assertIs(report["execution_authorized"], False)
         historical = historical_experiment()
-        original = historical.historical_preparation()
-        self.assertEqual(set(views), {r["request_sha256"] for t in original["tasks"]
-                                     for r in t["requests"]})
-        self.assertEqual(self.profile.selected_tasks_bytes, historical.profile.selected_tasks_bytes)
+        task = historical.frozen_tasks()[0]
+        original = next(t for t in historical.historical_preparation()["tasks"]
+                        if t["task_id"] == task["task_id"])
+        count = len(original["requests"])
+        self.assertEqual((len(views), len(attempts), p.max_requests), (count, count, count))
+        self.assertEqual(sum(r["reserved_tokens"] for r in attempts), p.reserved_tokens)
+        self.assertEqual(max(r["reserved_tokens"] for r in attempts),
+                         max(r["reservation_floor"] for r in original["requests"]) + p.reservation_margin)
+        self.assertEqual(p.paid_budget, 0)
+        self.assertEqual(report["descriptor_count"], len(self.experiment.method.descriptors([task])[0]))
+        self.assertIs(report["execution_authorized"], False)
+        self.assertEqual(set(views), {r["request_sha256"] for r in original["requests"]})
+        self.assertEqual(self.profile.selected_tasks_bytes, encode([task]))
         self.assertEqual(self.profile.protocol_bytes, historical.profile.protocol_bytes)
         self.assertEqual(len(historical.frozen_receipt_views()[0]), 8)
         altered = copy.deepcopy(report)
@@ -210,9 +267,9 @@ class ProspectiveProfileTests(unittest.TestCase):
         from auditor.models.integrity import encode
         from auditor.services.experiment import Experiment
         p = self.profile
-        for changes in (dict(max_batch_seconds=1100), dict(spacing_seconds=1),
-                        dict(max_requests=13), dict(reserved_tokens=65052),
-                        dict(minute_tokens=4000), dict(paid_budget=1)):
+        for changes in (dict(max_batch_seconds=1), dict(spacing_seconds=1),
+                        dict(max_requests=p.max_requests+1), dict(reserved_tokens=p.reserved_tokens+1),
+                        dict(minute_tokens=1), dict(paid_budget=1)):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
                 Experiment(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
         for field, value in (("reserved_tokens", True), ("request_bytes", 0),
@@ -246,20 +303,21 @@ class ProspectiveProfileTests(unittest.TestCase):
     def test_current_profile_cannot_use_legacy_validator_schema(self):
         from pathlib import Path
         from shutil import copyfile
-        from validate_research import ROOT
         entry = self.entry
-        doc = json.loads((ROOT / entry["profile"]).read_bytes())
+        doc = json.loads((self.root / entry["profile"]).read_bytes())
         self.assertEqual(doc["version"], 2)
-        snapshot = json.loads((ROOT / doc["inputs"]["validator_snapshot"]["path"]).read_bytes())
+        snapshot = json.loads((self.root / doc["inputs"]["validator_snapshot"]["path"]).read_bytes())
         self.assertEqual(snapshot["schema"], "validator-config-snapshot")
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for ref in doc["inputs"].values():
                 path = root / ref["path"]
                 path.parent.mkdir(parents=True, exist_ok=True)
-                copyfile(ROOT / ref["path"], path)
+                copyfile(self.root / ref["path"], path)
             doc["inputs"]["validator_snapshot"] = copy.deepcopy(PROFILE["inputs"]["validator_snapshot"])
             path = root / doc["inputs"]["validator_snapshot"]["path"]
+            from validate_research import ROOT
+            path.parent.mkdir(parents=True, exist_ok=True)
             copyfile(ROOT / doc["inputs"]["validator_snapshot"]["path"], path)
             raw = json.dumps(doc).encode()
             profile_path = root / entry["profile"]
@@ -271,13 +329,12 @@ class ProspectiveProfileTests(unittest.TestCase):
     def test_additional_current_profile_requires_only_explicit_reviewed_inputs(self):
         from pathlib import Path
         from shutil import copyfile
-        from validate_research import ROOT
         from auditor import compose_experiment
         from auditor.protocols import academic_alignment
         from auditor.models.integrity import encode
         entry = self.entry
-        doc = json.loads((ROOT / entry["profile"]).read_bytes())
-        ident = "third-experiment-fixture"
+        doc = json.loads((self.root / entry["profile"]).read_bytes())
+        ident = "another-experiment-fixture"
         doc["experiment_id"] = doc["preparation"]["experiment_id"] = ident
 
         def blob(raw):
@@ -288,7 +345,7 @@ class ProspectiveProfileTests(unittest.TestCase):
             for ref in doc["inputs"].values():
                 target = root / ref["path"]
                 target.parent.mkdir(parents=True, exist_ok=True)
-                copyfile(ROOT / ref["path"], target)
+                copyfile(self.root / ref["path"], target)
             path = (root / entry["profile"]).with_name(ident + ".json")
             raw = encode(doc)
             path.write_bytes(raw)

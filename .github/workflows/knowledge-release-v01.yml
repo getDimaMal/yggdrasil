@@ -91,7 +91,6 @@ jobs:
           test ! -e .git
           export PYTHONPATH="$PWD/pipeline/src"
           python -m auditor.tests.readiness_cli --verify-frozen-publication > "$RUNNER_TEMP/historical-replay.json"
-          python -m auditor.tests.readiness_cli --verify-prospective data/reviews/manifests/wa-va-math-multi-agent-v2-profile.json 94b043ed47cf65feda3af3434d841513e4c447b182aaebf1e8ad06ebcba87a7a
           python - "$RUNNER_TEMP/historical-replay.json" <<'PY'
           import json, sys
           from dataclasses import replace
