@@ -1,94 +1,295 @@
 # Auditor
 
-Domain of the [Knowledge Pipeline](../../README.md) for bounded scientific review, execution and evidence verification. Currently supports the reviewed academic alignment experiment, not a general execution engine.
+The auditor is the scientific review and bounded execution domain of the
+[Knowledge Pipeline](../../README.md). Its current scientific method is academic
+alignment. Its execution infrastructure is deliberately not tied to WA/VA,
+a provider, a model or a default experiment. It does not automatically accept
+scientific relations or modify the canonical graph.
+
+**Current status:** the retired development pilot is historical. The active tree
+contains no reviewed live experiment/deployment or launch workflow. Local tests
+are not execution authorization. External reconstruction and the final experiment
+remain separate acceptance steps.
 
 ## Architecture
 
-Domain-oriented modular monolith; MVC with necessary services, storage, adapters and protocols.
+A domain-oriented modular monolith with explicit composition boundaries:
 
-| Subsystem | Responsibility |
+| Path | Responsibility |
 |---|---|
-| `models/` | Pure catalog, request, receipt, journal, experiment, infrastructure, context, approval, integrity and wire contracts |
-| `manifests.py` | Reviewed current-format configuration |
-| `protocols/` | Pure scientific methods |
-| `adapters/` | External providers, GitHub and Learning Commons |
-| `storage/` | Git journal and SQLite accounting |
-| `services/` | Preparation, planning, authorization, execution, publication and verification |
-| `controllers/` | Composition and public operations |
-| `tests/` | Cross-component tests and shared fixtures |
+| `models/` | Pure catalog, experiment, infrastructure, context, approval, requests, receipts, wire, integrity and journal state contracts |
+| `manifests.py` | Read and independently verify pinned profile and infrastructure documents |
+| `protocols/academic_alignment.py` | Pure scientific payload, evidence, decision validation and comparison |
+| `adapters/github.py` | Checkout/event reads, workflow observations and receipt framing |
+| `adapters/transport.py` | Bounded HTTPS transport for an explicitly approved validator |
+| `adapters/learning_commons.py` | Bounded source acquisition and metadata verification via the existing source reader |
+| `services/experiment.py` | Profile-bound preparation, reconstruction, identity, normalization and comparison |
+| `services/planning.py` | Exact batch plans and experiment-bound journal transitions |
+| `services/authorization.py` | Approval, activation, trust and claim readback checks |
+| `services/execution.py` | Sequential execution, stopping rules and accounting |
+| `services/owner.py`, `publication.py`, `runner.py` | Owner-side transitions, receipt verification/publication and one-shot runner orchestration |
+| `storage/journal.py`, `ledger.py` | Append-only Git journal and exclusive local SQLite attempt ledger |
+| `controllers/` | Explicit composition, owner commands and runner entry point |
+| `tests/` and subsystem `tests/` | Shared fixtures, integration, reproducibility and mirrored unit tests |
 
-Models and protocols are pure; infrastructure depends on models/manifests as appropriate, services orchestrate, controllers compose. No dependency cycles or import-time application I/O. Tests are colocated; shared fixtures and integration rehearsals live directly under tests/ (no separate support hierarchy). No unnecessary package markers. Architecture tests enforce dependency directions.
+Models and protocols have no application I/O; neither selects a deployment.
+Services receive the experiment and reviewed dependencies explicitly. Storage
+depends on pure models and injected checks, not controllers or protocols.
+Production must not import tests, perform application I/O at import time, or
+introduce dependency cycles. The architecture tests enforce these boundaries.
 
-## Configuration and entry points
+## Manifests and independent trust
 
-Provider endpoints, model names, credential references, wire protocols and validators come only from the pinned experiment manifest. No active provider/model catalog or deployment JSON lives inside the auditor. No active journal configuration exists: the retired development journal is not a dependency of the first release. Offline tests generate independent synthetic profiles and storage metadata in temporary directories, using local Git repositories. The final experiment will supply its own infrastructure manifest. Freeze the experiment profile first, create its profile-bound journal genesis second, then pin the companion containing the profile digest, workflow and journal coordinates. No profile-to-infrastructure hash reference is needed, avoiding a circular digest. Shared source/method files stay independently pinned; the companion is not a second catalog.
+Keep scientific method, experiment profile and execution infrastructure distinct.
 
-`compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)` receives externally selected inputs. Owner/runner controllers require an explicit experiment and independently reviewed execution context. The caller supplies ExecutionTrust (explicit infrastructure manifest path, independent infrastructure/profile pins and one credential reference); the auditor has no default deployment pins. `compose_context(deployment=..., reviewed_revision=...)` reads workflow identity and journal storage from that exact infrastructure manifest. Owner and runner reject independently modified workflow, storage or runtime settings. The infrastructure `runtime` section explicitly sets `claim_wait_seconds` and `claim_poll_seconds`; both are validated against hard safety ceilings. Claim polling never sleeps past the remaining wait window. The same runtime manifest contains `transport.connect_timeout_seconds` and `transport.request_timeout_seconds`; the wire adapter and execution deadline guard use the same typed transport policy. Profile preparation uses the conservative maximum attempt duration (including version check and process-exit grace), so tighter infrastructure settings cannot invalidate a prepared time budget. These anchors must be supplied by independently protected composition, never inferred from an editable activation. The exact manifest validator is passed to the bounded transport. No experiment registry or default selection in the auditor. Composition is not authorization. One experiment profile contract pins inputs and preparation independently of results. The profile contains its provider/model catalog and one explicit ordered list of validators; no external validator snapshot or duplicate cohort definition is supported. Provider wire protocols are explicit. The loader accepts only the current profile format; completed outcomes are not profile inputs. Live execution remains disabled until a separately reviewed execution path is available. The source adapter still delegates to the existing Learning Commons reader.
+| Document | Contains | Does not authorize |
+|---|---|---|
+| Scientific protocol | Method ID, system instructions, response schema, payload semantics | Model selection, quotas, launch |
+| Source-rights evidence | Source version/URL, attribution, rights and source/task digests | Provider use or execution |
+| Experiment profile | Explicit experiment ID/scope, pinned inputs, catalog, ordered validator cohort, execution policy and preparation | A live run or a journal destination |
+| Infrastructure companion | Profile blob, workflow identity, journal coordinates and runtime policy | Scientific results or owner approval |
+| Owner approval | Exact profile and reviewed code revision, window, rights/account/environment references and allocated budget | Independent attestation of those facts |
+
+The current profile embeds its catalog and preparation rather than referencing
+an external validator snapshot or completed results. Each provider declares
+`endpoint`, `credential_ref` (a secret name, not a secret) and `wire_protocol`;
+each model declares `provider_id` and `model_name`. Validators specify `id`,
+`model_id`, `max_output_tokens` and `reasoning_effort`. The current profile
+requires exactly one provider and an ordered cohort of distinct models. Every
+model in the catalog belongs to that cohort. Preparation binds experiment ID,
+source digest, selected task order and the full task-major/validator-minor
+request set; reservation attempts are separately sorted by request digest.
+
+Profile paths are canonical repository-relative paths under `data/`; duplicate
+JSON keys, extra/missing contract fields, escaping paths and mismatched pins
+are rejected. Pin the profile, protocol and source-rights bytes by SHA-256 Git
+blob digest; pin task bytes by raw SHA-256. These hashes are different: the blob
+digest includes the Git blob header. The infrastructure companion is pinned by
+raw SHA-256, independently supplied by the caller.
+
+Future reviewed provisioning order (not a provisioning command):
+
+1. Freeze the experiment profile and its source/method/task inputs.
+2. Independently create a new profile-bound root journal genesis containing
+   the empty current journal and immutable `profile.json` with `profile_blob`.
+3. Freeze the companion with `profile_blob`, `workflow`, `journal` and
+   `runtime`. The journal must be in the same repository on a distinct ref.
+4. Review the exact code revision, protected refs, workflow, provider/account
+   constraints, credential reference and companion digest outside the activation.
+
+This avoids a circular profile/infrastructure hash. No missing-state bootstrap,
+archive reuse or automatic provisioning is provided by the auditor.
+
+Public composition APIs:
+
+- `compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)`
+  selects an explicit profile and scientific method.
+- `compose_context(deployment=..., reviewed_revision=...)` resolves the
+  independently pinned infrastructure using `ExecutionTrust` (absolute companion
+  path, raw infrastructure SHA-256, profile Git blob digest and credential reference).
+- `services.owner.compose_journal(configuration=..., experiment=..., context=...)`
+  binds the journal to the reviewed context; `OwnerController` delegates to
+  `OwnerService`. `controllers.runner.main(experiment=..., context=...)` requires
+  those explicit objects; running the module without them fails closed.
+
+Admission re-resolves the complete pinned profile in memory and compares its
+resolved fields, rather than trusting a copied digest on modified configuration.
+No default experiment, model catalog, credential or deployment exists. These
+checks establish consistency inside the trusted process, not cryptographic
+attestation of the caller or protection against arbitrary malicious code.
 
 ## Contracts
 
-- Scientific protocol: `scientific-protocol`, version 1, specifies the method identifier, instructions, response schema and payload semantics; it has no provider, model, selected task, quota or launch parameters. The source-rights record documents source evidence and cannot authorize execution. The profile binds these independently pinned inputs to its execution specification.
+| Schema | Version | Purpose |
+|---|---:|---|
+| `scientific-protocol` | 1 | Scientific method (unchanged) |
+| `source-rights-v1` | name-versioned | Source evidence (unchanged) |
+| `experiment-profile` | 3 | Immutable experiment inputs and policy |
+| `experiment-preparation` | 2 | Exact embedded prepared request metadata |
+| `experiment-infrastructure` | 2 | Independently pinned execution companion |
+| `owner-approval` | 2 | Profile-bound approval metadata |
+| `batch-plan` | 1 | Reviewed reservation envelope |
+| `reservation-journal` | 2 | Durable batch history |
+| `execution-results` | 2 | Normalized records and attempt accounting |
 
-- Approval metadata: `owner-approval`, version 2 is the only supported contract; it binds the exact profile Git blob digest and reviewed revision. Unsupported versions are rejected. Valid metadata alone is not an execution grant. Every live execution requires a separately reviewed, profile-bound journal.
-- Journal: `reservation-journal`, version 2; unsupported schemas are rejected even in read-only mode. Execution requires an independently pinned `experiment-infrastructure` companion manifest, a root genesis with an immutable `profile.json` marker containing the exact profile blob digest, exact prepared request identities and an explicit workflow identity. The marker is verified at every snapshot. Existing archived bytes are unchanged.
-- Wire protocols select reviewed request/response semantics independently of provider ID.
-- Results: `execution-results`, version 2 is the only supported contract, with distinct validation for `mock`, `rehearsal` and `live`. Live receipts require explicit workflow identity and observed claim/job continuity; no retired envelope or unobserved provenance is accepted.
-- Receipt framing: `AUDITOR-LIVE-RECEIPT` in the GitHub adapter.
-- Unreleased trial formats are not supported. Previous trial evidence remains available in Git history.
+Internal schemas have one current supported version; no legacy decoder,
+automatic migration or re-pinning of archived bytes. Schema and integer version
+are validated separately (except the unchanged source-rights name-versioned
+contract).
 
-## Current internal contract versions
+Request identities bind `protocol_id`, `protocol_sha256`, `scope`, `task_id`,
+`source_sha256`, `tasks_sha256`, `payload_sha256`, `validator_id`, `provider`,
+`model` and `request_sha256`. The journal and ledger bind the exact canonical
+plan via `plan_sha256`. Canonical JSON uses UTF-8, sorted keys and no NaN.
+Semantic replay checks do not depend on a new activation or transport parameters.
 
-| Contract | Version |
-|---|---|
-| `experiment-profile` | 3 |
-| `experiment-preparation` | 2 |
-| `experiment-infrastructure` | 2 |
-| `batch-plan` | 1 |
-| `reservation-journal` | 2 |
-| `execution-results` | 2 |
-| `owner-approval` | 2 (unchanged, binds the exact profile) |
+Wire contracts are independent of provider IDs: `chat-completions-reasoning-v1`
+requires an explicit low/medium/high reasoning effort;
+`chat-completions-zero-cost-v1` requires null reasoning effort, disables
+fallback, requests zero price and requires reported zero cost. For academic
+requests the latter also requests denied data collection and zero data retention.
+Provider behavior and rights still require independent review. Public-training
+opt-in is rejected; synthetic scope is not academic execution.
 
-Only these current internal formats are supported. Profile validator order is authoritative;
-preparation independently binds experiment, source, ordered task/validator requests and
-their exact coverage. Journal and ledger digests bind the canonical batch plan bytes.
-No historical journal is migrated or re-pinned. Source rights and scientific protocol
-documents keep their original contracts.
+Result modes are distinct: `mock` (synthetic only), `rehearsal` (offline
+academic fixture only), `live` (reviewed, observed run). Live runner receipts use
+`AUDITOR-LIVE-RECEIPT` canonical JSON framing with numbered base64 chunks and a
+digest. The owner attaches independently observed run/job provenance; a hash
+or a log string alone does not authenticate it. Fixture-marked decisions are
+rejected by live validation.
+
+## Execution lifecycle
+
+The following describes the supported service path, not permission to launch.
+
+1. The owner independently reviews rights, model availability, free quota,
+   exclusive account window and publication permission. Approval binds the
+   current profile, code revision and exact budget.
+2. `OwnerService.reserve` builds the approved plan and atomically appends the
+   complete reservation. All attempts are held before launch.
+3. The activation adds only the canonical activation metadata file to the
+   reviewed parent revision. Runner checks the clean checkout, first owner
+   push, event, actor, workflow, job, approval, exact reconstruction and plan;
+   preflight checks the transport and remaining execution window.
+4. Runner creates an exclusive per-run marker and emits `AUDITOR-CLAIM-READY`.
+   The owner independently obtains actual run/job records and calls
+   `OwnerService.claim`; the fresh claim is tied to that reservation, run and
+   observed job. Runner waits within the reviewed bound, checks the exact
+   before/after transition and rechecks the head and preflight.
+5. Only then does runner read the single provider key from stdin. The executor
+   processes the exact ordered attempts sequentially, reserving each in
+   `AttemptLedger` before sending, recording normalized metadata and stopping
+   on failure, unknown outcome, overrun or inadequate remaining time.
+6. The owner obtains the exact successful run/job's logs via its trusted reader.
+   `OwnerService.finalize` verifies continuity, receipt coverage, order,
+   evidence, accounting, timestamps and digest, then atomically publishes
+   pointer and bundle. The journal validates the complete candidate tree
+   before compare-and-swap push and checks head and state again after push.
+
+The Git journal verifies the genesis/profile marker at every snapshot, single
+parent history and append-only transitions. There can be only one open batch.
+A closure is terminal and does not refund reservations; a claimed abandoned
+batch can close only after expiry. No retry or recovery of an ambiguous claim,
+request or write; inspect existing history instead. SQLite is durable for the
+same local file, not across disposable runners; it is not the cross-run journal.
 
 ## Execution safety
 
-No active live launch configuration. Never reuse the retired workflow or consumed approval.
+### Reviewed limits and hard ceilings
 
-- Require a new reviewed plan, exact revision, rights, model availability, confirmed free quota and explicit owner approval. Paid budget zero; no fallback, retries or quota bypass.
-- Verify protected infrastructure and pinned destinations; no runner write credentials, secrets in arguments/logs or inherited API keys. Read the key only after preflight and claim verification.
-- Reserve before execution; bind a single-use claim to the exact observed first owner push. CAS/readback, one open batch, reviewed limits and spacing, fail closed on expiry, overrun or uncertain outcome.
-- Finalize against the exact successful run/job, with normalized receipts, provenance, usage and digest checks; atomic pointer/bundle publication. Closures are terminal, retain reservations, and claimed abandoned batches may close only after expiry.
-- No raw prompt/response publication or automatic canonical acceptance. Do not delete or reinitialize the retired development journal or the archive ref `archive/ygg-046-pilot-history`. Neither grants authority for new execution.
+Values below are ceilings/floors in code, not recommended quotas or default
+deployment values. Tighter reviewed values belong to the profile or companion.
+
+| Limit | Current bound | Location |
+|---|---|---|
+| Attempts per batch | 1–12 | `execution_policy.max_requests` |
+| Spacing after previous attempt completion | At least 61 s | `execution_policy.spacing_seconds` |
+| Output tokens per validator | 1–32,768 | `validators[].max_output_tokens` |
+| Request / response / result | 6,000 / 1,000,000 / 100,000 bytes maximum | `execution_policy.max_*_bytes` |
+| Claim wait / poll | 150 / 30 s maximum; poll ≤ wait | `runtime.claim_wait_seconds`, `claim_poll_seconds` |
+| Connect / request timeout | 10 / 60 s maximum; connect ≤ request | `runtime.transport.*_timeout_seconds` |
+| Curl version check / process exit grace | 5 / 5 s; maximum attempt bound 70 s | `models/infrastructure.py` |
+| Checkout / journal Git timeout | 30 / 45 s maximum | `runtime.checkout_git_timeout_seconds`, `journal.git_timeout_seconds` |
+| Profile and pinned input documents / infrastructure | 2,000,000 / 100,000 bytes maximum each | `manifests.py` |
+| Activation / event | 32,768 / 2,000,000 bytes maximum | `services/authorization.py`, `adapters/github.py` |
+| Journal state / receipt bundle | 1,000,000 / 100,000 bytes maximum | `storage/journal.py`, `models/receipts.py` |
+| Receipt log framing | 4,000,000 characters, up to 80 chunks, 1,800 base64 characters per chunk | `adapters/github.py` |
+| Provider key | 1–512 allowed ASCII characters | `adapters/transport.py` |
+| SQLite lock timeout | 5 s | `storage/ledger.py` |
+| Learning Commons source stream | 512 MiB maximum; 2 MiB per line, 60 s socket timeout | `adapters/learning_commons.py`, `../sources.py` |
+
+Profile policy also explicitly supplies `provider_id`, `reserved_tokens`,
+`minute_tokens`, `daily_tokens`, `reservation_margin`, `max_daily_requests`,
+`max_batch_seconds`, `max_approval_seconds` and `paid_budget` (exactly zero).
+Token reservations are conservative byte-length + output-cap floors plus the
+reviewed margin for prepared requests, not provider tokenizer measurements.
+Each attempt fits the allocated minute budget; the aggregate fits the daily
+allocation and request-count limit. Owner approval records available daily
+tokens/requests within the reviewed policy and an expiry window. Quotas are
+reviewed external facts, not dynamically verified by this code.
+
+Preparation requires a batch window at least
+`max_requests * 70 + (max_requests - 1) * spacing_seconds` seconds, strictly
+shorter than the maximum approval window. The runner checks the actual
+remaining window and uses the reviewed runtime attempt bound before each send.
+Live receipt checks enforce completion before expiry and the minimum spacing.
+Unknown usage is not zero usage, and an overrun receipt is retained.
+
+### Security boundaries
+
+- No live launch configuration, no fallback, automatic retries or quota bypass.
+  Real inference requires separately reviewed rights, infrastructure and approval.
+- The owner has the write authority; runner must not inherit named API/GitHub
+  credentials. The key is read from stdin only after durable claim checks, passed
+  to curl via stdin configuration, never argv or child environment.
+- Curl 8.4+ is required for bounded downloads. HTTPS only, TLS 1.2 minimum,
+  no redirects, retries, proxies or automatic decompression; private temporary
+  request/response files and fixed diagnostics without raw provider error bodies.
+  Activation/event readers are bounded and reject symlinks.
+- Low-level mock reserve/claim/finalize and offline rehearsal adapters are
+  local-only. Do not pass real credentials or use their fabricated observations
+  as provider evidence. The ordinary store rejects rehearsal results.
+- No raw prompt/response publication or automatic canonical acceptance.
+  Normalized provisional decisions, evidence IDs, usage, hashes and safe
+  diagnostics are not scientific acceptance. Preserve source rights and
+  provenance; do not delete, reset or reinitialize the retired journal.
 
 ## Testing
 
+From the repository root, with Python 3.12 and Git supporting SHA-256 objects:
+
 ```sh
 PYTHONPATH=pipeline/src:pipeline/tests python -m unittest test_auditor -v
-# Network-enabled current-profile reconstruction and isolated rehearsal, no inference:
-# Supply an explicitly reviewed current-format profile and its expected Git blob digest.
+# One mirrored test module, for example:
+PYTHONPATH=pipeline/src python -m unittest auditor.models.tests.test_journal -v
+```
+
+Unit test files mirror production modules (`test_<module>.py`), classes use
+`Test<ClassName>` or `Test<FunctionName>`, and methods use
+`test_<method>_<behavior>` for class methods or descriptive function behavior.
+The central architecture, integration and reproducibility suites are explicit
+exceptions. The existing [pipeline test loader](../../tests/test_auditor.py)
+discovers qualified module names and rejects duplicate IDs, avoiding basename
+collisions and unnecessary package markers.
+
+Shared helpers remain flat: `profile_fixture.py` generates synthetic pinned
+profiles; `fixtures.py` supplies explicit fixture dependencies, local journal
+factories and fake curl; `rehearsal.py` exercises local mock/offline paths;
+`readiness_cli.py` is the explicit reconstruction/rehearsal entry point.
+Prefer real production services with isolated external dependencies. Integration
+tests use real Git CAS and SQLite, including OwnerService/runner with disposable
+synthetic profiles, file-only Git, fabricated GitHub observations, source readers,
+clock and fake HTTP/key. The marked offline publication adapter remains separate
+from live publication. None of these tests provides actual infrastructure or
+provider attestation.
+
+Ordinary [CI](../../../.github/workflows/knowledge-release-v01.yml) verifies a
+standalone snapshot without repository history: unit/integration tests, pinned
+data/evidence and implementation digests. It does not reconstruct external
+datasets unless the separate reconstruction trigger is explicitly selected.
+
+Future network-enabled verification, only after the separate reconstruction
+step is approved and a reviewed current-format profile is available:
+
+```sh
 PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --verify-profile "$profile_path" "$profile_blob"
 ```
 
-Ordinary tests are offline; the [full CI verification](../../../.github/workflows/knowledge-release-v01.yml) reconstructs the seven source-derived datasets without reading retired remote journals. The local rehearsal CLI requires an explicit current-format profile and does not grant live authority.
+This command reconstructs against the pinned source and exercises isolated
+fake-transport rehearsal. It makes no provider requests or production journal
+writes and grants no live authority. Do not run it as part of ordinary offline
+CI or the structural audit. Full dataset reconstruction is a separate
+[pipeline operation](../../README.md#reconstruct-network).
 
-## Evidence
+## Evidence and history
 
-[Data manifest](../../../data/manifest.json) · [Archived development trials](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pre-cleanup) · [Full verification](https://github.com/getDimaMal/yggdrasil/actions/runs/48774109877).
-
-[Detailed previous documentation](https://github.com/getDimaMal/yggdrasil/blob/2ae4fba3cdbe6e26b5bb31e810cf1f06621a421ab0dec119ab8ced3ecd06c161/pipeline/src/auditor/README.md), including execution constraints and historical evidence links. Preserve historical records separately from current instructions.
-
-The infrastructure manifest also specifies `runtime.checkout_git_timeout_seconds` for checkout inspection and `storage.git_timeout_seconds` for journal Git operations. Both are required and bounded by code-level safety ceilings.
-
-The experiment `execution_policy` requires `max_request_bytes`, `max_response_bytes` and `max_result_bytes`. These profile limits apply to request preparation and planning, bounded HTTP transport, response normalization and result validation (including observed provenance). They cannot exceed the absolute parser and resource safety ceilings in code.
-
-Each validator explicitly specifies `reasoning_effort` (`low`, `medium`, `high` for the reasoning wire contract, `null` for the zero-cost wire contract). The exact provider/model combination must be reviewed before a live experiment. Maximum batch size and minimum spacing are hard safety limits shared by the planner, journal and profile validation; the actual request count and spacing remain explicit profile settings.
-
-Execution admission re-resolves the pinned profile manifest and its pinned source-rights, method and task bytes in memory, then compares the complete resolved profile. Merely copying the old profile digest onto a changed policy or endpoint is not sufficient. This guards against inconsistent composition, not arbitrary malicious code inside the trusted process.
-
-Journal publication validates the complete newly constructed candidate tree (including exact receipt binding) locally before the compare-and-swap push, and verifies the remote head and state again after publication. Invalid candidate trees never reach the protected ref.
-
-Low-level rehearsal reservation/claim operations are local-only; remote transitions require the reviewed OwnerService path. Activation and event readers enforce bounded reads and reject symlink inputs before parsing.
+- [Data manifest](../../../data/manifest.json) is the source of release data,
+  source provenance and pinned implementation/evidence digests.
+- [YGG-046 PR #6](https://github.com/getDimaMal/yggdrasil/pull/6) records current
+  acceptance gates, structural audit checkpoints and exact-revision CI results.
+- [Archived development trials](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pre-cleanup),
+  [pilot history](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pilot-history)
+  and [historical full verification](https://github.com/getDimaMal/yggdrasil/actions/runs/48774109877)
+  preserve previous evidence without making it an active dependency.
+- [Previous detailed documentation](https://github.com/getDimaMal/yggdrasil/blob/2ae4fba3cdbe6e26b5bb31e810cf1f06621a421ab0dec119ab8ced3ecd06c161/pipeline/src/auditor/README.md)
+  is historical, not a current operating instruction.

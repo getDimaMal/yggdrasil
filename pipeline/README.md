@@ -9,13 +9,13 @@ Imports academic standards, retrieves candidate correspondences and supports pro
 | `src/sources.py` | Acquisition and normalization |
 | `src/matching.py` | Candidate retrieval |
 | `src/review.py` | Review tasks and context |
-| [`src/auditor/`](src/auditor/README.md) | Scientific review, execution and evidence verification |
+| [`src/auditor/`](src/auditor/README.md) | Explicitly composed scientific review, bounded execution and evidence verification |
 | `src/validate_*.py` | Snapshot validation |
 | `tests/` | Pipeline tests |
 
 ## Verify (offline)
 
-Python 3.12, standard library and Git with SHA-256 support. Run from repository root:
+Python 3.12, standard library and Git with SHA-256 support. Run from the repository root. These commands do not fetch external sources or call inference providers:
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
@@ -24,9 +24,14 @@ python pipeline/src/validate_manifest.py
 python pipeline/src/validate_data.py
 ```
 
+The existing `tests/test_auditor.py` loader includes the auditor's mirrored unit tests and central integration, reproducibility and architecture suites. For auditor-only tests, use `PYTHONPATH=pipeline/src:pipeline/tests python -m unittest test_auditor -v`. See [Auditor testing](src/auditor/README.md#testing) for details.
+
 ## Reconstruct (network)
 
+Separate, explicitly approved verification step; not ordinary CI. The commands below reconstruct the seven release datasets, not an AI experiment. Run from the repository root; set `PYTHONPATH` even in a fresh shell. Temporary outputs do not replace the pinned release files.
+
 ```sh
+export PYTHONPATH="$PWD/pipeline/src"
 out="$(mktemp -d)"
 python pipeline/src/sources.py --output "$out/frameworks"
 python pipeline/src/matching.py --case "$out/frameworks/framework_nodes.json" --output "$out/matching"
@@ -34,7 +39,13 @@ python pipeline/src/review.py --case "$out/frameworks/framework_nodes.json" --ed
 python pipeline/src/validate_manifest.py --generated-root "$out"
 ```
 
-[CI](../.github/workflows/knowledge-release-v01.yml) verifies standalone snapshots. Manual dispatch or the explicit reconstruction push trigger additionally checks byte-identical source-derived datasets. Retired development journals are no longer part of CI; the final experiment will have its own execution verification. No inference or production journal writes. Source availability is required; exports are not independently archived.
+[Pipeline CI](../.github/workflows/knowledge-release-v01.yml) verifies standalone snapshots without Git history on ordinary push/PR runs. Only manual dispatch or the explicit reconstruction push trigger additionally verifies byte-identical external-source datasets. Keep that trigger separate from routine refactoring. Retired development journals are no longer part of CI. Source availability is required; exports are not independently archived.
+
+## Auditor verification and execution
+
+The auditor distinguishes the scientific protocol, current experiment profile, independently pinned infrastructure companion and owner approval. Its current contracts, resource limits and execution lifecycle are documented in the [Auditor README](src/auditor/README.md). There is no active live launch configuration. Offline integration uses fabricated data and isolated external dependencies; it does not establish real provider or infrastructure readiness.
+
+The future explicit [current-profile verification command](src/auditor/README.md#testing) reconstructs pinned requests and rehearses their lifecycle locally with fake transport. It is separate from the dataset reconstruction above and requires an approved current-format profile and its independently supplied Git blob digest. Neither operation grants live execution authority. No provider requests, production journal writes or automatic canonical acceptance occur during these verification operations.
 
 ## Data and boundaries
 
