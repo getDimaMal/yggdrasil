@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 import re
 from auditor.models.integrity import HEX, require
+from auditor.models.contracts import REQUEST_LIMIT, RESPONSE_LIMIT
+from auditor.models.receipts import MAX_RESULT_BYTES
 from pathlib import Path
 
 MAX_STORE_GIT_TIMEOUT_SECONDS = 45
@@ -181,6 +183,15 @@ class ExecutionPolicy:
     paid_budget: int
     max_daily_requests: int
     max_approval_seconds: int
+    max_request_bytes: int
+    max_response_bytes: int
+    max_result_bytes: int
+
+    def __post_init__(self):
+        require(all(type(value) is int and 0 < value <= ceiling for value, ceiling in (
+            (self.max_request_bytes, REQUEST_LIMIT),
+            (self.max_response_bytes, RESPONSE_LIMIT),
+            (self.max_result_bytes, MAX_RESULT_BYTES))), "profile_size_limits")
 
 
 @dataclass(frozen=True)

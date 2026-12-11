@@ -338,7 +338,7 @@ def _curl_once(prepared, key, *, run):
     require(prepared.validator == pilot_validators().get(prepared.validator.id)
             and prepared == prepare_synthetic(prepared.validator.id),
             "transport_synthetic_only")
-    return _bounded_post(prepared,key,run=run,approved_validator=pilot_validators()[prepared.validator.id], transport=RUNTIME.transport)
+    return _bounded_post(prepared,key,run=run,approved_validator=pilot_validators()[prepared.validator.id], transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
 
 class CurlFixture:
     def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):

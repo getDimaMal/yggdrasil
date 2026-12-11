@@ -106,6 +106,16 @@ class DeploymentTrustTests(unittest.TestCase):
 
 
 class ManifestValidatorTests(unittest.TestCase):
+    def test_profile_size_limits_cannot_exceed_safety_ceilings(self):
+        for field, invalid in (("max_request_bytes", 6001),
+                               ("max_response_bytes", 1000001),
+                               ("max_result_bytes", 100001),
+                               ("max_request_bytes", True),
+                               ("max_response_bytes", 0)):
+            with self.subTest(field=field, invalid=invalid):
+                with self.assertRaisesRegex(ValidationError, "profile_size_limits"):
+                    replace(EXPERIMENT.profile.policy, **{field: invalid})
+
     def test_profile_digest_and_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)

@@ -14,6 +14,8 @@ def validate_bundle(bundle, batch, claim_commit,*,experiment):
 
 def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,academic_live=False):
     policy=experiment.profile.policy
+    validate_result_schema(bundle)
+    require(len(encode(bundle)) <= policy.max_result_bytes, "result_size")
     require(not academic_live or academic_prepared is not None,"result_live_scope")
     academic = academic_prepared is not None
     if academic:
@@ -63,7 +65,9 @@ def attach_observed_receipt(logs,*,batch,claim_commit,observation,identity,exper
     verify_observation_continuity(batch["claim"],observation,identity=identity)
     runner,sha=decode_receipt_lines(logs)
     validate_runner_bundle(runner,batch,claim_commit,experiment=experiment)
-    return {**runner,"origin":{**observation,"receipt_sha256":sha}}
+    bundle = {**runner,"origin":{**observation,"receipt_sha256":sha}}
+    require(len(encode(bundle)) <= experiment.profile.policy.max_result_bytes, "result_size")
+    return bundle
 
 def validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity):
     require(isinstance(bundle,dict) and "origin" in bundle,"live_result_origin")
@@ -74,7 +78,7 @@ def validate_live_bundle(bundle,batch,claim_commit,*,experiment,identity):
     require("observation" in batch["claim"], "controller_observation")
     verify_observation_continuity(batch["claim"],
         {k:v for k,v in o.items() if k!="receipt_sha256"}, identity=identity)
-    require(len(encode(bundle))<=MAX_RESULT_BYTES,"result_size")
+    require(len(encode(bundle))<=min(MAX_RESULT_BYTES, experiment.profile.policy.max_result_bytes),"result_size")
     return validate_runner_bundle(runner,batch,claim_commit,experiment=experiment)
 
 

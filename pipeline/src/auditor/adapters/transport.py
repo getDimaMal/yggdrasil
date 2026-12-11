@@ -11,7 +11,7 @@ import tempfile
 from auditor.models.contracts import REQUEST_LIMIT, RESPONSE_LIMIT, ValidationError
 from auditor.models.integrity import require
 from auditor.models.catalog import parse_catalog
-from auditor.models.context import TransportPolicy, CURL_VERSION_TIMEOUT_SECONDS, PROCESS_EXIT_GRACE_SECONDS
+from auditor.models.context import ExecutionPolicy, TransportPolicy, CURL_VERSION_TIMEOUT_SECONDS, PROCESS_EXIT_GRACE_SECONDS
 
 CURL = "/usr/bin/curl"
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}
@@ -45,9 +45,10 @@ def _curl_version(run):
             and tuple(map(int,m.groups())) >= (8,4,0), "curl_version")
     # 8.4+ limits unknown-length downloads too. No automatic decompression.
 
-def _bounded_post(prepared,key,*,run,approved_validator,transport):
+def _bounded_post(prepared,key,*,run,approved_validator,transport,policy):
     """Internal wire primitive; caller must validate scope and authorization."""
     require(type(transport) is TransportPolicy, "runtime_transport_policy")
+    require(type(policy) is ExecutionPolicy, "profile_size_limits")
     require(prepared.validator == approved_validator, "transport_provider")
     provider = approved_validator.provider
     parse_catalog({provider.id: {"endpoint": provider.endpoint, "key_name": provider.key_name,
@@ -55,7 +56,7 @@ def _bounded_post(prepared,key,*,run,approved_validator,transport):
     require(prepared.validator.model.provider_id == prepared.validator.provider.id,
             "transport_provider")
     require(isinstance(key,str) and KEY_PATTERN.fullmatch(key), "transport_key")
-    require(0 < len(prepared.body) <= REQUEST_LIMIT,"request_size")
+    require(0 < len(prepared.body) <= min(REQUEST_LIMIT, policy.max_request_bytes),"request_size")
     _curl_version(run)
     with tempfile.TemporaryDirectory(prefix="ygg-auditor-") as directory:
         root=Path(directory)
@@ -70,7 +71,7 @@ def _bounded_post(prepared,key,*,run,approved_validator,transport):
               "--retry","0","--noproxy","*","--proto","=https",
               "--proto-redir","=https","--tlsv1.2","--http1.1",
               "--connect-timeout",str(transport.connect_timeout_seconds),"--max-time",str(transport.request_timeout_seconds),
-              "--max-filesize",str(RESPONSE_LIMIT),"--request","POST",
+              "--max-filesize",str(min(RESPONSE_LIMIT, policy.max_response_bytes)),"--request","POST",
               "--header","Content-Type: application/json",
               "--header","Accept: application/json","--header","Accept-Encoding: identity",
               "--data-binary","@"+str(request),"--output",str(response),
@@ -84,8 +85,8 @@ def _bounded_post(prepared,key,*,run,approved_validator,transport):
         status=int(p.stdout)
         if status!=200:
             raise TransportHTTPError(status)
-        require(response.is_file() and response.stat().st_size<=RESPONSE_LIMIT,
+        require(response.is_file() and response.stat().st_size<=min(RESPONSE_LIMIT, policy.max_response_bytes),
                 "response_size")
         raw=response.read_bytes()
-        require(0<len(raw)<=RESPONSE_LIMIT,"invalid_response")
+        require(0<len(raw)<=min(RESPONSE_LIMIT, policy.max_response_bytes),"invalid_response")
         return raw

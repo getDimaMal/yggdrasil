@@ -138,7 +138,7 @@ def _read_profile(root, doc, profile_blob):
     inputs = _fields(doc["inputs"], "protocol tasks source_rights", "profile_schema")
     limits = _fields(doc["execution_policy"], "provider_id reserved_tokens minute_tokens daily_tokens "
         "spacing_seconds max_batch_seconds max_requests reservation_margin paid_budget "
-        "max_daily_requests max_approval_seconds", "profile_schema")
+        "max_daily_requests max_approval_seconds max_request_bytes max_response_bytes max_result_bytes", "profile_schema")
     require(isinstance(limits["provider_id"], str) and ID.fullmatch(limits["provider_id"])
             and type(limits["paid_budget"]) is int and limits["paid_budget"] == 0
             and all(type(v) is int and v > 0 for k, v in limits.items()

@@ -47,7 +47,7 @@ def make_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
     for p in prepared:
         require(p.scope == scope and scope in ("synthetic", experiment.profile.scope), "mixed_scope")
         require(p.validator == experiment.validators().get(p.validator.id), "validator_configuration")
-        require(len(p.body) <= REQUEST_LIMIT, "request_size")
+        require(0 < len(p.body) <= min(REQUEST_LIMIT, experiment.profile.policy.max_request_bytes), "request_size")
         identity = p.identity
         key = (p.task_id, p.validator.id)
         require(key not in seen, "duplicate_task_validator")

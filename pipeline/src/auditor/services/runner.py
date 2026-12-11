@@ -115,7 +115,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     key=raw.decode("ascii")
     require(KEY_PATTERN.fullmatch(key),"transport_key")
     result=_run_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
-        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]], transport=context.runtime.transport),
+        work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]], transport=context.runtime.transport, policy=experiment.profile.policy),
         clock=clock,sleep=sleep,mode="academic_live",experiment=experiment,transport=context.runtime.transport)
     bundle=result_envelope(result)
     for line in receipt_lines(bundle,after[1]["batches"][-1],after[0],experiment=experiment):

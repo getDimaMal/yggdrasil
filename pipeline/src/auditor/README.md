@@ -64,3 +64,5 @@ Ordinary tests are offline; the [full CI verification](../../../.github/workflow
 [Detailed previous documentation](https://github.com/getDimaMal/yggdrasil/blob/2ae4fba3cdbe6e26b5bb31e810cf1f06621a421ab0dec119ab8ced3ecd06c161/pipeline/src/auditor/README.md), including execution constraints and historical evidence links. Preserve historical records separately from current instructions.
 
 The infrastructure manifest also specifies `runtime.checkout_git_timeout_seconds` for checkout inspection and `storage.git_timeout_seconds` for journal Git operations. Both are required and bounded by code-level safety ceilings.
+
+The experiment `execution_policy` requires `max_request_bytes`, `max_response_bytes` and `max_result_bytes`. These profile limits apply to request preparation and planning, bounded HTTP transport, response normalization and result validation (including observed provenance). They cannot exceed the absolute parser and resource safety ceilings in code.

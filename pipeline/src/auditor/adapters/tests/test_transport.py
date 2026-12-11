@@ -39,7 +39,7 @@ class TransportTests(unittest.TestCase):
         self.key = "fixture-not-a-real-key"
 
     def post(self, prepared, key, *, run):
-        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator, transport=RUNTIME.transport)
+        return _bounded_post(prepared, key, run=run, approved_validator=prepared.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
 
     def test_exact_post_secret_isolation_and_cleanup(self):
         for p in self.ps:
@@ -63,11 +63,27 @@ class TransportTests(unittest.TestCase):
         p = self.ps[0]
         fake = CurlFixture(p)
         _bounded_post(p, self.key, run=fake, approved_validator=p.validator,
-                      transport=TransportPolicy(2, 17))
+                      transport=TransportPolicy(2, 17), policy=EXPERIMENT.profile.policy)
         args, kwargs = fake.calls[0]
         self.assertEqual(args[args.index("--connect-timeout")+1], "2")
         self.assertEqual(args[args.index("--max-time")+1], "17")
         self.assertEqual(kwargs["timeout"], 22)
+
+    def test_profile_size_limits_are_applied_before_and_during_transport(self):
+        p = self.ps[0]
+        fake = CurlFixture(p)
+        with self.assertRaisesRegex(ValidationError, "request_size"):
+            _bounded_post(p, self.key, run=fake, approved_validator=p.validator,
+                transport=RUNTIME.transport, policy=replace(EXPERIMENT.profile.policy,
+                                                           max_request_bytes=len(p.body)-1))
+        self.assertEqual(fake.calls, [])
+        fake = CurlFixture(p, body=b"x"*257)
+        with self.assertRaisesRegex(ValidationError, "response_size"):
+            _bounded_post(p, self.key, run=fake, approved_validator=p.validator,
+                transport=RUNTIME.transport, policy=replace(EXPERIMENT.profile.policy,
+                                                           max_response_bytes=256))
+        args, _ = fake.calls[0]
+        self.assertEqual(args[args.index("--max-filesize")+1], "256")
 
     def test_old_curl_or_key_injection_blocked(self):
         p=self.ps[0]
@@ -83,12 +99,12 @@ class TransportTests(unittest.TestCase):
         changed = replace(p, validator=replace(p.validator,
             model=replace(p.validator.model, name="unreviewed/model")))
         with self.assertRaisesRegex(ValidationError, "transport_provider"):
-            _bounded_post(changed, self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport)
+            _bounded_post(changed, self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
         for field, value in (("endpoint", "https://invalid.example"),
                              ("key_name", "OTHER_API_KEY")):
             v = replace(p.validator, provider=replace(p.validator.provider, **{field:value}))
             with self.assertRaisesRegex(ValidationError, "transport_provider"):
-                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport)
+                _bounded_post(replace(p, validator=v), self.key, run=f, approved_validator=p.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
         self.assertEqual(f.calls, [])
 
 
@@ -175,7 +191,7 @@ class SafeHttpDiagnosticTests(unittest.TestCase):
                 (503,"unavailable"),(302,"http_error")):
             fixture=CurlFixture(p,status=str(status).encode(),body=b"private error text")
             with self.assertRaises(TransportHTTPError) as caught:
-                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator, transport=RUNTIME.transport)
+                _bounded_post(p,"fixture-only",run=fixture,approved_validator=p.validator, transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
             self.assertEqual(str(caught.exception),reason)
             self.assertEqual(caught.exception.http_status,status)
             self.assertNotIn("private error text",repr(caught.exception))

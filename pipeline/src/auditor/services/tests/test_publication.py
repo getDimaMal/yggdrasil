@@ -23,6 +23,22 @@ class AcademicLiveTests(unittest.TestCase):
         self.assertEqual(state["batches"][-1]["result"],pointer)
         self.assertEqual(pointer["bundle_sha256"],digest(encode(bundle)))
         self.assertEqual(pilot_store()._validate_result(bundle,self.fixture.batch,self.fixture.head),totals)
+    def test_profile_result_limit_applies_to_runner_and_observed_bundle(self):
+        from dataclasses import replace
+        from auditor.tests.fixtures import EXPERIMENT, IDENTITY
+        from auditor.services.publication import validate_runner_bundle, validate_live_bundle
+        runner = self.fixture.runner
+        bundle = self.fixture.observed()
+        def limited(size):
+            return replace(EXPERIMENT, profile=replace(EXPERIMENT.profile,
+                policy=replace(EXPERIMENT.profile.policy, max_result_bytes=size)))
+        with self.assertRaisesRegex(ValidationError, "result_size"):
+            validate_runner_bundle(runner, self.fixture.batch, self.fixture.head,
+                experiment=limited(len(encode(runner))-1))
+        with self.assertRaisesRegex(ValidationError, "result_size"):
+            validate_live_bundle(bundle, self.fixture.batch, self.fixture.head,
+                experiment=limited(len(encode(bundle))-1), identity=IDENTITY)
+
     def test_reject_untrusted_receipt_modes_and_spacing(self):
         for mode in ("academic_offline_rehearsal","offline_mock"):
             with self.assertRaises(ValidationError):

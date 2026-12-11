@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import json
 from types import MappingProxyType
 from auditor.models.context import ExperimentProfile, MAX_ATTEMPT_SECONDS
-from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError, REQUEST_LIMIT
+from auditor.models.contracts import PreparedRequest, ReceiptIdentity, ValidationError
 from auditor.models.integrity import encode, digest, HEX, require, positive
 from auditor.models.wire import build_request, normalize as normalize_response
 
@@ -66,6 +66,8 @@ class Experiment:
         require("OFFLINE FIXTURE ONLY" not in decision["rationale"], "result_fixture_marker")
 
     def normalize(self, prepared, raw):
+        require(isinstance(raw, bytes) and len(raw) <= self.profile.policy.max_response_bytes,
+                "response_size")
         return normalize_response(prepared, raw, validate_decision=self.validate_decision)
 
     def compare(self, prepared, records):
@@ -80,6 +82,7 @@ class Experiment:
         proto, protocol_sha = self.baseline()
         raw = build_request(validator, proto["system_instructions"], proto["response_format"],
                             payload, strict_privacy=scope == self.profile.scope)
+        require(len(raw) <= self.profile.policy.max_request_bytes, "request_size_limit")
         return PreparedRequest(validator, task_id, scope, self.profile.source_sha256 if scope == self.profile.scope else "",
                         self.profile.task_sha256 if scope == self.profile.scope else "", protocol_sha,
                         digest(encode(payload)), primary, evidence, raw)
@@ -150,7 +153,7 @@ class Experiment:
         for r in rows:
             require(isinstance(r["request_sha256"], str) and HEX.fullmatch(r["request_sha256"])
                     and isinstance(r["payload_sha256"], str) and HEX.fullmatch(r["payload_sha256"])
-                    and positive(r["request_bytes"]) and r["request_bytes"] <= REQUEST_LIMIT
+                    and positive(r["request_bytes"]) and r["request_bytes"] <= policy.max_request_bytes
                     and positive(r["reservation_floor"])
                     and r["reservation_floor"] == r["request_bytes"] + validators[r["validator"]].max_output
                     and positive(r["reserved_tokens"])
