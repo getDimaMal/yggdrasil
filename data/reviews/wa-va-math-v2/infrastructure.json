@@ -1,0 +1,31 @@
+{
+  "schema": "experiment-infrastructure",
+  "version": 2,
+  "profile_blob": "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f",
+  "workflow": {
+    "repository": "getDimaMal/yggdrasil",
+    "ref": "refs/heads/feature/ai-auditor/ygg-046-multi-agent-validation",
+    "actor": "getDimaMal",
+    "workflow_path": ".github/workflows/wa-va-math-v2.yml",
+    "workflow_id": 450433757,
+    "workflow_name": "WA-VA mathematics alignment v2",
+    "job_key": "alignment",
+    "job_name": "Authorized academic alignment",
+    "activation_path": "pipeline/.alignment-v2-activation.json"
+  },
+  "journal": {
+    "remote": "https://github.com/getDimaMal/yggdrasil.git",
+    "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+    "genesis": "3c28c3c1ce98e86f0a4afc1abd0308c37a951cd297acf316bfb86f99c3d66cde",
+    "git_timeout_seconds": 45
+  },
+  "runtime": {
+    "claim_wait_seconds": 150,
+    "claim_poll_seconds": 3,
+    "checkout_git_timeout_seconds": 30,
+    "transport": {
+      "connect_timeout_seconds": 10,
+      "request_timeout_seconds": 60
+    }
+  }
+}

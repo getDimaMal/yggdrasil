@@ -1,0 +1,205 @@
+{
+  "execution_policy": {
+    "daily_tokens": 200000,
+    "max_approval_seconds": 3600,
+    "max_batch_seconds": 1800,
+    "max_daily_requests": 12,
+    "max_request_bytes": 6000,
+    "max_requests": 12,
+    "max_response_bytes": 1000000,
+    "max_result_bytes": 100000,
+    "minute_tokens": 8000,
+    "paid_budget": 0,
+    "provider_id": "groq",
+    "reservation_margin": 256,
+    "reserved_tokens": 65360,
+    "spacing_seconds": 61
+  },
+  "experiment_id": "wa-va-math-multi-agent-v2-batch-02",
+  "inputs": {
+    "protocol": {
+      "git_blob_sha256": "a221b3b6f8c2f2d093f1ba9a4db917f036fbac96ed5fe682568d31433554601f",
+      "path": "data/reviews/wa-va-math-v2-batch-02/protocol.json"
+    },
+    "source_rights": {
+      "git_blob_sha256": "04c6068b4531f9f6180641e00226d2af86fc406b3630ce70b4962cbe73bae1ce",
+      "path": "data/reviews/wa-va-math-v2-batch-02/source-rights.json"
+    },
+    "tasks": {
+      "path": "data/reviews/wa-va-math-v2-batch-02/tasks.json",
+      "sha256": "ff0e2dd958fbe80dabed7aeec7b95ca30e8855d3ef1191d5a06432a407547b96"
+    }
+  },
+  "models": {
+    "groq": {
+      "model_name": "openai/gpt-oss-120b",
+      "provider_id": "groq"
+    },
+    "groq_oss20": {
+      "model_name": "openai/gpt-oss-20b",
+      "provider_id": "groq"
+    },
+    "groq_qwen": {
+      "model_name": "qwen/qwen3.8-27b",
+      "provider_id": "groq"
+    }
+  },
+  "preparation": {
+    "canonical_changes": 0,
+    "descriptor_count": 34,
+    "execution_authorized": false,
+    "experiment_id": "wa-va-math-multi-agent-v2-batch-02",
+    "mode": "prepared_plan",
+    "provider_calls": 0,
+    "requests": [
+      {
+        "payload_sha256": "21c87f951b2299e633a7b44b81f4c5ca15c00b2560aa98135daef82603302804",
+        "request_bytes": 4379,
+        "request_sha256": "2b0da44791f278a297901b2aea9a2cc7e11426fd871cb001900583868eb687b7",
+        "reservation_floor": 5579,
+        "reserved_tokens": 5835,
+        "task_id": "alignment-v2:8f7e60261b300ddde2810eb4ee48f24a238f21697f3500ae95e116a74ca07f69",
+        "validator": "groq"
+      },
+      {
+        "payload_sha256": "21c87f951b2299e633a7b44b81f4c5ca15c00b2560aa98135daef82603302804",
+        "request_bytes": 4376,
+        "request_sha256": "c133a95c7107959ff9cdc7ff5377e4b2beac594bcf8b9d9a4dca60c4a2f07306",
+        "reservation_floor": 5576,
+        "reserved_tokens": 5832,
+        "task_id": "alignment-v2:8f7e60261b300ddde2810eb4ee48f24a238f21697f3500ae95e116a74ca07f69",
+        "validator": "groq_qwen"
+      },
+      {
+        "payload_sha256": "21c87f951b2299e633a7b44b81f4c5ca15c00b2560aa98135daef82603302804",
+        "request_bytes": 4378,
+        "request_sha256": "a267d81759d4c2a342e34d84bca3206228d1350bc838e2e23678df6be29c3c97",
+        "reservation_floor": 5578,
+        "reserved_tokens": 5834,
+        "task_id": "alignment-v2:8f7e60261b300ddde2810eb4ee48f24a238f21697f3500ae95e116a74ca07f69",
+        "validator": "groq_oss20"
+      },
+      {
+        "payload_sha256": "0081801e6d2af23a00bfd65f91963d3650a100db89909675483c4f47badc90ae",
+        "request_bytes": 4145,
+        "request_sha256": "e8a4ea1b07f18b4a1a31309b10cdaf1fd31d4d8db55817c9bde0446f425863d0",
+        "reservation_floor": 5345,
+        "reserved_tokens": 5601,
+        "task_id": "alignment-v2:9a5e4e196c34b7c0e095f9056bf7bd4764f7dd4f86a193af4f3dc1888943d49f",
+        "validator": "groq"
+      },
+      {
+        "payload_sha256": "0081801e6d2af23a00bfd65f91963d3650a100db89909675483c4f47badc90ae",
+        "request_bytes": 4142,
+        "request_sha256": "8048603726d001885e9dc921fba580c453cc802386a86b06f496d543aa1ad28f",
+        "reservation_floor": 5342,
+        "reserved_tokens": 5598,
+        "task_id": "alignment-v2:9a5e4e196c34b7c0e095f9056bf7bd4764f7dd4f86a193af4f3dc1888943d49f",
+        "validator": "groq_qwen"
+      },
+      {
+        "payload_sha256": "0081801e6d2af23a00bfd65f91963d3650a100db89909675483c4f47badc90ae",
+        "request_bytes": 4144,
+        "request_sha256": "75657fb7bb46f0ac0209afc4c3b8a9bacbdcb75f60fad9228b4c4bc52766def0",
+        "reservation_floor": 5344,
+        "reserved_tokens": 5600,
+        "task_id": "alignment-v2:9a5e4e196c34b7c0e095f9056bf7bd4764f7dd4f86a193af4f3dc1888943d49f",
+        "validator": "groq_oss20"
+      },
+      {
+        "payload_sha256": "a2374f30c4ba13543ac5a0f5ebfa77c6d47cd46c44502d8b8646ce1b216bcc26",
+        "request_bytes": 3940,
+        "request_sha256": "5e0b3d2ce9c282cc768af351f3132bdb0d4eed0400565fc530b59368202207b4",
+        "reservation_floor": 5140,
+        "reserved_tokens": 5396,
+        "task_id": "alignment-v2:fc7e588e6e42c402f2d85e94171c5b8d74642eb42846ecc9ee134e7e378c150e",
+        "validator": "groq"
+      },
+      {
+        "payload_sha256": "a2374f30c4ba13543ac5a0f5ebfa77c6d47cd46c44502d8b8646ce1b216bcc26",
+        "request_bytes": 3937,
+        "request_sha256": "1db2bcf5c71f3d81898e52dda5754b483aea8498041816029199f0394a386697",
+        "reservation_floor": 5137,
+        "reserved_tokens": 5393,
+        "task_id": "alignment-v2:fc7e588e6e42c402f2d85e94171c5b8d74642eb42846ecc9ee134e7e378c150e",
+        "validator": "groq_qwen"
+      },
+      {
+        "payload_sha256": "a2374f30c4ba13543ac5a0f5ebfa77c6d47cd46c44502d8b8646ce1b216bcc26",
+        "request_bytes": 3939,
+        "request_sha256": "b3472a197dfd1827c8e7c73963287f85f78f7e44f4a898a20aef9157dd4f3256",
+        "reservation_floor": 5139,
+        "reserved_tokens": 5395,
+        "task_id": "alignment-v2:fc7e588e6e42c402f2d85e94171c5b8d74642eb42846ecc9ee134e7e378c150e",
+        "validator": "groq_oss20"
+      },
+      {
+        "payload_sha256": "d12119dfdf18027b5df41c9db212e659ef72ae0a0a03f54af743b21b797154fd",
+        "request_bytes": 3504,
+        "request_sha256": "ca6c8547a220bf04dfbc1850c4273bd8f2e1f2c035034700571d76dadaac9c72",
+        "reservation_floor": 4704,
+        "reserved_tokens": 4960,
+        "task_id": "alignment-v2:d3f8e191a1edb5884648d7373ee5af3a59655946987058b60943afffc487b36d",
+        "validator": "groq"
+      },
+      {
+        "payload_sha256": "d12119dfdf18027b5df41c9db212e659ef72ae0a0a03f54af743b21b797154fd",
+        "request_bytes": 3501,
+        "request_sha256": "d663c0d6115f82637e9d6da7c41901ca4b507f984c7e613d59c1472c1fbe91c6",
+        "reservation_floor": 4701,
+        "reserved_tokens": 4957,
+        "task_id": "alignment-v2:d3f8e191a1edb5884648d7373ee5af3a59655946987058b60943afffc487b36d",
+        "validator": "groq_qwen"
+      },
+      {
+        "payload_sha256": "d12119dfdf18027b5df41c9db212e659ef72ae0a0a03f54af743b21b797154fd",
+        "request_bytes": 3503,
+        "request_sha256": "8aa9bdb344a18a3bceec382e10ba06343b2ca756071e6e7684dea1bde1f775a0",
+        "reservation_floor": 4703,
+        "reserved_tokens": 4959,
+        "task_id": "alignment-v2:d3f8e191a1edb5884648d7373ee5af3a59655946987058b60943afffc487b36d",
+        "validator": "groq_oss20"
+      }
+    ],
+    "schema": "experiment-preparation",
+    "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+    "task_ids": [
+      "alignment-v2:8f7e60261b300ddde2810eb4ee48f24a238f21697f3500ae95e116a74ca07f69",
+      "alignment-v2:9a5e4e196c34b7c0e095f9056bf7bd4764f7dd4f86a193af4f3dc1888943d49f",
+      "alignment-v2:fc7e588e6e42c402f2d85e94171c5b8d74642eb42846ecc9ee134e7e378c150e",
+      "alignment-v2:d3f8e191a1edb5884648d7373ee5af3a59655946987058b60943afffc487b36d"
+    ],
+    "version": 2
+  },
+  "protocol_id": "academic-alignment-v2",
+  "providers": {
+    "groq": {
+      "credential_ref": "GROQ_API_KEY",
+      "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+      "wire_protocol": "chat-completions-reasoning-v1"
+    }
+  },
+  "schema": "experiment-profile",
+  "scope": "wa_va_math_v2_batch_02",
+  "validators": [
+    {
+      "id": "groq",
+      "max_output_tokens": 1200,
+      "model_id": "groq",
+      "reasoning_effort": "low"
+    },
+    {
+      "id": "groq_qwen",
+      "max_output_tokens": 1200,
+      "model_id": "groq_qwen",
+      "reasoning_effort": "low"
+    },
+    {
+      "id": "groq_oss20",
+      "max_output_tokens": 1200,
+      "model_id": "groq_oss20",
+      "reasoning_effort": "low"
+    }
+  ],
+  "version": 3
+}

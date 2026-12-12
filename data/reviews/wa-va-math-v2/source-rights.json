@@ -1,0 +1,55 @@
+{
+  "dataset": "Learning Commons U.S. academic standards, WA-2026 and VA-2023 mathematics",
+  "dataset_catalog": {
+    "note": "Owner-provided authenticated catalog screenshots on 2026-12-09 show U.S. academic standards > Math standards > OPEN, Download JSONL, and explicit use cases for AI grounding and cross-state alignment and coverage. Screenshots identify current catalog access, not the precise versioned full export. No blanket license assertion for unrelated datasets.",
+    "status": "math_open_confirmed_owner_screenshots",
+    "url": "https://platform.learningcommons.org/dataset-catalog"
+  },
+  "decision": "source_rights_evidence_only",
+  "evidence": [
+    {
+      "finding": "Versioned license framework inspected via GitHub: open licenses apply at dataset/download and row level; catalog-specific terms must be checked.",
+      "url": "https://github.com/learning-commons-org/knowledge-graph/blob/v1.17.0/LICENSE.md"
+    },
+    {
+      "finding": "Dataset-specific licenses and access categories govern; mixed or gated data cannot be assumed open.",
+      "url": "https://docs.learningcommons.org/knowledge-graph/resources/license"
+    },
+    {
+      "finding": "CC BY 4.0 permits reproduction and adaptation subject to applicable conditions including attribution when sharing.",
+      "url": "https://creativecommons.org/licenses/by/4.0/legalcode.en"
+    },
+    {
+      "finding": "Official documentation reviewed 2026-12-09: U.S. academic standards are included among Open datasets; license and attribution vary by state and are defined at row level. Open datasets are included in comprehensive Knowledge Graph download.",
+      "url": "https://docs.learningcommons.org/knowledge-graph/resources/license"
+    },
+    {
+      "finding": "Historical v0.1 reconstruction verified; this new preparation independently streamed the pinned nodes and verified all 35 selected primary and ancestor descriptors, their license, attribution, codes, grades, CASE identifiers and description hashes.",
+      "url": "https://github.com/getDimaMal/yggdrasil/actions/runs/48876657250"
+    },
+    {
+      "finding": "Reviewed 2026-12-12: U.S. academic standards are Open with state-specific row licenses. Preserve attribution, source links, license and change notice; no blanket claim over the full export.",
+      "url": "https://docs.learningcommons.org/knowledge-graph/resources/license"
+    },
+    {
+      "finding": "Reviewed public data controls: temporary reliability and abuse retention can apply unless eligible controls are enabled; current account settings not verified.",
+      "url": "https://console.groq.com/docs/your-data"
+    },
+    {
+      "finding": "Provider terms reviewed; external processing and publication remain conditional on independently reviewed account privacy and applicable terms. No provider use authorized.",
+      "url": "https://console.groq.com/docs/legal/services-agreement"
+    }
+  ],
+  "execution_authorized": false,
+  "nodes_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+  "note": "New evidence for the four v2 pairs only. All 35 selected descriptors were freshly verified against pinned source bytes; source descriptions are not stored or printed. Historical catalog access evidence is retained, not re-attested. Provider terms, current privacy settings, free access and explicit owner authorization must be verified before execution. No inference or publication is authorized.",
+  "permissions": {
+    "external_api_processing": "conditional_pending_current_account_privacy_rights_and_owner_approval",
+    "public_derivative_output": "conditional_on_retaining_selected_row_attribution_license_source_and_change_notice"
+  },
+  "primary_tasks_sha256": "435aae305db800285e644870fd4841dce61ca4b5cac8f6cd79396a082459ed1c",
+  "release": "v1.17.0",
+  "reviewed_at": "2026-12-12",
+  "schema": "source-rights-v1",
+  "source_url": "https://cdn.learningcommons.org/knowledge-graph/v1.17.0/exports/nodes.jsonl?ref=docs_curl"
+}
