@@ -1,5 +1,20 @@
 # Yggdrasil
 
+## Purpose
+
+Yggdrasil aims to build open, evidence-based scientific knowledge infrastructure: a versioned map of existing scientific knowledge, justified prerequisites, source references and reviewed materials. The map is independent of any learner, teacher, educational client or AI provider. Individual learning paths, assessment records, retention and teaching belong to separate consuming systems, not to the canonical graph.
+
+Core principles:
+
+- Traceable claims and mappings with stable identifiers, source versions, precise references and documented limitations.
+- Extensibility across scientific and engineering disciplines through shared foundations and justified dependencies; prerequisite edges remain distinct from other semantic relationships.
+- Reproducible, source-grounded research and review; provisional model outputs do not become canonical knowledge automatically.
+- Independent, offline-first access to lawfully distributable resources, with explicit gaps where sources cannot be distributed.
+
+This is the intended direction, not a claim that the complete map or supporting systems have already been implemented. The current repository contains the Atlas prototype and separate research pipeline and auditor.
+
+## Atlas prototype
+
 Академический атлас отображает одну карту как интерактивный граф и таблицу. Первый набор данных содержит 125 демонстрационных узлов по математике, физике, химии, информатике и инженерным наукам. Исследовательский конвейер и аудитор существуют отдельно от демонстрационной карты; интеграция их результатов в канонический граф пока не реализована. Контракт карты предварительный. Содержание и внешние коды в демо синтетические.
 
 ## Локальный запуск
