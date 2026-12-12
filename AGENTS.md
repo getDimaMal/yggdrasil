@@ -10,20 +10,28 @@ These repository-wide guidelines apply to AI agents and developers. Read the rel
 - [Knowledge Pipeline](pipeline/README.md): `pipeline/` contains Python source acquisition, normalization, candidate retrieval, task preparation and validation. The [Auditor](pipeline/src/auditor/README.md) is a modular subsystem for scientific review, bounded execution and evidence verification.
 - [Data manifest](data/manifest.json): `data/` holds source metadata, normalized data, candidates and research inputs. Protected journal refs retain experiment results. Research decisions are provisional; their integration into the canonical graph is not implemented. Do not treat demo data as academic evidence.
 
-### Design rules
+### Module organization and dependencies
 
-Use a domain-oriented modular monolith with MVC where appropriate. Organize by responsibility and domain before introducing technical layers. This is a target design principle, not a requirement to retrofit every existing module.
+Use a domain-oriented modular monolith with recursive functional decomposition. Apply MVC and additional layers locally, where justified by module complexity. These rules guide new and changed components; they do not authorize a repository-wide retrofit.
 
-- Models and scientific protocols define contracts, invariants and domain behavior; keep them independent of UI, storage, transport and deployment.
-- Controllers and entry points compose dependencies and delegate. Views render models and handle presentation; keep scientific or persistence logic out of views.
-- Services orchestrate use cases; storage components handle persistence; adapters handle external systems and format boundaries. Configuration selects implementations and supplies parameters without embedding algorithms or granting trust.
-- Dependencies point toward stable domain contracts; inject concrete infrastructure at composition boundaries. Avoid circular imports, import-time application I/O, global mutable state and production dependencies on tests.
-- Keep reusable algorithms independent of particular providers, experiments, standards, geography and infrastructure. Put specialized behavior in explicit adapters, protocols or configuration where justified.
+- Organize cohesive functional modules before introducing technical layers. Keep related models, services, views and tests together; split complex modules into nested functional modules as needed.
+- Keep sibling functional modules independent: no direct imports or dependencies between them. Compose interacting modules at their nearest common ownership level (application, page or parent module).
+- Parent modules may compose their children through explicit interfaces. Nested modules must not depend on their parent's implementation; pass required data and behavior through explicit contracts.
+- Shared foundations must remain independent of their consumers. Place genuinely shared responsibilities at the nearest common ownership level; keep global core code domain-independent.
+- Circular dependencies are prohibited. Prefer module isolation, cohesion and simplicity over eliminating incidental duplication. Extract shared abstractions only for stable common responsibilities; preserve a single authoritative implementation of shared contracts and domain invariants.
+- Prefer existing modules and simple interfaces; add layers or directories only for demonstrated responsibilities. Do not impose identical directory structures on Python and React.
+
+### Local architecture
+
+- Models define domain state, contracts and invariants; scientific protocols define scientific methods and decision semantics. Keep both independent of UI, storage, transport and deployment.
+- Views render information and handle presentation; controllers handle inputs and delegate; services implement use cases. Entry points or owning modules explicitly compose dependencies.
+- Storage components handle persistence; adapters handle external systems and format boundaries. Configuration supplies parameters and selects implementations without embedding algorithms or granting trust.
+- Dependencies point toward stable domain contracts; inject concrete infrastructure at composition boundaries. Avoid import-time application I/O, global mutable state and production dependencies on tests.
+- Keep reusable algorithms independent of particular providers, experiments, standards, geography and infrastructure. Isolate specialized behavior in adapters, protocols or configuration where justified.
 - Preserve Atlas, Pipeline/Auditor and data boundaries. Atlas consumes published graph contracts; it must not run research or interpret unapproved judgments as canonical knowledge. Keep data storage independent of executable pipeline layout.
-- Prefer existing modules and simple interfaces. Add layers, packages or abstractions only for a demonstrated responsibility or dependency boundary; do not impose identical directory structures on Python and React.
 - Colocate unit tests with the relevant subsystem using its established naming and discovery conventions; keep cross-component integration, architecture and reproducibility tests at the appropriate shared level. Do not move existing tests merely to match the target structure.
 
-Before a change, identify the owning domain, affected contracts, dependencies, evidence and relevant checks. For example, adding a new inference provider belongs at the adapter/composition boundary; it must not require provider-specific branches in scientific decision logic or silently change execution authorization.
+Before a change, identify the owning module, affected contracts, dependencies, evidence and relevant checks. For example, compose independent product and cart features at the page level through data and callbacks, rather than importing one feature into the other. Add an inference provider at the adapter/composition boundary without changing scientific decision logic or silently changing execution authorization.
 
 ## Documentation
 
