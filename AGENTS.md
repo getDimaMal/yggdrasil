@@ -1,0 +1,114 @@
+# Yggdrasil — Agent Instructions
+
+These guidelines define repository-wide engineering principles for AI agents and developers. Follow the relevant module documentation, implementation and contracts when working within a specific module.
+
+## 1. Architecture
+
+### Module Organization
+
+- Follow a domain-oriented modular monolith architecture with recursive functional decomposition.
+- Organize code by functional responsibility rather than technical type.
+- Keep related models, views, controllers, services and tests within their owning module.
+- Decompose complex modules into nested functional modules when necessary.
+- Introduce additional layers, directories and abstractions only when justified by actual complexity.
+- Keep shared foundational components independent of application-specific functionality.
+
+### Dependencies & Composition
+
+- Circular dependencies are prohibited.
+- Sibling functional modules must not depend directly on each other.
+- Nested modules must not depend on their parent's implementation.
+- Compose interacting modules at their nearest common ownership level, such as an application, page or parent module.
+- Communicate through explicit contracts, parameters and injected dependencies.
+- Place shared functionality at the nearest common ownership level. Keep global foundations domain-independent.
+- Prefer module isolation, cohesion and simplicity over eliminating incidental duplication.
+- Extract shared abstractions only when they represent a stable common responsibility.
+- Maintain a single authoritative implementation of shared contracts and domain invariants.
+
+### Local Architecture
+
+Apply MVC and complementary architectural patterns within functional modules as appropriate.
+
+| Component | Responsibility |
+|---|---|
+| Models | Domain state, behavior and invariants |
+| Views | Presentation and user interaction |
+| Controllers | Input handling and delegation |
+| Services | Use cases and application logic |
+| Storages | Data persistence and retrieval |
+| Adapters | Integration with external systems |
+| Protocols | Formalized interaction or processing rules |
+| Configuration | Parameters and implementation selection |
+| Tests | Behavior and contract verification |
+
+- Keep domain logic independent of presentation, persistence, transport and deployment.
+- Compose dependencies explicitly at the appropriate ownership boundary.
+- Separate reusable algorithms from specific configurations and environments.
+- Avoid hidden side effects and unnecessary global state.
+- Do not require every module to contain every architectural layer.
+- Respect language and ecosystem conventions without imposing identical directory structures across technologies.
+
+### Naming Conventions
+
+- Use clear, concise and semantically meaningful names that reflect responsibility.
+- Prefer established domain terminology and use it consistently across modules.
+- Avoid vague names, unnecessary abbreviations and redundant context.
+- Name modules by their functional responsibility and files by their responsibility within the module.
+- Name functions and methods by their behavior; name types and entities by the concepts they represent.
+- Avoid names tied to temporary implementations, tickets, refactoring history or incidental technical details.
+- Use technical and architectural suffixes only when they accurately describe a component's role.
+- Follow language and ecosystem naming conventions consistently.
+- Name test files after their corresponding production modules and test cases after the behavior being verified.
+
+## 2. Documentation
+
+- Write documentation in English.
+- Organize documentation recursively according to functional module boundaries.
+- Keep documentation concise, current and proportional to module complexity.
+- Describe responsibilities, interfaces, architectural relationships, usage, verification and relevant limitations.
+- Create additional documentation only when it serves a distinct purpose.
+- Update existing documentation instead of accumulating descriptions of historical changes.
+- Document non-obvious behavior, contracts, constraints and design rationale rather than restating implementation.
+- Use verifiable references and preserve access to relevant historical records.
+- Do not expose secrets, private resources or machine-specific paths.
+
+Maintain clear ownership of information:
+
+| Resource | Responsibility |
+|---|---|
+| AGENTS.md | Repository-wide engineering guidelines |
+| README.md | Project or module documentation |
+| Code documentation | Local behavior, contracts and constraints |
+| Schemas and configuration | Machine-readable contracts and settings |
+| Backlog | Requirements and planned work |
+| Git and pull requests | Implementation and decision history |
+
+Avoid duplicating information across documents. Reference its authoritative source instead.
+
+## 3. Development & Verification
+
+- Establish scope and acceptance criteria before implementation.
+- Inspect existing architecture, contracts, documentation and tests before making changes.
+- Prefer extending existing components over introducing unnecessary alternatives.
+- Keep changes focused on the agreed scope.
+- Do not perform unrelated refactoring or speculative architectural improvements.
+- Preserve existing contracts and backward compatibility unless changes are explicitly within scope.
+- Follow module-specific integrity, security and operational requirements.
+- Colocate unit tests with their owning modules.
+- Place integration and cross-module tests at the appropriate common ownership level.
+- Keep production code independent of tests and test infrastructure.
+- Prefer deterministic and isolated tests.
+- Follow established naming, linting and formatting conventions.
+- Run relevant tests and validation checks.
+- Report actual results, limitations and unverified assumptions.
+- Distinguish implemented functionality from planned architecture.
+
+### Repository Workflow
+
+- One technical ticket, one pull request into `dev`, one squash commit.
+- Include the ticket identifier, scope and verification results in the pull request.
+- Do not merge without owner approval.
+- Mark a ticket complete only after its acceptance criteria are satisfied and the merge is confirmed.
+- Reserve `main` for approved releases.
+
+Apply these guidelines to new and modified components. Do not treat them as authorization for unrelated repository-wide migrations or refactoring.
