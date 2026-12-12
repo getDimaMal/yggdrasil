@@ -27,7 +27,7 @@ Before a change, identify the owning domain, affected contracts, dependencies, e
 
 ## Documentation
 
-Keep documentation in English, concise, current and verifiable.
+Write new or updated documentation in English, keeping it concise, current and verifiable; do not translate unrelated existing documents.
 
 - [Root README](README.md) describes the project, local use, checks, release workflow and current limitations. [Pipeline README](pipeline/README.md) and [Auditor README](pipeline/src/auditor/README.md) describe their own responsibilities, interfaces, requirements, commands and limitations. Read them for exact commands rather than duplicating runbooks here.
 - Use this file for shared architectural and work rules; use schemas, validators and configuration for machine contracts; use data manifests and protected refs for scientific evidence; use Git, PRs and the backlog for history and planned work.
@@ -42,8 +42,8 @@ Keep documentation in English, concise, current and verifiable.
 - For new or deliberately revised universal JSON contracts, use a neutral kebab-case `schema` and separate positive integer `version` (e.g. `{"schema": "experiment-profile", "version": 1}` as a naming example, not a supported payload). Validate the supported name/version pair strictly; reject unknown versions, strings and booleans as version values. Do not include project, ticket, provider or experiment names in universal schema names.
 - Preserve explicitly supported historical formats (e.g. `source-rights-v1`) through version-aware readers or adapters. Never rewrite pinned historical bytes, normalize them before existing hash verification, change historical digest algorithms or weaken lineage or authorization. Distinguish raw SHA-256 from Git blob digests according to the existing contracts. Hashes establish byte integrity, not scientific correctness.
 - Keep scientific protocol, source-rights evidence, experiment profile, infrastructure and owner approval independently reviewed and bound to the exact inputs and revision. Configuration, historical approvals, event payloads and successful offline checks do not authorize execution.
-- No live inference, network reconstruction requiring approval, protected journal writes, paid fallback, credential disclosure or publication of restricted material without the applicable reviewed owner authorization. Follow the Auditor README and fail closed on ambiguous outcomes. Never replay a consumed claim or reset history to retry an uncertain operation.
-- Keep provisional results out of canonical knowledge until explicitly approved through a separate scientific process. Publish only permitted evidence and safe metadata; do not publish raw restricted prompts, responses or secrets.
+- Live inference, network reconstruction and protected journal writes require separate applicable reviewed owner authorization. The current auditor permits no paid fallback. Never disclose credentials or publish restricted material. Follow the Auditor README and fail closed on ambiguous outcomes. Never replay a consumed claim or reset history to retry an uncertain operation.
+- Keep provisional results out of canonical knowledge until explicitly approved through a separate scientific process. Publish only permitted evidence and safe metadata; do not publish raw inference prompts, responses or secrets.
 
 ## Changes and verification
 
