@@ -19,6 +19,7 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 import json
+import subprocess
 import tempfile
 
 # All shared execution tests use fabricated data, never a repository experiment.

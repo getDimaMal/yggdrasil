@@ -588,7 +588,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             return self.store._run_git(self.local, *args, **kwargs).decode().strip()
 
         git("read-tree", head)
-        git("update-index", "--force-remove", "--", path)
+        git("update-index", "--index-info", input_bytes=("0 " + "0"*64 + "\t" + path + "\n").encode())
         missing = git("write-tree")
         changed = self.store._replace_tree_files(self.local, head, {path: b"{}"})
         for tree, error in ((missing, "store_result_missing"), (changed, "store_result_digest")):

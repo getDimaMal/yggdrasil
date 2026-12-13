@@ -34,7 +34,7 @@ class TestBuildPublication(unittest.TestCase):
             now="2026-01-01T00:10:00+00:00", experiment=EXPERIMENT, identity=IDENTITY)
         self.assertEqual(state["batches"][-1]["result"],pointer)
         self.assertEqual(pointer["bundle_sha256"],digest(encode(bundle)))
-        self.assertEqual(reviewed_journal()._validate_result(bundle,self.fixture.batch,self.fixture.head),totals)
+        self.assertEqual(reviewed_journal().checks.result(bundle,self.fixture.batch,self.fixture.head),totals)
 
 
 class TestValidateLiveBundle(unittest.TestCase):
@@ -106,7 +106,7 @@ class TestValidateLiveBundle(unittest.TestCase):
         batch=state["batches"][-1]
         del batch["claim"]["observation"]
         bundle=self.fixture.observed()
-        for validate in (partial(publication.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY), reviewed_journal()._validate_result):
+        for validate in (partial(publication.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY), reviewed_journal().checks.result):
             with self.assertRaisesRegex(ValidationError,"controller_observation"):
                 validate(bundle,batch,self.fixture.head)
         with self.assertRaisesRegex(ValidationError,"controller_observation"):
@@ -120,7 +120,7 @@ class TestValidateLiveBundle(unittest.TestCase):
         runner["schema"]="unsupported-execution-results"
         invalid={**runner,"origin":dict(original["origin"],receipt_sha256=digest(encode(runner)))}
         with self.assertRaisesRegex(ValidationError,"result_schema"):
-            reviewed_journal()._validate_result(invalid,self.fixture.batch,self.fixture.head)
+            reviewed_journal().checks.result(invalid,self.fixture.batch,self.fixture.head)
         with self.assertRaisesRegex(ValidationError,"result_schema"):
             publication.build_publication(self.fixture.claimed,self.fixture.head,invalid,
                                   now="2026-01-01T00:10:00+00:00", experiment=EXPERIMENT, identity=IDENTITY)
