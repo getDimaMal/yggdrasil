@@ -70,7 +70,9 @@ class TestDataInventory(unittest.TestCase):
                 # This does not establish independent live execution authority.
                 trust = ExecutionTrust(path, sha(raw), profile_blob,
                                        profile.validators[0].provider.credential_ref)
-                _, journal, _ = load_infrastructure(trust)
+                inventory = local[row["path"].rsplit("/", 1)[0] + "/manifest.json"]
+                revision = inventory.get("provenance", {}).get("reviewed_revision")
+                _, journal, _ = load_infrastructure(trust, reviewed_revision=revision)
                 self.assertEqual(journal.profile_blob, profile_blob)
                 bound_profiles.add(profile_blob)
         self.assertEqual(bound_profiles, set(profiles))

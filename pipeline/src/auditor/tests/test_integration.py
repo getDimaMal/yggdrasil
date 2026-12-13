@@ -12,6 +12,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from auditor.manifests import load_infrastructure
+from auditor.controllers.composition import verify_finalized_experiment
+from auditor.protocols import academic_alignment
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.integrity import ValidationError, digest, encode, utc
 from auditor.services import authorization, planning
@@ -135,7 +137,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.profile = ProfileFixture(self.root, task_count=1)
+        self.profile = ProfileFixture(self.root, task_count=1,
+            directory="data/studies/example/experiments/offline-profile-fixture")
         self.experiment = self.profile.experiment
         self.identity = replace(IDENTITY, ref="refs/heads/experiment/isolated-owner-runner",
                                 activation_path="pipeline/.auditor-activation.json")
@@ -235,6 +238,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         )
         files = {path.relative_to(self.root).as_posix(): path.read_bytes()
                  for path in (self.root / "data").rglob("*") if path.is_file()}
+        del files[self.profile.entry["profile"]]
         files["pipeline/src/runner.py"] = b"reviewed fixture code"
         seed = init_experiment_journal(self.local, experiment=self.experiment,
             identity=self.identity, infrastructure=infrastructure_bytes,
@@ -600,6 +604,88 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                         self.store.read()
                 finally:
                     git("update-ref", self.ref, head, bad)
+
+
+    def _git(self, *args, **kwargs):
+        return self.store._run_git(self.local, *args, **kwargs).decode().strip()
+
+    def _verify_squashed_inventory(self, terminal):
+        receipt = self.owner.finalize_inventory(expected_head=terminal, publication_approved=True)
+        final = receipt["finalization_commit"]
+        manifest_path = self.owner_directory + "/manifest.json"
+        self.assertEqual(self.store.read()[0], final)
+        self.assertEqual(self._git("diff-tree", "--no-commit-id", "--name-status", "-r",
+                                   terminal, final).splitlines(),
+            ["A\t"+self.owner_directory+"/authorization.json",
+             "A\t"+manifest_path, "D\t"+self.identity.activation_path])
+        with self.assertRaisesRegex(ValidationError, "store_finalized"):
+            self.owner.finalize_inventory(expected_head=final, publication_approved=True)
+        with self.assertRaises(ValidationError):
+            self.owner.activate(self.approval, expected_head=final, publication_approved=True)
+        dev = self._git("rev-parse", "refs/heads/dev")
+        tree = self._git("rev-parse", final+"^{tree}")
+        squash = self._git("commit-tree", tree, "-p", dev, "-m", "Squash fixture")
+        self._git("update-ref", "refs/heads/dev", squash, dev)
+        self._git("update-ref", "-d", self.ref, final)
+        # Reconstruct only the permanent data snapshot, not Git history.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entries = self._git("ls-tree", "-r", "--name-only", squash,
+                                self.owner_directory).splitlines()
+            for path in entries:
+                raw = self.store._run_git(self.local, "show", squash+":"+path)
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(raw)
+            doc = verify_finalized_experiment(root, manifest_path, method=academic_alignment)
+            self.assertEqual(doc["provenance"]["terminal_commit"], terminal)
+            self.assertEqual(digest((root / manifest_path).read_bytes()), receipt["manifest_sha256"])
+            self.assertEqual((root / self.profile.entry["profile"]).read_bytes(),
+                             self.experiment.profile.manifest_bytes)
+        # Recreating the old reviewed ref must not allow the same ID to execute.
+        self._git("update-ref", self.ref, self.genesis)
+        with self.assertRaisesRegex(ValidationError, "store_experiment_already_persisted"):
+            self.owner.reserve(self.approval, expected_head=self.genesis, publication_approved=True)
+        return doc
+
+    def test_inventory_after_success_and_squash(self):
+        self.run_job()
+        terminal = self.finalize()["result_commit"]
+        doc = self._verify_squashed_inventory(terminal)
+        self.assertEqual(sum(row["role"] == "result" for row in doc["artifacts"]), 1)
+
+    def test_inventory_after_unknown_outcome_and_squash(self):
+        self.emit("AUDITOR-CLAIM-READY " + json.dumps({
+            "run_id": "123", "activation_sha": self.activation,
+            "reservation_commit": self.reservation, "plan_sha256": digest(encode(self.plan)),
+        }))
+        terminal = self.owner.close(expected_head=self.store.read()[0], reason="unknown_outcome",
+            run=dict(self.final_run, conclusion="failure"),
+            job=dict(self.final_job, conclusion="failure"),
+            publication_approved=True)["closure_commit"]
+        doc = self._verify_squashed_inventory(terminal)
+        self.assertFalse(any(row["role"] == "result" for row in doc["artifacts"]))
+        self.assertEqual((self.keys, self.calls), ([], []))
+
+    def test_inventory_rejects_nonterminal_or_unapproved_publication(self):
+        with self.assertRaisesRegex(ValidationError, "store_finalization_terminal"):
+            self.owner.finalize_inventory(expected_head=self.activation, publication_approved=True)
+        with self.assertRaisesRegex(ValidationError, "publication_approval"):
+            self.owner.finalize_inventory(expected_head=self.activation)
+        self.assertEqual(self.store.read(), self.before)
+
+    def test_unactivated_closure_requires_original_approval(self):
+        self._git("update-ref", self.ref, self.reservation, self.activation)
+        terminal = self.owner.close(expected_head=self.reservation, reason="interrupted",
+                                    publication_approved=True)["closure_commit"]
+        with self.assertRaisesRegex(ValidationError, "store_finalization_authorization"):
+            self.owner.finalize_inventory(expected_head=terminal, publication_approved=True)
+        with self.assertRaises(ValidationError):
+            self.owner.finalize_inventory(expected_head=terminal,
+                approval=dict(self.approval, activation_id="other"), publication_approved=True)
+        receipt = self.owner.finalize_inventory(expected_head=terminal,
+            approval=self.approval, publication_approved=True)
+        self.assertEqual(self.store.read()[0], receipt["finalization_commit"])
 
 
 class TestProfileRehearsalIntegration(unittest.TestCase):
