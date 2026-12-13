@@ -31,6 +31,7 @@ from copy import deepcopy
 
 
 from auditor.services import authorization
+from auditor.tests.fixtures import validate_mock_gate
 from auditor.services import planning
 from auditor.tests.fixtures import MOCK_EXPERIMENT
 
@@ -159,7 +160,7 @@ class TestValidateMockGate(unittest.TestCase):
         self.reservation="c"*64
         self.state=planning.reserve_batch(initial_state(),self.plan,self.p, experiment=MOCK_EXPERIMENT)
         self.event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
-            run_attempt=1,before=self.plan["revision"],after=self.sha,run_id="123",
+            run_attempt=1,before=self.reservation,after=self.sha,run_id="123",
             message=authorization.activation_message(self.plan,self.reservation))
         self.args=dict(plan=self.plan,prepared=self.p,journal_snapshot=(self.reservation,self.state),
             reservation_commit=self.reservation,activation_sha=self.sha,event=self.event)
@@ -184,15 +185,15 @@ class TestValidateMockGate(unittest.TestCase):
                         dict(plan=dict(self.plan,approval_ref="other")),
                         dict(prepared=self.p[:-1])]:
             with self.assertRaises(ValidationError):
-                authorization.validate_mock_gate(**dict(self.args,**changes), experiment=MOCK_EXPERIMENT, identity=IDENTITY)
+                validate_mock_gate(**dict(self.args,**changes), experiment=MOCK_EXPERIMENT, identity=IDENTITY)
         bad=copy.deepcopy(self.state)
         bad["batches"][0]["attempts"][0]["reserved_tokens"]+=1
         with self.assertRaisesRegex(ValidationError,"gate_reservation_binding"):
-            authorization.validate_mock_gate(**dict(self.args,journal_snapshot=(self.reservation,bad)), experiment=MOCK_EXPERIMENT, identity=IDENTITY)
+            validate_mock_gate(**dict(self.args,journal_snapshot=(self.reservation,bad)), experiment=MOCK_EXPERIMENT, identity=IDENTITY)
 
     def test_rejects_expired_approval(self):
         with self.assertRaisesRegex(ValidationError,"gate_expiry"):
-            authorization.validate_mock_gate(**self.args,now="2099-01-01T00:00:00+00:00", experiment=MOCK_EXPERIMENT, identity=IDENTITY)
+            validate_mock_gate(**self.args,now="2099-01-01T00:00:00+00:00", experiment=MOCK_EXPERIMENT, identity=IDENTITY)
 
 
 class TestVerifyClaimReadback(unittest.TestCase):
@@ -238,5 +239,5 @@ class TestBuildClaim(unittest.TestCase):
     def test_rejects_consumed_claim(self):
 
         with self.assertRaises(ValidationError):
-            authorization.build_claim(self.fixture.claimed,binding=self.fixture.binding,nonce="f"*64,
+            planning.claim_batch(self.fixture.claimed,binding=self.fixture.binding,nonce="f"*64,
                             now="2026-01-01T00:02:01+00:00", experiment=MOCK_EXPERIMENT)

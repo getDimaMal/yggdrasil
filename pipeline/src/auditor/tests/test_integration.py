@@ -27,11 +27,11 @@ from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import (
     ACTOR, BRANCH, EXPERIMENT, GENESIS, IDENTITY, MOCK_EXPERIMENT, REMOTE, REPOSITORY,
     CurlFixture, JournalFixture, approval_record, envelope, init_local_journal,
-    local_journal, post_synthetic, reviewed_journal, workflow_records, reserve_local, claim_local,
+    local_journal, post_synthetic, reviewed_journal, workflow_records, reserve_local, claim_local, validate_mock_gate,
 )
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.rehearsal import (
-    RehearsalJournal, reserve_frozen_local, run_local_mock, simulate_batch,
+    rehearsal_store, reserve_frozen_local, run_local_mock, simulate_batch,
     simulate_full_batch,
 )
 
@@ -103,7 +103,7 @@ class TestMockExecution(unittest.TestCase):
         self.reservation="c"*64
         self.state=planning.reserve_batch(initial_state(),self.plan,self.p, experiment=MOCK_EXPERIMENT)
         self.event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
-            run_attempt=1,before=self.plan["revision"],after=self.sha,run_id="123",
+            run_attempt=1,before=self.reservation,after=self.sha,run_id="123",
             message=authorization.activation_message(self.plan,self.reservation))
         self.args=dict(plan=self.plan,prepared=self.p,journal_snapshot=(self.reservation,self.state),
             reservation_commit=self.reservation,activation_sha=self.sha,event=self.event)
@@ -192,7 +192,7 @@ class TestLocalRehearsalIsolation(unittest.TestCase):
 
     def test_publication_rejects_remote(self):
         with self.assertRaisesRegex(ValidationError,"academic_publication_local_only"):
-            RehearsalJournal(remote=REMOTE,genesis=GENESIS)
+            rehearsal_store(reviewed_journal(), experiment=EXPERIMENT)
 
 
 class TestClaimReadbackIntegration(unittest.TestCase):
@@ -202,7 +202,7 @@ class TestClaimReadbackIntegration(unittest.TestCase):
     def args(self):
         a = self.fixture.setup_reservation()
         before = self.fixture.store.read()
-        binding = authorization.validate_mock_gate(a["plan"], a["prepared"], before, a["reservation_commit"],
+        binding = validate_mock_gate(a["plan"], a["prepared"], before, a["reservation_commit"],
                                      a["activation_sha"], a["event"], experiment=MOCK_EXPERIMENT, identity=IDENTITY)
         claim = claim_local(self.fixture.store, **a)
         return dict(before=before, after=self.fixture.store.read(), binding=binding,
@@ -271,7 +271,7 @@ class TestFullIntegration(unittest.TestCase):
         r=reserve_local(self.fixture.store, plan,ps,expected_head=self.fixture.genesis,publication_approved=True)
         head=r["reservation_commit"]
         event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
-            run_attempt=1,before=plan["revision"],after="b"*64,run_id="123",
+            run_attempt=1,before=head,after="b"*64,run_id="123",
             message=authorization.activation_message(plan,head))
         return dict(store=self.fixture.store,plan=plan,prepared=ps,reservation_commit=head,
             activation_sha="b"*64,event=event,ledger_path=Path(self.fixture.tmp.name)/"full.sqlite3")

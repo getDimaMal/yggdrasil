@@ -130,6 +130,22 @@ def local_journal(*, remote, genesis):
         configuration=JournalConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
 
 
+def validate_mock_gate(plan, prepared, journal_snapshot, reservation_commit,
+                  activation_sha, event, *, identity=None, experiment, now=None):
+    """Synthetic-only execution boundary; not an academic authorization."""
+    binding = authorization.validate_reservation_binding(plan, journal_snapshot, reservation_commit,
+                                           activation_sha, event, now=now, identity=identity,experiment=experiment)
+    # Regenerate the exact synthetic requests for this isolated fixture.
+    require(plan["scope"] == "synthetic", "live_execution_disabled")
+    require(0 < len(prepared) <= len(experiment.validators()), "gate_batch_size")
+    for p in prepared:
+        require(p == experiment.prepare_synthetic(p.validator.id), "gate_prepared")
+    expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])
+    require(encode(expected) == encode([a["identity"] for a in plan["attempts"]]),
+            "gate_request_set")
+    return binding
+
+
 def _require_local(store, code):
     require(not store.read_only, "store_probe_read_only")
     require(isinstance(store.configuration.remote, Path) and store.configuration.remote.is_dir(), code)
@@ -157,7 +173,7 @@ def claim_local(store, *, plan, prepared, reservation_commit, activation_sha, ev
     require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit), "store_expected_head")
     nonce = secrets.token_hex(32)
     def build(head, previous):
-        binding = authorization.validate_mock_gate(plan, prepared, (head, previous),
+        binding = validate_mock_gate(plan, prepared, (head, previous),
             reservation_commit, activation_sha, event, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
         candidate = planning.claim_batch(previous, binding=binding, nonce=nonce,
                                          experiment=MOCK_EXPERIMENT)
@@ -281,7 +297,7 @@ class JournalFixture:
                                publication_approved=True)
         head = r["reservation_commit"]
         event = dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
-                     run_attempt=1,before=plan["revision"],after="b"*64,run_id="123",
+                     run_attempt=1,before=head,after="b"*64,run_id="123",
                      message=authorization.activation_message(plan,head))
         return dict(plan=plan,prepared=[self.p],reservation_commit=head,
                     activation_sha="b"*64,event=event,publication_approved=True)

@@ -10,7 +10,7 @@ from auditor.models.integrity import digest, encode, HEX, ID, require, utc
 from auditor.models.context import ExecutionTrust, ExecutionContext
 from auditor.models.infrastructure import WorkflowIdentity
 from auditor.models.approval import OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema
-from auditor.services.planning import experiment_plan, index_state, claim_batch, verify_transition
+from auditor.services.planning import experiment_plan, index_state, verify_transition
 from auditor.manifests import verify_profile
 from auditor.adapters.github import validate_observation, verify_runner_context
 
@@ -22,8 +22,7 @@ def activation_message(plan, reservation_commit):
            digest(encode(plan)) + " " + reservation_commit
 
 def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                 activation_sha, event, *, identity, experiment, now=None,
-                                  single_branch=False):
+                                 activation_sha, event, *, identity, experiment, now=None):
     """Validate metadata binding only; never an execution authorization.
 
     Inputs representing the event and snapshot must originate from trusted
@@ -40,11 +39,9 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
             and event["actor"] == identity.actor and event["event_name"] == "push"
             and type(event["run_attempt"]) is int and event["run_attempt"] == 1,
             "gate_event")
-    parent = reservation_commit if single_branch else plan["revision"]
-    require(event["before"] == parent and event["after"] == activation_sha
-            and activation_sha != plan["revision"]
-            and (not single_branch or (reservation_commit != plan["revision"]
-                                      and activation_sha != reservation_commit)), "gate_revision")
+    require(event["before"] == reservation_commit and event["after"] == activation_sha
+            and len({plan["revision"], reservation_commit, activation_sha}) == 3,
+            "gate_revision")
     require(event["message"] == activation_message(plan, reservation_commit),
             "gate_message")
     head, state = journal_snapshot
@@ -63,21 +60,6 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
     require(utc(b["reserved_at"]) <= now < utc(plan["expires_at"]), "gate_expiry")
     return {"run_id":event["run_id"], "activation_sha":activation_sha,
             "reservation_commit":reservation_commit, "plan_sha256":digest(encode(plan))}
-
-def validate_mock_gate(plan, prepared, journal_snapshot, reservation_commit,
-                  activation_sha, event, *, identity=None, experiment, now=None):
-    """Synthetic-only execution boundary; not an academic authorization."""
-    binding = validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                           activation_sha, event, now=now, identity=identity,experiment=experiment)
-    # The only executable scope at present is a regenerated synthetic mock.
-    require(plan["scope"] == "synthetic", "live_execution_disabled")
-    require(0 < len(prepared) <= len(experiment.validators()), "gate_batch_size")
-    for p in prepared:
-        require(p == experiment.prepare_synthetic(p.validator.id), "gate_prepared")
-    expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])
-    require(encode(expected) == encode([a["identity"] for a in plan["attempts"]]),
-            "gate_request_set")
-    return binding
 
 def validate_approval(record,*,identity,experiment,now=None):
     """Validate a reviewed approval record; no storage or execution authority."""
@@ -161,17 +143,12 @@ def require_reviewed_profile(experiment, deployment):
 
 MAX_CONFIG_BYTES = 32_768
 
-def mock_activation(plan, reservation_commit):
-    require(isinstance(reservation_commit,str) and HEX.fullmatch(reservation_commit),
-            "academic_reservation_head")
-    return encode({"plan":plan,"reservation_commit":reservation_commit})
-
 def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
-                      head, parents, message, changes, identity, experiment, deployment, now=None, approval=None, single_branch=False):
+                      head, parents, message, changes, identity, experiment, deployment, approval, now=None):
     """Validate immutable activation metadata, not an attestation or grant.
 
-    Activation must add only a canonical metadata file to a previously
-    reviewed revision. It cannot change Python, workflow or source inputs.
+    Activation adds only canonical metadata to the exact reserved parent.
+    It cannot change Python, workflow or source inputs.
     Raw Git facts must come from the checked-out object, not user input.
     """
     require_reviewed_profile(experiment, deployment)
@@ -181,11 +158,8 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
         expires_at=plan["expires_at"], rights_ref=plan["rights_ref"],experiment=experiment)
     require(encode(plan)==encode(expected),"academic_plan_binding")
     reservation=snapshot[0]
-    if approval is None:
-        expected_config=mock_activation(plan,reservation)
-    else:
-        require(encode(plan)==encode(plan_from_approval(approval,identity=identity,now=now,experiment=experiment)),"owner_approval_plan")
-        expected_config=live_activation(approval,reservation,identity=identity,now=now,experiment=experiment)
+    require(encode(plan)==encode(plan_from_approval(approval,identity=identity,now=now,experiment=experiment)),"owner_approval_plan")
+    expected_config=live_activation(approval,reservation,identity=identity,now=now,experiment=experiment)
     require(isinstance(config,bytes) and len(config)<=MAX_CONFIG_BYTES
             and config==expected_config,"academic_activation_config")
     require(changes==["A\t"+identity.activation_path] and env.get("GITHUB_JOB")==identity.job_key,
@@ -197,13 +171,7 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
         before=raw_event["before"],after=raw_event["after"],message=message,
         run_id=context["run_id"])
     return validate_reservation_binding(plan,snapshot,reservation,head,event,identity=identity,now=now,
-                                        experiment=experiment,single_branch=single_branch)
-
-def build_claim(previous, *, binding, nonce, experiment, now=None):
-    """Construct the next metadata snapshot, not publish it."""
-    candidate=claim_batch(previous,binding=binding,nonce=nonce,now=now,experiment=experiment)
-    verify_transition(previous,candidate,previous_commit=binding["reservation_commit"],experiment=experiment)
-    return candidate
+                                        experiment=experiment)
 
 def verify_claim_readback(*, before, after, binding, nonce, experiment, now=None, observed_required=False, identity=None):
     """Validate the exact claim transition and binding, not authorize inference."""

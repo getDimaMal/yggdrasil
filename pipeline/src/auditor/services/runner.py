@@ -147,7 +147,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
         before=store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
         binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
             env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment,
-            deployment=context.deployment,single_branch=True)
+            deployment=context.deployment)
         preflight(plan, prepared, transport_run=transport_run,experiment=experiment,deployment=context.deployment)
         # Exclusive marker for this job; never recover/re-enter even if the
         # process dies before creating the SQLite ledger.

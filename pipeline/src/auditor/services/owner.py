@@ -93,7 +93,7 @@ def reservation_candidate(previous,approval,*,identity,experiment):
 
 def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,identity,experiment):
     binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event,
-        identity=identity,experiment=experiment,single_branch=True)
+        identity=identity,experiment=experiment)
     observation=observe_workflow(run,job,run_id=binding["run_id"],
                                 activation_sha=binding["activation_sha"],phase="claim",identity=identity)
     candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation,experiment=experiment)
