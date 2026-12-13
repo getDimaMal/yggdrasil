@@ -227,6 +227,10 @@ class GitJournal:
             raw = authorization
             activation_sha = None
         self.checks.activation(raw, reservation, batch)
+        if "claim" in batch:
+            require(batch["claim"]["reservation_commit"] == reservation
+                    and batch["claim"]["activation_sha"] == activation_sha,
+                    "store_finalization_authorization")
         owner = self.configuration.experiment_directory
         _, _, study, _, experiment = owner.split("/")
         provenance = {"reviewed_revision": self.genesis, "reservation_commit": reservation,

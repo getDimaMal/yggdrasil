@@ -126,7 +126,7 @@ PYTHONPATH=pipeline/src python -m unittest auditor.models.tests.test_journal -v
 
 Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.
 
-The ordinary test suite is independent of experiment activation. Candidate validation checks explicit pins without accessing the journal or granting authority. Finalized v3 inventories are verified offline through `verify_finalized_experiment`, including authorization, journal and result bindings. Retained commit IDs are provenance, not proof of deleted Git history.
+The ordinary test suite is independent of experiment activation. Candidate validation checks explicit pins without accessing the journal or granting authority. Finalized v3 inventories are verified offline through `verify_finalized_experiment`, including authorization, journal and result bindings. Retained commit IDs are provenance, not proof of deleted Git history. Reuse shared inputs through their existing registered paths; all new experiment-owned artifacts must be registered by the local inventory. Active-input admission in a full registered checkout is part of workflow integration, not enabled by inventory verification.
 
 For separate approved network-enabled reconstruction and isolated rehearsal:
 

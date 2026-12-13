@@ -667,6 +667,28 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertFalse(any(row["role"] == "result" for row in doc["artifacts"]))
         self.assertEqual((self.keys, self.calls), ([], []))
 
+    def test_finalization_rejects_stale_head_and_changed_manifest(self):
+        self.run_job()
+        terminal = self.finalize()["result_commit"]
+        with self.assertRaisesRegex(ValidationError, "store_stale_head"):
+            self.owner.finalize_inventory(expected_head=self.activation, publication_approved=True)
+        receipt = self.owner.finalize_inventory(expected_head=terminal, publication_approved=True)
+        final = receipt["finalization_commit"]
+        path = self.owner_directory + "/manifest.json"
+        doc = json.loads(self.store._run_git(self.local, "show", final+":"+path))
+        doc["provenance"]["terminal_commit"] = "f"*64
+        tree = self.store._replace_tree_files(self.local, final, {path: encode(doc)})
+        forged = self._git("commit-tree", tree, "-p", terminal, "-m", "Forged inventory")
+        self._git("update-ref", self.ref, forged, final)
+        with self.assertRaisesRegex(ValidationError, "store_finalization_binding"):
+            self.store.read()
+        self._git("update-ref", self.ref, final, forged)
+        later = self._git("commit-tree", self._git("rev-parse", final+"^{tree}"),
+                          "-p", final, "-m", "Disallowed later commit")
+        self._git("update-ref", self.ref, later, final)
+        with self.assertRaisesRegex(ValidationError, "store_finalized"):
+            self.store.read()
+
     def test_inventory_rejects_nonterminal_or_unapproved_publication(self):
         with self.assertRaisesRegex(ValidationError, "store_finalization_terminal"):
             self.owner.finalize_inventory(expected_head=self.activation, publication_approved=True)
