@@ -37,8 +37,6 @@ jobs:
     timeout-minutes: 30
     env:
       PYTHONDONTWRITEBYTECODE: '1'
-      SNAPSHOT: ${{ runner.temp }}/knowledge-snapshot
-      PYTHONPATH: ${{ runner.temp }}/knowledge-snapshot/pipeline/src
     steps:
       - name: Checkout exact SHA-256 revision and prepare standalone snapshot
         run: |
@@ -48,14 +46,16 @@ jobs:
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          mkdir "$SNAPSHOT"
-          git archive HEAD | tar -x -C "$SNAPSHOT"
-          test ! -e "$SNAPSHOT/.git"
+          snapshot="$RUNNER_TEMP/knowledge-snapshot"
+          mkdir "$snapshot"
+          git archive HEAD | tar -x -C "$snapshot"
+          test ! -e "$snapshot/.git"
+          printf 'PYTHONPATH=%s\n' "$snapshot/pipeline/src" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Reject active execution metadata in CI candidates
-        working-directory: ${{ env.SNAPSHOT }}
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -65,7 +65,7 @@ jobs:
             exit 1
           fi
       - name: Verify standalone snapshot
-        working-directory: ${{ env.SNAPSHOT }}
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
         run: |
           set -euo pipefail
           python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
@@ -73,7 +73,7 @@ jobs:
           python pipeline/src/validate_data.py
       - name: Reconstruct explicitly selected registered experiment and pinned release
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'reconstruct'
-        working-directory: ${{ env.SNAPSHOT }}
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
         env:
           EXPERIMENT_ID: ${{ inputs.experiment_id }}
         run: |
