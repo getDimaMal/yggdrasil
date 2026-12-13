@@ -374,7 +374,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             job=self.final_job, read_job_logs=read_logs, publication_approved=True)
         return self.owner.finalize(**{**args, **changes})
 
-    def test_owner_runner_publishes_exact_batch(self):
+    def test_owner_runner_finalizes_exact_batch_and_verifies_squash(self):
         self.run_job()
         receipt = self.finalize()
 
@@ -390,6 +390,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual(persisted["origin"]["job_id"], "456")
         self.assertEqual(self.store.read()[0], receipt["result_commit"])
         self.assertEqual(self.diagnostics[-1], "AUDITOR-RUNNER-PHASE receipt completed")
+        doc = self._verify_squashed_inventory(receipt["result_commit"])
+        self.assertEqual(sum(row["role"] == "result" for row in doc["artifacts"]), 1)
 
     def test_rejects_wrong_job_without_consuming_publication(self):
         self.run_job()
@@ -469,7 +471,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual(self.diagnostics[-1],
                          "AUDITOR-RUNNER-PHASE credential failed transport_key")
 
-    def test_close_observed_terminal_job_before_expiry(self):
+    def test_close_observed_terminal_job_and_verify_squash(self):
         self.emit("AUDITOR-CLAIM-READY " + json.dumps({
             "run_id": "123", "activation_sha": self.activation,
             "reservation_commit": self.reservation, "plan_sha256": digest(encode(self.plan)),
@@ -496,6 +498,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
             self.owner.reserve(dict(self.approval, activation_id="replay"),
                 expected_head=head, publication_approved=True)
+        doc = self._verify_squashed_inventory(head)
+        self.assertFalse(any(row["role"] == "result" for row in doc["artifacts"]))
+        self.assertEqual((self.keys, self.calls), ([], []))
 
     def test_close_rejects_nonterminal_or_unrelated_job(self):
         self.emit("AUDITOR-CLAIM-READY " + json.dumps({
@@ -588,22 +593,19 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         head, _ = self.store.read()
         path = self.owner_directory + "/result-" + receipt["bundle_sha256"] + ".json"
 
-        def git(*args, **kwargs):
-            return self.store._run_git(self.local, *args, **kwargs).decode().strip()
-
-        git("read-tree", head)
-        git("update-index", "--index-info", input_bytes=("0 " + "0"*64 + "\t" + path + "\n").encode())
-        missing = git("write-tree")
+        self._git("read-tree", head)
+        self._git("update-index", "--index-info", input_bytes=("0 " + "0"*64 + "\t" + path + "\n").encode())
+        missing = self._git("write-tree")
         changed = self.store._replace_tree_files(self.local, head, {path: b"{}"})
         for tree, error in ((missing, "store_result_missing"), (changed, "store_result_digest")):
             with self.subTest(error=error):
-                bad = git("commit-tree", tree, "-p", head, "-m", "Tampered fixture")
-                git("update-ref", self.ref, bad, head)
+                bad = self._git("commit-tree", tree, "-p", head, "-m", "Tampered fixture")
+                self._git("update-ref", self.ref, bad, head)
                 try:
                     with self.assertRaisesRegex(ValidationError, error):
                         self.store.read()
                 finally:
-                    git("update-ref", self.ref, head, bad)
+                    self._git("update-ref", self.ref, head, bad)
 
 
     def _git(self, *args, **kwargs):
@@ -647,25 +649,6 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "store_experiment_already_persisted"):
             self.owner.reserve(self.approval, expected_head=self.genesis, publication_approved=True)
         return doc
-
-    def test_inventory_after_success_and_squash(self):
-        self.run_job()
-        terminal = self.finalize()["result_commit"]
-        doc = self._verify_squashed_inventory(terminal)
-        self.assertEqual(sum(row["role"] == "result" for row in doc["artifacts"]), 1)
-
-    def test_inventory_after_unknown_outcome_and_squash(self):
-        self.emit("AUDITOR-CLAIM-READY " + json.dumps({
-            "run_id": "123", "activation_sha": self.activation,
-            "reservation_commit": self.reservation, "plan_sha256": digest(encode(self.plan)),
-        }))
-        terminal = self.owner.close(expected_head=self.store.read()[0], reason="unknown_outcome",
-            run=dict(self.final_run, conclusion="failure"),
-            job=dict(self.final_job, conclusion="failure"),
-            publication_approved=True)["closure_commit"]
-        doc = self._verify_squashed_inventory(terminal)
-        self.assertFalse(any(row["role"] == "result" for row in doc["artifacts"]))
-        self.assertEqual((self.keys, self.calls), ([], []))
 
     def test_finalization_rejects_stale_head_and_changed_manifest(self):
         self.run_job()
