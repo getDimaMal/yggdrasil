@@ -149,7 +149,7 @@ The permanent `dev` branch is the integration branch; `main` is reserved for app
 | [Publish · Atlas demo](.github/workflows/pages.yml) | Build and deploy the demonstration site from dev |
 | [Auditor experiment execution](.github/workflows/auditor-execution.yml) | Separately authorized execution on a protected experiment ref |
 
-Keep workflow files functional rather than experiment-specific. Orchestration calls existing commands; application logic belongs to its owning component. Review triggers, permissions, required checks and protected Environment bindings before replacing a workflow. Preserve unique scientific evidence in its owning inventory before retiring any scenario. Historical runs and artifacts are not deleted by workflow replacement. See [Auditor execution safety](pipeline/src/auditor/README.md#execution-safety).
+The application CI and Pages publisher share the [Atlas build action](.github/actions/build-atlas/action.yml); publication permissions remain confined to the separate deployment job. Keep workflow files functional rather than experiment-specific. Orchestration calls existing commands; application logic belongs to its owning component. Review triggers, permissions, required checks and protected Environment bindings before replacing a workflow. Preserve unique scientific evidence in its owning inventory before retiring any scenario. Historical runs and artifacts are not deleted by workflow replacement. See [Auditor execution safety](pipeline/src/auditor/README.md#execution-safety).
 
 ## Historical References
 
