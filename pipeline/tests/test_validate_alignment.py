@@ -80,6 +80,14 @@ class TestValidate(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "profile_active_finalized"):
             self.validate_candidate(trust)
 
+    def test_rejects_symlinked_active_infrastructure(self):
+        path = self.trust.infrastructure_path
+        other = self.root / "other.json"
+        path.rename(other)
+        path.symlink_to(other)
+        with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
+            self.validate_candidate()
+
     def test_requires_workflow_and_no_activation(self):
         activation = self.root / IDENTITY.activation_path
         activation.parent.mkdir(parents=True, exist_ok=True)

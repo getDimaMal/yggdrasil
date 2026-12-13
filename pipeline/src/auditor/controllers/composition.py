@@ -2,8 +2,9 @@
 from auditor.manifests import load_profile, load_infrastructure
 from pathlib import Path
 from experiment_storage import verify_experiment, parse_json
+from data_paths import resolve_data_path
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.integrity import require, digest, HEX, utc
+from auditor.models.integrity import ValidationError, require, digest, HEX, utc
 from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
 from auditor.services.publication import validate_live_bundle
@@ -28,6 +29,12 @@ def compose_context(*, deployment, reviewed_revision):
 def compose_active_experiment(*, repository_root, deployment, reviewed_revision, method):
     """Admit only the independently pinned, unfinalized owning directory."""
     root = Path(repository_root).resolve()
+    try:
+        path = deployment.infrastructure_path.relative_to(root).as_posix()
+        require(resolve_data_path(root, path, index={path: path}).is_file(),
+                "execution_storage_binding")
+    except (OSError, ValueError, AttributeError) as exc:
+        raise ValidationError("execution_storage_binding") from exc
     context = compose_context(deployment=deployment, reviewed_revision=reviewed_revision)
     owner = context.journal.experiment_directory
     require(deployment.infrastructure_path == root / owner / "infrastructure.json",

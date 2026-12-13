@@ -106,7 +106,7 @@ The [Auditor execution workflow](../../../.github/workflows/auditor-execution.ym
 | `AUDITOR_PROFILE_BLOB` | Independently reviewed profile Git blob |
 | `AUDITOR_INFRASTRUCTURE_SHA256` | Independently reviewed infrastructure raw digest |
 
-The infrastructure must identify the actual registered workflow ID, path, name and job. The current workflow injects only the existing `GROQ_API_KEY` secret; the profile must select that credential reference. Review protected Environment settings and the exact code revision outside the activation file. Credential-free preflight verifies the durable reservation and actual activation before the secret-bearing step. The runner repeats admission and reads the key only after the independently observed claim. Clear the live-enable flag and pins after use. This deployment contract is not permission to run a model.
+The infrastructure must identify the actual registered workflow ID, path, name and job. The current workflow injects only the existing `GROQ_API_KEY` secret; the profile must select that credential reference. Review protected Environment settings and the exact code revision outside the activation file. Credential-free preflight verifies the durable reservation and actual activation before the secret-bearing step. The runner repeats admission and reads the key only after the independently observed claim. Keep these variables only in the protected Environment; verify no same-name repository or organization defaults. Clear the live-enable flag and pins after use. This deployment contract is not permission to run a model.
 
 ## Execution safety
 

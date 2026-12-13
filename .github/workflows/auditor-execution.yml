@@ -27,16 +27,13 @@ jobs:
     timeout-minutes: 55
     environment: ai-auditor
     env:
-      AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
-      AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
-      AUDITOR_EXPERIMENT_DIRECTORY: ${{ vars.AUDITOR_EXPERIMENT_DIRECTORY }}
-      AUDITOR_REVIEWED_REVISION: ${{ vars.AUDITOR_REVIEWED_REVISION }}
-      AUDITOR_PROFILE_BLOB: ${{ vars.AUDITOR_PROFILE_BLOB }}
-      AUDITOR_INFRASTRUCTURE_SHA256: ${{ vars.AUDITOR_INFRASTRUCTURE_SHA256 }}
       AUDITOR_CREDENTIAL_REF: GROQ_API_KEY
       AUDITOR_ACTIVATION_PARENT: ${{ github.event.before }}
     steps:
       - name: Checkout exact activation and its parent
+        env:
+          AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
+          AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
         run: |
           set -euo pipefail
           test "$AUDITOR_LIVE_ENABLED" = true
@@ -54,6 +51,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify independent pins and reservation before credentials
+        env:
+          AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
+          AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
+          AUDITOR_EXPERIMENT_DIRECTORY: ${{ vars.AUDITOR_EXPERIMENT_DIRECTORY }}
+          AUDITOR_REVIEWED_REVISION: ${{ vars.AUDITOR_REVIEWED_REVISION }}
+          AUDITOR_PROFILE_BLOB: ${{ vars.AUDITOR_PROFILE_BLOB }}
+          AUDITOR_INFRASTRUCTURE_SHA256: ${{ vars.AUDITOR_INFRASTRUCTURE_SHA256 }}
         run: |
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
@@ -61,6 +65,12 @@ jobs:
           python -m auditor.controllers.runner --preflight
       - name: Verify one-use claim and execute approved batch
         env:
+          AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
+          AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
+          AUDITOR_EXPERIMENT_DIRECTORY: ${{ vars.AUDITOR_EXPERIMENT_DIRECTORY }}
+          AUDITOR_REVIEWED_REVISION: ${{ vars.AUDITOR_REVIEWED_REVISION }}
+          AUDITOR_PROFILE_BLOB: ${{ vars.AUDITOR_PROFILE_BLOB }}
+          AUDITOR_INFRASTRUCTURE_SHA256: ${{ vars.AUDITOR_INFRASTRUCTURE_SHA256 }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set +x
