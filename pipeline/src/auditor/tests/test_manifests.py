@@ -22,15 +22,36 @@ from auditor.tests.fixtures import EXPERIMENT
 
 class TestLoadInfrastructure(unittest.TestCase):
     def test_requires_independent_pin(self):
-        self.assertEqual(load_infrastructure(DEPLOYMENT), (IDENTITY, STORAGE, RUNTIME))
+        self.assertEqual(load_infrastructure(DEPLOYMENT, reviewed_revision="a"*64),
+                         (IDENTITY, STORAGE, RUNTIME))
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "infrastructure.json"
             path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
                 load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path))
 
-    def test_binds_profile_and_distinct_journal(self):
+    def test_historical_v2_is_read_only_and_cannot_compose_execution(self):
+        from auditor import compose_context
         doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
+        doc["version"] = 2
+        doc["journal"] = {"remote": STORAGE.remote, "ref": "refs/heads/old-journal",
+                          "genesis": "b"*64, "git_timeout_seconds": 45}
+        with tempfile.TemporaryDirectory() as d:
+            raw = json.dumps(doc).encode()
+            path = Path(d) / "infrastructure.json"
+            path.write_bytes(raw)
+            trust = replace(DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw))
+            identity, storage, _ = load_infrastructure(trust)
+            self.assertEqual(identity, IDENTITY)
+            self.assertTrue(storage.read_only)
+            with self.assertRaises(ValidationError):
+                compose_context(deployment=trust, reviewed_revision="a"*64)
+
+    def test_binds_profile_and_distinct_historical_journal(self):
+        doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
+        doc["version"] = 2
+        doc["journal"] = {"remote": STORAGE.remote, "ref": "refs/heads/old-journal",
+                          "genesis": "b"*64, "git_timeout_seconds": 45}
         for changes, error in (
                 ({"profile_blob": "0"*64}, "infrastructure_profile"),
                 ({"version": True}, "infrastructure_schema"),

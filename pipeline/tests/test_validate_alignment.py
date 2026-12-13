@@ -41,6 +41,7 @@ class TestValidate(unittest.TestCase):
 
     def test_requires_workflow_and_no_activation(self):
         activation = self.root / IDENTITY.activation_path
+        activation.parent.mkdir(parents=True, exist_ok=True)
         activation.write_text("{}")
         with self.assertRaisesRegex(ValidationError, "candidate_activation"):
             self.validate_candidate()

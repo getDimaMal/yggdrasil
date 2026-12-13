@@ -144,14 +144,10 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
         checkout=read_checkout()
         report,prepared=reconstruct(experiment=experiment,source_stream=source_stream,verify_node=verify_node)
         experiment.verify_reconstruction(report)
-        single_branch = context.journal.activation_path is not None
-        if single_branch:
-            before=store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
-        else:
-            before=store.read_reservation(obj["reservation_commit"])
+        before=store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
         binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
             env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment,
-            deployment=context.deployment,single_branch=single_branch)
+            deployment=context.deployment,single_branch=True)
         preflight(plan, prepared, transport_run=transport_run,experiment=experiment,deployment=context.deployment)
         # Exclusive marker for this job; never recover/re-enter even if the
         # process dies before creating the SQLite ledger.
@@ -160,7 +156,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     with _phase("claim_wait", diagnose):
         emit("AUDITOR-CLAIM-READY "+encode(binding).decode())
         after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,
-            experiment=experiment,runtime=context.runtime,single_branch=single_branch)
+            experiment=experiment,runtime=context.runtime,single_branch=True)
     with _phase("claim_verification", diagnose):
         require(store.read()==after,"academic_claim_changed")
         require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,

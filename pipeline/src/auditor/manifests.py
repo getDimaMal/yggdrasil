@@ -27,8 +27,8 @@ def load_infrastructure(deployment, *, reviewed_revision=None):
     """Read one independently pinned execution companion; never authorize a run.
 
     V3 derives the journal coordinates from the workflow and an independently
-    supplied reviewed revision. V2 is retained temporarily for historical
-    verification and migration of the existing execution fixtures.
+    supplied reviewed revision. V2 is parsed only as read-only historical
+    evidence; it cannot be composed into an ExecutionContext.
     """
     require(type(deployment) is ExecutionTrust, "deployment_trust")
     raw = _read_pinned_bytes(deployment.infrastructure_path, deployment.infrastructure_sha256,
@@ -46,7 +46,8 @@ def load_infrastructure(deployment, *, reviewed_revision=None):
         if doc["version"] == 2:
             journal = _require_fields(doc["journal"], "remote ref genesis git_timeout_seconds",
                                       "infrastructure_schema")
-            configuration = JournalConfiguration(**journal, profile_blob=doc["profile_blob"])
+            configuration = JournalConfiguration(**journal, profile_blob=doc["profile_blob"],
+                                                 read_only=True)
             require(configuration.remote == "https://github.com/" + identity.repository + ".git",
                     "execution_storage_repository")
             require(configuration.ref != identity.ref, "infrastructure_journal_ref")

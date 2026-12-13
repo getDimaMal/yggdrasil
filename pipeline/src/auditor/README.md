@@ -36,11 +36,11 @@ Keep these documents independent. No profile or infrastructure document grants l
 For a new experiment:
 
 1. Prepare and freeze the reviewed tasks, protocol, rights and complete request set in a new profile.
-2. Provision a distinct protected journal ref with an empty state and immutable profile marker; pin its genesis.
-3. Freeze the infrastructure companion and independently review its digest, workflow and exact code revision.
+2. Prepare a single protected flat `experiment/<id>` branch from dev. Place the profile, infrastructure companion and empty `reservations.json` in the owning experiment directory.
+3. Freeze and independently review the exact revision (also the journal genesis), profile blob, infrastructure digest and workflow. The infrastructure document does not contain its own commit hash.
 4. Verify reconstruction and offline rehearsal; review current rights, account limits and protected environment before requesting live approval.
 
-Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Input paths are canonical and repository-relative under `data/`. The manifest reader supports registered historical aliases without modifying pinned documents or replacing independent trust anchors. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. The journal ref must be distinct from the execution branch and in the reviewed repository.
+Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Input paths are canonical and repository-relative under `data/`. The manifest reader supports registered historical aliases without modifying pinned documents or replacing independent trust anchors. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. Infrastructure v3 derives the journal remote and ref from the workflow identity and genesis from the externally reviewed revision. Infrastructure v2 remains readable only as historical evidence, never as an execution context.
 
 ### Composition
 
@@ -59,7 +59,7 @@ Admission re-resolves pinned inputs and checks resolved values. Do not derive tr
 | `source-rights-v1` | name-versioned |
 | `experiment-profile` | 3 |
 | `experiment-preparation` | 2 |
-| `experiment-infrastructure` | 2 |
+| `experiment-infrastructure` | 3 (v2 read-only evidence) |
 | `owner-approval` | 2 |
 | `batch-plan` | 1 |
 | `reservation-journal` | 2 |
@@ -82,12 +82,12 @@ Live execution requires fresh experiment-specific authorization. The following i
 
 1. **Approve:** owner reviews current rights, account, model availability, free quota, exclusive account window and publication permission. Approval binds the exact revision, profile, budget and expiry.
 2. **Reserve:** `OwnerService.reserve` atomically appends the full approved plan before activation.
-3. **Activate:** a first owner push adds only canonical activation metadata to the reviewed parent. The protected environment requires owner approval. Credential-free checks verify the revision, plan and reservation.
+3. **Activate:** `OwnerService.activate` adds only canonical activation metadata to the reservation commit via CAS. The protected environment requires owner approval. Credential-free checks verify the revision, plan and reservation.
 4. **Claim:** runner verifies admission, reconstructs the exact requests, emits `AUDITOR-CLAIM-READY` and waits within the reviewed bound. Owner independently observes the exact run/job and publishes a one-use claim; runner verifies the durable transition and head before reading the key.
 5. **Execute:** sequential requests; `AttemptLedger` reserves each attempt before transport. Stop on failure, uncertain outcome, overrun or inadequate time. No automatic retry or fallback.
 6. **Finalize:** `OwnerService.finalize` validates observed provenance, receipt, identities, evidence, accounting and timestamps, then publishes pointer and bundle atomically. Verify the journal after publication.
 
-GitJournal checks the pinned genesis and every subsequent single-parent append-only transition using compare-and-swap updates. Only one batch may be open in a journal. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal.
+GitJournal checks the pinned genesis and every subsequent single-parent transition using compare-and-swap updates. The reviewed tree is immutable except for phase-specific paths. Claim must directly follow activation, which must directly follow reservation. The current profile permits one complete batch per experiment; reservations are never reset. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal. Terminal publication retains the activation until inventory finalization; finalization and experiment workflow integration are not yet provided. No new live runs are enabled.
 
 A claimed batch without a valid receipt can close at expiry, or earlier as `unknown_outcome` after independently observing its exact run and job in recognized terminal states. The closure preserves all reservations and original claim. Unknown usage is not zero usage. Never reset a journal, reuse a consumed claim or repeat an ambiguous request/write. Inspect existing history instead.
 

@@ -182,18 +182,14 @@ class OwnerService:
 
     def claim(self,plan,*,expected_head,event,activation_sha,run,job,publication_approved=False):
         require_execution_context(self.context,self.store)
-        single_branch = self.context.journal.activation_path is not None
-        snapshot = None
-        if single_branch:
-            require(expected_head == activation_sha, "store_stale_head")
-            snapshot = self.store.read_reservation(event.get("before"), activation_sha=activation_sha)
+        require(expected_head == activation_sha, "store_stale_head")
+        snapshot = self.store.read_reservation(event.get("before"), activation_sha=activation_sha)
         def transition(head, previous):
             require(plan.get("revision")==self.context.reviewed_revision,"execution_revision")
-            if single_branch:
-                require(head == activation_sha and previous == snapshot[1], "store_stale_head")
-            binding,candidate=observed_claim_candidate(snapshot if single_branch else (head,previous),
+            require(head == activation_sha and previous == snapshot[1], "store_stale_head")
+            binding,candidate=observed_claim_candidate(snapshot,
                 plan,event=event,activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32),
-                identity=self.context.identity,experiment=self.experiment,single_branch=single_branch)
+                identity=self.context.identity,experiment=self.experiment,single_branch=True)
             return candidate,None,binding
         binding,sha,state_hash=self.store._publish_transition(
             expected_head=expected_head,publication_approved=publication_approved,

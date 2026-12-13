@@ -32,10 +32,10 @@ PROFILE_PATH = _PROFILE_FIXTURE.entry["profile"]
 PROFILE_BLOB = _PROFILE_FIXTURE.entry["git_blob_sha256"]
 PROTOCOL = EXPERIMENT.profile.protocol_id
 
-IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/test-only",
+IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/experiment/test-only",
     actor="fixture-owner", workflow_path=".github/workflows/test-fixture.yml",
     workflow_id=1, workflow_name="Fixture workflow", job_key="fixture-job",
-    job_name="Fixture job", activation_path="data/fixture-activation.json")
+    job_name="Fixture job", activation_path="pipeline/.auditor-activation.json")
 
 
 def profile_document():
@@ -95,18 +95,18 @@ WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.a
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
 # Test-only, non-existent remote; no test may fetch or write this journal.
 INFRASTRUCTURE_FIXTURE = PROFILE_ROOT / "infrastructure.json"
-INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 2,
+INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 3,
     "profile_blob": PROFILE_BLOB, "workflow": asdict(IDENTITY),
     "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3,
         "checkout_git_timeout_seconds": 30,
         "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60}},
-    "journal": {"remote": "https://github.com/" + IDENTITY.repository + ".git",
-        "ref": "refs/heads/test-only-auditor-fixture", "genesis": "a"*64, "git_timeout_seconds": 45}}))
+    "journal": {"experiment_directory": "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id,
+        "git_timeout_seconds": 45}}))
 DEPLOYMENT = ExecutionTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.credential_ref)
-_, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT)
+_, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT, reviewed_revision="a"*64)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
-PROBE_REF = "refs/heads/test-only-auditor-probe"
+PROBE_REF = "refs/heads/experiment/test-only-auditor-probe"
 
 def reviewed_journal():
     """Fabricated remote configuration for rejection/metadata checks only."""

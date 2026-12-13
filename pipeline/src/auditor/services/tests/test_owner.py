@@ -31,10 +31,9 @@ class TestComposeJournal(unittest.TestCase):
         bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
         with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
             compose_journal(configuration=bound, experiment=self.experiment)
-        context = ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT, RUNTIME)
         # Merely editing a configuration object cannot replace the independent pin.
         with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
-            compose_journal(configuration=bound, context=context, experiment=self.experiment)
+            ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT, RUNTIME)
 
     def test_binds_profile_and_independent_review(self):
         from dataclasses import replace
@@ -44,17 +43,17 @@ class TestComposeJournal(unittest.TestCase):
         from auditor.controllers.owner import OwnerController
         from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
         from dataclasses import asdict
-        raw = encode({"schema": "experiment-infrastructure", "version": 2,
+        raw = encode({"schema": "experiment-infrastructure", "version": 3,
             "profile_blob": self.profile.profile_blob, "workflow": asdict(IDENTITY),
             "runtime": asdict(RUNTIME),
-            "journal": {"remote": STORAGE.remote, "ref": "refs/heads/reviewed-profile", "genesis": "b"*64,
+            "journal": {"experiment_directory": "data/studies/example/experiments/" + self.profile.experiment_id,
                         "git_timeout_seconds": STORAGE.git_timeout_seconds}})
         (self.root / "infrastructure.json").write_bytes(raw)
         deployment = replace(DEPLOYMENT, infrastructure_path=self.root / "infrastructure.json",
             infrastructure_sha256=digest(raw), profile_blob=self.profile.profile_blob,
             credential_ref=self.profile.validators[0].provider.credential_ref)
-        configuration = replace(STORAGE, ref="refs/heads/reviewed-profile",
-            genesis="b"*64, profile_blob=self.profile.profile_blob)
+        from auditor.manifests import load_infrastructure
+        _, configuration, _ = load_infrastructure(deployment, reviewed_revision="a"*64)
         context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
         store = compose_journal(configuration=configuration, experiment=self.experiment, context=context)

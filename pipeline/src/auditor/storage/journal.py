@@ -39,6 +39,8 @@ class GitJournal:
         require(type(configuration) is JournalConfiguration, "store_configuration")
         self.checks = checks
         self._configuration = configuration
+        require(isinstance(configuration.remote, Path) or configuration.read_only
+                or configuration.activation_path is not None, "store_execution_contract")
         if configuration.activation_path is not None:
             require(callable(checks.activation), "store_activation_check")
 
