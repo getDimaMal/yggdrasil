@@ -39,6 +39,6 @@ The [manifest](manifest.json) is the machine-readable inventory of registered da
 - Retain only sufficient evidence for analysis, provenance and verification; avoid redundant snapshots and diagnostic records. Historical data is read-only and does not dictate future experiment contracts.
 - Preserve licensing and attribution. Store raw data only when permitted. Rights evidence does not grant execution authorization.
 
-Manifest `source_records` describe consolidated or omitted source documents, not additional files or executable aliases. Where present, `historical_encoding` identifies the original byte representation and its hashes.
+Manifest `source_records` describe consolidated or omitted source documents, not additional files or executable aliases. Original source hashes are provenance metadata, not current storage integrity checks.
 
 See the [manifest](manifest.json) for the actual inventory and the [Pipeline documentation](../pipeline/README.md#verify-offline) for verification. Implementation history and migration decisions belong in the corresponding pull requests.
