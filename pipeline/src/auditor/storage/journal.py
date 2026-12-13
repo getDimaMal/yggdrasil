@@ -126,12 +126,18 @@ class GitJournal:
 
     def _verify_tree_changes(self, directory, previous, following, paths):
         raw = self._run_git(directory, "diff-tree", "--no-commit-id", "--name-only",
-                            "--no-renames", "-r", "-z", previous, following)
+                            "--no-renames", "-r", "-t", "-z", previous, following)
         require(not raw or raw.endswith(b"\0"), "store_tree")
         changed = raw.split(b"\0")[:-1]
+        # Include tree nodes: an injected empty subtree is not visible in
+        # a leaf-only diff. Only ancestors of the exact allowed paths change.
+        expected = set()
+        for path in paths:
+            parts = path.split("/")
+            expected.update("/".join(parts[:i]).encode()
+                            for i in range(1, len(parts)+1))
         require(len(changed) == len(set(changed))
-                and set(changed) == {path.encode() for path in paths},
-                "store_tree_changes")
+                and set(changed) == expected, "store_tree_changes")
 
     def _read_state(self, directory, sha):
         require(isinstance(sha, str) and HEX.fullmatch(sha), "store_head")

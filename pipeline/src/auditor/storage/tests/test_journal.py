@@ -561,3 +561,13 @@ class TestExperimentTree(unittest.TestCase):
                         {"profile_blob": None}):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
                 replace(self.store.configuration, **changes)
+
+    def test_rejects_empty_subtree_added_with_reservation(self):
+        head = self.reserve()
+        empty = self.git("mktree", input_bytes=b"")
+        entries = self.git("ls-tree", head) + "\n040000 tree " + empty + "\tunexpected\n"
+        tree = self.git("mktree", input_bytes=entries.encode())
+        bad = self.git("commit-tree", tree, "-p", self.genesis, "-m", "Unexpected subtree")
+        self.git("update-ref", self.ref, bad, head)
+        with self.assertRaisesRegex(ValidationError, "store_tree_changes"):
+            self.store.read()
