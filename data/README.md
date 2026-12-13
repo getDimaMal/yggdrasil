@@ -16,7 +16,6 @@ data/
     └── {study-id}/
         ├── candidates/{candidate-set-id}/
         └── experiments/{experiment-id}/
-            └── manifest.json
 ```
 
 | Domain | Responsibility |
