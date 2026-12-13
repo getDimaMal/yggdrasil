@@ -11,11 +11,13 @@ class TestDataInventory(unittest.TestCase):
         manifest = json.loads((ROOT / MANIFEST).read_bytes())
         records = manifest["generated"] + manifest["evidence_objects"] + manifest["research_objects"]
         index = path_index(manifest)
+        documentation = {"data/README.md"}
         expected = {MANIFEST} | {row["path"] for row in records}
+        self.assertTrue(documentation.isdisjoint(expected))
         entries = list((ROOT / "data").rglob("*"))
         self.assertFalse(any(path.is_symlink() for path in entries))
         actual = {path.relative_to(ROOT).as_posix() for path in entries if path.is_file()}
-        self.assertEqual(actual, expected)
+        self.assertEqual(actual, expected | documentation)
         for row in records:
             with self.subTest(path=row["path"]):
                 path = resolve_data_path(ROOT, row["path"], index=index)

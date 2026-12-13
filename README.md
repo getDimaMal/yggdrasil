@@ -22,7 +22,7 @@ These principles describe the intended direction, not a claim that the complete 
 | Atlas | Interactive graph and table for exploring a knowledge map. |
 | [Knowledge Pipeline](pipeline/README.md) | Source acquisition, candidate retrieval and research data preparation. |
 | [Auditor](pipeline/src/auditor/README.md) | Scientific review, bounded execution and evidence verification within the pipeline. |
-| [Data](data/manifest.json) | Source metadata, versions, research evidence and checksums. |
+| [Data](data/README.md) | Source metadata, versions, research evidence and checksums. |
 
 The Atlas currently consumes synthetic demonstration data. The pipeline and auditor operate separately; integration of research results into the canonical graph is not implemented. Live experiments require separate owner authorization.
 
