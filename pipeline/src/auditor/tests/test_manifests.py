@@ -30,7 +30,7 @@ class TestLoadInfrastructure(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
                 load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path))
 
-    def test_historical_v2_is_read_only_and_cannot_compose_execution(self):
+    def test_rejects_retired_infrastructure_version(self):
         from auditor import compose_context
         doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
         doc["version"] = 2
@@ -41,17 +41,11 @@ class TestLoadInfrastructure(unittest.TestCase):
             path = Path(d) / "infrastructure.json"
             path.write_bytes(raw)
             trust = replace(DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw))
-            identity, storage, _ = load_infrastructure(trust)
-            self.assertEqual(identity, IDENTITY)
-            self.assertTrue(storage.read_only)
-            with self.assertRaises(ValidationError):
+            with self.assertRaisesRegex(ValidationError, "infrastructure_schema"):
                 compose_context(deployment=trust, reviewed_revision="a"*64)
 
-    def test_binds_profile_and_distinct_historical_journal(self):
+    def test_binds_profile_and_runtime_policy(self):
         doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
-        doc["version"] = 2
-        doc["journal"] = {"remote": STORAGE.remote, "ref": "refs/heads/old-journal",
-                          "genesis": "b"*64, "git_timeout_seconds": 45}
         for changes, error in (
                 ({"profile_blob": "0"*64}, "infrastructure_profile"),
                 ({"version": True}, "infrastructure_schema"),
@@ -70,9 +64,9 @@ class TestLoadInfrastructure(unittest.TestCase):
                 ({"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=6)}, "runtime_claim_policy"),
                 ({"runtime": dict(doc["runtime"], claim_wait_seconds=True, claim_poll_seconds=1)}, "runtime_claim_policy"),
                 ({"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=0)}, "runtime_claim_policy"),
-                ({"journal": dict(doc["journal"], ref=IDENTITY.ref)}, "infrastructure_journal_ref"),
+                ({"journal": dict(doc["journal"], ref=IDENTITY.ref)}, "infrastructure_schema"),
                 ({"journal": dict(doc["journal"], remote="https://github.com/other/repo.git")},
-                 "execution_storage_repository"),
+                 "infrastructure_schema"),
                 ({"journal": dict(doc["journal"], profile_blob=DEPLOYMENT.profile_blob)},
                  "infrastructure_schema")):
             with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
@@ -81,7 +75,8 @@ class TestLoadInfrastructure(unittest.TestCase):
                 path.write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
                     load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path,
-                                                        infrastructure_sha256=digest(raw)))
+                                                        infrastructure_sha256=digest(raw)),
+                                    reviewed_revision="a"*64)
 
 
 class TestSingleBranchInfrastructure(unittest.TestCase):

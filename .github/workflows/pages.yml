@@ -1,4 +1,4 @@
-name: Publish atlas to GitHub Pages
+name: Publish · Atlas demo
 
 on:
   push:
@@ -24,20 +24,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
       - name: Generate demo graph
         run: python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json --mode mock
-      - name: Install dependencies and build
-        working-directory: web
-        run: |
-          npm ci
-          npm run build
-      - name: Verify the Pages artifact
-        run: python3 scripts/check_pages_artifact.py
+      - uses: ./.github/actions/build-atlas
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web/dist

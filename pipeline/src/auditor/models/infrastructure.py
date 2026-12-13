@@ -42,22 +42,17 @@ class JournalConfiguration:
         require(self.profile_blob is None or (
                 isinstance(self.profile_blob, str) and HEX.fullmatch(self.profile_blob)),
                 "store_profile_binding")
-        if self.experiment_directory is None:
-            # Historical infrastructure is metadata, not an executable store.
-            require(self.read_only and self.activation_path is None
-                    and self.infrastructure_sha256 is None, "store_execution_contract")
-        else:
-            require(isinstance(self.experiment_directory, str)
-                    and re.fullmatch(
-                        r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
-                        self.experiment_directory), "store_experiment_directory")
-            require(self.ref == "refs/heads/experiment/" + self.experiment_directory.rsplit("/", 1)[-1],
-                    "store_experiment_ref")
-            require(self.profile_blob is not None, "store_profile_binding")
-            require(self.activation_path == "pipeline/.auditor-activation.json"
-                    and isinstance(self.infrastructure_sha256, str)
-                    and HEX.fullmatch(self.infrastructure_sha256),
-                    "store_infrastructure_binding")
+        require(isinstance(self.experiment_directory, str)
+                and re.fullmatch(
+                    r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
+                    self.experiment_directory), "store_experiment_directory")
+        require(self.ref == "refs/heads/experiment/" + self.experiment_directory.rsplit("/", 1)[-1],
+                "store_experiment_ref")
+        require(self.profile_blob is not None, "store_profile_binding")
+        require(self.activation_path == "pipeline/.auditor-activation.json"
+                and isinstance(self.infrastructure_sha256, str)
+                and HEX.fullmatch(self.infrastructure_sha256),
+                "store_infrastructure_binding")
 
 
 @dataclass(frozen=True)

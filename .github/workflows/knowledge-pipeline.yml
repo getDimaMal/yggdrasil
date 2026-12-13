@@ -1,0 +1,79 @@
+name: CI · Knowledge Pipeline
+
+on:
+  push:
+    branches: ['feature/**', dev, main]
+    paths:
+      - 'pipeline/**'
+      - 'data/**'
+      - '.github/workflows/knowledge-pipeline.yml'
+      - '.github/workflows/auditor-execution.yml'
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'pipeline/**'
+      - 'data/**'
+      - '.github/workflows/knowledge-pipeline.yml'
+      - '.github/workflows/auditor-execution.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verification mode (network reconstruction requires an experiment ID)
+        type: choice
+        options: [offline, reconstruct]
+        default: offline
+      experiment_id:
+        description: Registered experiment directory ID for reconstruction
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Knowledge pipeline verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Checkout exact SHA-256 revision and prepare standalone snapshot
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          snapshot="$RUNNER_TEMP/knowledge-snapshot"
+          mkdir "$snapshot"
+          git archive HEAD | tar -x -C "$snapshot"
+          test ! -e "$snapshot/.git"
+          printf 'PYTHONPATH=%s\n' "$snapshot/pipeline/src" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reject active execution metadata in CI candidates
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          activations=(pipeline/.*activation*.json)
+          if (( ${#activations[@]} != 0 )); then
+            echo 'CI candidate contains active execution metadata.'
+            exit 1
+          fi
+      - name: Verify standalone snapshot
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
+      - name: Reconstruct explicitly selected registered experiment
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'reconstruct'
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
+        env:
+          EXPERIMENT_ID: ${{ inputs.experiment_id }}
+        run: |
+          set -euo pipefail
+          python -m auditor.tests.readiness_cli --experiment-id "$EXPERIMENT_ID"

@@ -76,7 +76,7 @@ With Google Chrome installed, use `PLAYWRIGHT_BROWSER_CHANNEL=chrome npm run tes
 
 The browser tests use a separate fixture and verify the graph, table, view switching, search and empty selections. The test command builds the application; Playwright starts a local preview server.
 
-The [MVP CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
+The [Application CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
 
 ### Map Contract
 
@@ -118,7 +118,7 @@ The interface uses React 18 and Gravity UI: [UIKit 8](https://gravity-ui.com/lib
 
 ### GitHub Pages
 
-The [Publish atlas to GitHub Pages workflow](.github/workflows/pages.yml) regenerates the demo graph and publishes `web/dist/` on updates to `dev`. This is a demonstration environment, not a canonical knowledge release.
+The [Atlas demo publishing workflow](.github/workflows/pages.yml) regenerates the demo graph and publishes `web/dist/` on updates to `dev`. This is a demonstration environment, not a canonical knowledge release.
 
 For initial setup, select **Settings → Pages → Build and deployment → Source → GitHub Actions**. If the first run occurred before Pages was enabled, dispatch the workflow manually for `dev`. The deployment reports the site URL.
 
@@ -130,7 +130,7 @@ python3 scripts/check_pages_artifact.py
 
 ## Knowledge Pipeline
 
-The pipeline imports academic standards, retrieves candidate correspondences and supports provisional scientific review. The initial Washington and Virginia mathematics pilot uses pinned Learning Commons v1.17.0 data. The auditor compares requirements using multiple models; neither candidates nor review decisions automatically change canonical knowledge.
+The pipeline supports preparation of research inputs, provisional scientific review and bounded experiment execution. The auditor compares requirements using multiple models; neither candidates nor review decisions automatically change canonical knowledge.
 
 See the [Pipeline README](pipeline/README.md) for components, offline verification, network reconstruction and task preparation, and the [Auditor README](pipeline/src/auditor/README.md) for architecture, contracts, execution safety and testing.
 
@@ -140,6 +140,13 @@ Follow [AGENTS.md](AGENTS.md) for repository-wide engineering principles and the
 
 The permanent `dev` branch is the integration branch; `main` is reserved for approved releases. A release pull request from `dev` into `main` is a separate step. A regular merge preserving integration squash commits is preferred for releases, subject to owner agreement. New GitHub Issues are not required for internal backlog tickets; existing issue links remain historical records.
 
-## Historical References
+## GitHub Actions
 
-The [original Atlas specification](https://github.com/getDimaMal/yggdrasil/blob/deff42c86fe7a963f1e82e6d7ccbc08034def5a7fbeb6e6cac6febd789523fce/YGGDRASIL_TASK.md) and [PR #1](https://github.com/getDimaMal/yggdrasil/pull/1) document the initial MVP. They are historical references, not current instructions.
+| Workflow | Responsibility |
+| --- | --- |
+| [CI · Application](.github/workflows/ci.yml) | Atlas and converter verification on pull requests into dev |
+| [CI · Knowledge Pipeline](.github/workflows/knowledge-pipeline.yml) | Offline snapshot verification; explicit manual reconstruction mode |
+| [Publish · Atlas demo](.github/workflows/pages.yml) | Build and deploy the demonstration site from dev |
+| [Auditor experiment execution](.github/workflows/auditor-execution.yml) | Separately authorized execution on a protected experiment ref |
+
+The application CI and Pages publisher share the [Atlas build action](.github/actions/build-atlas/action.yml); publication permissions remain confined to the separate deployment job. Keep workflow files functional rather than experiment-specific. Orchestration calls existing commands; application logic belongs to its owning component. Review triggers, permissions, required checks and protected Environment bindings before replacing a workflow. Preserve unique scientific evidence in its owning inventory before retiring any scenario. See [Auditor execution safety](pipeline/src/auditor/README.md#execution-safety).

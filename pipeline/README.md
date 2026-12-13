@@ -1,18 +1,16 @@
 # Knowledge Pipeline
 
-Imports academic standards, retrieves candidate correspondences and supports provisional scientific review. The initial dataset uses Washington and Virginia mathematics standards from Learning Commons v1.17.0. Neither candidates nor model decisions modify the canonical graph.
+Supports preparation of research inputs, provisional scientific review and bounded experiment execution. The active data inventory contains only registered current research; historical prototypes do not constrain the current implementation.
 
 ## Components
 
 | Path | Responsibility |
 |---|---|
-| `src/sources.py` | Acquire and normalize source metadata |
-| `src/matching.py` | Retrieve candidate correspondences |
-| `src/review.py` | Build review tasks and context |
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
-| [`src/auditor/`](src/auditor/README.md) | Scientific review, bounded execution and evidence verification |
+| [`src/auditor/`](src/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
 | [`src/experiment_storage.py`](src/experiment_storage.py) | Finalize reviewed experiment data and verify local inventories |
-| `src/validate_*.py` | Validate pinned data and experiment metadata |
+| `src/data_paths.py` | Resolve registered data locations |
+| `src/validate_alignment.py` | Offline candidate verification |
 | `tests/` | Pipeline tests |
 
 ## Verify (offline)
@@ -22,30 +20,24 @@ From the repository root, with Python 3.12 and Git supporting SHA-256:
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
 python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
-python pipeline/src/validate_manifest.py
-python pipeline/src/validate_data.py
 ```
 
-[Pipeline CI](../.github/workflows/knowledge-release-v01.yml) verifies a standalone snapshot without Git history. It includes the auditor tests. Ordinary CI candidates must not contain activation metadata or unregistered data files. Ordinary CI makes no inference requests and needs no auditor secret.
+[Knowledge Pipeline CI](../.github/workflows/knowledge-pipeline.yml) verifies a standalone snapshot without Git history, including data inventories and retained finalized experiments. Ordinary CI candidates must not contain activation metadata or unregistered data files. No inference or auditor secrets are needed.
 
 ## Reconstruct (network)
 
-Rebuild the seven pinned v0.1 datasets in a temporary directory, without changing release files. This is a separate, explicitly approved network operation; the external source must remain available.
+For a separately selected registered experiment with a supported profile, reconstruct pinned requests and rehearse isolated publication using fake transport:
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
-out="$(mktemp -d)"
-python pipeline/src/sources.py --output "$out/frameworks"
-python pipeline/src/matching.py --case "$out/frameworks/framework_nodes.json" --output "$out/matching"
-python pipeline/src/review.py --case "$out/frameworks/framework_nodes.json" --edges "$out/frameworks/hierarchy_edges.json" --matching "$out/matching" --output "$out/review"
-python pipeline/src/validate_manifest.py --generated-root "$out"
+python -m auditor.tests.readiness_cli --experiment-id "$experiment_id"
 ```
 
-CI runs this reconstruction only on explicit dispatch or the dedicated reconstruction push trigger. Source exports are pinned, not independently archived.
+In Actions, select **CI · Knowledge Pipeline**, mode `reconstruct`, and the unique registered experiment directory ID. Pushes and pull requests always use offline verification. Manual mode defaults to offline. Reconstruction requires a reachable pinned source; it is not execution authority.
 
 ## Prepare current alignment tasks
 
-Keep the historical v0.1 generator and data unchanged. For a new reviewed experiment, project an explicitly selected local task packet into the current [academic alignment v2](src/auditor/protocols/academic_alignment.json) format. Pair identities derive from ordered left/right contexts.
+Project an explicitly selected local task packet into the current [academic alignment](src/auditor/protocols/academic_alignment.json) format. Pair identities derive from ordered left/right contexts.
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
@@ -58,7 +50,7 @@ Use a new output file. Record input/output hashes and field mapping; pin the tas
 
 ## Auditor verification and execution
 
-See the [Auditor README](src/auditor/README.md) for composition, contracts, safety limits, the execution lifecycle and [profile reconstruction/rehearsal](src/auditor/README.md#testing). Profile rehearsal uses fake transport and is separate from reconstruction of release datasets. Live execution requires fresh review and approval; completed experiments cannot be replayed.
+See the [Auditor README](src/auditor/README.md) for composition, contracts, safety limits, the execution lifecycle and testing. Live execution requires fresh review and approval; completed experiments cannot be replayed.
 
 ## Data and evidence
 

@@ -169,10 +169,9 @@ class TestGitJournal(unittest.TestCase):
                         {"activation_path":None}, {"infrastructure_sha256":None}):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
                 self.reopen(**changes)
-        historical = JournalConfiguration(self.root, "refs/heads/historical", self.genesis, 45,
-            read_only=True, profile_blob=self.experiment.profile.profile_blob)
-        with self.assertRaisesRegex(ValidationError, "store_execution_contract"):
-            GitJournal(checks=self.store.checks, configuration=historical)
+        with self.assertRaisesRegex(ValidationError, "store_experiment_directory"):
+            JournalConfiguration(self.root, "refs/heads/historical", self.genesis, 45,
+                read_only=True, profile_blob=self.experiment.profile.profile_blob)
 
     def test_run_git_uses_reviewed_timeout_and_hides_diagnostics(self):
         store = self.reopen(git_timeout_seconds=17)
