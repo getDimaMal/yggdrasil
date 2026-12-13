@@ -51,8 +51,8 @@ class JournalConfiguration:
                     and re.fullmatch(
                         r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
                         self.experiment_directory), "store_experiment_directory")
-            require(re.fullmatch(r"refs/heads/experiment/[a-z0-9]+(?:-[a-z0-9]+)*",
-                                 self.ref), "store_experiment_ref")
+            require(self.ref == "refs/heads/experiment/" + self.experiment_directory.rsplit("/", 1)[-1],
+                    "store_experiment_ref")
             require(self.profile_blob is not None, "store_profile_binding")
             require(self.activation_path == "pipeline/.auditor-activation.json"
                     and isinstance(self.infrastructure_sha256, str)

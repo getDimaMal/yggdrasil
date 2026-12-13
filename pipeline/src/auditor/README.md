@@ -36,7 +36,7 @@ Keep these documents independent. No profile or infrastructure document grants l
 For a new experiment:
 
 1. Prepare and freeze the reviewed tasks, protocol, rights and complete request set in a new profile.
-2. Prepare a single protected flat `experiment/<id>` branch from dev. Place the profile, infrastructure companion and empty `reservations.json` in the owning experiment directory.
+2. Prepare a single protected flat `experiment/<experiment-id>` branch from dev; its suffix must equal the owning experiment ID. Place the profile, infrastructure companion and empty `reservations.json` in the owning experiment directory.
 3. Freeze and independently review the exact revision (also the journal genesis), profile blob, infrastructure digest and workflow. The infrastructure document does not contain its own commit hash.
 4. Verify reconstruction and offline rehearsal; review current rights, account limits and protected environment before requesting live approval.
 

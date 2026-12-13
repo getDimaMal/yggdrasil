@@ -1,6 +1,7 @@
 """Offline candidate validation using synthetic inputs only."""
 from dataclasses import asdict, replace
 from pathlib import Path
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -52,6 +53,32 @@ class TestValidate(unittest.TestCase):
     def test_rejects_mismatched_pin(self):
         with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
             self.validate_candidate(replace(self.trust, infrastructure_sha256="0" * 64))
+
+    def test_active_inputs_may_use_registered_shared_paths_only(self):
+        path = self.root / self.owner / "profile.json"
+        doc = json.loads(path.read_bytes())
+        shared = "data/sources/example/v1/protocol.json"
+        target = self.root / shared
+        target.parent.mkdir(parents=True)
+        target.write_bytes((self.root / doc["inputs"]["protocol"]["path"]).read_bytes())
+        doc["inputs"]["protocol"]["path"] = shared
+        profile = encode(doc)
+        path.write_bytes(profile)
+        pin = digest(b"blob " + str(len(profile)).encode() + b"\0" + profile)
+        infra = json.loads(self.trust.infrastructure_path.read_bytes())
+        infra["profile_blob"] = pin
+        raw = encode(infra)
+        self.trust.infrastructure_path.write_bytes(raw)
+        trust = replace(self.trust, profile_blob=pin, infrastructure_sha256=digest(raw))
+        with self.assertRaisesRegex(ValidationError, "profile_path"):
+            self.validate_candidate(trust)
+        (self.root / "data/manifest.json").write_bytes(encode(
+            {"generated": [], "evidence_objects": [{"path": shared}]}))
+        self.assertEqual(self.validate_candidate(trust)["request_count"], 12)
+        # A registered or finalized owner cannot be admitted as a new candidate.
+        (self.root / self.owner / "manifest.json").write_text("{}")
+        with self.assertRaisesRegex(ValidationError, "profile_active_finalized"):
+            self.validate_candidate(trust)
 
     def test_requires_workflow_and_no_activation(self):
         activation = self.root / IDENTITY.activation_path

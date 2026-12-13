@@ -252,11 +252,11 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
     prepared = tuple(prepared)
     profile = experiment.profile
     identity = replace(IDENTITY, repository="fixture/rehearsal",
-        ref="refs/heads/experiment/isolated-rehearsal",
+        ref="refs/heads/experiment/"+profile.experiment_id,
         actor="fixture", workflow_path=".github/workflows/offline.yml",
         workflow_id=1, workflow_name="Offline rehearsal", job_key="fixture",
         job_name="Offline fixture", activation_path="pipeline/.auditor-activation.json")
-    owner = "data/studies/offline/experiments/isolated-rehearsal"
+    owner = "data/studies/offline/experiments/"+profile.experiment_id
     with tempfile.TemporaryDirectory(prefix="ygg-academic-") as directory:
         root = Path(directory)
         remote = root / "experiment.git"

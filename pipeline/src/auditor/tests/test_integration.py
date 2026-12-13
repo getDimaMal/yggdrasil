@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from auditor.manifests import load_infrastructure
 from auditor.controllers.composition import verify_finalized_experiment
-from auditor.controllers.runner import compose_workflow
+from auditor.controllers.runner import compose_workflow, workflow_preflight
 from auditor.protocols import academic_alignment
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.integrity import ValidationError, digest, encode, utc
@@ -141,8 +141,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.profile = ProfileFixture(self.root, task_count=1,
             directory="data/studies/example/experiments/offline-profile-fixture")
         self.experiment = self.profile.experiment
-        self.identity = replace(IDENTITY, ref="refs/heads/experiment/isolated-owner-runner",
-                                activation_path="pipeline/.auditor-activation.json")
+        self.identity = replace(IDENTITY, workflow_path=".github/workflows/auditor-execution.yml",
+                                workflow_name="Auditor experiment execution", job_key="execute",
+                                job_name="Authorized auditor experiment")
         self.remote = "https://github.com/" + self.identity.repository + ".git"
         self.ref = self.identity.ref
         self.owner_directory = "data/studies/example/experiments/" + self.experiment.profile.experiment_id
@@ -404,6 +405,18 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual((self.keys, self.calls), ([], []))
 
     def test_owner_runner_finalizes_exact_batch_and_verifies_squash(self):
+        experiment, context = compose_workflow(root=self.root, env=self.env)
+        checkout = {"head": self.activation, "parents": [self.reservation],
+                    "message": self.message, "changes": ["A\t"+self.identity.activation_path]}
+        with patch("auditor.controllers.runner.read_checkout", return_value=checkout), \
+             patch("auditor.controllers.runner.read_event", return_value=self.raw_event), \
+             patch("auditor.controllers.runner.read_activation", return_value=self.config):
+            workflow_preflight(experiment=experiment, context=context, env=self.env)
+            self.assertEqual(self.store.read(), self.before)
+            self.assertEqual((self.keys, self.calls), ([], []))
+            with self.assertRaises(ValidationError):
+                workflow_preflight(experiment=experiment, context=context,
+                    env=dict(self.env, GITHUB_RUN_ATTEMPT="2"))
         self.run_job()
         receipt = self.finalize()
 
