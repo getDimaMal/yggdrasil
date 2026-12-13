@@ -4,6 +4,7 @@ import unittest
 
 from data_paths import load_inventory, path_index, resolve_data_path
 from validate_manifest import MANIFEST, ROOT, blob_sha, sha
+from experiment_storage import verify_experiment
 
 
 class TestDataInventory(unittest.TestCase):
@@ -11,6 +12,9 @@ class TestDataInventory(unittest.TestCase):
         manifest, local = load_inventory(ROOT)
         experiments = [row for doc in local.values() for row in doc["artifacts"]]
         self.assertNotIn("research_objects", manifest)
+        for manifest_path in local:
+            with self.subTest(manifest=manifest_path):
+                verify_experiment(ROOT, manifest_path)
         records = manifest["generated"] + manifest["evidence_objects"] + experiments
         index = path_index(manifest, experiments)
         documentation = {"data/README.md"}
