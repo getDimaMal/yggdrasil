@@ -1,0 +1,342 @@
+{
+  "protocol": "wa-va-review-v1",
+  "reviewed_at": "2026-12-09",
+  "reviewer": "ChatGPT (AI-assisted preliminary review)",
+  "source_release": "Learning Commons v1.17.0",
+  "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+  "source_url": "https://cdn.learningcommons.org/knowledge-graph/v1.17.0/exports/nodes.jsonl?ref=docs_curl",
+  "primary_tasks_sha256": "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902",
+  "primary_tasks_run": 48295499445,
+  "verified_evidence_run": 48297550155,
+  "verified_evidence_artifact": 16280251978,
+  "verified_evidence_archive_sha256": "ea1ed07cfa4be0af7cc9a7e5975ebc1057491cf84040e55d2ce649086c507c1f",
+  "verified_descriptions": 111,
+  "batch_offset": 16,
+  "selection": "Primary tasks 17–32 sorted by stable task ID; ranking scores not consulted.",
+  "limitations": [
+    "Preliminary AI labels, no independent adjudication.",
+    "Component lists are original analytical summaries, not a canonical taxonomy or exhaustive decomposition.",
+    "Grade comparison reflects source labels rather than verified course equivalence.",
+    "No population accuracy estimate or curriculum gap claim.",
+    "No plaintext source statements redistributed."
+  ],
+  "counts": {
+    "partial_overlap": 5,
+    "related_not_overlapping": 5,
+    "unrelated": 6
+  },
+  "decisions": [
+    {
+      "task_id": "wa-va-v1:2e068a162660478382000c5cf7597698d36d52e88d6f0f10c336dadd3d2ba5ec",
+      "wa_node_id": "48cddfe6-415b-5e1c-aff0-a450ca261f00",
+      "va_node_id": "1e369837-834d-511d-8827-bc2dbbff28e3",
+      "wa_code": "A2.M.HS.Q.FIF.7.b",
+      "va_code": "MA.CF.1b.vii",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "same_or_overlapping",
+      "wa_components": [
+        "Radical, piecewise, step and absolute-value functions",
+        "Graph construction",
+        "Key graph features inherited from parent"
+      ],
+      "va_components": [
+        "Polynomial, rational, radical and piecewise function families",
+        "Analyze monotonicity intervals from representations"
+      ],
+      "rationale": "Parent context adds monotonicity analysis to WA graphing; this overlaps with VA but function families and explicit performances differ.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:2f1511295ef38438c74c5b5f87316ace546ce5f0e70a2fe16e43d08859a85299",
+      "wa_node_id": "d8e640f6-4556-586d-8f6a-16888c5d175e",
+      "va_node_id": "7f2477e7-1a93-59e0-bed1-03c0d542b1a9",
+      "wa_code": "M.8.SMP.5",
+      "va_code": "AFDA.DA.2i",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "wa_components": [
+        "General mathematical tool selection",
+        "Strategic tool use"
+      ],
+      "va_components": [
+        "Statistical methods",
+        "Data analysis in an investigative cycle"
+      ],
+      "rationale": "General mathematical tool use may support statistical analysis but does not itself require any particular statistical knowledge.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:32639be8a72314602f14824bb4921443131c520ad8870da5fab16486cd1e1402",
+      "wa_node_id": "430cde94-df8c-53c8-a92c-f20f468affc7",
+      "va_node_id": "14a6b0aa-370f-578c-bb17-03d37def2283",
+      "wa_code": "M.K.SR.G.1",
+      "va_code": "DM.GT.3†",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Geometric shape names",
+        "Spatial position descriptions"
+      ],
+      "va_components": [
+        "Graph theory",
+        "Coloring, scheduling, matching and optimization"
+      ],
+      "rationale": "Physical shapes and spatial relations do not establish knowledge of discrete graphs or conflict-resolution algorithms.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:352a335afed2e97a1d29c0cfda5bf803917ec292b0e16f60a9ac269b728357d4",
+      "wa_node_id": "077c0c75-fca1-50f0-bc91-09c6da181bd9",
+      "va_node_id": "fd58c401-1d8a-567e-8734-7c815818e0d6",
+      "wa_code": "IM1.M.HS.SR.GCO.7",
+      "va_code": "G.TR.2c",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "same_or_overlapping",
+      "wa_components": [
+        "Triangle congruence",
+        "Justify correspondence of sides and angles using rigid motions"
+      ],
+      "va_components": [
+        "Triangle congruence",
+        "Prove congruence using coordinate geometry, distance and slope"
+      ],
+      "rationale": "Both require reasoning about triangle congruence, but the specific theorem and proof methods differ.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:37424a3e84f96b2bdc31f5b1af3f8449612b70718689702a3374bf8b7d8ba5be",
+      "wa_node_id": "9a014571-999e-58d3-a045-1f9270c58d95",
+      "va_node_id": "3b0eef17-3672-510c-a84c-1ad7b0943b37",
+      "wa_code": "M.6.R.RP.1*",
+      "va_code": "5.MG.2f",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Ratios",
+        "Explain and express ratio relationships"
+      ],
+      "va_components": [
+        "Perimeter, area, volume",
+        "Choose the relevant measurement concept"
+      ],
+      "rationale": "Ratio language is not the same content as selecting a geometric measurement concept; no required shared performance is established.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:37716b3047b806c0f369e74837044e5518995f3264710606667b40539c4f4f9b",
+      "wa_node_id": "d261df3a-76ed-57cc-9572-345e03a823b0",
+      "va_node_id": "f17d9812-5651-5d78-973c-9442bf6e3cac",
+      "wa_code": "M.6.DA.DS.3*",
+      "va_code": "A2.ST.1j",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Center, variability and distribution shape",
+        "Analyze and describe distributions",
+        "Dot plots and box plots"
+      ],
+      "va_components": [
+        "Center, spread and shape",
+        "Compare several distributions",
+        "Smooth curves in parent context"
+      ],
+      "rationale": "Shared descriptive-statistics concepts, but comparing distributions and describing individual visualizations are distinct performances and the representation contexts differ.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:3a6bb5f61607937c2ad2f69a05599680ec745894ba1c386975f205436a72339c",
+      "wa_node_id": "37ce910e-7603-5d6d-bc76-40a275da1a76",
+      "va_node_id": "84181a70-bfc5-56b8-9b38-07783e33b9c3",
+      "wa_code": "C3.M.HS.DA.FIF.2",
+      "va_code": "MA.AG.3a",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "same_or_overlapping",
+      "wa_components": [
+        "Function notation and domain",
+        "Evaluate and interpret functions"
+      ],
+      "va_components": [
+        "Vector notation",
+        "Vector operations in parent context"
+      ],
+      "rationale": "The generic use of notation does not establish overlap between function evaluation and vector representation.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:3b9791e806ea0c1443f6c846e2306badb3c0c622cefa6a565583a1ce17815d66",
+      "wa_node_id": "3afd18b4-75bf-57c2-8715-d072accdbc72",
+      "va_node_id": "d9b2d8ed-1e49-512f-97d9-58bc148f14be",
+      "wa_code": "M.4.SR.G.2",
+      "va_code": "G.TR.4d",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Parallel and perpendicular lines, angle properties",
+        "Classify plane figures and identify right triangles"
+      ],
+      "va_components": [
+        "Special right triangle properties",
+        "Solve problems in right-triangle geometry"
+      ],
+      "rationale": "Recognizing right triangles is background knowledge for using special triangle properties, but the required skills are different.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:3bf49fd51e72d8c66fb0b3c9d13800db46ce7ef2baa05016c5c1bdf0cbcc6e02",
+      "wa_node_id": "3ffef8cb-fa64-5a2d-9e02-a9d1ad9fcb62",
+      "va_node_id": "0eba37aa-9b0b-5a47-9d3c-953737697aab",
+      "wa_code": "M.7.R.RP.2.b",
+      "va_code": "6.PFA.2e",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Proportionality constant and unit rate",
+        "Identify unit rate across representations"
+      ],
+      "va_components": [
+        "Proportional relationships",
+        "Connect verbal, tabular and graphical representations",
+        "Positive unit rates in parent context"
+      ],
+      "rationale": "The concepts are closely connected, but the VA subitem does not explicitly require extracting a proportionality constant and WA does not explicitly require translating between representations.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:3c04adba1e7f99acfa32063ce79bb004c82f428fc77d1f33d7108e3a9aa83959",
+      "wa_node_id": "a499ce58-0a62-5352-a19d-126f01e46368",
+      "va_node_id": "cb46a404-855d-5d8b-aab1-e774ff7f7e3e",
+      "wa_code": "IM2.M.HS.SMP.7",
+      "va_code": "AFDA.DA.3a",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "same_or_overlapping",
+      "wa_components": [
+        "General structural reasoning",
+        "Recognize and use mathematical structure"
+      ],
+      "va_components": [
+        "Theoretical probability",
+        "Analyze, interpret and predict"
+      ],
+      "rationale": "General structural reasoning can be used in probability but does not entail this specific probabilistic task.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:3d7fda68f42f6affa68c1ca0d8fca67d3ecdfa1b591eb7c5f7603e5a54ce553e",
+      "wa_node_id": "67b0455c-3186-5b13-bd08-2c16f642ac21",
+      "va_node_id": "ad7767c0-8a5a-54b4-8c13-200b11a0ed05",
+      "wa_code": "IM3.M.HS.Q.ASSE.1.a",
+      "va_code": "K.MG.2c",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Algebraic terms, factors and coefficients",
+        "Interpret expression components in context"
+      ],
+      "va_components": [
+        "Circle geometry",
+        "Describe roundness and curvature"
+      ],
+      "rationale": "Interpreting algebraic expression structure and describing a circle do not share specific mathematical requirements.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:479b715f823fb32b91182f60d2a06ac5fd326e6c62c3b45bcf444a9d6040b47d",
+      "wa_node_id": "370c19cd-395d-5756-afa9-c43f6248084d",
+      "va_node_id": "18ee1f7a-0f0e-570e-9867-62d2e08f0c4e",
+      "wa_code": "IM2.M.HS.DA.SCP.1*",
+      "va_code": "5.PS.3a",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Sample spaces and events",
+        "Represent events as subsets, unions, intersections and complements"
+      ],
+      "va_components": [
+        "Sample spaces and equally likely outcomes",
+        "Enumerate outcomes and determine probability",
+        "At most 24 outcomes"
+      ],
+      "rationale": "Both require understanding possible outcomes and sample spaces; set operations on events and elementary probability calculations differ.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:4ae4f422eb6be4e71ea7845d9cd231f64f3120e09239afd9a028293c94daeb88",
+      "wa_node_id": "dff6f00d-bceb-5247-8c90-f078e8d132ff",
+      "va_node_id": "0c2fa52c-e738-5157-ab8c-1412af5d061f",
+      "wa_code": "M.6.DA.SP.5*",
+      "va_code": "MA.FR.3g",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Numerical datasets",
+        "Summarize data in context"
+      ],
+      "va_components": [
+        "Convergent series and limits",
+        "Explain convergence"
+      ],
+      "rationale": "Statistical summaries and convergence of infinite series are substantively distinct.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:4ebfd7dca3d9eab188c6f7416aefae0b388563ca950b2a07df48c730504c3869",
+      "wa_node_id": "d6896d93-1c2a-5962-a69e-55fae40a7b01",
+      "va_node_id": "7f2477e7-1a93-59e0-bed1-03c0d542b1a9",
+      "wa_code": "C3.M.HS.SMP.5",
+      "va_code": "AFDA.DA.2i",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "same_or_overlapping",
+      "wa_components": [
+        "General mathematical tool selection",
+        "Strategic tool use"
+      ],
+      "va_components": [
+        "Statistical methods",
+        "Analyze investigative data"
+      ],
+      "rationale": "A general practice is not equivalent to domain-specific statistical performance even when grade labels overlap.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:508f71fdc24aa40046608367397104e358c0a4ebbb047c1b39a2cd79c2d1e01e",
+      "wa_node_id": "29c093a2-138d-565f-8e07-be657a07aee2",
+      "va_node_id": "bce15da7-63e9-5165-9d62-d6ed4d944d07",
+      "wa_code": "M.1.DA.DS.2*",
+      "va_code": "AFDA.DA.2h",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Investigative questions and data collection",
+        "Organize data visually",
+        "Elementary drawings and tally marks"
+      ],
+      "va_components": [
+        "Visual data representations",
+        "Select, construct and use visualizations to generate solutions"
+      ],
+      "rationale": "Visual organization of data overlaps, but collection, selection and use for solutions are distinct tasks with different instructional contexts.",
+      "review_status": "ai_provisional_verified_source"
+    },
+    {
+      "task_id": "wa-va-v1:50a47d41f06f5f406e6def1c6cdf0e15e679db952838ceb9c0fa74bc8ba5d9cc",
+      "wa_node_id": "f78f0615-9ed3-5364-b89b-69e986dee371",
+      "va_node_id": "bd8573ce-c36f-54ee-87bf-ef1e9cd8e604",
+      "wa_code": "M.6.Q.NS.7.a",
+      "va_code": "1.MG.3h",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "different",
+      "wa_components": [
+        "Inequality and order of rational numbers",
+        "Interpret inequalities on the number line"
+      ],
+      "va_components": [
+        "Ordinal numbers and calendar dates",
+        "Locate days using ordinals first through tenth"
+      ],
+      "rationale": "Shared wording about relative position does not imply overlap in rational-number inequalities and elementary calendar ordinals.",
+      "review_status": "ai_provisional_verified_source"
+    }
+  ],
+  "accepted_labels": 0,
+  "main_graph_modified": false
+}

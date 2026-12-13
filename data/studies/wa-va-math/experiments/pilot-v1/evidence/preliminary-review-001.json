@@ -1,0 +1,189 @@
+{
+  "protocol": "wa-va-review-v1",
+  "reviewed_at": "2026-12-09",
+  "reviewer": "ChatGPT (AI-assisted preliminary review)",
+  "source_release": "Learning Commons v1.17.0",
+  "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+  "source_url": "https://cdn.learningcommons.org/knowledge-graph/v1.17.0/exports/nodes.jsonl?ref=docs_curl",
+  "primary_tasks_sha256": "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902",
+  "primary_tasks_run": 48295499445,
+  "verified_evidence_run": 48296897660,
+  "verified_evidence_artifact": 16280417691,
+  "verified_descriptions": 114,
+  "selection": "First 16 primary tasks sorted by stable task ID; no ranking scores consulted.",
+  "limitations": [
+    "AI judgment is preliminary, not independently adjudicated.",
+    "Grade comparison is based on explicit grade label overlap; it does not establish course equivalence.",
+    "Pair-level labels do not demonstrate curriculum-wide gaps.",
+    "No source text redistributed in plaintext."
+  ],
+  "counts": {
+    "related_not_overlapping": 9,
+    "partial_overlap": 5,
+    "unrelated": 2
+  },
+  "decisions": [
+    {
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "wa_code": "A1.M.HS.SMP.1",
+      "va_code": "7.MG.2",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "rationale": "General problem-solving persistence is a cross-cutting practice, whereas the Virginia requirement specifies similarity and proportional justification. No shared specific performance is established.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "wa_code": "M.8.R.F.1",
+      "va_code": "AFDA.AF.2g",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "rationale": "Function definition and ordered-pair representation differ from identifying asymptotes. The former is background knowledge, not equivalent to the latter.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": true
+    },
+    {
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "wa_code": "M.2.DA.MD.10",
+      "va_code": "2.PS.1d",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Bar-graph construction is shared. WA additionally includes pictographs and one-step data problems; VA specifies chart labeling and different category and scale constraints.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": true
+    },
+    {
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+      "wa_code": "M.K.DA.MD.2",
+      "va_code": "K.MG.1a.ii",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Direct height comparison is shared. WA generalizes comparison across attributes; VA explicitly demands justification of the height comparison. Neither wording strictly entails the other.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": true
+    },
+    {
+      "task_id": "wa-va-v1:0b5dfaa77317f0578ce698ee020cea5f77ebdb2d385f87f620f1291dbff0d00b",
+      "wa_code": "M.6.DA.SP.5.c",
+      "va_code": "PS.DS.2b",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "different",
+      "rationale": "Both include interquartile range, although WA permits alternative measures and focuses on calculation and distribution context, while VA explicitly requires interpretation of dispersion including variance and standard deviation.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": true
+    },
+    {
+      "task_id": "wa-va-v1:0c7e4329675f7b21a4ac3c9a8831e12fedf6a80d67c622bd4aa9586846e07a33",
+      "wa_code": "C3.M.HS.Q.FIF.3",
+      "va_code": "A.F.2a",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Function recognition and domain are common content. WA specializes in sequences and recursive definitions; VA requires deciding function status across representations and finding domain and range.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:0d51fe37b23c6249e6a52cfacc7d792aa644de06e6e9c5708a60327acb35e48e",
+      "wa_code": "A2.M.HS.Q.ASSE.2",
+      "va_code": "A2.EI.4a",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Recognizing expression structure for rewriting is distinct from constructing rational-expression equations to model a situation.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:15cd07f1ad35ce128de5024ae17fffe8fa15575e8b0c597c25a0ea653d288ce3",
+      "wa_code": "M.4.SMP.3",
+      "va_code": "DM.LR.1†",
+      "proposed_relation": "partial_overlap",
+      "grade_comparison": "different",
+      "rationale": "Constructing arguments is shared, but WA includes critique of others' reasoning as general mathematical practice, while VA requires applying logical arguments in discrete mathematics.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:1bf9ffd62e5ecdbeb84e2d3416d4423326bcf0587bdbac314927afe6de7c620d",
+      "wa_code": "M.8.SR.G.1",
+      "va_code": "5.MG.3d",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "rationale": "Experimental verification of rigid-motion properties differs from comparing triangle properties. A geometric domain match is not a match of required skills.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:1cd4f5ff65f0b284c5e3c7304f63f0f38036c2d74a6c970f9f95058a775b14b2",
+      "wa_code": "M.8.R.EE.7*",
+      "va_code": "8.PFA.5g",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "WA solves linear equations; VA interprets solutions of linear inequalities in context. Equality versus inequality and solving versus interpretation are substantive distinctions.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:22dcffd26d06a32badfe6b92d9da79705ef16e2c78aaaffc2cc7a38d45ec1281",
+      "wa_code": "M.7.SR.G.3",
+      "va_code": "7.MG.1b",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Plane sections of solids are different from deriving surface-area formulas and applying nets. Both concern spatial reasoning but demand distinct operations.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:2565ced75c7bb4bc11d8bc51352b2d486915f8d6c8a65c10ac9c3777b0bfca",
+      "wa_code": "M.5.DA.DS.3*",
+      "va_code": "DM.CM.3a",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "different",
+      "rationale": "Critical evaluation of statistical visualizations has no specific content overlap with comparing cryptographic ciphers and codes. Shared comparison vocabulary is not substantive evidence.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:293c15a8105ab9bebd0387636877fe01e4610731e82cd4e219ee327774295b29",
+      "wa_code": "A2.M.HS.R.FIF.4*",
+      "va_code": "6.PFA.1a",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "different",
+      "rationale": "Interpreting and sketching function features in context is distinct from representing quantitative relationships using ratios. Ratios can support later function reasoning but are not equivalent performance.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:29b5e2c92ad98be68c6394ed2272a79193333405ac93cb366dd440ce81101d8f",
+      "wa_code": "C3.M.HS.Q.GSRT.7",
+      "va_code": "DM.CM.3f",
+      "proposed_relation": "unrelated",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Complementary-angle trigonometric identities and the relation of divisibility to modulus are different mathematical content. Generic relational language is not a match.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:2ce83ba89405eb5fe1730908b41855e946c656bae1b8598ad130e2085ffc581b",
+      "wa_code": "C3.M.HS.R.AREI.7",
+      "va_code": "A.EI.3a",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Solving mixed linear-quadratic systems may use single-variable quadratic solving as a subprocedure, but the requirements differ in objects, graphical performance, and solution scope.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    },
+    {
+      "task_id": "wa-va-v1:2db04490a7644b4c1b87d2308959c4e0c9425203e9b048ad112f62e7fd9e75af",
+      "wa_code": "A2.M.HS.Q.FIF.7.b",
+      "va_code": "MA.CF.1b.i",
+      "proposed_relation": "related_not_overlapping",
+      "grade_comparison": "same_or_overlapping",
+      "rationale": "Several function families are shared, but WA requires graph construction while VA specifically requires domain and range analysis from representations. The explicit performances differ; a domain/range component is not established as a separate WA requirement.",
+      "review_status": "ai_provisional_verified_source",
+      "supersedes_document_based_preliminary": false
+    }
+  ],
+  "accepted_labels": 0,
+  "main_graph_modified": false
+}

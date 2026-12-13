@@ -1,0 +1,450 @@
+{
+  "schema": "yggdrasil-scientific-review-v1",
+  "release": "v0.1",
+  "reviewed_at": "2026-12-09",
+  "review_kind": "AI-assisted comparison of saved analyses and verified source descriptors; not independent source-text adjudication",
+  "lineage": {
+    "snapshot_path": "pipeline/audits/wa_va_groq_pilot_v1.json",
+    "snapshot_git_blob": "4d1b72d650ce34c5ec5d8bff677242f17d4bff0acd42e7113b95cb6075c60def",
+    "prior_path": "pipeline/audits/wa_va_verified_review_batch_01.json",
+    "prior_git_blob": "2db77255828641a3d8de9fa9b246c579734e386e969e27ddbd49ccdf93b273e6",
+    "task_path": "pipeline/releases/v0.1/data/review/primary_tasks.json",
+    "task_git_blob": "8cb7c464984b00b6d1cb9058a3532a23115eb6e3a8a60700460a0b064b7b2af8",
+    "primary_tasks_sha256": "c1b1c2f08822006b57bcb59502862e0d3a47d8458022c9f3e02b015b2cb97902",
+    "source_sha256": "8ae4e62a17659116eebaf40d12d9f28d46be1487dfe357bd42a6c77368ed71f0",
+    "pilot_run": 48357800378
+  },
+  "source_access": {
+    "case_urls_attempted": 8,
+    "publisher_document_urls_attempted": 2,
+    "direct_text_access": "unavailable_in_review_session",
+    "pinned_source_provenance": "Earlier preflight and pilot verified descriptors and source hashes; this report inspects frozen metadata and prior rationales, not original text.",
+    "raw_text_exported": false
+  },
+  "summary": {
+    "pairs": 4,
+    "relation_agreements": 1,
+    "grade_agreements": 4,
+    "relation_disagreements": 3,
+    "label_rationale_contradictions": 1,
+    "accepted_labels": 0,
+    "unresolved_pairs": 4,
+    "canonical_changes": 0,
+    "additional_provider_calls": 0
+  },
+  "limitations": [
+    "Neither saved review is independent ground truth. The prior review's recorded verification status is historical metadata, not revalidated here.",
+    "Four preselected pairs are a diagnostic sample, not representative accuracy or curriculum coverage.",
+    "No source-text adjudication, inferred prerequisite graph edge, curriculum gap, or automatic repair of the original results.",
+    "All four cases, including the agreement, remain unresolved."
+  ],
+  "cases": [
+    {
+      "task_id": "wa-va-v1:0123e2b62fa0f44562acf66bc0e1c38678f5d8c9038bd0197f7970294634198c",
+      "attempt_id": "01f63a8753cb8b0a8a49c39610f04466382ae068d8fa3a0147a941653a3b8408",
+      "topic": "General problem-solving practice versus proportional similarity",
+      "source_evidence": {
+        "washington": {
+          "primary": {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/edb8d03e-4485-4e4b-b515-44a57b6b8206",
+            "case_uuid": "edb8d03e-4485-4e4b-b515-44a57b6b8206",
+            "description_sha256": "5c24e38633e6c7fab2f112a960932c9f3f6c820679d45e7189219c302ffb28a0",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "9;10;11;12",
+            "id": "37a6289f-1415-59ea-a594-62e4c5fd342d",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "A1.M.HS.SMP.1"
+          },
+          "ancestor_ids": [
+            [
+              "ac27374b-2c2c-5495-bc53-be6fa4799932"
+            ],
+            [
+              "0a7a6255-1a01-5459-b9a9-655b4e8ea06c"
+            ],
+            [
+              "891e4b6c-bcad-5e26-874d-211b247fa3b4"
+            ]
+          ]
+        },
+        "virginia": {
+          "primary": {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/8f82c343-7177-4eea-9000-27c12d2359bc",
+            "case_uuid": "8f82c343-7177-4eea-9000-27c12d2359bc",
+            "description_sha256": "13e105609871c40a14aee808a002765fc3bbaf3d2a4ddce85ade8db5e9aa2ff5",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "7",
+            "id": "3eb8ae64-b79b-574e-add6-4708c55deb5a",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "7.MG.2"
+          },
+          "ancestor_ids": [
+            [
+              "6fae330f-f810-5384-87b1-f14481ba433e"
+            ],
+            [
+              "c2a46222-bb71-55b4-b664-7586d169098e"
+            ],
+            [
+              "5f43963d-c195-5b80-8e36-3ee2d9db300d"
+            ],
+            [
+              "99fe6155-0533-5f65-bba7-dda76ad3fb7a"
+            ]
+          ]
+        }
+      },
+      "prior": {
+        "relation": "related_not_overlapping",
+        "grade": "different",
+        "rationale": "General problem-solving persistence is a cross-cutting practice, whereas the Virginia requirement specifies similarity and proportional justification. No shared specific performance is established."
+      },
+      "groq": {
+        "relation": "related_not_overlapping",
+        "grade": "different",
+        "rationale": "Virginia's requirement focuses on applying proportional reasoning to similarity problems (content-specific skill for grade 7). Washington's requirement is a general mathematical practice about interpreting problems and persisting (applicable to high‑school grades). The two address different objectives and grade levels, with only a broad thematic link to problem solving.",
+        "evidence_ids": [
+          "3eb8ae64-b79b-574e-add6-4708c55deb5a",
+          "37a6289f-1415-59ea-a594-62e4c5fd342d"
+        ]
+      },
+      "relation_agreement": true,
+      "grade_agreement": true,
+      "findings": [
+        "Both saved explanations distinguish a cross-cutting practice from a content-specific performance requirement. This is consistent with related_not_overlapping under the frozen protocol; agreement does not validate the source interpretation.",
+        "Primary grade labels (WA 9–12; VA 7) are disjoint. Grade labels are not proof of course equivalence."
+      ],
+      "issues": [
+        "agreement_not_adjudication"
+      ],
+      "questions": [
+        "Does the Virginia requirement entail any explicit part of the Washington practice, or merely use it as a general background skill?"
+      ],
+      "status": "unresolved_pending_independent_source_review",
+      "accepted_relation": null
+    },
+    {
+      "task_id": "wa-va-v1:023a017c3123bf459cce239149bd8be0805309a33388df3fd1321a33edbdbc76",
+      "attempt_id": "c267c45b8df049e72aa50a50a90e2801085596d0ef17a64afefba57c98b73d11",
+      "topic": "Function definition and graph representation versus asymptotes",
+      "source_evidence": {
+        "washington": {
+          "primary": {
+            "alternate_code": "M.8.R.1",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/c262b73d-3b14-411a-9886-9d721084fc79",
+            "case_uuid": "c262b73d-3b14-411a-9886-9d721084fc79",
+            "description_sha256": "226f651c0d8040d4782cad095355e0cca3a0a6c599d70de4c1b4fc75d3619865",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "8",
+            "id": "fafa06fa-7f19-543f-aa23-5da97caa52cc",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "M.8.R.F.1"
+          },
+          "ancestor_ids": [
+            [
+              "1a29097a-62af-5a60-b631-efe685cac8f6"
+            ],
+            [
+              "179dfe76-128b-5160-9b8a-a52c15a2575e"
+            ],
+            [
+              "232c5246-e908-5685-b193-20ec53aade82"
+            ],
+            [
+              "891e4b6c-bcad-5e26-874d-211b247fa3b4"
+            ]
+          ]
+        },
+        "virginia": {
+          "primary": {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/e19c9364-c5db-477d-a6a9-11aab7315e0c",
+            "case_uuid": "e19c9364-c5db-477d-a6a9-11aab7315e0c",
+            "description_sha256": "75386947f544d327c8831a35822d03bc85aba5c750c5cc9ccd67395d70de558a",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "9;10;11;12",
+            "id": "57db57d6-3310-5524-8741-1c80ad9b9440",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "AFDA.AF.2g"
+          },
+          "ancestor_ids": [
+            [
+              "ddb10b8a-12fb-505d-ba96-ca4d9475370e"
+            ],
+            [
+              "693026f5-97a9-503c-b73f-287109b7d2b0"
+            ],
+            [
+              "3ee1a5e8-2322-5cda-bd3c-838b86665560"
+            ],
+            [
+              "65a6f11c-b0a0-5545-bac1-e831e0958666"
+            ],
+            [
+              "99fe6155-0533-5f65-bba7-dda76ad3fb7a"
+            ]
+          ]
+        }
+      },
+      "prior": {
+        "relation": "related_not_overlapping",
+        "grade": "different",
+        "rationale": "Function definition and ordered-pair representation differ from identifying asymptotes. The former is background knowledge, not equivalent to the latter."
+      },
+      "groq": {
+        "relation": "unrelated",
+        "grade": "different",
+        "rationale": "Virginia requires students to locate horizontal or vertical asymptotes on a function's graph, a specific analytic task for grades 9‑12. Washington requires students to understand the basic definition of a function and that its graph consists of ordered pairs, a foundational concept for grade 8. The subjects, performance expectations, and grade levels do not overlap.",
+        "evidence_ids": [
+          "57db57d6-3310-5524-8741-1c80ad9b9440",
+          "fafa06fa-7f19-543f-aa23-5da97caa52cc"
+        ]
+      },
+      "relation_agreement": false,
+      "grade_agreement": true,
+      "findings": [
+        "Both explanations describe distinct performance objectives involving functions and graphs. The prior review explicitly identifies a background-knowledge relationship; Groq instead uses unrelated while acknowledging the common mathematical object.",
+        "The frozen instructions explicitly include prerequisite or related domain in related_not_overlapping. On the recorded paraphrases this is a plausible relation rather than unrelated; do not infer a verified prerequisite edge from the pair."
+      ],
+      "issues": [
+        "relation_boundary_related_vs_unrelated"
+      ],
+      "questions": [
+        "Do the exact source statements and ancestor contexts support a background relationship without shared required performance?"
+      ],
+      "status": "unresolved_pending_independent_source_review",
+      "accepted_relation": null
+    },
+    {
+      "task_id": "wa-va-v1:06d7bd258e89e3716d9327690972ad3acc150c3188d11602de202e1027fca466",
+      "attempt_id": "34e652fb8360e3c3d0753869e208bb844b12fd4e647796f1bca53338f0b3494c",
+      "topic": "Bar graphs and pictographs versus bar-graph specification",
+      "source_evidence": {
+        "washington": {
+          "primary": {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/d98e3478-e731-46cc-88d8-98d0b681b2f0",
+            "case_uuid": "d98e3478-e731-46cc-88d8-98d0b681b2f0",
+            "description_sha256": "2a54c739070571c34736c90a4e5efbe644dfd5e4815bfd74e528410ee12a42f3",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "2",
+            "id": "f6cad38e-bf5d-554f-a2bb-c4234ee708c5",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "M.2.DA.MD.10"
+          },
+          "ancestor_ids": [
+            [
+              "065402e9-1efc-58cc-81ef-2ec26576dded"
+            ],
+            [
+              "ac2e4f3d-e540-5b33-b19b-52fc0767ac3f"
+            ],
+            [
+              "aad969c0-fca8-56d6-9efd-1c9a2bf0fc1d"
+            ],
+            [
+              "891e4b6c-bcad-5e26-874d-211b247fa3b4"
+            ]
+          ]
+        },
+        "virginia": {
+          "primary": {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/3aa16fbc-9a8e-4494-a359-c5ba78ea0712",
+            "case_uuid": "3aa16fbc-9a8e-4494-a359-c5ba78ea0712",
+            "description_sha256": "502e9d713079e18d88d6a319884789bbd5c3fe856c4ec829a4d7c721ec026572",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "2",
+            "id": "a37f4450-8972-5b4c-879b-39e423da4e75",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "2.PS.1d"
+          },
+          "ancestor_ids": [
+            [
+              "1a149517-8f57-548d-9d32-244ecac8f4b8"
+            ],
+            [
+              "000d3509-45c3-5fad-b9dc-a7a62a776127"
+            ],
+            [
+              "e4d36c8a-4786-5e56-bf66-f48c9719ccfc"
+            ],
+            [
+              "5f43963d-c195-5b80-8e36-3ee2d9db300d"
+            ],
+            [
+              "99fe6155-0533-5f65-bba7-dda76ad3fb7a"
+            ]
+          ]
+        }
+      },
+      "prior": {
+        "relation": "partial_overlap",
+        "grade": "same_or_overlapping",
+        "rationale": "Bar-graph construction is shared. WA additionally includes pictographs and one-step data problems; VA specifies chart labeling and different category and scale constraints."
+      },
+      "groq": {
+        "relation": "wa_broader",
+        "grade": "same_or_overlapping",
+        "rationale": "Both standards target Grade 2 students and require drawing a bar graph. Virginia's standard specifies a bar graph with title and labeled axes, up to six categories and scale increments of 1 or 2, while Washington's standard limits the graph to four categories and a single‑unit scale. Virginia's requirements encompass Washington's (single‑unit scale is a subset of 1‑or‑2 increments, and up to six categories includes up to four), thus Washington is a narrower version of Virginia.",
+        "evidence_ids": [
+          "a37f4450-8972-5b4c-879b-39e423da4e75",
+          "f6cad38e-bf5d-554f-a2bb-c4234ee708c5"
+        ]
+      },
+      "relation_agreement": false,
+      "grade_agreement": true,
+      "findings": [
+        "Both explanations identify bar-graph construction as common content. The prior review also identifies pictographs and one-step data problems on the WA side and labeling and scale/category constraints on the VA side.",
+        "Groq's structured relation wa_broader contradicts its rationale, which explicitly concludes WA is narrower. This is an observed internal consistency failure, regardless of the actual source wording.",
+        "Even changing the label to wa_narrower would not establish entailment: a larger permitted category count or an alternative scale is not automatically a stronger required performance, and the WA-specific tasks and VA-specific constraints must be evaluated separately."
+      ],
+      "issues": [
+        "label_rationale_direction_contradiction",
+        "constraints_not_equivalent_to_entailment",
+        "omitted_distinct_performance"
+      ],
+      "questions": [
+        "Which WA tasks and VA chart constraints are mandatory versus permitted alternatives? Does either complete requirement entail the other, including pictographs, problem solving, axes, scales and category limits?"
+      ],
+      "status": "unresolved_pending_independent_source_review",
+      "accepted_relation": null
+    },
+    {
+      "task_id": "wa-va-v1:0aecddc7042461508becd79c521b0888330aa5988b40e32e00f764d81e085827",
+      "attempt_id": "61abd217aff6fffb440e2b47acca9242b35ea14a27c8a114fb4959935e15a341",
+      "topic": "Direct comparison of measurement attributes versus height comparison",
+      "source_evidence": {
+        "washington": {
+          "primary": {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Washington Mathematics standards provided by Washington Office of Superintendent of Public Instruction available at https://ospi.k12.wa.us/sites/default/files/2026-06/wa-learning-standards-mathematics_0.pdf.",
+            "case_uri": "https://satchel.commongoodlt.com/ims/case/v1p0/CFItems/31756fe6-8454-471d-98a7-11de8e4c417a",
+            "case_uuid": "31756fe6-8454-471d-98a7-11de8e4c417a",
+            "description_sha256": "06d31e68d01d9d9a9bb264bd1a4f9235828ee9db90990dd81ad92afbc6868ef1",
+            "framework_id": "891e4b6c-bcad-5e26-874d-211b247fa3b4",
+            "framework_key": "WA-2026",
+            "grades": "K",
+            "id": "763682c8-7083-542d-9b68-1833aabc3a46",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "M.K.DA.MD.2"
+          },
+          "ancestor_ids": [
+            [
+              "272a430b-c25b-5297-80e9-c88d0d50cab5"
+            ],
+            [
+              "dd42c0a9-3ae7-523a-9e08-4af270a320d6"
+            ],
+            [
+              "e75bf6e5-e936-5c12-bfe5-db8e766614ec"
+            ],
+            [
+              "891e4b6c-bcad-5e26-874d-211b247fa3b4"
+            ]
+          ]
+        },
+        "virginia": {
+          "primary": {
+            "alternate_code": "",
+            "attribution": "Knowledge Graph is provided by Learning Commons under the CC BY-4.0 license. Virginia Mathematics standards provided by the Virginia Department of Education available at https://www.doe.virginia.gov/home/showpublisheddocument/48908/638603404953130000.",
+            "case_uri": "https://va.satchelcommons.com/ims/case/v1p0/CFItems/df5ea5f2-a9ef-487c-aded-ac589cace66a",
+            "case_uuid": "df5ea5f2-a9ef-487c-aded-ac589cace66a",
+            "description_sha256": "cf0d62217d3e211b36867d42d5743dde1080dbc1740ec7f4ff2baa71fe2f1478",
+            "framework_id": "99fe6155-0533-5f65-bba7-dda76ad3fb7a",
+            "framework_key": "VA-2023",
+            "grades": "K",
+            "id": "5e479747-8c52-58ef-9f5a-bc187880b10c",
+            "license": "https://creativecommons.org/licenses/by/4.0/",
+            "normalized_type": "Standard",
+            "source_version": "v1.17.0",
+            "statement_code": "K.MG.1a.ii"
+          },
+          "ancestor_ids": [
+            [
+              "6f1df4c9-7c17-5932-8683-e5b9df6ca1c6"
+            ],
+            [
+              "073a2e67-20d5-5f99-bfe4-95577a311eb6"
+            ],
+            [
+              "01afab7b-d2fc-5ee9-8017-ea056930d02c"
+            ],
+            [
+              "fac2e9fa-f3ee-5bb7-8030-c0330dfde7d5"
+            ],
+            [
+              "5f43963d-c195-5b80-8e36-3ee2d9db300d"
+            ],
+            [
+              "99fe6155-0533-5f65-bba7-dda76ad3fb7a"
+            ]
+          ]
+        }
+      },
+      "prior": {
+        "relation": "partial_overlap",
+        "grade": "same_or_overlapping",
+        "rationale": "Direct height comparison is shared. WA generalizes comparison across attributes; VA explicitly demands justification of the height comparison. Neither wording strictly entails the other."
+      },
+      "groq": {
+        "relation": "equivalent",
+        "grade": "same_or_overlapping",
+        "rationale": "Both standards require kindergarten students to directly compare the heights of two objects and use the comparative terms taller or shorter to describe and justify the difference. The performance expectations, attribute (height), and language are essentially identical.",
+        "evidence_ids": [
+          "5e479747-8c52-58ef-9f5a-bc187880b10c",
+          "763682c8-7083-542d-9b68-1833aabc3a46"
+        ]
+      },
+      "relation_agreement": false,
+      "grade_agreement": true,
+      "findings": [
+        "Both explanations identify direct comparison of height as common content. The prior review describes additional WA attributes and explicit VA justification, whereas Groq treats both as height-only tasks with the same justification requirement.",
+        "Equivalence requires mutual entailment of the full primary requirements. If WA covers additional attributes or VA requires justification absent in WA, matching one common example is insufficient."
+      ],
+      "issues": [
+        "possible_scope_collapse",
+        "mutual_entailment_unverified"
+      ],
+      "questions": [
+        "Does the exact WA primary wording require comparison across attributes, and does either primary wording explicitly require justification? Are examples optional or required?"
+      ],
+      "status": "unresolved_pending_independent_source_review",
+      "accepted_relation": null
+    }
+  ],
+  "methodology_next": [
+    "Check required mathematical objects, actions, constraints, and scope separately; distinguish alternatives/examples from obligations.",
+    "Define WA-relative directional labels as explicit entailment; reject a label when its stated direction contradicts its rationale. Require uncertainty or manual review rather than silently relabeling.",
+    "Treat prerequisite/domain relatedness separately from overlap and grade placement.",
+    "Use independent source-text review and held-out samples before any semantic accuracy claim or graph integration."
+  ]
+}
