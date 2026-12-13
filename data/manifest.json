@@ -373,6 +373,288 @@
       "git_blob_sha256": "ed4145e175b1d9cbb724d03d95808068774f39a3b2cc22c8df5095730a916ded",
       "size_bytes": 45237,
       "role": "tasks"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/evidence/journal/profile-marker.json",
+      "git_blob_sha256": "ef403dd67f5f8f437594a20f37d059dafc203f45b6a86907cee793a5c2ab4c18",
+      "size_bytes": 84,
+      "role": "journal-profile-marker",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "3c28c3c1ce98e86f0a4afc1abd0308c37a951cd297acf316bfb86f99c3d66cde",
+          "parent_commit": "d0f6905b769475f4cfa285260bc0db7cd37e32aa664382c0b283a720f7cba836",
+          "tree": "b16efb588a07b7e5fb8a3b254f17089ab43985fa1984f77526a1bba5a2a962d2",
+          "stage": "genesis",
+          "path": "profile.json"
+        },
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "4a17b87c910859c389187ca524a4ae982ce074f577ed94ebfa80fb038bf32b76",
+          "parent_commit": "3c28c3c1ce98e86f0a4afc1abd0308c37a951cd297acf316bfb86f99c3d66cde",
+          "tree": "d59eca62182e93d6357be9f2934cd47cfb0a439d06e7eb063a060b2f6689c2d7",
+          "stage": "reservation",
+          "path": "profile.json"
+        },
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "7a8ab5cdb5172b0015ba28ad019de0c8401d39f9c43db11293749b7ad91ec7f5",
+          "parent_commit": "4a17b87c910859c389187ca524a4ae982ce074f577ed94ebfa80fb038bf32b76",
+          "tree": "1dd09e9471a91017130020e141d8e66516457400d8b57c99586138986822524f",
+          "stage": "claim",
+          "path": "profile.json"
+        },
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "86aedbcadd8e95ee26bdc5964c7b216b7ab53f9fbdcaf6949a42a3b1e9ee3792",
+          "parent_commit": "7a8ab5cdb5172b0015ba28ad019de0c8401d39f9c43db11293749b7ad91ec7f5",
+          "tree": "df4041ca0072f809dd8b5ac5bec38d4935c2fb16edf0fb85d72f3c2c9e505a64",
+          "stage": "closure",
+          "path": "profile.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/evidence/journal/genesis.json",
+      "git_blob_sha256": "c97cd8f4db131f11ee3f76a3ce400718930f4e4f4bafd9efb735a06c26103066",
+      "size_bytes": 62,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "3c28c3c1ce98e86f0a4afc1abd0308c37a951cd297acf316bfb86f99c3d66cde",
+          "parent_commit": "d0f6905b769475f4cfa285260bc0db7cd37e32aa664382c0b283a720f7cba836",
+          "tree": "b16efb588a07b7e5fb8a3b254f17089ab43985fa1984f77526a1bba5a2a962d2",
+          "stage": "genesis",
+          "path": "reservations.json"
+        },
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4",
+          "parent_commit": "d0f6905b769475f4cfa285260bc0db7cd37e32aa664382c0b283a720f7cba836",
+          "tree": "269d15187c1a27e7d7b5308970193b377106dd6d01ee0e41eae7b94fda543c45",
+          "stage": "genesis",
+          "path": "reservations.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/evidence/journal/reservation.json",
+      "git_blob_sha256": "87c7f1c58c890eca33dce8b5dda5ad78b8d21dabe3288cc85223d79fd9d5f622",
+      "size_bytes": 8845,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "4a17b87c910859c389187ca524a4ae982ce074f577ed94ebfa80fb038bf32b76",
+          "parent_commit": "3c28c3c1ce98e86f0a4afc1abd0308c37a951cd297acf316bfb86f99c3d66cde",
+          "tree": "d59eca62182e93d6357be9f2934cd47cfb0a439d06e7eb063a060b2f6689c2d7",
+          "stage": "reservation",
+          "path": "reservations.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/evidence/journal/claim.json",
+      "git_blob_sha256": "dc0560f4d97d2e32b1637857a5a48c2ee8dbdea5539ba5d3844e0001419b8087",
+      "size_bytes": 9924,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "7a8ab5cdb5172b0015ba28ad019de0c8401d39f9c43db11293749b7ad91ec7f5",
+          "parent_commit": "4a17b87c910859c389187ca524a4ae982ce074f577ed94ebfa80fb038bf32b76",
+          "tree": "1dd09e9471a91017130020e141d8e66516457400d8b57c99586138986822524f",
+          "stage": "claim",
+          "path": "reservations.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/evidence/journal/closure.json",
+      "git_blob_sha256": "052ecfcf3dc724cbee181f8cfeb8a8a27e07d4ca73f329845062ea81b92ada4f",
+      "size_bytes": 10768,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2",
+          "commit": "86aedbcadd8e95ee26bdc5964c7b216b7ab53f9fbdcaf6949a42a3b1e9ee3792",
+          "parent_commit": "7a8ab5cdb5172b0015ba28ad019de0c8401d39f9c43db11293749b7ad91ec7f5",
+          "tree": "df4041ca0072f809dd8b5ac5bec38d4935c2fb16edf0fb85d72f3c2c9e505a64",
+          "stage": "closure",
+          "path": "reservations.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/evidence/authorization.json",
+      "git_blob_sha256": "de3b9c39ae97dc9c6401601103332285d84a094cdd7bf275d560befd816eb53f",
+      "size_bytes": 9917,
+      "role": "historical-authorization",
+      "origins": [
+        {
+          "kind": "git",
+          "commit": "e4e34e929f77ec3bb2d8b15ea58f5e6c62085a480f21a320d6d804c2d80c63ad",
+          "parent_commit": "4c80e609176fb52ec34af9f5d9e60eba698efd3a9829cd69a1039cac62d1b20e",
+          "tree": "cbf1b471541513d39494f88c7d93ecd4aa57616b6164bb64d758953809a45bee",
+          "path": "pipeline/.alignment-v2-activation.json",
+          "stage": "consumed-activation"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/journal/profile-marker.json",
+      "git_blob_sha256": "330891bf60b79bfd9c69b80b80c6c0c15dde9fffdf84034aba0e74a1ce70eb93",
+      "size_bytes": 84,
+      "role": "journal-profile-marker",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4",
+          "parent_commit": "d0f6905b769475f4cfa285260bc0db7cd37e32aa664382c0b283a720f7cba836",
+          "tree": "269d15187c1a27e7d7b5308970193b377106dd6d01ee0e41eae7b94fda543c45",
+          "stage": "genesis",
+          "path": "profile.json"
+        },
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+          "parent_commit": "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4",
+          "tree": "242d74244384aa84806c645e5e5fa2a50d35e7fdf06e3905452e6a41225f901f",
+          "stage": "reservation",
+          "path": "profile.json"
+        },
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+          "parent_commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+          "tree": "a33288201361187dca87f8ac08fa7ed04234be6d3a61626ef078a0f76d749ae2",
+          "stage": "claim",
+          "path": "profile.json"
+        },
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "3ef3716d68e3bedc0dfd656894d70e86823c16b47a1b648b1881f67d4d9f451f",
+          "parent_commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+          "tree": "96d6581225c6ecfcd091cfad3d6c43ef69cbab86d9efbd3c8235a64625853693",
+          "stage": "finalized",
+          "path": "profile.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/journal/reservation.json",
+      "git_blob_sha256": "acd3322cf7a13f9940e060055721670d1ade5d0b8ea4b484cef4e7178bc82af5",
+      "size_bytes": 8962,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+          "parent_commit": "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4",
+          "tree": "242d74244384aa84806c645e5e5fa2a50d35e7fdf06e3905452e6a41225f901f",
+          "stage": "reservation",
+          "path": "reservations.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/journal/claim.json",
+      "git_blob_sha256": "dde0ffea01cc2a01eb1cb2b95eede6570f40b73514cb7b0fd6e26b9813a57027",
+      "size_bytes": 10041,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+          "parent_commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+          "tree": "a33288201361187dca87f8ac08fa7ed04234be6d3a61626ef078a0f76d749ae2",
+          "stage": "claim",
+          "path": "reservations.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/journal/finalized.json",
+      "git_blob_sha256": "c76d2465569fcfde52f329f057a386e299f4d7289a0d04bffb7925a4505e5246",
+      "size_bytes": 10438,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "3ef3716d68e3bedc0dfd656894d70e86823c16b47a1b648b1881f67d4d9f451f",
+          "parent_commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+          "tree": "96d6581225c6ecfcd091cfad3d6c43ef69cbab86d9efbd3c8235a64625853693",
+          "stage": "finalized",
+          "path": "reservations.json"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/result.json",
+      "git_blob_sha256": "ce84dcf1d79b6aab4e900d2a8896c570493b41d1edf14b638aa11c10d390f231",
+      "size_bytes": 29512,
+      "role": "result",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "3ef3716d68e3bedc0dfd656894d70e86823c16b47a1b648b1881f67d4d9f451f",
+          "parent_commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+          "tree": "96d6581225c6ecfcd091cfad3d6c43ef69cbab86d9efbd3c8235a64625853693",
+          "stage": "finalized",
+          "path": "result-bd44af9e5836523362de3dd3d963923e981f400155c1a3fb80f4d5819fda788d.json"
+        }
+      ],
+      "sha256": "bd44af9e5836523362de3dd3d963923e981f400155c1a3fb80f4d5819fda788d"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/authorization.json",
+      "git_blob_sha256": "a10a8cd09f03a7187829e88ac837052e8aa4572eadc49f9fab8eec963645be1f",
+      "size_bytes": 10061,
+      "role": "historical-authorization",
+      "origins": [
+        {
+          "kind": "git",
+          "commit": "663d0ed28fa8047a0a8ff83f6e11622de6563e0d1545a9e400cd34879241b3b8",
+          "parent_commit": "44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829",
+          "tree": "b0e71f3c3e252a8ed135962407bca66669733d46f4e05c1955c6e835f687e6f0",
+          "path": "pipeline/.alignment-v2-activation.json",
+          "stage": "consumed-activation"
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/receipt.json",
+      "git_blob_sha256": "523e85878dca7d32dd8888666ac6956d26162c2bbc8101eb09236385afea669e",
+      "size_bytes": 28678,
+      "role": "receipt",
+      "origins": [
+        {
+          "kind": "workflow-log-receipt",
+          "run_id": "48897013451",
+          "job_id": "150378037866",
+          "frames": 22,
+          "activation_commit": "663d0ed28fa8047a0a8ff83f6e11622de6563e0d1545a9e400cd34879241b3b8"
+        }
+      ],
+      "sha256": "79004d3b56cb8e3e08175676a7f628a4c6cf3233dbf29023df1a996d6d20b3ce"
     }
   ]
 }
