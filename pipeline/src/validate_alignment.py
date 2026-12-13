@@ -13,12 +13,10 @@ from auditor.protocols import academic_alignment
 from auditor.services.owner import compose_journal
 
 
-def validate(profile_path, *, repository_root, deployment, reviewed_revision):
+def validate(*, repository_root, deployment, reviewed_revision):
     root = Path(repository_root).resolve()
     experiment, context = compose_active_experiment(repository_root=root,
         deployment=deployment, reviewed_revision=reviewed_revision, method=academic_alignment)
-    require(profile_path == context.journal.experiment_directory + "/profile.json",
-            "profile_active_directory")
     store = compose_journal(
         configuration=context.journal, experiment=experiment, context=context)
     require((root / context.identity.workflow_path).is_file(), "candidate_workflow")
@@ -45,7 +43,6 @@ def validate(profile_path, *, repository_root, deployment, reviewed_revision):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", required=True)
     parser.add_argument("--profile-blob", required=True)
     parser.add_argument("--infrastructure", type=Path, required=True)
     parser.add_argument("--infrastructure-sha256", required=True)
@@ -56,7 +53,7 @@ def main():
     trust = ExecutionTrust(
         (root / args.infrastructure).resolve(), args.infrastructure_sha256,
         args.profile_blob, args.credential_ref)
-    report = validate(args.profile, repository_root=root, deployment=trust,
+    report = validate(repository_root=root, deployment=trust,
                       reviewed_revision=args.revision)
     print(json.dumps(report, sort_keys=True))
 

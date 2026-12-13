@@ -46,6 +46,7 @@ Profile, protocol and rights documents use SHA-256 Git blob digests (including t
 
 - `compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)`
 - `compose_context(deployment=..., reviewed_revision=...)` takes an `ExecutionTrust` with the absolute infrastructure path, infrastructure digest, profile blob and credential reference.
+- `compose_active_experiment(repository_root=..., deployment=..., reviewed_revision=..., method=...)` derives the active profile path from the independently pinned infrastructure. The offline candidate CLI `pipeline/src/validate_alignment.py` uses the same composition; it takes `--infrastructure`, `--infrastructure-sha256`, `--profile-blob`, `--credential-ref` and `--revision`, without a separate profile path.
 - `services.owner.compose_journal(configuration=..., experiment=..., context=...)` binds the journal to the reviewed context.
 - `OwnerController` delegates to `OwnerService`; `controllers.runner.main(experiment=..., context=...)` requires explicit inputs.
 

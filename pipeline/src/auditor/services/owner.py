@@ -74,10 +74,9 @@ def require_profile_storage(configuration, experiment):
                 == experiment.profile.experiment_id, "execution_storage_experiment")
 
 
-def compose_journal(*, configuration, experiment, context=None, deployment=None):
+def compose_journal(*, configuration, experiment, context=None):
     require_profile_storage(configuration, experiment)
     require(type(context) is ExecutionContext, "execution_context_missing")
-    require(deployment is None or deployment == context.deployment, "execution_storage_binding")
     identity, journal, runtime = load_infrastructure(context.deployment, reviewed_revision=context.reviewed_revision)
     require(configuration == context.journal == journal, "execution_storage_binding")
     require(context.identity == identity, "execution_workflow_binding")

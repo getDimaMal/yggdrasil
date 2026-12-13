@@ -11,11 +11,11 @@ import math
 from pathlib import Path
 import time
 
-from auditor.services.authorization import validate_approval, plan_from_approval
+from auditor.services.authorization import plan_from_approval
 from auditor.services.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
-from auditor.services.authorization import require_execution_context, require_reviewed_profile
+from auditor.services.authorization import require_reviewed_profile
 from auditor.services.publication import receipt_lines
 from auditor.models.receipts import result_envelope
 from auditor.services.execution import _execute_batch, verify_plan
@@ -124,18 +124,16 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
 def admit_activation(*, context, experiment, env, read_checkout, read_activation, read_event):
     """Verify exact pins, owner event and durable reservation without credentials."""
     require(type(context) is ExecutionContext,"execution_context_missing")
-    require_reviewed_profile(experiment, context.deployment)
     store=compose_journal(configuration=context.journal,context=context,experiment=experiment)
-    require_execution_context(context,store)
     identity=context.identity
     config=read_activation(identity.activation_path)
     require(0<len(config)<=MAX_CONFIG_BYTES,"academic_activation_config")
     obj=json.loads(config)
     require(isinstance(obj,dict) and set(obj)=={"approval","plan","reservation_commit"},
             "academic_activation_config")
-    approval=validate_approval(obj["approval"],identity=identity,experiment=experiment)
-    require(approval["revision"]==context.reviewed_revision,"execution_revision")
+    approval=obj["approval"]
     plan=plan_from_approval(approval,identity=identity,experiment=experiment)
+    require(plan["revision"]==context.reviewed_revision,"execution_revision")
     require(encode(plan)==encode(obj["plan"]),"owner_approval_plan")
     event=read_event(env["GITHUB_EVENT_PATH"])
     checkout=read_checkout()

@@ -36,7 +36,7 @@ class TestValidate(unittest.TestCase):
         (self.root / "data/manifest.json").write_text('{"generated":[],"evidence_objects":[]}')
 
     def validate_candidate(self, trust=None):
-        return validate(self.owner + '/profile.json', repository_root=self.root,
+        return validate(repository_root=self.root,
                         deployment=trust or self.trust, reviewed_revision="b" * 64)
 
     def test_reports_metadata_without_journal_access_or_authority(self):

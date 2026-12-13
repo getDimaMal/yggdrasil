@@ -27,24 +27,21 @@ class TestReadEvent(unittest.TestCase):
     def test_rejects_symlink_and_oversized_input(self):
         from pathlib import Path
         import tempfile
-        from auditor.controllers.runner import read_activation
-        from auditor.services.authorization import MAX_CONFIG_BYTES
         from auditor.adapters.github import read_event, MAX_EVENT_BYTES
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            reader, limit, code = read_event, MAX_EVENT_BYTES, "runtime_event_file"
             path = root / "input.json"
             path.write_bytes(b"{}")
-            self.assertEqual(reader(path), b"{}" if reader is read_activation else {})
+            self.assertEqual(read_event(path), {})
             link = root / "link.json"
             link.symlink_to(path)
-            with self.assertRaisesRegex(ValidationError, code):
-                reader(link)
+            with self.assertRaisesRegex(ValidationError, "runtime_event_file"):
+                read_event(link)
             link.unlink()
             with path.open("wb") as stream:
-                stream.truncate(limit+1)
-            with self.assertRaisesRegex(ValidationError, code):
-                reader(path)
+                stream.truncate(MAX_EVENT_BYTES+1)
+            with self.assertRaisesRegex(ValidationError, "runtime_event_file"):
+                read_event(path)
 
 
 class TestVerifyRunnerContext(unittest.TestCase):
@@ -64,7 +61,7 @@ class TestVerifyRunnerContext(unittest.TestCase):
         return github.verify_runner_context(self.env if env is None else env,
             self.event if event is None else event,
             **{**dict(head=self.after,parents=[self.before],message=MESSAGE,
-                      expected_message=MESSAGE,expected_workflow=WORKFLOW,identity=CONTEXT,deployment=self.deployment),**changes})
+                      expected_message=MESSAGE,identity=CONTEXT,deployment=self.deployment),**changes})
 
     def test_accepts_valid_context(self):
         self.assertEqual(self.check()["run_id"],"123")
