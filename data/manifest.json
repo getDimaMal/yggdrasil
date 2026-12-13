@@ -1001,8 +1001,8 @@
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/journal/reservation.json",
-      "git_blob_sha256": "1ac494d93e2cea74d9e5af559a2fce8c9b35f9a46c5efb318686735d622c772c",
-      "size_bytes": 6030,
+      "git_blob_sha256": "7b6335e5c156523d92148f02be314fb707448b038cae336a18001eb74ee24455",
+      "size_bytes": 7551,
       "role": "legacy-journal-state",
       "origins": [
         {
@@ -1014,12 +1014,19 @@
           "path": "reservations.json",
           "stage": "reservation"
         }
-      ]
+      ],
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 6030,
+        "sha256": "139dbb6e513900925cb7111a7d94a582242f5f0993a20bd70c824b9efd1a3f1e",
+        "git_blob_sha256": "1ac494d93e2cea74d9e5af559a2fce8c9b35f9a46c5efb318686735d622c772c"
+      },
+      "sha256": "e0d97c8944c195eec748a0c4478e6e292b2037a9b4a3ef8f17f721f72bc73890"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/journal/claim.json",
-      "git_blob_sha256": "777e688ffa401e74a4ab483edb361abf8d9d8188177ea072b17ce3d1fccff08f",
-      "size_bytes": 6369,
+      "git_blob_sha256": "0a1501b97ce13a221712e7c71f98b6a37b322325aac1a418a0e477a034df27ff",
+      "size_bytes": 7944,
       "role": "legacy-journal-state",
       "origins": [
         {
@@ -1031,12 +1038,19 @@
           "path": "reservations.json",
           "stage": "claim"
         }
-      ]
+      ],
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 6369,
+        "sha256": "7d4a38d5e5bb69aad80aa93d6acf45fb59dc67d9b7c6c1bb5348a6dba37a4864",
+        "git_blob_sha256": "777e688ffa401e74a4ab483edb361abf8d9d8188177ea072b17ce3d1fccff08f"
+      },
+      "sha256": "00c65abf79a8bac891a4ace48d4afef71464223529fc25a7c948c2bf7c690794"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/journal/finalized.json",
-      "git_blob_sha256": "ce185af2abae702efb9d452853114b99f7986593771091714459944d66713ed3",
-      "size_bytes": 6760,
+      "git_blob_sha256": "c01bd025fea100704d114157c76d686b631cc00f1b60cc95a79dc0aca45930d9",
+      "size_bytes": 8471,
       "role": "legacy-journal-state",
       "origins": [
         {
@@ -1048,12 +1062,19 @@
           "path": "reservations.json",
           "stage": "finalized"
         }
-      ]
+      ],
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 6760,
+        "sha256": "3681f17a2fe30e85dbd66c21af0e944718d0842f606e2f5bc5ce8e4ff14e6507",
+        "git_blob_sha256": "ce185af2abae702efb9d452853114b99f7986593771091714459944d66713ed3"
+      },
+      "sha256": "98c061d51f7018757fe104b2cc07b73bef309bd8633f0785e2c38036b29c1c13"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/result.json",
-      "git_blob_sha256": "2cdcedfd35749eb34f72dd7e6365b940c588a576795aec3ab78cb3da0c9ba2a1",
-      "size_bytes": 19503,
+      "git_blob_sha256": "0e820eefa2c860ca6e36ed790f64e2bf14bdb2c1af72d58c26aff7c9ccb98f60",
+      "size_bytes": 23248,
       "role": "legacy-result",
       "origins": [
         {
@@ -1066,12 +1087,18 @@
           "stage": "finalized"
         }
       ],
-      "sha256": "29c5ae81d3e1a907ab4ad7453b98344991ece68a9b0b326f6d2666f8ac3a937a"
+      "sha256": "38c8562b2a3b3465f33e18682fa758659f3c69cb8b2fc221b6ee091a4bfc7321",
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 19503,
+        "sha256": "29c5ae81d3e1a907ab4ad7453b98344991ece68a9b0b326f6d2666f8ac3a937a",
+        "git_blob_sha256": "2cdcedfd35749eb34f72dd7e6365b940c588a576795aec3ab78cb3da0c9ba2a1"
+      }
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/authorization.json",
-      "git_blob_sha256": "8464a8da59ad1f2c22ddcb6b52af799fbb59a01c55b46976cf5ae6e2dabf2ddd",
-      "size_bytes": 6985,
+      "git_blob_sha256": "2c7d42d62dc3d8bff29d6d44a4b76ac068789bfe09eaeeafa4a2073fea77b3b3",
+      "size_bytes": 8356,
       "role": "historical-authorization",
       "origins": [
         {
@@ -1082,7 +1109,14 @@
           "path": "pipeline/.academic-activation.json",
           "stage": "consumed-activation"
         }
-      ]
+      ],
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 6985,
+        "sha256": "4fae6dde2a6cf0dc988b878104cdaf9be997fc33539715c13b9c63ea57dde51f",
+        "git_blob_sha256": "8464a8da59ad1f2c22ddcb6b52af799fbb59a01c55b46976cf5ae6e2dabf2ddd"
+      },
+      "sha256": "eb3df74dba94328b4c30376b98cb1464765ab54ef2aa11bd0d06e384540306a4"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/baseline-attempts.json",
@@ -1103,8 +1137,8 @@
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/receipt.json",
-      "git_blob_sha256": "f753776ff2677d6752c6386680705daf9eaa2ec7899801c78d2d530dc75badf9",
-      "size_bytes": 19170,
+      "git_blob_sha256": "1a3f8524c29a1952995c396bc45898beb39e26303bd45e59a311024617c758ad",
+      "size_bytes": 22885,
       "role": "legacy-receipt",
       "origins": [
         {
@@ -1115,7 +1149,13 @@
           "activation_commit": "b0298aa8ede1b834fe469cb44ea92b8fd3ca7956c7eab374f35770962ede5202"
         }
       ],
-      "sha256": "4d5a470f5f715e9c2c5c6a373370f47028132443be1cb3d2821cdd03836cdb70"
+      "sha256": "be1e49ca97a7752b55794fff17831fb0eee7ef0273d59502d91c8bfecf93ed05",
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 19170,
+        "sha256": "4d5a470f5f715e9c2c5c6a373370f47028132443be1cb3d2821cdd03836cdb70",
+        "git_blob_sha256": "f753776ff2677d6752c6386680705daf9eaa2ec7899801c78d2d530dc75badf9"
+      }
     }
   ]
 }

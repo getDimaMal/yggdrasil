@@ -1,5 +1,6 @@
 """Verify the public data inventory, independently of experiment execution."""
 import json
+import re
 import unittest
 
 from data_paths import path_index, resolve_data_path
@@ -28,6 +29,16 @@ class TestDataInventory(unittest.TestCase):
                     self.assertEqual(sha(raw), row["sha256"])
                 if "size_bytes" in row:
                     self.assertEqual(len(raw), row["size_bytes"])
+                if "historical_encoding" in row:
+                    historical = row["historical_encoding"]
+                    self.assertEqual(historical["format"], "json-spaced-v1")
+                    # Preserve string escapes and numeric tokens, not merely parsed values.
+                    tokens = re.findall(rb'"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:]+', raw)
+                    original = b"".join(t + b" " if t in (b",", b":") else t for t in tokens)
+                    self.assertEqual(json.loads(original), json.loads(raw))
+                    self.assertEqual(len(original), historical["size_bytes"])
+                    self.assertEqual(sha(original), historical["sha256"])
+                    self.assertEqual(blob_sha(original), historical["git_blob_sha256"])
                 for alias in row.get("previous_paths", []) + ([row["original_path"]] if "original_path" in row else []):
                     self.assertEqual(resolve_data_path(ROOT, alias, index=index), path)
         self.assertEqual(set(index.values()), expected - {MANIFEST})
