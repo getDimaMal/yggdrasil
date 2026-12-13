@@ -31,6 +31,7 @@ class JournalChecks:
     result: Callable
     build_mock: Callable
     mock_pointer: Callable
+    activation: Callable | None = None
 
 
 class GitJournal:
@@ -38,6 +39,8 @@ class GitJournal:
         require(type(configuration) is JournalConfiguration, "store_configuration")
         self.checks = checks
         self._configuration = configuration
+        if configuration.activation_path is not None:
+            require(callable(checks.activation), "store_activation_check")
 
     @property
     def configuration(self):
@@ -186,8 +189,61 @@ class GitJournal:
                     "store_result_binding")
             require(all(row["finished_at"] is None or utc(row["finished_at"])<=utc(r["recorded_at"])
                         for row in bundle["ledger"]),"store_result_time")
+        activation = self.configuration.activation_path
+        if activation is not None and activation.encode() in entries:
+            require(self._managed_blob(entries, activation), "store_tree")
+            expected.add(activation.encode())
         require(set(entries)==expected,"store_tree")
         return value
+
+    def _activation_entry(self, directory, sha):
+        path = self.configuration.activation_path
+        if path is None:
+            return b""
+        return self._run_git(directory, "ls-tree", "-z", sha, "--", path)
+
+    def _verify_history_step(self, directory, previous_sha, previous, sha, candidate):
+        require(self._run_git(directory, "rev-list", "--parents", "-n", "1",
+                              sha).decode().split() == [sha, previous_sha], "store_history")
+        activation = self.configuration.activation_path
+        reservation_parent = previous_sha
+        if activation is not None:
+            before = self._activation_entry(directory, previous_sha)
+            after = self._activation_entry(directory, sha)
+            batches = previous["batches"]
+            if not before and after:
+                require(candidate == previous and len(batches) == 1
+                        and "claim" not in batches[-1] and not is_terminal(batches[-1])
+                        and batches[-1]["revision"] == self.genesis,
+                        "store_activation_transition")
+                config = self._run_git(directory, "show", sha + ":" + activation)
+                message = self.checks.activation(config, previous_sha, batches[-1])
+                actual = self._run_git(directory, "show", "-s", "--format=%B", sha)
+                require(actual.rstrip(b"\n") == message.encode(), "store_activation_message")
+                self._verify_tree_changes(directory, previous_sha, sha, {activation})
+                return digest(encode(candidate))
+            require(before == after, "store_activation_transition")
+            if len(candidate["batches"]) > len(batches):
+                require(not batches and not before and previous_sha == self.genesis
+                        and candidate["batches"][-1]["revision"] == self.genesis,
+                        "store_reservation_revision")
+            elif batches and "claim" not in batches[-1] and candidate["batches"] and "claim" in candidate["batches"][-1]:
+                claim = candidate["batches"][-1]["claim"]
+                require(bool(before) and claim["activation_sha"] == previous_sha,
+                        "store_claim_activation")
+                reservation_parent = claim["reservation_commit"]
+                require(self._run_git(directory, "rev-list", "--parents", "-n", "1",
+                                      previous_sha).decode().split()
+                        == [previous_sha, reservation_parent], "store_claim_activation")
+        state_hash = verify_transition(previous, candidate, previous_commit=reservation_parent,
+                                       identity_check=self.checks.identity)
+        paths = {self._path(FILE)}
+        old_results = {b["result"]["bundle_sha256"] for b in previous["batches"] if "result" in b}
+        paths.update(self._path("result-"+b["result"]["bundle_sha256"]+".json")
+                     for b in candidate["batches"] if "result" in b
+                     and b["result"]["bundle_sha256"] not in old_results)
+        self._verify_tree_changes(directory, previous_sha, sha, paths)
+        return state_hash
 
     def _read_head(self, directory):
         out = self._run_git(directory, "ls-remote", "--exit-code", "--refs",
@@ -212,16 +268,8 @@ class GitJournal:
         current = self.genesis
         state = base
         for sha in history:
-            lineage = self._run_git(directory, "rev-list", "--parents", "-n", "1", sha).decode().split()
-            require(lineage == [sha, current], "store_history")
             next_state = self._read_state(directory, sha)
-            verify_transition(state, next_state, previous_commit=current, identity_check=self.checks.identity)
-            paths = {self._path(FILE)}
-            old_results = {b["result"]["bundle_sha256"] for b in state["batches"] if "result" in b}
-            paths.update(self._path("result-"+b["result"]["bundle_sha256"]+".json")
-                         for b in next_state["batches"] if "result" in b
-                         and b["result"]["bundle_sha256"] not in old_results)
-            self._verify_tree_changes(directory, current, sha, paths)
+            self._verify_history_step(directory, current, state, sha, next_state)
             current, state = sha, next_state
         require(current == head, "store_history")
         return head, state
@@ -231,7 +279,7 @@ class GitJournal:
         with tempfile.TemporaryDirectory() as directory:
             return self._load(directory)
 
-    def read_reservation(self,expected):
+    def read_reservation(self,expected, *, activation_sha=None):
         """Read the exact reserved parent even if the owner already claimed this run.
     
         Only the current reservation or its immediate child is admissible;
@@ -241,6 +289,27 @@ class GitJournal:
         require(isinstance(expected,str) and HEX.fullmatch(expected),"gate_journal_head")
         with tempfile.TemporaryDirectory() as directory:
             head,state=self._load(directory)
+            if self.configuration.activation_path is not None:
+                require(isinstance(activation_sha, str) and HEX.fullmatch(activation_sha)
+                        and activation_sha != expected, "gate_journal_head")
+                require(self._run_git(directory, "rev-list", "--parents", "-n", "1",
+                                      activation_sha).decode().split() == [activation_sha, expected],
+                        "gate_journal_head")
+                before = self._read_state(directory, expected)
+                if head == activation_sha:
+                    require(state == before and bool(self._activation_entry(directory, head))
+                            and not self._activation_entry(directory, expected), "gate_journal_head")
+                else:
+                    require(self._run_git(directory, "rev-list", "--parents", "-n", "1",
+                                          head).decode().split() == [head, activation_sha],
+                            "gate_journal_head")
+                    require(bool(state["batches"]) and "claim" in state["batches"][-1]
+                            and not is_terminal(state["batches"][-1])
+                            and state["batches"][-1]["claim"]["activation_sha"] == activation_sha
+                            and state["batches"][-1]["claim"]["reservation_commit"] == expected,
+                            "academic_claim_missing")
+                return expected, before
+            require(activation_sha is None, "gate_journal_head")
             if head==expected:
                 return head,state
             require(self._run_git(directory,"rev-list","--parents","-n","1",head).decode().split()
@@ -250,6 +319,23 @@ class GitJournal:
                     and "result" not in state["batches"][-1]
                     and "closure" not in state["batches"][-1],"academic_claim_missing")
             return expected,before
+
+    def activate(self, config, *, expected_head, publication_approved=False):
+        """Publish the one activation commit, never a claim or execution grant."""
+        require(not self.read_only and self.configuration.activation_path is not None,
+                "store_activation_configuration")
+        require(publication_approved is True, "publication_approval")
+        with tempfile.TemporaryDirectory() as directory:
+            head, previous = self._load(directory)
+            require(head == expected_head, "store_stale_head")
+            require(len(previous["batches"]) == 1
+                    and "claim" not in previous["batches"][-1]
+                    and not is_terminal(previous["batches"][-1])
+                    and not self._activation_entry(directory, head), "store_activation_transition")
+            message = self.checks.activation(config, head, previous["batches"][-1])
+            sha, state_hash = self._publish(directory, head, previous, previous, message,
+                                            activation_config=config)
+            return {"activation_sha": sha, "reservation_commit": head, "state_sha256": state_hash}
 
     def _publish_transition(self, *, expected_head, publication_approved, build, message):
         """Atomically publish a caller-validated domain transition and verify readback.
@@ -365,15 +451,20 @@ class GitJournal:
                         for b in state["batches"]),"store_result_missing")
             return json.loads(self._run_git(directory,"show",head+":"+self._path("result-"+bundle_sha256+".json")))
 
-    def _publish(self, directory, head, previous, candidate, message, *, bundle=None):
+    def _publish(self, directory, head, previous, candidate, message, *, bundle=None,
+                 activation_config=None):
         require(not self.read_only, "store_probe_read_only")
-        state_hash = verify_transition(previous, candidate, previous_commit=head, identity_check=self.checks.identity)
-        raw = encode(candidate)
-        require(len(raw) <= MAX_STATE_BYTES, "store_size")
-        replacements = {self._path(FILE): raw}
-        if bundle is not None:
-            data=encode(bundle)
-            replacements[self._path("result-"+digest(data)+".json")] = data
+        if activation_config is not None:
+            require(self.configuration.activation_path is not None and bundle is None,
+                    "store_activation_configuration")
+            replacements = {self.configuration.activation_path: activation_config}
+        else:
+            raw = encode(candidate)
+            require(len(raw) <= MAX_STATE_BYTES, "store_size")
+            replacements = {self._path(FILE): raw}
+            if bundle is not None:
+                data=encode(bundle)
+                replacements[self._path("result-"+digest(data)+".json")] = data
         tree = self._replace_tree_files(directory, head, replacements)
         sha = self._run_git(directory, "commit-tree", tree, "-p", head,
                         "-m", message).decode().strip()
@@ -385,7 +476,7 @@ class GitJournal:
         # Validate the complete candidate tree and its receipts locally before
         # publishing. A post-push check alone cannot undo an invalid commit.
         require(self._read_state(directory, sha) == candidate, "store_candidate_state")
-        self._verify_tree_changes(directory, head, sha, replacements)
+        state_hash = self._verify_history_step(directory, head, previous, sha, candidate)
         self._run_git(directory, "push", "--force-with-lease="+self.ref+":"+head,
                   self.remote, sha+":"+self.ref)
         require(self._read_head(directory) == sha, "store_readback_changed")

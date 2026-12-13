@@ -571,3 +571,129 @@ class TestExperimentTree(unittest.TestCase):
         self.git("update-ref", self.ref, bad, head)
         with self.assertRaisesRegex(ValidationError, "store_tree_changes"):
             self.store.read()
+
+
+class TestSingleBranchLifecycle(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime, timezone, timedelta
+        from auditor.models.infrastructure import JournalConfiguration
+        from auditor.models.integrity import digest
+        from auditor.services.owner import journal_checks
+        from auditor.tests.fixtures import EXPERIMENT, IDENTITY, PROFILE_ROOT, PROFILE_PATH, approval_record
+
+        self.experiment = EXPERIMENT
+        self.identity = replace(IDENTITY, ref="refs/heads/experiment/lifecycle-fixture",
+                                activation_path="pipeline/.auditor-activation.json")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.owner = "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id
+        profile = (PROFILE_ROOT / PROFILE_PATH).read_bytes()
+        infrastructure = b'{"fixture":true}'
+        checks = journal_checks(EXPERIMENT, self.identity)
+        self.store = GitJournal(checks=checks, configuration=JournalConfiguration(
+            self.root, self.identity.ref, "a"*64, 45, profile_blob=EXPERIMENT.profile.profile_blob,
+            experiment_directory=self.owner, activation_path=self.identity.activation_path,
+            infrastructure_sha256=digest(infrastructure)))
+        self.git("init", "--bare", "--object-format=sha256")
+        empty = self.git("mktree", input_bytes=b"")
+        tree = self.store._replace_tree_files(self.root, empty, {
+            self.owner + "/profile.json": profile,
+            self.owner + "/infrastructure.json": infrastructure,
+            self.owner + "/reservations.json": encode(initial_state()),
+            "pipeline/src/runner.py": b"reviewed code",
+        })
+        self.genesis = self.git("commit-tree", tree, "-m", "Freeze fixture")
+        self.git("update-ref", self.identity.ref, self.genesis)
+        self.store = GitJournal(checks=checks, configuration=replace(
+            self.store.configuration, genesis=self.genesis))
+        now = datetime.now(timezone.utc)
+        self.approval = dict(approval_record(EXPERIMENT.profile, owner=self.identity.actor),
+            revision=self.genesis, approved_at=(now-timedelta(seconds=5)).isoformat(),
+            expires_at=(now+timedelta(minutes=30)).isoformat())
+
+    def git(self, *args, **kwargs):
+        return self.store._run_git(self.root, *args, **kwargs).decode().strip()
+
+    def reserve(self):
+        from auditor.services.owner import reservation_candidate
+        def build(_, previous):
+            plan, state = reservation_candidate(previous, self.approval,
+                identity=self.identity, experiment=self.experiment)
+            return state, None, plan
+        self.plan, self.reservation, _ = self.store._publish_transition(
+            expected_head=self.genesis, publication_approved=True,
+            build=build, message="Reserve fixture")
+        return self.reservation
+
+    def activate(self):
+        from auditor.services.authorization import live_activation
+        self.config = live_activation(self.approval, self.reservation,
+            identity=self.identity, experiment=self.experiment)
+        receipt = self.store.activate(self.config, expected_head=self.reservation,
+                                      publication_approved=True)
+        self.activation = receipt["activation_sha"]
+        return self.activation
+
+    def claim(self):
+        from auditor.services.authorization import activation_message
+        from auditor.services.owner import observed_claim_candidate
+        from auditor.tests.fixtures import workflow_records
+        run, job = workflow_records(self.identity, self.activation)
+        event = dict(repository=self.identity.repository, ref=self.identity.ref,
+            actor=self.identity.actor, event_name="push", run_attempt=1,
+            before=self.reservation, after=self.activation, run_id="123",
+            message=activation_message(self.plan, self.reservation))
+        snapshot = self.store.read_reservation(self.reservation, activation_sha=self.activation)
+        def build(head, previous):
+            self.assertEqual((head, previous), (self.activation, snapshot[1]))
+            binding, state = observed_claim_candidate(snapshot, self.plan, event=event,
+                activation_sha=self.activation, run=run, job=job, nonce="d"*64,
+                identity=self.identity, experiment=self.experiment, single_branch=True)
+            return state, None, binding
+        binding, head, _ = self.store._publish_transition(expected_head=self.activation,
+            publication_approved=True, build=build, message="Claim fixture")
+        return head, binding
+
+    def test_exact_reserve_activate_claim_history(self):
+        self.reserve()
+        self.activate()
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", self.activation),
+                         self.activation + " " + self.reservation)
+        claim, binding = self.claim()
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", claim),
+                         claim + " " + self.activation)
+        self.assertEqual(binding["reservation_commit"], self.reservation)
+        self.assertEqual(self.store.read()[1]["batches"][-1]["claim"]["activation_sha"], self.activation)
+        self.assertEqual(self.store.read_reservation(self.reservation,
+                         activation_sha=self.activation)[0], self.reservation)
+        with self.assertRaises(ValidationError):
+            self.claim()
+
+    def test_rejects_activation_without_matching_reservation(self):
+        self.reserve()
+        from auditor.services.authorization import live_activation
+        raw = live_activation(self.approval, "b"*64, identity=self.identity,
+                              experiment=self.experiment)
+        with self.assertRaises(ValidationError):
+            self.store.activate(raw, expected_head=self.reservation, publication_approved=True)
+        self.assertEqual(self.store.read()[0], self.reservation)
+        self.activate()
+        with self.assertRaises(ValidationError):
+            self.store.activate(self.config, expected_head=self.activation,
+                                publication_approved=True)
+
+    def test_rejects_claim_without_activation(self):
+        self.reserve()
+        from auditor.services.planning import claim_batch
+        from auditor.models.integrity import digest
+        def build(_, previous):
+            binding = {"run_id": "123", "activation_sha": "b"*64,
+                       "reservation_commit": self.reservation, "plan_sha256": digest(encode(self.plan))}
+            state = claim_batch(previous, binding=binding, nonce="d"*64,
+                                experiment=self.experiment)
+            return state, None, binding
+        with self.assertRaisesRegex(ValidationError, "store_claim_activation"):
+            self.store._publish_transition(expected_head=self.reservation,
+                publication_approved=True, build=build, message="Invalid claim")
+        self.assertEqual(self.store.read()[0], self.reservation)

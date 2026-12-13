@@ -3,6 +3,7 @@
 Metadata checks are not independent attestation or execution authority.
 """
 from datetime import datetime, timezone
+import json
 
 from auditor.models.journal import BATCH_PLAN_SCHEMA, BATCH_PLAN_VERSION
 from auditor.models.integrity import digest, encode, HEX, ID, require, utc
@@ -21,7 +22,8 @@ def activation_message(plan, reservation_commit):
            digest(encode(plan)) + " " + reservation_commit
 
 def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                 activation_sha, event, *, identity, experiment, now=None):
+                                 activation_sha, event, *, identity, experiment, now=None,
+                                  single_branch=False):
     """Validate metadata binding only; never an execution authorization.
 
     Inputs representing the event and snapshot must originate from trusted
@@ -38,8 +40,11 @@ def validate_reservation_binding(plan, journal_snapshot, reservation_commit,
             and event["actor"] == identity.actor and event["event_name"] == "push"
             and type(event["run_attempt"]) is int and event["run_attempt"] == 1,
             "gate_event")
-    require(event["before"] == plan["revision"] and event["after"] == activation_sha
-            and activation_sha != plan["revision"], "gate_revision")
+    parent = reservation_commit if single_branch else plan["revision"]
+    require(event["before"] == parent and event["after"] == activation_sha
+            and activation_sha != plan["revision"]
+            and (not single_branch or (reservation_commit != plan["revision"]
+                                      and activation_sha != reservation_commit)), "gate_revision")
     require(event["message"] == activation_message(plan, reservation_commit),
             "gate_message")
     head, state = journal_snapshot
@@ -120,6 +125,30 @@ def live_activation(record,reservation_commit,*,identity,experiment,now=None):
     return encode({"approval":record,"plan":plan_from_approval(record,identity=identity,now=now,experiment=experiment),
                    "reservation_commit":reservation_commit})
 
+def validate_activation_record(config, reservation_commit, batch, *, identity, experiment):
+    """Check durable activation bytes against the exact reserved plan at reservation time."""
+    require(isinstance(config, bytes) and 0 < len(config) <= MAX_CONFIG_BYTES,
+            "academic_activation_config")
+    try:
+        obj = json.loads(config)
+    except (ValueError, UnicodeError):
+        require(False, "academic_activation_config")
+    require(isinstance(obj, dict) and set(obj) == {"approval", "plan", "reservation_commit"},
+            "academic_activation_config")
+    plan = plan_from_approval(obj["approval"], identity=identity, experiment=experiment,
+                              now=batch["reserved_at"])
+    require(config == live_activation(obj["approval"], reservation_commit,
+                                      identity=identity, experiment=experiment,
+                                      now=batch["reserved_at"]), "academic_activation_config")
+    require(digest(encode(plan)) == batch["plan_sha256"]
+            and plan["revision"] == batch["revision"]
+            and plan["activation_id"] == batch["activation_id"]
+            and plan["expires_at"] == batch["expires_at"]
+            and encode(plan["attempts"]) == encode(batch["attempts"]),
+            "gate_reservation_binding")
+    return activation_message(plan, reservation_commit)
+
+
 def require_reviewed_profile(experiment, deployment):
     """Match externally supplied anchors, never infer authority from a manifest."""
     require(type(deployment) is ExecutionTrust, "deployment_trust")
@@ -138,7 +167,7 @@ def mock_activation(plan, reservation_commit):
     return encode({"plan":plan,"reservation_commit":reservation_commit})
 
 def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
-                      head, parents, message, changes, identity, experiment, deployment, now=None, approval=None):
+                      head, parents, message, changes, identity, experiment, deployment, now=None, approval=None, single_branch=False):
     """Validate immutable activation metadata, not an attestation or grant.
 
     Activation must add only a canonical metadata file to a previously
@@ -167,7 +196,8 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
         actor=env["GITHUB_ACTOR"],event_name="push",run_attempt=1,
         before=raw_event["before"],after=raw_event["after"],message=message,
         run_id=context["run_id"])
-    return validate_reservation_binding(plan,snapshot,reservation,head,event,identity=identity,now=now,experiment=experiment)
+    return validate_reservation_binding(plan,snapshot,reservation,head,event,identity=identity,now=now,
+                                        experiment=experiment,single_branch=single_branch)
 
 def build_claim(previous, *, binding, nonce, experiment, now=None):
     """Construct the next metadata snapshot, not publish it."""

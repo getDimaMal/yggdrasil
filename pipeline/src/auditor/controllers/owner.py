@@ -23,6 +23,10 @@ class OwnerController:
         return self._service.reserve(approval,expected_head=expected_head,
                                      publication_approved=publication_approved)
 
+    def activate(self, approval, *, expected_head, publication_approved=False):
+        return self._service.activate(approval, expected_head=expected_head,
+                                      publication_approved=publication_approved)
+
     def claim(self,plan,*,expected_head,event,activation_sha,run,job,publication_approved=False):
         return self._service.claim(plan,expected_head=expected_head,event=event,
             activation_sha=activation_sha,run=run,job=job,publication_approved=publication_approved)
