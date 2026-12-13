@@ -1,7 +1,7 @@
 """Explicit offline projection of ordered source task contexts into alignment v2.
 
-The pinned v0.1 review generator is deliberately untouched. This command does
-not reconstruct external data, infer labels, issue rights or authorize execution.
+This command does not reconstruct external data, infer labels, issue rights
+or authorize execution.
 """
 import argparse
 import json

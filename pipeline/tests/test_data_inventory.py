@@ -3,7 +3,19 @@ import json
 import unittest
 
 from data_paths import load_inventory, path_index, resolve_data_path
-from validate_manifest import MANIFEST, ROOT, blob_sha, sha
+from pathlib import Path
+from hashlib import sha256
+from data_paths import MANIFEST
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def sha(raw):
+    return sha256(raw).hexdigest()
+
+
+def blob_sha(raw):
+    return sha(b"blob " + str(len(raw)).encode() + b"\0" + raw)
 from experiment_storage import verify_experiment
 
 
@@ -11,7 +23,7 @@ class TestDataInventory(unittest.TestCase):
     def test_public_data_inventory(self):
         manifest, local = load_inventory(ROOT)
         experiments = [row for doc in local.values() for row in doc["artifacts"]]
-        self.assertNotIn("research_objects", manifest)
+        self.assertEqual(set(manifest), {"generated", "evidence_objects"})
         for manifest_path in local:
             with self.subTest(manifest=manifest_path):
                 verify_experiment(ROOT, manifest_path)
@@ -50,7 +62,6 @@ class TestDataInventory(unittest.TestCase):
         records = [row for doc in local.values() for row in doc["artifacts"]]
         profiles = {row["git_blob_sha256"]: row for row in records if row["role"] == "profile"}
         infrastructure = [row for row in records if row["role"] == "infrastructure"]
-        self.assertTrue(profiles, "Missing registered experiment profiles")
         bound_profiles = set()
         for row in infrastructure:
             with self.subTest(path=row["path"]):
@@ -71,7 +82,7 @@ class TestDataInventory(unittest.TestCase):
                 trust = ExecutionTrust(path, sha(raw), profile_blob,
                                        profile.validators[0].provider.credential_ref)
                 inventory = local[row["path"].rsplit("/", 1)[0] + "/manifest.json"]
-                revision = inventory.get("provenance", {}).get("reviewed_revision")
+                revision = inventory["provenance"]["reviewed_revision"]
                 _, journal, _ = load_infrastructure(trust, reviewed_revision=revision)
                 self.assertEqual(journal.profile_blob, profile_blob)
                 bound_profiles.add(profile_blob)

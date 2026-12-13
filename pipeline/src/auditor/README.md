@@ -40,7 +40,7 @@ For a new experiment:
 3. Freeze and independently review the exact revision (also the journal genesis), profile blob, infrastructure digest and workflow. The infrastructure document does not contain its own commit hash.
 4. Verify reconstruction and offline rehearsal; review current rights, account limits and protected environment before requesting live approval.
 
-Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Input paths are canonical and repository-relative under `data/`. The manifest reader supports registered historical aliases without modifying pinned documents or replacing independent trust anchors. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. Infrastructure v3 derives the journal remote and ref from the workflow identity and genesis from the externally reviewed revision. Infrastructure v2 remains readable only as historical evidence, never as an execution context.
+Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Input paths are canonical and repository-relative under `data/`. The manifest reader supports registered historical aliases without modifying pinned documents or replacing independent trust anchors. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. Infrastructure v3 derives the journal remote and ref from the workflow identity and genesis from the externally reviewed revision. Only infrastructure v3 is supported by the current implementation.
 
 ### Composition
 
@@ -60,7 +60,7 @@ Admission re-resolves pinned inputs and checks resolved values. Do not derive tr
 | `source-rights-v1` | name-versioned |
 | `experiment-profile` | 3 |
 | `experiment-preparation` | 2 |
-| `experiment-infrastructure` | 3 (v2 read-only evidence) |
+| `experiment-infrastructure` | 3 |
 | `owner-approval` | 2 |
 | `batch-plan` | 1 |
 | `reservation-journal` | 2 |
