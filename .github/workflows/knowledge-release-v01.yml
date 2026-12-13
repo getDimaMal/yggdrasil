@@ -1,26 +1,31 @@
-name: Knowledge pipeline - v0.1 verification
+name: CI · Knowledge Pipeline
 
 on:
   push:
-    branches:
-      - 'feature/**'
-      - dev
-      - main
+    branches: ['feature/**', dev, main]
     paths:
       - 'pipeline/**'
       - 'data/**'
       - '.github/workflows/knowledge-release-v01.yml'
       - '.github/workflows/auditor-execution.yml'
   pull_request:
-    branches:
-      - dev
-      - main
+    branches: [dev, main]
     paths:
       - 'pipeline/**'
       - 'data/**'
       - '.github/workflows/knowledge-release-v01.yml'
       - '.github/workflows/auditor-execution.yml'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Verification mode (network reconstruction requires an experiment ID)
+        type: choice
+        options: [offline, reconstruct]
+        default: offline
+      experiment_id:
+        description: Registered experiment directory ID for reconstruction
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -29,61 +34,49 @@ jobs:
   verify:
     name: Knowledge pipeline verification
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      SNAPSHOT: ${{ runner.temp }}/knowledge-snapshot
+      PYTHONPATH: ${{ runner.temp }}/knowledge-snapshot/pipeline/src
     steps:
-      - name: Checkout exact SHA-256 revision
+      - name: Checkout exact SHA-256 revision and prepare standalone snapshot
         run: |
           set -euo pipefail
           git init --object-format=sha256 .
-          git remote add origin "https://github.com/getDimaMal/yggdrasil.git"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir "$SNAPSHOT"
+          git archive HEAD | tar -x -C "$SNAPSHOT"
+          test ! -e "$SNAPSHOT/.git"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Reject active execution metadata in merge or release candidates
+      - name: Reject active execution metadata in CI candidates
+        working-directory: ${{ env.SNAPSHOT }}
         run: |
           set -euo pipefail
           shopt -s nullglob
           activations=(pipeline/.*activation*.json)
           if (( ${#activations[@]} != 0 )); then
-            echo 'Merge or release candidate contains active execution metadata.'
+            echo 'CI candidate contains active execution metadata.'
             exit 1
           fi
-      - name: Verify standalone snapshot without Git history
+      - name: Verify standalone snapshot
+        working-directory: ${{ env.SNAPSHOT }}
         run: |
           set -euo pipefail
-          export PYTHONDONTWRITEBYTECODE=1
-          snapshot="$(mktemp -d)"
-          git archive HEAD | tar -x -C "$snapshot"
-          cd "$snapshot"
-          test ! -e .git
-          export PYTHONPATH="$PWD/pipeline/src"
-          python -m unittest discover -s pipeline/tests -p "test_*.py" -v
+          python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
           python pipeline/src/validate_manifest.py
           python pipeline/src/validate_data.py
-      - name: Rebuild seven datasets from pinned external sources
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Verify standalone v0.1 source reconstruction')
+      - name: Reconstruct explicitly selected registered experiment and pinned release
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'reconstruct'
+        working-directory: ${{ env.SNAPSHOT }}
+        env:
+          EXPERIMENT_ID: ${{ inputs.experiment_id }}
         run: |
           set -euo pipefail
-          export PYTHONDONTWRITEBYTECODE=1
-          snapshot="$(mktemp -d)"
-          git archive HEAD | tar -x -C "$snapshot"
-          cd "$snapshot"
-          test ! -e .git
-          export PYTHONPATH="$PWD/pipeline/src"
-          out="$(mktemp -d)"
-          python pipeline/src/sources.py --output "$out/frameworks"
-          python pipeline/src/matching.py --case "$out/frameworks/framework_nodes.json" --output "$out/matching"
-          python pipeline/src/review.py --case "$out/frameworks/framework_nodes.json" --edges "$out/frameworks/hierarchy_edges.json" --matching "$out/matching" --output "$out/review"
-          python pipeline/src/validate_manifest.py --generated-root "$out"
-          python - "$out" <<'PY'
-          import json, sys
-          from pathlib import Path
-          m=json.loads(Path("data/manifest.json").read_bytes())
-          out=Path(sys.argv[1])
-          for r in m["generated"]:
-              assert (out/r["stage"]/r["file"]).read_bytes()==Path(r["path"]).read_bytes(), r["id"]
-          print(json.dumps({"byte_identical_rebuilt_files":len(m["generated"]),"git_history_required":False,"additional_provider_calls":0}))
-          PY
+          python -m auditor.tests.readiness_cli --experiment-id "$EXPERIMENT_ID"
+          python pipeline/src/reconstruct.py

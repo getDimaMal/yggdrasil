@@ -1,4 +1,4 @@
-name: Publish atlas to GitHub Pages
+name: Publish · Atlas demo
 
 on:
   push:

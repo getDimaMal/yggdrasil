@@ -26,22 +26,19 @@ python pipeline/src/validate_manifest.py
 python pipeline/src/validate_data.py
 ```
 
-[Pipeline CI](../.github/workflows/knowledge-release-v01.yml) verifies a standalone snapshot without Git history. It includes the auditor tests. Ordinary CI candidates must not contain activation metadata or unregistered data files. Ordinary CI makes no inference requests and needs no auditor secret.
+[Knowledge Pipeline CI](../.github/workflows/knowledge-release-v01.yml) verifies a standalone snapshot without Git history. It includes the auditor tests. Ordinary CI candidates must not contain activation metadata or unregistered data files. Ordinary CI makes no inference requests and needs no auditor secret.
 
 ## Reconstruct (network)
 
-Rebuild the seven pinned v0.1 datasets in a temporary directory, without changing release files. This is a separate, explicitly approved network operation; the external source must remain available.
+Rebuild the pinned release in a temporary directory, without changing release files. Network reconstruction is explicit; the external source must remain available. Select a registered experiment ID to reconstruct its pinned profile and rehearse publication using fake transport only.
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
-out="$(mktemp -d)"
-python pipeline/src/sources.py --output "$out/frameworks"
-python pipeline/src/matching.py --case "$out/frameworks/framework_nodes.json" --output "$out/matching"
-python pipeline/src/review.py --case "$out/frameworks/framework_nodes.json" --edges "$out/frameworks/hierarchy_edges.json" --matching "$out/matching" --output "$out/review"
-python pipeline/src/validate_manifest.py --generated-root "$out"
+python -m auditor.tests.readiness_cli --experiment-id "$experiment_id"
+python pipeline/src/reconstruct.py
 ```
 
-CI runs this reconstruction only on explicit dispatch or the dedicated reconstruction push trigger. Source exports are pinned, not independently archived.
+In Actions, select **CI · Knowledge Pipeline**, run workflow with mode `reconstruct` and the registered experiment directory ID. Pushes and pull requests always use offline verification. Manual mode defaults to offline. Historical inventories without a supported profile cannot be reconstructed by this command; their evidence remains covered by offline checks.
 
 ## Prepare current alignment tasks
 

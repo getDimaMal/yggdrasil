@@ -147,7 +147,7 @@ The ordinary test suite is independent of experiment activation. Candidate valid
 For separate approved network-enabled reconstruction and isolated rehearsal:
 
 ```sh
-PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --verify-profile "$profile_path" "$profile_blob"
+PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --experiment-id "$experiment_id"
 ```
 
-This verifies exact pinned requests and runs fake-transport scenarios. No provider requests, production journal writes or execution authority.
+Select a unique registered experiment directory ID. The command verifies its inventory and exact pinned requests, runs fake-transport scenarios, and checks that registered evidence is unchanged. No provider requests, production journal writes or execution authority.

@@ -76,7 +76,7 @@ With Google Chrome installed, use `PLAYWRIGHT_BROWSER_CHANNEL=chrome npm run tes
 
 The browser tests use a separate fixture and verify the graph, table, view switching, search and empty selections. The test command builds the application; Playwright starts a local preview server.
 
-The [MVP CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
+The [Application CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
 
 ### Map Contract
 
@@ -118,7 +118,7 @@ The interface uses React 18 and Gravity UI: [UIKit 8](https://gravity-ui.com/lib
 
 ### GitHub Pages
 
-The [Publish atlas to GitHub Pages workflow](.github/workflows/pages.yml) regenerates the demo graph and publishes `web/dist/` on updates to `dev`. This is a demonstration environment, not a canonical knowledge release.
+The [Atlas demo publishing workflow](.github/workflows/pages.yml) regenerates the demo graph and publishes `web/dist/` on updates to `dev`. This is a demonstration environment, not a canonical knowledge release.
 
 For initial setup, select **Settings → Pages → Build and deployment → Source → GitHub Actions**. If the first run occurred before Pages was enabled, dispatch the workflow manually for `dev`. The deployment reports the site URL.
 
@@ -139,6 +139,17 @@ See the [Pipeline README](pipeline/README.md) for components, offline verificati
 Follow [AGENTS.md](AGENTS.md) for repository-wide engineering principles and the ticket, pull request and verification workflow. Read the relevant component documentation before changing its implementation.
 
 The permanent `dev` branch is the integration branch; `main` is reserved for approved releases. A release pull request from `dev` into `main` is a separate step. A regular merge preserving integration squash commits is preferred for releases, subject to owner agreement. New GitHub Issues are not required for internal backlog tickets; existing issue links remain historical records.
+
+## GitHub Actions
+
+| Workflow | Responsibility |
+| --- | --- |
+| [CI · Application](.github/workflows/ci.yml) | Atlas and converter verification on pull requests into dev |
+| [CI · Knowledge Pipeline](.github/workflows/knowledge-release-v01.yml) | Offline snapshot verification; explicit manual reconstruction mode |
+| [Publish · Atlas demo](.github/workflows/pages.yml) | Build and deploy the demonstration site from dev |
+| [Auditor experiment execution](.github/workflows/auditor-execution.yml) | Separately authorized execution on a protected experiment ref |
+
+Keep workflow files functional rather than experiment-specific. Orchestration calls existing commands; application logic belongs to its owning component. Review triggers, permissions, required checks and protected Environment bindings before replacing a workflow. Preserve unique scientific evidence in its owning inventory before retiring any scenario. Historical runs and artifacts are not deleted by workflow replacement. See [Auditor execution safety](pipeline/src/auditor/README.md#execution-safety).
 
 ## Historical References
 

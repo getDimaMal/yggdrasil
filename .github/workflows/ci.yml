@@ -1,4 +1,4 @@
-name: MVP CI
+name: CI · Application
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mvp-ci-${{ github.event.pull_request.number }}
+  group: application-ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
