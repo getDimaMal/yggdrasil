@@ -62,13 +62,16 @@ def require_profile_storage(configuration, experiment):
     require(type(configuration) is JournalConfiguration, "store_configuration")
     expected = experiment.profile.profile_blob
     require(configuration.profile_blob == expected, "execution_storage_profile")
+    if configuration.experiment_directory is not None:
+        require(configuration.experiment_directory.rsplit("/", 1)[-1]
+                == experiment.profile.experiment_id, "execution_storage_experiment")
 
 
 def compose_journal(*, configuration, experiment, context=None, deployment=None):
     require_profile_storage(configuration, experiment)
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(deployment is None or deployment == context.deployment, "execution_storage_binding")
-    identity, journal, runtime = load_infrastructure(context.deployment)
+    identity, journal, runtime = load_infrastructure(context.deployment, reviewed_revision=context.reviewed_revision)
     require(configuration == context.journal == journal, "execution_storage_binding")
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
@@ -137,7 +140,7 @@ class OwnerService:
                 "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context=require_execution_context(context,store)
-        identity, journal, runtime = load_infrastructure(context.deployment)
+        identity, journal, runtime = load_infrastructure(context.deployment, reviewed_revision=context.reviewed_revision)
         require(store.configuration == journal, "execution_storage_binding")
         require(context.identity == identity, "execution_workflow_binding")
         require(context.runtime == runtime, "execution_runtime_binding")

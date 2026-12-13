@@ -5,7 +5,7 @@ from pathlib import Path
 from auditor.models.integrity import HEX, require
 
 INFRASTRUCTURE_SCHEMA = "experiment-infrastructure"
-INFRASTRUCTURE_VERSION = 2
+INFRASTRUCTURE_VERSION = 3
 
 MAX_STORE_GIT_TIMEOUT_SECONDS = 45
 MAX_CHECKOUT_GIT_TIMEOUT_SECONDS = 30
@@ -20,6 +20,8 @@ class JournalConfiguration:
     read_only: bool = False
     profile_blob: str | None = None
     experiment_directory: str | None = None
+    activation_path: str | None = None
+    infrastructure_sha256: str | None = None
 
     def __post_init__(self):
         require((isinstance(self.remote, Path) and self.remote.is_absolute())
@@ -48,6 +50,12 @@ class JournalConfiguration:
             require(re.fullmatch(r"refs/heads/experiment/[a-z0-9]+(?:-[a-z0-9]+)*",
                                  self.ref), "store_experiment_ref")
             require(self.profile_blob is not None, "store_profile_binding")
+        if self.activation_path is not None or self.infrastructure_sha256 is not None:
+            require(self.experiment_directory is not None
+                    and self.activation_path == "pipeline/.auditor-activation.json"
+                    and isinstance(self.infrastructure_sha256, str)
+                    and HEX.fullmatch(self.infrastructure_sha256),
+                    "store_infrastructure_binding")
 
 
 @dataclass(frozen=True)

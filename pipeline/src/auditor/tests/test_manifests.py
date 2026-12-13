@@ -35,7 +35,7 @@ class TestLoadInfrastructure(unittest.TestCase):
                 ({"profile_blob": "0"*64}, "infrastructure_profile"),
                 ({"version": True}, "infrastructure_schema"),
                 ({"version": 1}, "infrastructure_schema"),
-                ({"version": 3}, "infrastructure_schema"),
+                ({"version": 4}, "infrastructure_schema"),
                 ({"storage": doc["journal"]}, "infrastructure_schema"),
                 ({"runtime": {}}, "infrastructure_schema"),
                 ({"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)}, "runtime_git_timeout"),
@@ -61,6 +61,60 @@ class TestLoadInfrastructure(unittest.TestCase):
                 with self.assertRaisesRegex(ValidationError, error):
                     load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path,
                                                         infrastructure_sha256=digest(raw)))
+
+
+class TestSingleBranchInfrastructure(unittest.TestCase):
+    def setUp(self):
+        from dataclasses import asdict
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "infrastructure.json"
+        self.owner = "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id
+        self.identity = replace(IDENTITY, ref="refs/heads/experiment/example",
+                                activation_path="pipeline/.auditor-activation.json")
+        self.doc = {"schema": "experiment-infrastructure", "version": 3,
+                    "profile_blob": PROFILE_BLOB, "workflow": asdict(self.identity),
+                    "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
+                    "runtime": asdict(RUNTIME)}
+
+    def trust(self, doc=None):
+        raw = json.dumps(self.doc if doc is None else doc).encode()
+        self.path.write_bytes(raw)
+        return replace(DEPLOYMENT, infrastructure_path=self.path,
+                       infrastructure_sha256=digest(raw))
+
+    def test_derives_single_ref_and_genesis_from_independent_revision(self):
+        from auditor import compose_context
+        from auditor.services.owner import compose_journal
+        trust = self.trust()
+        context = compose_context(deployment=trust, reviewed_revision="f"*64)
+        self.assertEqual(context.identity, self.identity)
+        self.assertEqual(context.journal.ref, self.identity.ref)
+        self.assertEqual(context.journal.genesis, "f"*64)
+        self.assertEqual(context.journal.experiment_directory, self.owner)
+        self.assertEqual(context.journal.infrastructure_sha256, trust.infrastructure_sha256)
+        self.assertEqual(context.journal.activation_path, self.identity.activation_path)
+        store = compose_journal(configuration=context.journal, context=context,
+                                experiment=EXPERIMENT)
+        self.assertEqual(store.configuration, context.journal)
+        with self.assertRaisesRegex(ValidationError, "execution_storage_revision"):
+            replace(context, reviewed_revision="b"*64)
+
+    def test_does_not_infer_reviewed_revision_from_document(self):
+        with self.assertRaisesRegex(ValidationError, "execution_revision"):
+            load_infrastructure(self.trust())
+        for key in ("genesis", "ref", "remote"):
+            doc = dict(self.doc, journal=dict(self.doc["journal"], **{key: "x"}))
+            with self.subTest(key=key), self.assertRaisesRegex(ValidationError, "infrastructure_schema"):
+                load_infrastructure(self.trust(doc), reviewed_revision="a"*64)
+
+    def test_rejects_non_experiment_ref_and_unbound_activation(self):
+        for changes in ({"ref": "refs/heads/dev"},
+                        {"ref": "refs/heads/experiment/nested/name"},
+                        {"activation_path": "pipeline/other.json"}):
+            doc = dict(self.doc, workflow=dict(self.doc["workflow"], **changes))
+            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+                load_infrastructure(self.trust(doc), reviewed_revision="a"*64)
 
 
 class TestLoadProfile(unittest.TestCase):

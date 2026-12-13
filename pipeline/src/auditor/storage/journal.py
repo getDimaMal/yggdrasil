@@ -106,6 +106,15 @@ class GitJournal:
         require(profile == b"100644 blob " + self.configuration.profile_blob.encode(),
                 "store_profile_binding")
         owner = self.configuration.experiment_directory.encode() + b"/"
+        if self.configuration.infrastructure_sha256 is not None:
+            path = self._path("infrastructure.json")
+            require(self._managed_blob(frozen, path), "store_infrastructure_binding")
+            raw = self._run_git(directory, "show", self.genesis + ":" + path)
+            require(0 < len(raw) <= 100_000
+                    and digest(raw) == self.configuration.infrastructure_sha256,
+                    "store_infrastructure_binding")
+            require(self.configuration.activation_path.encode() not in frozen,
+                    "store_genesis_state")
         require(not any(path.startswith(owner + b"result-")
                         or path == owner + b"manifest.json" for path in frozen),
                 "store_genesis_state")
