@@ -11,6 +11,7 @@ Imports academic standards, retrieves candidate correspondences and supports pro
 | `src/review.py` | Build review tasks and context |
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
 | [`src/auditor/`](src/auditor/README.md) | Scientific review, bounded execution and evidence verification |
+| [`src/experiment_storage.py`](src/experiment_storage.py) | Finalize reviewed experiment data and verify local inventories |
 | `src/validate_*.py` | Validate pinned data and experiment metadata |
 | `tests/` | Pipeline tests |
 

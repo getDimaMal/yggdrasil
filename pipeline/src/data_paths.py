@@ -33,12 +33,11 @@ def _unique_object(pairs):
     return result
 
 
-def path_index(manifest):
+def path_index(manifest, experiment_records=()):
     """Derive one index from the owning records, including historical aliases."""
     index = {}
-    for section in ("generated", "evidence_objects", "research_objects"):
-        rows = manifest[section]
-        if not isinstance(rows, list):
+    for rows in (manifest["generated"], manifest["evidence_objects"], experiment_records):
+        if not isinstance(rows, (list, tuple)):
             raise ValueError("invalid_data_index")
         for row in rows:
             current = _data_path(row["path"])
@@ -49,7 +48,7 @@ def path_index(manifest):
             if "original_path" in row:
                 aliases.append(_safe_path(row["original_path"]))
             for name in [current, *aliases]:
-                if name in index or name == MANIFEST:
+                if name in index or name == MANIFEST or name.endswith("/manifest.json"):
                     raise ValueError("ambiguous_data_path")
                 index[name] = current
     return index
@@ -64,21 +63,83 @@ def _without_symlinks(root, path):
     return result
 
 
+def read_manifest(path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_MANIFEST_BYTES + 1)
+    if not 0 < len(raw) <= MAX_MANIFEST_BYTES:
+        raise ValueError("invalid_data_index")
+    return json.loads(raw, object_pairs_hook=_unique_object)
+
+
+def _directories(parent):
+    if not parent.exists():
+        return ()
+    if not parent.is_dir():
+        raise ValueError("unsafe_data_path")
+    entries = sorted(parent.iterdir())
+    if any(entry.is_symlink() for entry in entries):
+        raise ValueError("unsafe_data_path")
+    return [entry for entry in entries if entry.is_dir()]
+
+
+def read_experiment_manifest(root, path):
+    """Read an experiment-owned inventory; records cannot escape its domain."""
+    path = _data_path(path)
+    parts = PurePosixPath(path).parts
+    if (len(parts) != 6 or parts[1] != "studies" or parts[3] != "experiments"
+            or parts[-1] != "manifest.json"):
+        raise ValueError("invalid_experiment_manifest")
+    doc = read_manifest(_without_symlinks(Path(root), path))
+    if (not isinstance(doc, dict)
+            or not {"schema", "version", "artifacts"} <= doc.keys()
+            or set(doc) - {"schema", "version", "artifacts", "provenance"}
+            or doc["schema"] != "experiment-inventory"
+            or type(doc["version"]) is not int or doc["version"] != 1
+            or not isinstance(doc["artifacts"], list) or not doc["artifacts"]):
+        raise ValueError("invalid_experiment_manifest")
+    owner = "/".join(parts[:-1]) + "/"
+    for row in doc["artifacts"]:
+        if (not isinstance(row, dict) or not _data_path(row["path"]).startswith(owner)
+                or row["path"].endswith("/manifest.json")):
+            raise ValueError("invalid_experiment_owner")
+    return doc
+
+
+def experiment_manifests(root):
+    """Discover local inventories without maintaining a parallel root catalog."""
+    root = Path(root).resolve()
+    studies = _without_symlinks(root, "data/studies")
+    for study in _directories(studies):
+        experiments = _without_symlinks(root, (study / "experiments").relative_to(root).as_posix())
+        for experiment in _directories(experiments):
+            path = (experiment / "manifest.json").relative_to(root).as_posix()
+            manifest = _without_symlinks(root, path)
+            if manifest.exists():
+                yield path, read_experiment_manifest(root, path)
+
+
+def load_inventory(root):
+    """Return root release records and local experiment records, without I/O to Git."""
+    root = Path(root).resolve()
+    path = _without_symlinks(root, MANIFEST)
+    release = read_manifest(path) if path.exists() else None
+    local = dict(experiment_manifests(root))
+    return release, local
+
+
 def resolve_data_path(root, value, *, index=None):
     """Resolve an exact path; callers still verify independently pinned bytes.
 
     Isolated checkouts without a manifest may use explicit data paths.
-    A present manifest is authoritative and unknown paths are rejected.
+    Present inventories are authoritative and unknown paths are rejected.
     """
     root = Path(root).resolve()
     value = _safe_path(value)
-    manifest_path = _without_symlinks(root, MANIFEST)
-    if index is None and manifest_path.exists():
-        with manifest_path.open("rb") as stream:
-            raw = stream.read(MAX_MANIFEST_BYTES + 1)
-        if not 0 < len(raw) <= MAX_MANIFEST_BYTES:
-            raise ValueError("invalid_data_index")
-        index = path_index(json.loads(raw, object_pairs_hook=_unique_object))
+    if index is None:
+        release, local = load_inventory(root)
+        if release is not None or local:
+            index = path_index(release or {"generated": [], "evidence_objects": []},
+                               [row for doc in local.values() for row in doc["artifacts"]])
     if index is None:
         return _without_symlinks(root, _data_path(value))
     if value not in index:

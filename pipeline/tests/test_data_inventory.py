@@ -2,17 +2,24 @@
 import json
 import unittest
 
-from data_paths import path_index, resolve_data_path
+from data_paths import load_inventory, path_index, resolve_data_path
 from validate_manifest import MANIFEST, ROOT, blob_sha, sha
+from experiment_storage import verify_experiment
 
 
 class TestDataInventory(unittest.TestCase):
     def test_public_data_inventory(self):
-        manifest = json.loads((ROOT / MANIFEST).read_bytes())
-        records = manifest["generated"] + manifest["evidence_objects"] + manifest["research_objects"]
-        index = path_index(manifest)
+        manifest, local = load_inventory(ROOT)
+        experiments = [row for doc in local.values() for row in doc["artifacts"]]
+        self.assertNotIn("research_objects", manifest)
+        for manifest_path in local:
+            with self.subTest(manifest=manifest_path):
+                verify_experiment(ROOT, manifest_path)
+        records = manifest["generated"] + manifest["evidence_objects"] + experiments
+        index = path_index(manifest, experiments)
         documentation = {"data/README.md"}
-        expected = {MANIFEST} | {row["path"] for row in records}
+        metadata = {MANIFEST, *local}
+        expected = metadata | {row["path"] for row in records}
         self.assertTrue(documentation.isdisjoint(expected))
         entries = list((ROOT / "data").rglob("*"))
         self.assertFalse(any(path.is_symlink() for path in entries))
@@ -30,7 +37,7 @@ class TestDataInventory(unittest.TestCase):
                     self.assertEqual(len(raw), row["size_bytes"])
                 for alias in row.get("previous_paths", []) + ([row["original_path"]] if "original_path" in row else []):
                     self.assertEqual(resolve_data_path(ROOT, alias, index=index), path)
-        self.assertEqual(set(index.values()), expected - {MANIFEST})
+        self.assertEqual(set(index.values()), expected - metadata)
         self.assertEqual(len({row["git_blob_sha256"] for row in records}), len(records))
 
 
@@ -39,8 +46,8 @@ class TestDataInventory(unittest.TestCase):
         from auditor.manifests import load_infrastructure, load_profile
         from auditor.models.context import ExecutionTrust
 
-        manifest = json.loads((ROOT / MANIFEST).read_bytes())
-        records = manifest["research_objects"]
+        _, local = load_inventory(ROOT)
+        records = [row for doc in local.values() for row in doc["artifacts"]]
         profiles = {row["git_blob_sha256"]: row for row in records if row["role"] == "profile"}
         infrastructure = [row for row in records if row["role"] == "infrastructure"]
         self.assertTrue(profiles, "Missing registered experiment profiles")

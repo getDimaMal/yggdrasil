@@ -83,13 +83,14 @@ class TestLoadProfile(unittest.TestCase):
             paths = [PROFILE_PATH, *[ref["path"] for ref in document["inputs"].values()]]
             records = []
             for old in paths:
-                current = "data/relocated/" + Path(old).name
+                current = "data/studies/example/experiments/example/" + Path(old).name
                 target = root / current
                 target.parent.mkdir(parents=True, exist_ok=True)
                 (root / old).rename(target)
                 records.append({"path": current, "previous_paths": [old]})
-            manifest = {"generated": [], "evidence_objects": [], "research_objects": records}
-            (root / "data/manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            manifest = {"schema": "experiment-inventory", "version": 1, "artifacts": records}
+            (root / "data/studies/example/experiments/example/manifest.json").write_text(
+                json.dumps(manifest), encoding="utf-8")
             current = records[0]["path"]
             for path in (PROFILE_PATH, current):
                 self.assertEqual(load_profile(path, expected_blob=PROFILE_BLOB,
@@ -101,7 +102,7 @@ class TestLoadProfile(unittest.TestCase):
                 with self.assertRaisesRegex(ValidationError, "profile_digest"):
                     load_profile(path, expected_blob=PROFILE_BLOB, repository_root=root)
             profile_path.write_bytes(original)
-            rights_path = root / "data/relocated" / Path(document["inputs"]["source_rights"]["path"]).name
+            rights_path = root / "data/studies/example/experiments/example" / Path(document["inputs"]["source_rights"]["path"]).name
             rights_path.write_bytes(rights_path.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
                 load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
