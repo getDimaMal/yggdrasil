@@ -9,8 +9,8 @@ CC_BY = "https://creativecommons.org/licenses/by/4.0/"
 MAX_LINE = 2 * 1024 * 1024
 
 
-def _stream(url, consume, maximum, expected):
-    digest = hashlib.sha256()
+def stream_frozen_source(consume, sha, *, url):
+    hasher = hashlib.sha256()
     size = 0
     req = urllib.request.Request(url, headers={"User-Agent": "Yggdrasil-source-reader"})
     with urllib.request.urlopen(req, timeout=60) as response:
@@ -18,15 +18,15 @@ def _stream(url, consume, maximum, expected):
             raise ValueError("Unexpected redirect")
         while line := response.readline(MAX_LINE + 1):
             size += len(line)
-            if size > maximum or len(line) > MAX_LINE:
+            if size > 512*1024*1024 or len(line) > MAX_LINE:
                 raise ValueError("Download exceeds configured limits")
-            digest.update(line)
+            hasher.update(line)
             if line.strip():
                 consume(json.loads(line))
-    sha = digest.hexdigest()
-    if sha != expected:
+    actual = hasher.hexdigest()
+    if actual != sha:
         raise ValueError("Pinned source digest mismatch")
-    return {"url": url, "sha256": sha, "size_bytes": size}
+    return {"url": url, "sha256": actual, "size_bytes": size}
 
 
 def strval(p, name):
@@ -45,10 +45,6 @@ def grades(p):
 
 def rights(p):
     return p.get("license") == CC_BY and bool(p.get("attributionStatement"))
-
-
-def stream_frozen_source(consume, sha, *, url):
-    return _stream(url, consume, 512*1024*1024, sha)
 
 
 def verify_node(node,props,*,source_version):

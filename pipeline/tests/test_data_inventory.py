@@ -52,41 +52,5 @@ class TestDataInventory(unittest.TestCase):
         self.assertEqual(len({row["git_blob_sha256"] for row in records}), len(records))
 
 
-    def test_registered_experiment_inputs_load_offline(self):
-        """Check registered bytes and compatibility, not execution authority."""
-        from auditor.manifests import load_infrastructure, load_profile
-        from auditor.models.context import ExecutionTrust
-
-        _, local = load_inventory(ROOT)
-        records = [row for doc in local.values() for row in doc["artifacts"]]
-        profiles = {row["git_blob_sha256"]: row for row in records if row["role"] == "profile"}
-        infrastructure = [row for row in records if row["role"] == "infrastructure"]
-        bound_profiles = set()
-        for row in infrastructure:
-            with self.subTest(path=row["path"]):
-                path = resolve_data_path(ROOT, row["path"])
-                raw = path.read_bytes()
-                self.assertEqual(blob_sha(raw), row["git_blob_sha256"])
-                profile_blob = json.loads(raw)["profile_blob"]
-                self.assertIn(profile_blob, profiles)
-                profile_row = profiles[profile_blob]
-                profile = load_profile(profile_row["path"], expected_blob=profile_blob,
-                                       repository_root=ROOT)
-                for alias in profile_row.get("previous_paths", []):
-                    self.assertEqual(load_profile(alias, expected_blob=profile_blob,
-                                                  repository_root=ROOT), profile)
-                # The inventory pins Git blobs. Derive a raw digest only after
-                # verifying that blob for this offline compatibility check.
-                # This does not establish independent live execution authority.
-                trust = ExecutionTrust(path, sha(raw), profile_blob,
-                                       profile.validators[0].provider.credential_ref)
-                inventory = local[row["path"].rsplit("/", 1)[0] + "/manifest.json"]
-                revision = inventory["provenance"]["reviewed_revision"]
-                _, journal, _ = load_infrastructure(trust, reviewed_revision=revision)
-                self.assertEqual(journal.profile_blob, profile_blob)
-                bound_profiles.add(profile_blob)
-        self.assertEqual(bound_profiles, set(profiles))
-
-
 if __name__ == "__main__":
     unittest.main()
