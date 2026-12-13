@@ -11,7 +11,7 @@ Imports academic standards, retrieves candidate correspondences and supports pro
 | `src/review.py` | Build review tasks and context |
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
 | [`src/auditor/`](src/auditor/README.md) | Scientific review, bounded execution and evidence verification |
-| `src/experiment_storage.py` | Export reviewed experiment data and verify local inventories |
+| `src/experiment_storage.py` | Finalize reviewed experiment data and verify local inventories |
 | `src/validate_*.py` | Validate pinned data and experiment metadata |
 | `tests/` | Pipeline tests |
 
@@ -64,4 +64,4 @@ See the [Auditor README](src/auditor/README.md) for composition, contracts, safe
 
 See the [Data README](../data/README.md) for storage ownership, domain layout, manifest resolution, integrity, source rights and research evidence.
 
-Use `experiment_storage.export_experiment(root, study_id, experiment_id, artifacts, provenance=...)` to persist a new completed experiment from explicitly reviewed public JSON artifacts. Each relative JSON path maps to a role and an object or frozen bytes; use bytes for independently pinned inputs. The exporter never overwrites an existing experiment or edits the root manifest. New JSON uses version 1 (sorted keys, two-space indentation, UTF-8, final LF); canonical object hashes use compact sorted UTF-8 JSON. Stored-byte hashes and historical source hashes are distinct. These storage conventions do not replace execution serialization or approval. `verify_experiment(root, manifest_path)` verifies registered local bytes without Git history or network access.
+Use `experiment_storage.finalize_experiment(root, study_id, experiment_id, artifacts, provenance=...)` to register reviewed public JSON files already in their owning experiment directory. Supply each relative path, role and independently reviewed raw SHA-256. Finalization preserves input bytes, rejects unregistered files and creates the local inventory once. `export_experiment` writes reviewed objects or frozen bytes to a new directory and uses the same finalization. Neither edits the root manifest or authorizes execution. New JSON uses version 1 (sorted keys, two-space indentation, UTF-8, final LF); canonical object hashes use compact sorted UTF-8 JSON. Stored-byte hashes and historical source hashes are distinct. These storage conventions do not replace execution serialization or approval. `verify_experiment(root, manifest_path)` verifies registered local bytes without Git history or network access.

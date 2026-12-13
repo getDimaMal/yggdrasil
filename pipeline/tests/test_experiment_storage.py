@@ -1,10 +1,12 @@
+import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from data_paths import load_inventory, resolve_data_path
-from experiment_storage import export_experiment, object_sha256, stored_json, verify_experiment
+from experiment_storage import (export_experiment, finalize_experiment, object_sha256,
+                                stored_json, verify_experiment)
 
 
 class TestExperimentStorage(unittest.TestCase):
@@ -71,3 +73,43 @@ class TestExperimentStorage(unittest.TestCase):
             path.write_bytes(stored_json(doc))
             with self.assertRaisesRegex(ValueError, "invalid_experiment_owner"):
                 load_inventory(root)
+
+    def test_finalize_existing_directory_without_rewriting_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            owner = root / "data/studies/example/experiments/run"
+            owner.mkdir(parents=True)
+            frozen = b'{"frozen": true}'
+            result = stored_json({"outcome": "provisional"})
+            (owner / "input.json").write_bytes(frozen)
+            (owner / "result.json").write_bytes(result)
+            catalog = root / "data/manifest.json"
+            original = b'{"generated":[],"evidence_objects":[]}\n'
+            catalog.write_bytes(original)
+            reviewed = {"input.json": ("input", hashlib.sha256(frozen).hexdigest()),
+                        "result.json": ("result", hashlib.sha256(result).hexdigest())}
+            manifest = owner / "manifest.json"
+            (owner / "extra.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "unregistered_artifact"):
+                finalize_experiment(root, "example", "run", reviewed,
+                                    provenance={"revision": "fixture"})
+            self.assertFalse(manifest.exists())
+            (owner / "extra.json").unlink()
+            (owner / "input.json").write_bytes(frozen + b" ")
+            with self.assertRaisesRegex(ValueError, "artifact_reviewed_digest_mismatch"):
+                finalize_experiment(root, "example", "run", reviewed,
+                                    provenance={"revision": "fixture"})
+            self.assertFalse(manifest.exists())
+            self.assertEqual((owner / "input.json").read_bytes(), frozen + b" ")
+            (owner / "input.json").write_bytes(frozen)
+            doc = finalize_experiment(root, "example", "run", reviewed,
+                                      provenance={"revision": "fixture"})
+            self.assertEqual(verify_experiment(root, manifest.relative_to(root).as_posix()), doc)
+            self.assertEqual((owner / "input.json").read_bytes(), frozen)
+            self.assertEqual((owner / "result.json").read_bytes(), result)
+            self.assertEqual(catalog.read_bytes(), original)
+            saved = manifest.read_bytes()
+            with self.assertRaises(FileExistsError):
+                finalize_experiment(root, "example", "run", reviewed,
+                                    provenance={"revision": "fixture"})
+            self.assertEqual(manifest.read_bytes(), saved)

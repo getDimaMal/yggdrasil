@@ -68,6 +68,23 @@ def _artifact_name(value):
     return value
 
 
+def _read_artifact(file):
+    with file.open("rb") as stream:
+        raw = stream.read(MAX_ARTIFACT_BYTES + 1)
+    if not 0 < len(raw) <= MAX_ARTIFACT_BYTES:
+        raise ValueError("artifact_size")
+    return raw
+
+
+def _check_files(root, owner, expected):
+    entries = list(owner.rglob("*"))
+    if any(entry.is_symlink() for entry in entries):
+        raise ValueError("unsafe_data_path")
+    actual = {entry.relative_to(root).as_posix() for entry in entries if entry.is_file()}
+    if actual != expected:
+        raise ValueError("unregistered_artifact")
+
+
 def verify_experiment(root, manifest_path):
     """Check stored files against local pins. Source hashes are provenance."""
     root = Path(root).resolve()
@@ -81,10 +98,7 @@ def verify_experiment(root, manifest_path):
             raise ValueError("duplicate_artifact")
         seen.add(path)
         file = resolve_data_path(root, path, index={path: path})
-        with file.open("rb") as stream:
-            raw = stream.read(MAX_ARTIFACT_BYTES + 1)
-        if not 0 < len(raw) <= MAX_ARTIFACT_BYTES:
-            raise ValueError("artifact_size")
+        raw = _read_artifact(file)
         hashes = _hashes(raw)
         if row.get("git_blob_sha256") != hashes["git_blob_sha256"]:
             raise ValueError("artifact_blob_mismatch")
@@ -94,50 +108,90 @@ def verify_experiment(root, manifest_path):
         value = parse_json(raw)
         if "object_sha256" in row and row["object_sha256"] != object_sha256(value):
             raise ValueError("artifact_object_mismatch")
-    entries = list(owner.rglob("*"))
-    if any(entry.is_symlink() for entry in entries):
-        raise ValueError("unsafe_data_path")
-    actual = {entry.relative_to(root).as_posix() for entry in entries if entry.is_file()}
-    if actual != seen | {manifest_path}:
-        raise ValueError("unregistered_artifact")
+    _check_files(root, owner, seen | {manifest_path})
     return doc
 
 
-def export_experiment(root, study_id, experiment_id, artifacts, *, provenance):
-    """Export a new immutable inventory from explicitly reviewed JSON artifacts.
-
-    Artifacts map relative JSON paths to (role, object or pinned JSON bytes).
-    Frozen input bytes remain untouched. No overwrite, active-journal operation,
-    root manifest mutation or authorization. The manifest is written last.
-    """
+def _owner(study_id, experiment_id):
     for name in (study_id, experiment_id):
         if not isinstance(name, str) or not NAME.fullmatch(name):
             raise ValueError("invalid_domain_id")
+    return f"data/studies/{study_id}/experiments/{experiment_id}"
+
+
+def _check_export(artifacts, provenance):
     if not isinstance(artifacts, dict) or not artifacts:
         raise ValueError("missing_artifacts")
     if not isinstance(provenance, dict) or not provenance:
         raise ValueError("missing_provenance")
-    root = Path(root).resolve()
-    owner = f"data/studies/{study_id}/experiments/{experiment_id}"
-    target = _without_symlinks(root, owner)
-    if target.exists():
-        raise FileExistsError(owner)
-    rows, payloads = [], {}
-    for name, (role, value) in sorted(artifacts.items()):
+    for name, (role, _) in artifacts.items():
         _artifact_name(name)
         if not isinstance(role, str) or not NAME.fullmatch(role):
             raise ValueError("invalid_artifact_role")
-        raw = value if isinstance(value, bytes) else stored_json(value)
-        if not 0 < len(raw) <= MAX_ARTIFACT_BYTES:
-            raise ValueError("artifact_size")
-        parsed = parse_json(raw)
+
+
+def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance):
+    """Register reviewed existing JSON files in place, without rewriting them.
+
+    Artifacts map relative paths to (role, independently reviewed raw SHA-256).
+    The caller must complete execution and scientific/publication validation
+    first. The finalized manifest is created once; no Git or journal writes.
+    """
+    owner = _owner(study_id, experiment_id)
+    _check_export(artifacts, provenance)
+    root = Path(root).resolve()
+    target = _without_symlinks(root, owner)
+    if not target.is_dir():
+        raise ValueError("missing_experiment_directory")
+    manifest_path = owner + "/manifest.json"
+    manifest_file = _without_symlinks(root, manifest_path)
+    if manifest_file.exists():
+        raise FileExistsError(manifest_path)
+    rows = []
+    for name, (role, expected_sha256) in sorted(artifacts.items()):
         path = f"{owner}/{name}"
-        rows.append({"path": path, "role": role, **_hashes(raw),
+        raw = _read_artifact(_without_symlinks(root, path))
+        hashes = _hashes(raw)
+        if hashes["sha256"] != expected_sha256:
+            raise ValueError("artifact_reviewed_digest_mismatch")
+        parsed = parse_json(raw)
+        rows.append({"path": path, "role": role, **hashes,
                      "object_sha256": object_sha256(parsed)})
-        payloads[name] = raw
+    _check_files(root, target, {row["path"] for row in rows})
     doc = {"schema": SCHEMA, "version": VERSION, "artifacts": rows,
            "provenance": provenance}
     manifest = stored_json(doc)
+    # Exclusive creation; never remove a pre-existing manifest or input.
+    stream = manifest_file.open("xb")
+    try:
+        with stream:
+            stream.write(manifest)
+        return verify_experiment(root, manifest_path)
+    except Exception:
+        manifest_file.unlink()
+        raise
+
+
+def export_experiment(root, study_id, experiment_id, artifacts, *, provenance):
+    """Write reviewed JSON to a new directory and use the same finalization.
+
+    Artifacts map relative paths to (role, object or pinned JSON bytes).
+    Frozen input bytes remain untouched. Existing directories are not replaced.
+    """
+    owner = _owner(study_id, experiment_id)
+    _check_export(artifacts, provenance)
+    root = Path(root).resolve()
+    target = _without_symlinks(root, owner)
+    if target.exists():
+        raise FileExistsError(owner)
+    reviewed, payloads = {}, {}
+    for name, (role, value) in sorted(artifacts.items()):
+        raw = value if isinstance(value, bytes) else stored_json(value)
+        if not 0 < len(raw) <= MAX_ARTIFACT_BYTES:
+            raise ValueError("artifact_size")
+        parse_json(raw)
+        reviewed[name] = (role, _hashes(raw)["sha256"])
+        payloads[name] = raw
     target.mkdir(parents=True, exist_ok=False)
     try:
         for name, raw in payloads.items():
@@ -145,9 +199,8 @@ def export_experiment(root, study_id, experiment_id, artifacts, *, provenance):
             dest.parent.mkdir(parents=True, exist_ok=True)
             with dest.open("xb") as stream:
                 stream.write(raw)
-        with (target / "manifest.json").open("xb") as stream:
-            stream.write(manifest)
-        return verify_experiment(root, owner + "/manifest.json")
+        return finalize_experiment(root, study_id, experiment_id, reviewed,
+                                   provenance=provenance)
     except Exception:
         # Only the directory created exclusively by this call is removed.
         shutil.rmtree(target)
