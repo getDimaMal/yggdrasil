@@ -38,3 +38,7 @@ class OwnerController:
     def finalize(self,*,expected_head,run,job,read_job_logs,publication_approved=False):
         return self._service.finalize(expected_head=expected_head,run=run,job=job,
             read_job_logs=read_job_logs,publication_approved=publication_approved)
+
+    def finalize_inventory(self, *, expected_head, approval=None, publication_approved=False):
+        return self._service.finalize_inventory(expected_head=expected_head, approval=approval,
+                                                 publication_approved=publication_approved)

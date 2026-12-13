@@ -8,6 +8,8 @@ Only metadata that has separately been approved for publication may be sent.
 import json
 import subprocess
 import tempfile
+from pathlib import Path
+from experiment_storage import finalize_experiment, MAX_ARTIFACT_BYTES
 
 from dataclasses import dataclass
 from typing import Callable
@@ -109,7 +111,8 @@ class GitJournal:
         require(self.configuration.activation_path.encode() not in frozen,
                 "store_genesis_state")
         require(not any(path.startswith(owner + b"result-")
-                        or path == owner + b"manifest.json" for path in frozen),
+                        or path in (owner + b"manifest.json", owner + b"authorization.json")
+                        for path in frozen),
                 "store_genesis_state")
         return frozen
 
@@ -118,6 +121,9 @@ class GitJournal:
         self._run_git(directory, "read-tree", head)
         records = []
         for path, data in replacements.items():
+            if data is None:
+                records.append(b"0 " + b"0"*64 + b"\t" + path.encode() + b"\0")
+                continue
             blob = self._run_git(directory, "hash-object", "-w", "--stdin",
                                  input_bytes=data).decode().strip()
             require(HEX.fullmatch(blob), "store_tree")
@@ -177,8 +183,95 @@ class GitJournal:
         if activation.encode() in entries:
             require(self._managed_blob(entries, activation), "store_tree")
             expected.add(activation.encode())
+        manifest = self._path("manifest.json")
+        authorization = self._path("authorization.json")
+        if manifest.encode() in entries:
+            require(len(value["batches"]) == 1 and is_terminal(value["batches"][0])
+                    and activation.encode() not in entries
+                    and self._managed_blob(entries, manifest)
+                    and self._managed_blob(entries, authorization), "store_finalized_state")
+            expected.update((manifest.encode(), authorization.encode()))
         require(set(entries)==expected,"store_tree")
         return value
+
+    def _finalized(self, directory, sha):
+        return bool(self._run_git(directory, "ls-tree", "-z", sha, "--",
+                                  self._path("manifest.json")))
+
+    def _inventory_replacements(self, directory, head, state, *, approval=None, authorization=None):
+        """Generate the owning inventory from exact terminal blobs, never a worktree."""
+        require(len(state["batches"]) == 1 and is_terminal(state["batches"][0]),
+                "store_finalization_terminal")
+        require(not self._finalized(directory, head), "store_finalized")
+        batch = state["batches"][0]
+        history = self._run_git(directory, "rev-list", "--first-parent", "--reverse",
+                                self.genesis+".."+head).decode().splitlines()
+        require(len(history) >= 2, "store_finalization_history")
+        reservation = history[0]
+        activation_path = self.configuration.activation_path
+        has_activation = bool(self._activation_entry(directory, head))
+        if has_activation:
+            raw = self._run_git(directory, "show", head+":"+activation_path)
+            require(approval is None and (authorization is None or authorization == raw),
+                    "store_finalization_authorization")
+            activation_sha = history[1]
+        else:
+            require("claim" not in batch and (approval is None) != (authorization is None),
+                    "store_finalization_authorization")
+            if authorization is None:
+                # The exact approved plan is reconstructed and checked by the
+                # same activation validator at the original reservation time.
+                require(isinstance(approval, dict) and set(approval) == {"approval", "plan"},
+                        "store_finalization_authorization")
+                authorization = encode({**approval, "reservation_commit": reservation})
+            raw = authorization
+            activation_sha = None
+        self.checks.activation(raw, reservation, batch)
+        if "claim" in batch:
+            require(batch["claim"]["reservation_commit"] == reservation
+                    and batch["claim"]["activation_sha"] == activation_sha,
+                    "store_finalization_authorization")
+        owner = self.configuration.experiment_directory
+        _, _, study, _, experiment = owner.split("/")
+        provenance = {"reviewed_revision": self.genesis, "reservation_commit": reservation,
+                      "activation_sha": activation_sha, "terminal_commit": head,
+                      "experiment_ref": self.ref, "execution_authorized": False}
+        roles = {"profile.json": "profile", "infrastructure.json": "infrastructure",
+                 FILE: "journal-state", "authorization.json": "authorization"}
+        # Use the existing inventory writer in an isolated materialization of
+        # only the owning directory. No frozen bytes are rewritten in Git.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            artifacts = {}
+            def add(name, data, role):
+                require(0 < len(data) <= MAX_ARTIFACT_BYTES, "store_finalization_artifact")
+                target = root / owner / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as stream:
+                    stream.write(data)
+                artifacts[name] = (role, digest(data))
+            for path, metadata in sorted(self._tree_entries(directory, head).items()):
+                if not path.startswith(owner.encode()+b"/"):
+                    continue
+                require(metadata.startswith(b"100644 blob "), "store_finalization_artifact")
+                name = path.decode("utf-8").removeprefix(owner+"/")
+                require(all(part not in ("", ".", "..") for part in name.split("/"))
+                        and "\\" not in name, "store_finalization_artifact")
+                size = int(self._run_git(directory, "cat-file", "-s", head+":"+path.decode()).decode())
+                require(0 < size <= MAX_ARTIFACT_BYTES, "store_finalization_artifact")
+                data = self._run_git(directory, "show", head+":"+path.decode())
+                add(name, data, roles.get(name, "result" if name.startswith("result-") else "frozen-input"))
+            add("authorization.json", raw, "authorization")
+            try:
+                finalize_experiment(root, study, experiment, artifacts, provenance=provenance)
+            except (OSError, ValueError, TypeError) as exc:
+                raise ValidationError("store_finalization_inventory") from exc
+            manifest = (root / owner / "manifest.json").read_bytes()
+        replacements = {self._path("manifest.json"): manifest,
+                        self._path("authorization.json"): raw}
+        if has_activation:
+            replacements[activation_path] = None
+        return replacements
 
     def _activation_entry(self, directory, sha):
         path = self.configuration.activation_path
@@ -192,6 +285,18 @@ class GitJournal:
         before = self._activation_entry(directory, previous_sha)
         after = self._activation_entry(directory, sha)
         batches = previous["batches"]
+        require(not self._finalized(directory, previous_sha), "store_finalized")
+        if self._finalized(directory, sha):
+            require(candidate == previous and not after, "store_finalized_state")
+            raw = self._run_git(directory, "show", sha+":"+self._path("authorization.json"))
+            replacements = self._inventory_replacements(directory, previous_sha, previous,
+                                                          authorization=raw)
+            self._verify_tree_changes(directory, previous_sha, sha, replacements)
+            for path, data in replacements.items():
+                if data is not None:
+                    require(self._run_git(directory, "show", sha+":"+path) == data,
+                            "store_finalization_binding")
+            return digest(encode(candidate))
         if not before and after:
             require(candidate == previous and len(batches) == 1
                     and "claim" not in batches[-1] and not is_terminal(batches[-1])
@@ -234,6 +339,22 @@ class GitJournal:
         require(len(parts) == 2 and parts[1] == self.ref and HEX.fullmatch(parts[0]), "store_ref")
         return parts[0]
 
+    def _check_dev(self, directory):
+        """Reject an experiment ID already retained in the current dev inventory."""
+        self._run_git(directory, "fetch", "--no-tags", "--no-recurse-submodules",
+                      self.remote, "refs/heads/dev:refs/yggdrasil/dev")
+        dev = self._run_git(directory, "rev-parse", "refs/yggdrasil/dev").decode().strip()
+        require(HEX.fullmatch(dev), "store_dev_head")
+        current = self._run_git(directory, "ls-remote", "--exit-code", "--refs",
+                                self.remote, "refs/heads/dev").decode().strip()
+        require(current == dev+"\trefs/heads/dev", "store_dev_head")
+        experiment_id = self.configuration.experiment_directory.rsplit("/", 1)[-1].encode()
+        for path in self._tree_entries(directory, dev):
+            parts = path.split(b"/")
+            require(not (len(parts) >= 6 and parts[0:2] == [b"data", b"studies"]
+                         and parts[3:5] == [b"experiments", experiment_id]),
+                    "store_experiment_already_persisted")
+
     def _load(self, directory):
         self._run_git(directory, "init", "--bare", "--object-format=sha256")
         self._run_git(directory, "fetch", "--no-tags", "--no-recurse-submodules",
@@ -253,6 +374,8 @@ class GitJournal:
             self._verify_history_step(directory, current, state, sha, next_state)
             current, state = sha, next_state
         require(current == head, "store_history")
+        if not self._finalized(directory, head):
+            self._check_dev(directory)
         return head, state
 
     def read(self):
@@ -334,10 +457,27 @@ class GitJournal:
                         for b in state["batches"]),"store_result_missing")
             return json.loads(self._run_git(directory,"show",head+":"+self._path("result-"+bundle_sha256+".json")))
 
-    def _publish(self, directory, head, previous, candidate, message, *, bundle=None,
-                 activation_config=None):
+    def finalize_inventory(self, *, expected_head, approval=None, publication_approved=False):
+        """Publish the terminal inventory and retire active metadata in one CAS."""
         require(not self.read_only, "store_probe_read_only")
-        if activation_config is not None:
+        require(publication_approved is True, "publication_approval")
+        with tempfile.TemporaryDirectory() as directory:
+            head, previous = self._load(directory)
+            require(head == expected_head, "store_stale_head")
+            replacements = self._inventory_replacements(directory, head, previous, approval=approval)
+            sha, state_hash = self._publish(directory, head, previous, previous,
+                "Finalize experiment inventory", inventory=replacements)
+            return {"finalization_commit": sha, "state_sha256": state_hash,
+                    "manifest_sha256": digest(replacements[self._path("manifest.json")])}
+
+    def _publish(self, directory, head, previous, candidate, message, *, bundle=None,
+                 activation_config=None, inventory=None):
+        require(not self.read_only, "store_probe_read_only")
+        require(not self._finalized(directory, head), "store_finalized")
+        if inventory is not None:
+            require(bundle is None and activation_config is None, "store_finalization_binding")
+            replacements = inventory
+        elif activation_config is not None:
             require(bundle is None, "store_activation_configuration")
             replacements = {self.configuration.activation_path: activation_config}
         else:
@@ -359,6 +499,7 @@ class GitJournal:
         # publishing. A post-push check alone cannot undo an invalid commit.
         require(self._read_state(directory, sha) == candidate, "store_candidate_state")
         state_hash = self._verify_history_step(directory, head, previous, sha, candidate)
+        self._check_dev(directory)
         self._run_git(directory, "push", "--force-with-lease="+self.ref+":"+head,
                   self.remote, sha+":"+self.ref)
         require(self._read_head(directory) == sha, "store_readback_changed")

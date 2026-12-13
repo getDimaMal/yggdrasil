@@ -11,7 +11,7 @@ from data_paths import load_inventory
 from validate_manifest import ROOT, sha
 from auditor.models.integrity import encode, digest
 from auditor.models.context import ExecutionTrust
-from auditor.controllers.composition import compose_experiment
+from auditor.controllers.composition import compose_experiment, verify_finalized_experiment
 from auditor.manifests import load_infrastructure
 from auditor.models.approval import validate_owner_approval_schema
 from auditor.models import journal
@@ -31,6 +31,12 @@ class TestExperimentEvidence(unittest.TestCase):
                 def read(row):
                     return json.loads((ROOT / row["path"]).read_bytes())
                 states = records("journal-state", "legacy-journal-state")
+                if (records("authorization")
+                        or "terminal_commit" in doc.get("provenance", {})
+                        or any(read(row).get("version") == 3 for row in records("infrastructure"))):
+                    verify_finalized_experiment(ROOT, manifest_path, method=academic_alignment)
+                    checked += 1
+                    continue
                 approvals = records("historical-authorization")
                 results = records("result", "legacy-result")
                 if not approvals:

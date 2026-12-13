@@ -225,3 +225,19 @@ class OwnerService:
             expected_head=expected_head,publication_approved=publication_approved,
             build=transition,message="Publish authenticated academic receipt")
         return {**pointer,"result_commit":sha,"state_sha256":state_hash}
+
+    def finalize_inventory(self, *, expected_head, approval=None, publication_approved=False):
+        """Retain a terminal experiment in place. Never grant execution authority."""
+        require_execution_context(self.context, self.store)
+        record = None
+        if approval is not None:
+            head, state = self.store.read()
+            require(head == expected_head, "store_stale_head")
+            require(len(state["batches"]) == 1, "store_finalization_terminal")
+            # An unactivated reservation has no persisted approval bytes yet.
+            # Reconstruct the approved plan at its original reservation time.
+            plan = plan_from_approval(approval, identity=self.context.identity,
+                experiment=self.experiment, now=state["batches"][0]["reserved_at"])
+            record = {"approval": approval, "plan": plan}
+        return self.store.finalize_inventory(expected_head=expected_head, approval=record,
+                                             publication_approved=publication_approved)

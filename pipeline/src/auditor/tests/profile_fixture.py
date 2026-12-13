@@ -95,7 +95,7 @@ class ProfileFixture:
     identity are invented. Expected request metadata is fixed; only composition
     uses production code during construction.
     """
-    def __init__(self, root, *, task_count=1):
+    def __init__(self, root, *, task_count=1, directory="data/fixtures"):
         require(type(task_count) is int and 1 <= task_count <= 4, "fixture_task_count")
         self.root = root = Path(root)
         self.version = "fixture-source-v1"
@@ -144,7 +144,7 @@ class ProfileFixture:
                        for v in names},
             "validators": [{"id": v, "model_id": v, "max_output_tokens": 500, "reasoning_effort": "low"} for v in names]}
         def reference(name, value, *, raw_sha=False, exact_bytes=None):
-            path = "data/fixtures/" + name + ".json"
+            path = directory + "/" + name + ".json"
             if exact_bytes is None:
                 raw = write_json(root, path, value)
             else:
@@ -181,7 +181,7 @@ class ProfileFixture:
                 "descriptor_count": len(self.descriptions),
                 "requests": self.rows, "provider_calls": 0,
                 "canonical_changes": 0, "execution_authorized": False}}
-        path = "data/fixtures/experiment-profile.json"
+        path = directory + ("/experiment-profile.json" if directory == "data/fixtures" else "/profile.json")
         raw = write_json(root, path, self.document)
         self.entry = {"profile": path, "git_blob_sha256": blob(raw)}
         self.experiment = compose_experiment(profile_path=path,

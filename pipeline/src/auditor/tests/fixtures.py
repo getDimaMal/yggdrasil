@@ -179,6 +179,7 @@ def init_experiment_journal(root, *, experiment, identity, infrastructure,
     parent = git("commit-tree", empty, "-m", "Unrelated project history")
     tree = seed._replace_tree_files(root, empty, files)
     genesis = git("commit-tree", tree, "-p", parent, "-m", "Freeze experiment fixture")
+    git("update-ref", "refs/heads/dev", parent)
     git("update-ref", identity.ref, genesis)
     return GitJournal(checks=checks, configuration=replace(configuration, genesis=genesis))
 
