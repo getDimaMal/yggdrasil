@@ -24,6 +24,8 @@ class TestDataInventory(unittest.TestCase):
                 self.assertLessEqual(path.stat().st_size, 20 * 1024 * 1024)
                 raw = path.read_bytes()
                 self.assertEqual(blob_sha(raw), row["git_blob_sha256"])
+                if "sha256" in row:
+                    self.assertEqual(sha(raw), row["sha256"])
                 if "size_bytes" in row:
                     self.assertEqual(len(raw), row["size_bytes"])
                 for alias in row.get("previous_paths", []) + ([row["original_path"]] if "original_path" in row else []):
