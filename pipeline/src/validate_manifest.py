@@ -6,6 +6,8 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
+from data_paths import path_index, resolve_data_path
+
 ROOT=Path(__file__).resolve().parents[2]
 MANIFEST="data/manifest.json"
 HEX=re.compile(r"[0-9a-f]{64}")
@@ -57,10 +59,10 @@ def shape(m):
         require(r["layer"] in ("L1","L2") and r["id"] not in seen and r["file"]==r["id"]
                 and r["stage"] in m["stages"] and bool(HEX.fullmatch(r["sha256"])),"generated_pin")
         require(bool(r["inputs"]) and set(r["inputs"])<=seen,"lineage_order")
-        directory={"frameworks":"data/normalized/learning-commons",
-                   "matching":"data/candidates/wa-va-math",
-                   "review":"data/reviews/wa-va-math"}[r["stage"]]
-        require(safe_path(r["path"])==directory+"/"+r["file"],"generated_path")
+        directory={"frameworks":"data/sources/learning-commons/v1.17.0/normalized",
+                   "matching":"data/studies/wa-va-math/candidates/v1",
+                   "review":"data/studies/wa-va-math/candidates/v1"}[r["stage"]]
+        require(safe_path(r["path"])==directory+"/"+r["file"].replace("_","-"),"generated_path")
         require(r["storage"]=="git_versioned","storage_status")
         seen.add(r["id"])
     paths={r["path"] for r in m["generated"]}
@@ -84,17 +86,20 @@ def shape(m):
             and m["operational_scope"]["live_inference"] is False,"execution_not_authorized")
     code_paths={o["path"] for o in m["implementation"]}
     require(code_paths=={"pipeline/src/"+n+".py" for n in
-            ("common","sources","matching","review","validate_manifest","validate_data")}
-            and len(m["implementation"])==6,"implementation_set")
+            ("common","sources","matching","review","validate_manifest","validate_data","data_paths")}
+            and len(m["implementation"])==7,"implementation_set")
     for o in m["implementation"]:
         require(safe_path(o["path"]).startswith("pipeline/src/") and
                 HEX.fullmatch(o["git_blob_sha256"]),"implementation_pin")
     for s in m["stages"].values():
         require(s["entrypoint"] in code_paths,"missing_generator_pin")
+    path_index(m)
 
 def verify(root,m,*,read_file=None,generated_root=None):
     shape(m)
-    read_file=read_file or (lambda path:(root/path).read_bytes())
+    index=path_index(m)
+    read_file=read_file or (lambda path: (resolve_data_path(root,path,index=index)
+        if path.startswith("data/") else root/path).read_bytes())
     evidence={}
     for o in m["evidence_objects"]:
         data=read_file(o["path"])
@@ -142,7 +147,7 @@ def verify(root,m,*,read_file=None,generated_root=None):
     checked=0
     for r in m["generated"]:
         path=(generated_root/r["stage"]/r["file"] if generated_root is not None
-              else root/r["path"])
+              else resolve_data_path(root,r["path"],index=index))
         if generated_root is not None or r["storage"]=="git_versioned":
             require(sha(path.read_bytes())==r["sha256"],"generated_bytes_mismatch:"+r["id"])
             checked+=1

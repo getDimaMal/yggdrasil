@@ -61,9 +61,4 @@ See the [Auditor README](src/auditor/README.md) for composition, contracts, safe
 
 ## Data and evidence
 
-- [Data manifest](../data/manifest.json): pinned sources, datasets, evidence and implementation hashes.
-- [Source rights](../data/sources/learning-commons/wa-va-lc-v1.17.0.json): preserve provenance, attribution and licensing; recheck rights for new uses. Source descriptions are not exported.
-- [Experiment profiles](../data/reviews/): reviewed inputs and infrastructure. Normalized results remain in their protected journals.
-- [Archived trials](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pre-cleanup) and [PR #6](https://github.com/getDimaMal/yggdrasil/pull/6): historical evidence, not execution instructions.
-
-Hierarchy is not a prerequisite graph. Hashes establish byte integrity, not scientific correctness. No model decision is automatically accepted.
+See the [Data README](../data/README.md) for storage ownership, domain layout, manifest resolution, integrity, source rights and research evidence.

@@ -1,6 +1,6 @@
 # Auditor
 
-The auditor performs scientific review and bounded execution for the [Knowledge Pipeline](../../README.md). The current method is [academic alignment v2](protocols/academic_alignment.json): compare ordered requirements in context and produce provisional, evidence-linked decisions. Agreement between models does not establish scientific truth or change the canonical graph.
+The auditor performs scientific review and bounded experiment execution. The current method is [academic alignment v2](protocols/academic_alignment.json): compare ordered requirements in context and produce provisional, evidence-linked decisions. Agreement between models does not establish scientific truth or change the canonical graph.
 
 ## Architecture
 
@@ -19,7 +19,7 @@ A modular monolith with explicit composition:
 
 Models and protocols are pure. Services receive dependencies explicitly; storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
 
-The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are outside the pilot.
+The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are not supported by the current implementation.
 
 ## Manifests and independent trust
 
@@ -40,7 +40,7 @@ For a new experiment:
 3. Freeze the infrastructure companion and independently review its digest, workflow and exact code revision.
 4. Verify reconstruction and offline rehearsal; review current rights, account limits and protected environment before requesting live approval.
 
-Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Paths are canonical and repository-relative under `data/`. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. The journal ref must be distinct from the execution branch and in the reviewed repository.
+Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Input paths are canonical and repository-relative under `data/`. The manifest reader supports registered historical aliases without modifying pinned documents or replacing independent trust anchors. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. The journal ref must be distinct from the execution branch and in the reviewed repository.
 
 ### Composition
 
@@ -65,7 +65,7 @@ Admission re-resolves pinned inputs and checks resolved values. Do not derive tr
 | `reservation-journal` | 2 |
 | `execution-results` | 2 |
 
-Current execution accepts the current contracts, not historical pilot formats. The pinned v0.1 protocol and task generator remain historical release inputs. Use [task preparation](../../README.md#prepare-current-alignment-tasks) for new left/right tasks.
+Execution accepts only the supported contract versions. New task packets must conform to the selected scientific protocol.
 
 Request identity binds protocol, scope, task, source, task bytes, payload, validator, provider, model and exact request hash. Preparation is task-major/validator-minor; plan attempts are sorted by request digest. Canonical JSON uses UTF-8, sorted keys and no NaN.
 
@@ -78,7 +78,7 @@ Public-training opt-in is rejected. Mock, rehearsal and live result modes are di
 
 ## Execution lifecycle
 
-No active experiment is authorized. The following is the supported service path, not a launch command.
+Live execution requires fresh experiment-specific authorization. The following is the supported service path, not a launch command. A completed experiment configuration or consumed activation is not reusable execution authority.
 
 1. **Approve:** owner reviews current rights, account, model availability, free quota, exclusive account window and publication permission. Approval binds the exact revision, profile, budget and expiry.
 2. **Reserve:** `OwnerService.reserve` atomically appends the full approved plan before activation.
@@ -125,7 +125,7 @@ PYTHONPATH=pipeline/src python -m unittest auditor.models.tests.test_journal -v
 
 Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.
 
-The ordinary test suite is independent of experiment activation. The [pipeline CI](../../../.github/workflows/knowledge-release-v01.yml) separately rejects activation metadata in merge/release candidates. [Candidate validation](../validate_alignment.py) checks explicit pins without accessing the journal or granting authority.
+The ordinary test suite is independent of experiment activation. Candidate validation checks explicit pins without accessing the journal or granting authority.
 
 For separate approved network-enabled reconstruction and isolated rehearsal:
 
@@ -133,10 +133,4 @@ For separate approved network-enabled reconstruction and isolated rehearsal:
 PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --verify-profile "$profile_path" "$profile_blob"
 ```
 
-This verifies exact pinned requests and runs fake-transport scenarios. No provider requests, production journal writes or execution authority. Full dataset reconstruction is a separate [pipeline operation](../../README.md#reconstruct-network).
-
-## Evidence and history
-
-The reviewed WA/VA mathematics v2 profiles are in [data/reviews](../../../data/reviews/). Batch 01 closed with unknown outcome; Batch 02 finalized 12 provisional decisions from three models. Both protected journals retain their full histories and reservations. The [pilot workflow](../../../.github/workflows/wa-va-math-v2.yml) is pinned to the completed Batch 02 profile and specific review branch; it is not a reusable launch configuration. A future experiment needs new reviewed pins and a fresh approval, not replay of the consumed activation.
-
-[PR #6](https://github.com/getDimaMal/yggdrasil/pull/6) links the exact revisions, experiment results, test evidence and scientific limitations. [Release manifest](../../../data/manifest.json) · [Archived pilot history](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pilot-history) · [Earlier documentation](https://github.com/getDimaMal/yggdrasil/blob/3f8915364045cc90e40a2e52d2fea0a5e1102e2da5934753e916149e933d2b1c/pipeline/src/auditor/README.md).
+This verifies exact pinned requests and runs fake-transport scenarios. No provider requests, production journal writes or execution authority.

@@ -29,7 +29,7 @@
     }
   ],
   "rights": {
-    "record": "data/sources/learning-commons/wa-va-lc-v1.17.0.json",
+    "record": "data/sources/learning-commons/v1.17.0/wa-va-lc-v1.17.0.json",
     "scope": "Seven metadata-only files validated against pinned CC BY 4.0 rows and hierarchy edges. No raw text or full dataset redistribution. New API processing requires separately reviewed rights and authorization.",
     "license": "https://creativecommons.org/licenses/by/4.0/",
     "catalog": "https://platform.learningcommons.org/dataset-catalog",
@@ -50,7 +50,10 @@
       "size_bytes": 4276570,
       "git_blob_sha256": "1d559b6f66b19eff004bcb3577ce6668a060eb2152fe3d547c66fdd948b3a024",
       "original_path": "pipeline/releases/v0.1/data/frameworks/framework_nodes.json",
-      "path": "data/normalized/learning-commons/framework_nodes.json"
+      "path": "data/sources/learning-commons/v1.17.0/normalized/framework-nodes.json",
+      "previous_paths": [
+        "data/normalized/learning-commons/framework_nodes.json"
+      ]
     },
     {
       "id": "hierarchy_edges.json",
@@ -66,7 +69,10 @@
       "size_bytes": 2732365,
       "git_blob_sha256": "e66e7a89c07320bb668f95924af21e919665c43557aaaf0825104f3180f3ef45",
       "original_path": "pipeline/releases/v0.1/data/frameworks/hierarchy_edges.json",
-      "path": "data/normalized/learning-commons/hierarchy_edges.json"
+      "path": "data/sources/learning-commons/v1.17.0/normalized/hierarchy-edges.json",
+      "previous_paths": [
+        "data/normalized/learning-commons/hierarchy_edges.json"
+      ]
     },
     {
       "id": "wa_to_va_candidates.json",
@@ -82,7 +88,10 @@
       "size_bytes": 2670012,
       "git_blob_sha256": "e4b54d2e810cbbb04e872fb515d426647872361d81b1c5d3fda48ad92ec6ee19",
       "original_path": "pipeline/releases/v0.1/data/matching/wa_to_va_candidates.json",
-      "path": "data/candidates/wa-va-math/wa_to_va_candidates.json"
+      "path": "data/studies/wa-va-math/candidates/v1/wa-to-va-candidates.json",
+      "previous_paths": [
+        "data/candidates/wa-va-math/wa_to_va_candidates.json"
+      ]
     },
     {
       "id": "va_to_wa_candidates.json",
@@ -98,7 +107,10 @@
       "size_bytes": 4194260,
       "git_blob_sha256": "d4f4dea19af0b5369d341bb691820f8fb6198ecfc6f9ce8fa6eb7593ec615746",
       "original_path": "pipeline/releases/v0.1/data/matching/va_to_wa_candidates.json",
-      "path": "data/candidates/wa-va-math/va_to_wa_candidates.json"
+      "path": "data/studies/wa-va-math/candidates/v1/va-to-wa-candidates.json",
+      "previous_paths": [
+        "data/candidates/wa-va-math/va_to_wa_candidates.json"
+      ]
     },
     {
       "id": "wa_to_va_audit_sample.json",
@@ -114,7 +126,10 @@
       "size_bytes": 21107,
       "git_blob_sha256": "4897a2e0d9726f7d82fc6e0cf6d05f57539dc0fd0b80b30d2062c18fc74e937a",
       "original_path": "pipeline/releases/v0.1/data/matching/wa_to_va_audit_sample.json",
-      "path": "data/candidates/wa-va-math/wa_to_va_audit_sample.json"
+      "path": "data/studies/wa-va-math/candidates/v1/wa-to-va-audit-sample.json",
+      "previous_paths": [
+        "data/candidates/wa-va-math/wa_to_va_audit_sample.json"
+      ]
     },
     {
       "id": "va_to_wa_audit_sample.json",
@@ -130,7 +145,10 @@
       "size_bytes": 20816,
       "git_blob_sha256": "76886bd63bddf031d0c7349f38252fc00355127c26b88b647a113b32f41f0925",
       "original_path": "pipeline/releases/v0.1/data/matching/va_to_wa_audit_sample.json",
-      "path": "data/candidates/wa-va-math/va_to_wa_audit_sample.json"
+      "path": "data/studies/wa-va-math/candidates/v1/va-to-wa-audit-sample.json",
+      "previous_paths": [
+        "data/candidates/wa-va-math/va_to_wa_audit_sample.json"
+      ]
     },
     {
       "id": "primary_tasks.json",
@@ -150,7 +168,10 @@
       "size_bytes": 1111044,
       "git_blob_sha256": "8cb7c464984b00b6d1cb9058a3532a23115eb6e3a8a60700460a0b064b7b2af8",
       "original_path": "pipeline/releases/v0.1/data/review/primary_tasks.json",
-      "path": "data/reviews/wa-va-math/primary_tasks.json"
+      "path": "data/studies/wa-va-math/candidates/v1/primary-tasks.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math/primary_tasks.json"
+      ]
     }
   ],
   "stages": {
@@ -217,15 +238,21 @@
   },
   "evidence_objects": [
     {
-      "path": "data/sources/learning-commons/wa-va-lc-v1.17.0.json",
+      "path": "data/sources/learning-commons/v1.17.0/wa-va-lc-v1.17.0.json",
       "original_path": "pipeline/source_rights/wa-va-lc-v1.17.0.json",
       "git_blob_sha256": "0e94de94ff6f7934d5f687103886df7287b766fc58fda0a8cd08c8a3c77c70ac",
-      "role": "rights_evidence"
+      "role": "rights_evidence",
+      "previous_paths": [
+        "data/sources/learning-commons/wa-va-lc-v1.17.0.json"
+      ]
     },
     {
-      "path": "data/reviews/wa-va-math/protocol.json",
+      "path": "data/studies/wa-va-math/candidates/v1/protocol.json",
       "git_blob_sha256": "da96852f830c5ad23c1c67f7d2c42620894df94af53a41e35365ac6a111e88f0",
-      "role": "inference_protocol"
+      "role": "inference_protocol",
+      "previous_paths": [
+        "data/reviews/wa-va-math/protocol.json"
+      ]
     }
   ],
   "implementation": [
@@ -247,17 +274,105 @@
     },
     {
       "path": "pipeline/src/validate_manifest.py",
-      "git_blob_sha256": "65cc96a4df51e66a7b7968ab00f0e6ce02970af562b7225234eac1b2adab651a"
+      "git_blob_sha256": "db7a7e8d70755b6d0e9551692451690735f03c4781ff6ac162b3d5d013061333"
     },
     {
       "path": "pipeline/src/validate_data.py",
-      "git_blob_sha256": "f93deb1e15c914059f702cbfb98c78ca6b8f25705d0ee2432984f4af7fcb5215"
+      "git_blob_sha256": "a9c4d1c39c57d43f3e489010bd07f81f2f2336bb56eb9a432b96d486dc856665"
+    },
+    {
+      "path": "pipeline/src/data_paths.py",
+      "git_blob_sha256": "94da9d99e6b31bdc9d35ec63f2f6c9f1962508f05317aba7ac519f44a1308d50"
     }
   ],
   "scientific_protocol": {
-    "path": "data/reviews/wa-va-math/protocol.json",
+    "path": "data/studies/wa-va-math/candidates/v1/protocol.json",
     "kind": "academic_alignment_method",
     "execution_authorized": false,
     "protocol_id": "wa-va-academic-alignment-v1"
-  }
+  },
+  "research_objects": [
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/infrastructure.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2/infrastructure.json"
+      ],
+      "git_blob_sha256": "4d4103e30a80230a2c757bbdb32b5d2d1c442aa973a70e8dba84c9514c7ba1ba",
+      "size_bytes": 1076,
+      "role": "infrastructure"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/profile.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2/profile.json"
+      ],
+      "git_blob_sha256": "2250ec71a5d125cc57a1cee53be9f1d23a191f4fcc23595bf58b53e30344246f",
+      "size_bytes": 8058,
+      "role": "profile"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/protocol.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/protocol.json",
+        "data/reviews/wa-va-math-v2/protocol.json"
+      ],
+      "git_blob_sha256": "a221b3b6f8c2f2d093f1ba9a4db917f036fbac96ed5fe682568d31433554601f",
+      "size_bytes": 3163,
+      "role": "protocol"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/source-rights.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2/source-rights.json"
+      ],
+      "git_blob_sha256": "dd976ca984bc22d89433afa87a12323ae5dd627be323219dea2c14eb9f8cda06",
+      "size_bytes": 3989,
+      "role": "source-rights"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-001/tasks.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2/tasks.json"
+      ],
+      "git_blob_sha256": "dd5e0566f37bb3208fc53d6caea7d143826f9454cf6378c6bc44214846de4ada",
+      "size_bytes": 45073,
+      "role": "tasks"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/infrastructure.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/infrastructure.json"
+      ],
+      "git_blob_sha256": "2a11b272cadee2a1e13adc7f0a4e52db6aebfa14380f5374045c3ab1665450fb",
+      "size_bytes": 1085,
+      "role": "infrastructure"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/profile.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/profile.json"
+      ],
+      "git_blob_sha256": "a3f2674f4018e4186ae3858ff117d060532acf39d114c2020a4847e4fcb94c68",
+      "size_bytes": 8112,
+      "role": "profile"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/source-rights.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/source-rights.json"
+      ],
+      "git_blob_sha256": "04c6068b4531f9f6180641e00226d2af86fc406b3630ce70b4962cbe73bae1ce",
+      "size_bytes": 3939,
+      "role": "source-rights"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/tasks.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/tasks.json"
+      ],
+      "git_blob_sha256": "ed4145e175b1d9cbb724d03d95808068774f39a3b2cc22c8df5095730a916ded",
+      "size_bytes": 45237,
+      "role": "tasks"
+    }
+  ]
 }

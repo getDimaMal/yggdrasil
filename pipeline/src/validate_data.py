@@ -3,6 +3,7 @@ import json
 from collections import Counter
 
 from validate_manifest import ROOT, MANIFEST, require, sha, blob_sha
+from data_paths import path_index, resolve_data_path
 from sources import NODE_FIELDS, EDGE_FIELDS, ROOTS
 from review import task_id, index_hierarchy, context
 from matching import WA, VA
@@ -74,10 +75,11 @@ def validate_data(data):
 
 def verify_data(root=ROOT):
     m=json.loads((root/MANIFEST).read_bytes())
+    index=path_index(m)
     data={}
     total=0
     for r in m["generated"]:
-        raw=(root/r["path"]).read_bytes()
+        raw=resolve_data_path(root,r["path"],index=index).read_bytes()
         require(r["storage"]=="git_versioned" and len(raw)==r["size_bytes"]<=MAX_FILE
                 and sha(raw)==r["sha256"] and blob_sha(raw)==r["git_blob_sha256"],
                 "metadata_file_integrity")

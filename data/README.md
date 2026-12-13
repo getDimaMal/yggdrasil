@@ -1,0 +1,51 @@
+# Data
+
+Permanent storage for source-derived datasets and research evidence, independent of the tools that produce or consume them. Data is organized by owning domain rather than global processing stages.
+
+## Domain model and layout
+
+```text
+data/
+├── README.md
+├── manifest.json
+├── sources/
+│   └── {source-id}/{source-version}/
+│       ├── raw/          (when available and distributable)
+│       └── normalized/
+└── studies/
+    └── {study-id}/
+        ├── candidates/{candidate-set-id}/
+        └── experiments/{experiment-id}/
+```
+
+| Domain | Responsibility |
+| --- | --- |
+| Sources | External source identity, versions, provenance, usage rights and source-derived datasets. |
+| Studies | Research questions, candidate sets, frozen experiment inputs and research evidence. |
+| Canonical | Scientifically accepted knowledge and relationships (reserved). |
+| Releases | Reproducible published snapshots (reserved). |
+
+The reserved `canonical/` and `releases/` directories are not implemented or created yet. Do not introduce empty directories or speculative substructure. Use kebab-case for physical paths; preserve existing logical identifiers.
+
+Source versions and candidate sets have independent identities. A study may compare multiple source versions, a source against a pinned knowledge graph, or investigate the graph itself. These are architectural possibilities, not currently supported universal auditor contracts. The current [Auditor](../pipeline/src/auditor/README.md) executes a bounded alignment method; the [Pipeline](../pipeline/README.md) handles acquisition, normalization and task preparation.
+
+Source data may inform several studies. Research results remain provisional until scientific review and acceptance; publication fixes a reproducible state. Hierarchy is not a prerequisite graph. No model decision is automatically accepted.
+
+## Manifest and integrity
+
+The [manifest](manifest.json) is the current machine-readable inventory: pinned external exports, generated datasets, evidence, research input records and implementation hashes. The manifest links dependencies through identifiers and records current and historical paths. It is not a store of scientific judgments.
+
+- Preserve source versions, original paths, historical identifiers, exact bytes and independent hashes.
+- Register persistent data in the manifest. [Path resolution](../pipeline/src/data_paths.py) maps exact registered aliases to current paths; callers still verify independently pinned bytes. Temporary manifest-free fixtures use explicit local paths.
+- Store identical shared inputs once. Do not rewrite pinned historical profiles or infrastructure merely to change paths.
+- Keep generated filenames and stage names stable for historical v0.1 reconstruction.
+- Preserve provenance, attribution and licensing; recheck rights for new uses. Source rights do not authorize a new experiment or blanket redistribution. Hashes establish byte integrity, not scientific correctness.
+
+See [offline verification](../pipeline/README.md#verify-offline) for inventory, manifest and data checks, and [network reconstruction](../pipeline/README.md#reconstruct-network) for explicitly approved reconstruction.
+
+## Current data and limitations
+
+- [Learning Commons v1.17.0](sources/learning-commons/v1.17.0/): pinned external node and relationship exports, selected normalized mathematics framework metadata and hierarchy for WA, VA and CCSS, and [historical source-rights evidence](sources/learning-commons/v1.17.0/wa-va-lc-v1.17.0.json). Full raw exports and statement descriptions are not stored. Version metadata and external dataset references currently reside in the global manifest; a domain-local source registry and generalized contracts are not yet implemented.
+- [WA/VA mathematics study](studies/wa-va-math/): the v0.1 candidate set includes prepared tasks and its protocol; the two v2 experiment directories contain frozen profiles, infrastructure, task packets and rights evidence. Their identical v2 protocol is stored once in the first experiment and resolved through historical path aliases.
+- Completed experiment results still reside in protected journals: Batch 01 closed with unknown outcome; Batch 02 finalized 12 provisional decisions from three models. Both journals retain their histories and reservations. See [PR #6](https://github.com/getDimaMal/yggdrasil/pull/6), [archived trials](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pre-cleanup) and [archived pilot history](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pilot-history) for historical evidence, not execution instructions. The [historical pilot workflow](../.github/workflows/wa-va-math-v2.yml) is bound to the completed Batch 02 profile and specific review branch, not a reusable launch configuration. Permanent historical result migration and independent verification remain pending.
+- No canonical graph integration or release publication is implemented here.
