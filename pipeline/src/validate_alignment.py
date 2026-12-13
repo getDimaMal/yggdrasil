@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from auditor import compose_context, compose_experiment
+from auditor.controllers.composition import compose_active_experiment
 from auditor.models.context import ExecutionTrust
 from auditor.models.integrity import require
 from auditor.protocols import academic_alignment
@@ -15,10 +15,10 @@ from auditor.services.owner import compose_journal
 
 def validate(profile_path, *, repository_root, deployment, reviewed_revision):
     root = Path(repository_root).resolve()
-    experiment = compose_experiment(
-        profile_path=profile_path, expected_blob=deployment.profile_blob,
-        repository_root=root, method=academic_alignment)
-    context = compose_context(deployment=deployment, reviewed_revision=reviewed_revision)
+    experiment, context = compose_active_experiment(repository_root=root,
+        deployment=deployment, reviewed_revision=reviewed_revision, method=academic_alignment)
+    require(profile_path == context.journal.experiment_directory + "/profile.json",
+            "profile_active_directory")
     store = compose_journal(
         configuration=context.journal, experiment=experiment, context=context)
     require((root / context.identity.workflow_path).is_file(), "candidate_workflow")

@@ -70,7 +70,8 @@ def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
     require(isinstance(record, dict) and set(record) == {"approval", "plan", "reservation_commit"},
             "academic_activation_config")
     before=store.read_reservation(record["reservation_commit"], activation_sha=head)
-    binding=authorization.verify_activation(plan=plan, prepared=prepared, snapshot=before,
+    execution.verify_plan(plan, prepared, experiment=experiment)
+    binding=authorization.verify_activation(plan=plan, snapshot=before,
         config=config, env=env, raw_event=raw_event, head=head, parents=parents,
         message=message, changes=changes, experiment=experiment, identity=identity,
         deployment=deployment, approval=record["approval"])

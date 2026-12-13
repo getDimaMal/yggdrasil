@@ -1,11 +1,14 @@
 """Offline candidate validation using synthetic inputs only."""
-from dataclasses import replace
+from dataclasses import asdict, replace
+from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from auditor.models.integrity import ValidationError
-from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, PROFILE_PATH, profile_checkout
+from auditor.models.integrity import ValidationError, digest, encode
+from auditor.models.context import ExecutionTrust
+from auditor.tests.fixtures import IDENTITY, RUNTIME
+from auditor.tests.profile_fixture import ProfileFixture
 from validate_alignment import validate
 
 
@@ -13,15 +16,26 @@ class TestValidate(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = profile_checkout(directory.name)
+        self.root = Path(directory.name)
+        self.owner = "data/studies/example/experiments/offline-profile-fixture"
+        fixture = ProfileFixture(self.root, task_count=4, directory=self.owner)
+        profile = fixture.experiment.profile
         workflow = self.root / IDENTITY.workflow_path
         workflow.parent.mkdir(parents=True)
         workflow.write_text("name: Fixture workflow\n")
-        self.trust = replace(DEPLOYMENT, infrastructure_path=self.root / "infrastructure.json")
-        self.trust.infrastructure_path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes())
+        raw = encode({"schema": "experiment-infrastructure", "version": 3,
+            "profile_blob": profile.profile_blob, "workflow": asdict(IDENTITY),
+            "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
+            "runtime": asdict(RUNTIME)})
+        path = self.root / self.owner / "infrastructure.json"
+        path.write_bytes(raw)
+        self.trust = ExecutionTrust(path, digest(raw), profile.profile_blob,
+                                   profile.validators[0].provider.credential_ref)
+        # A registered checkout must admit its one new, independently pinned owner.
+        (self.root / "data/manifest.json").write_text('{"generated":[],"evidence_objects":[]}')
 
     def validate_candidate(self, trust=None):
-        return validate(PROFILE_PATH, repository_root=self.root,
+        return validate(self.owner + '/profile.json', repository_root=self.root,
                         deployment=trust or self.trust, reviewed_revision="b" * 64)
 
     def test_reports_metadata_without_journal_access_or_authority(self):

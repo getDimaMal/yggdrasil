@@ -10,7 +10,7 @@ from auditor.models.integrity import digest, encode, HEX, ID, require, utc
 from auditor.models.context import ExecutionTrust, ExecutionContext
 from auditor.models.infrastructure import WorkflowIdentity
 from auditor.models.approval import OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema
-from auditor.services.planning import experiment_plan, index_state, verify_transition
+from auditor.services.planning import index_state, verify_transition
 from auditor.manifests import verify_profile
 from auditor.adapters.github import validate_observation, verify_runner_context
 
@@ -143,7 +143,7 @@ def require_reviewed_profile(experiment, deployment):
 
 MAX_CONFIG_BYTES = 32_768
 
-def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
+def verify_activation(*, plan, snapshot, config, env, raw_event,
                       head, parents, message, changes, identity, experiment, deployment, approval, now=None):
     """Validate immutable activation metadata, not an attestation or grant.
 
@@ -152,11 +152,6 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
     Raw Git facts must come from the checked-out object, not user input.
     """
     require_reviewed_profile(experiment, deployment)
-    prepared=tuple(prepared)
-    expected=experiment_plan(prepared, activation_id=plan["activation_id"],
-        approval_ref=plan["approval_ref"], revision=plan["revision"],
-        expires_at=plan["expires_at"], rights_ref=plan["rights_ref"],experiment=experiment)
-    require(encode(plan)==encode(expected),"academic_plan_binding")
     reservation=snapshot[0]
     require(encode(plan)==encode(plan_from_approval(approval,identity=identity,now=now,experiment=experiment)),"owner_approval_plan")
     expected_config=live_activation(approval,reservation,identity=identity,now=now,experiment=experiment)

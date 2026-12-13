@@ -121,33 +121,38 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
             "academic_execution_window")
     return approved
 
+def admit_activation(*, context, experiment, env, read_checkout, read_activation, read_event):
+    """Verify exact pins, owner event and durable reservation without credentials."""
+    require(type(context) is ExecutionContext,"execution_context_missing")
+    require_reviewed_profile(experiment, context.deployment)
+    store=compose_journal(configuration=context.journal,context=context,experiment=experiment)
+    require_execution_context(context,store)
+    identity=context.identity
+    config=read_activation(identity.activation_path)
+    require(0<len(config)<=MAX_CONFIG_BYTES,"academic_activation_config")
+    obj=json.loads(config)
+    require(isinstance(obj,dict) and set(obj)=={"approval","plan","reservation_commit"},
+            "academic_activation_config")
+    approval=validate_approval(obj["approval"],identity=identity,experiment=experiment)
+    require(approval["revision"]==context.reviewed_revision,"execution_revision")
+    plan=plan_from_approval(approval,identity=identity,experiment=experiment)
+    require(encode(plan)==encode(obj["plan"]),"owner_approval_plan")
+    event=read_event(env["GITHUB_EVENT_PATH"])
+    checkout=read_checkout()
+    before=store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
+    binding=verify_activation(plan=plan,snapshot=before,config=config,
+        env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment,
+        deployment=context.deployment)
+    return store, plan, before, binding
+
+
 def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_activation,read_event,read_key,emit,transport_run,clock,sleep,diagnose=None):
     with _phase("admission", diagnose):
-        # No default configuration or launch authority exists.
-        # Only an independently reviewed external composition may supply context.
-        require(type(context) is ExecutionContext,"execution_context_missing")
-        require_reviewed_profile(experiment, context.deployment)
-        store=compose_journal(configuration=context.journal,context=context,experiment=experiment)
-        require_execution_context(context,store)
+        store,plan,before,binding=admit_activation(context=context,experiment=experiment,env=env,
+            read_checkout=read_checkout,read_activation=read_activation,read_event=read_event)
         identity=context.identity
-        # Runtime consistency is verified using actual Git objects, not inputs.
-        # A separate protected owner controller supplies the durable authorization.
-        config=read_activation(identity.activation_path)
-        require(0<len(config)<=MAX_CONFIG_BYTES,"academic_activation_config")
-        obj=json.loads(config)
-        require(set(obj)=={"approval","plan","reservation_commit"},"academic_activation_config")
-        approval=validate_approval(obj["approval"],identity=identity,experiment=experiment)
-        require(approval["revision"]==context.reviewed_revision,"execution_revision")
-        plan=plan_from_approval(approval,identity=identity,experiment=experiment)
-        require(encode(plan)==encode(obj["plan"]),"owner_approval_plan")
-        event=read_event(env["GITHUB_EVENT_PATH"])
-        checkout=read_checkout()
         report,prepared=reconstruct(experiment=experiment,source_stream=source_stream,verify_node=verify_node)
         experiment.verify_reconstruction(report)
-        before=store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
-        binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
-            env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment,
-            deployment=context.deployment)
         preflight(plan, prepared, transport_run=transport_run,experiment=experiment,deployment=context.deployment)
         # Exclusive marker for this job; never recover/re-enter even if the
         # process dies before creating the SQLite ledger.
