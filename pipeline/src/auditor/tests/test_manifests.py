@@ -76,6 +76,36 @@ class TestLoadProfile(unittest.TestCase):
         self.experiment = self.fixture.experiment
         self.profile = self.experiment.profile
 
+    def test_registered_aliases_preserve_independent_profile_and_input_pins(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = profile_checkout(d)
+            document = profile_document()
+            paths = [PROFILE_PATH, *[ref["path"] for ref in document["inputs"].values()]]
+            records = []
+            for old in paths:
+                current = "data/relocated/" + Path(old).name
+                target = root / current
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (root / old).rename(target)
+                records.append({"path": current, "previous_paths": [old]})
+            manifest = {"generated": [], "evidence_objects": [], "research_objects": records}
+            (root / "data/manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            current = records[0]["path"]
+            for path in (PROFILE_PATH, current):
+                self.assertEqual(load_profile(path, expected_blob=PROFILE_BLOB,
+                                              repository_root=root), EXPERIMENT.profile)
+            profile_path = root / current
+            original = profile_path.read_bytes()
+            profile_path.write_bytes(original + b" ")
+            for path in (PROFILE_PATH, current):
+                with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                    load_profile(path, expected_blob=PROFILE_BLOB, repository_root=root)
+            profile_path.write_bytes(original)
+            rights_path = root / "data/relocated" / Path(document["inputs"]["source_rights"]["path"]).name
+            rights_path.write_bytes(rights_path.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
+                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+
     def test_rejects_changed_digest_and_duplicate_keys(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
