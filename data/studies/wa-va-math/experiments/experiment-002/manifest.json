@@ -1,0 +1,214 @@
+{
+  "schema": "experiment-inventory",
+  "version": 1,
+  "artifacts": [
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/infrastructure.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/infrastructure.json"
+      ],
+      "git_blob_sha256": "2a11b272cadee2a1e13adc7f0a4e52db6aebfa14380f5374045c3ab1665450fb",
+      "size_bytes": 1085,
+      "role": "infrastructure"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/profile.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/profile.json"
+      ],
+      "git_blob_sha256": "a3f2674f4018e4186ae3858ff117d060532acf39d114c2020a4847e4fcb94c68",
+      "size_bytes": 8112,
+      "role": "profile"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/source-rights.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/source-rights.json"
+      ],
+      "git_blob_sha256": "04c6068b4531f9f6180641e00226d2af86fc406b3630ce70b4962cbe73bae1ce",
+      "size_bytes": 3939,
+      "role": "source-rights"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/tasks.json",
+      "previous_paths": [
+        "data/reviews/wa-va-math-v2-batch-02/tasks.json"
+      ],
+      "git_blob_sha256": "ed4145e175b1d9cbb724d03d95808068774f39a3b2cc22c8df5095730a916ded",
+      "size_bytes": 45237,
+      "role": "tasks"
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/journal/finalized.json",
+      "git_blob_sha256": "2b259c079e00ffc639e4053f21b42d72c0e36d371456ea19e87bbf1b309df9db",
+      "size_bytes": 13057,
+      "role": "journal-state",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "3ef3716d68e3bedc0dfd656894d70e86823c16b47a1b648b1881f67d4d9f451f",
+          "parent_commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+          "tree": "96d6581225c6ecfcd091cfad3d6c43ef69cbab86d9efbd3c8235a64625853693",
+          "stage": "finalized",
+          "path": "reservations.json"
+        }
+      ],
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 10438,
+        "sha256": "dd76be337f846ad58ea37871fbb05db94400d988ce89fd5568359149d6afc564",
+        "git_blob_sha256": "c76d2465569fcfde52f329f057a386e299f4d7289a0d04bffb7925a4505e5246"
+      },
+      "sha256": "bc573df113bba554ad9698f48c79daebbcfca10fef3feb957ae226b743cebe38",
+      "source_records": [
+        {
+          "role": "journal-state",
+          "git_blob_sha256": "acd3322cf7a13f9940e060055721670d1ade5d0b8ea4b484cef4e7178bc82af5",
+          "size_bytes": 8962,
+          "sha256": "978b5e604f85d71aa4009b5ca22e651b0baf098b4718147d77109f7d10a686f2",
+          "origins": [
+            {
+              "kind": "git",
+              "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+              "commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+              "parent_commit": "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4",
+              "tree": "242d74244384aa84806c645e5e5fa2a50d35e7fdf06e3905452e6a41225f901f",
+              "stage": "reservation",
+              "path": "reservations.json"
+            }
+          ],
+          "retention": "All reservation batch fields verified unchanged in terminal state."
+        },
+        {
+          "role": "journal-state",
+          "git_blob_sha256": "dde0ffea01cc2a01eb1cb2b95eede6570f40b73514cb7b0fd6e26b9813a57027",
+          "size_bytes": 10041,
+          "sha256": "0a1b221504273c038d88ed5cd96adb096dfc138eeb6009849eb863e69b1ce5b5",
+          "origins": [
+            {
+              "kind": "git",
+              "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+              "commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+              "parent_commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+              "tree": "a33288201361187dca87f8ac08fa7ed04234be6d3a61626ef078a0f76d749ae2",
+              "stage": "claim",
+              "path": "reservations.json"
+            }
+          ],
+          "retention": "All claim batch fields verified unchanged in terminal state."
+        },
+        {
+          "role": "journal-profile-marker",
+          "git_blob_sha256": "330891bf60b79bfd9c69b80b80c6c0c15dde9fffdf84034aba0e74a1ce70eb93",
+          "size_bytes": 84,
+          "sha256": "b3eefedac4c24382bbe2969a832ea2cf4dafc6aaf4bef1ffbf692b6256b65219",
+          "origins": [
+            {
+              "kind": "git",
+              "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+              "commit": "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4",
+              "parent_commit": "d0f6905b769475f4cfa285260bc0db7cd37e32aa664382c0b283a720f7cba836",
+              "tree": "269d15187c1a27e7d7b5308970193b377106dd6d01ee0e41eae7b94fda543c45",
+              "stage": "genesis",
+              "path": "profile.json"
+            },
+            {
+              "kind": "git",
+              "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+              "commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+              "parent_commit": "646bc03adf578844723756dec8a9eb0b3adb8e30c40569de9a1f5dbcd58056d4",
+              "tree": "242d74244384aa84806c645e5e5fa2a50d35e7fdf06e3905452e6a41225f901f",
+              "stage": "reservation",
+              "path": "profile.json"
+            },
+            {
+              "kind": "git",
+              "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+              "commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+              "parent_commit": "3a0d84f1e14cdf5543f42ac9e064290dcf4b408a379dbcfbe9b20b6bd6a5134c",
+              "tree": "a33288201361187dca87f8ac08fa7ed04234be6d3a61626ef078a0f76d749ae2",
+              "stage": "claim",
+              "path": "profile.json"
+            },
+            {
+              "kind": "git",
+              "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+              "commit": "3ef3716d68e3bedc0dfd656894d70e86823c16b47a1b648b1881f67d4d9f451f",
+              "parent_commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+              "tree": "96d6581225c6ecfcd091cfad3d6c43ef69cbab86d9efbd3c8235a64625853693",
+              "stage": "finalized",
+              "path": "profile.json"
+            }
+          ],
+          "retention": "Profile blob is pinned in the existing experiment profile/infrastructure records."
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/result.json",
+      "git_blob_sha256": "dc513a981355d90695e7fa6029e1d66cd3d1b9522d089f050782e3f2aa27ce05",
+      "size_bytes": 35217,
+      "role": "result",
+      "origins": [
+        {
+          "kind": "git",
+          "ref": "refs/heads/feature/ai-auditor/reservation-journal-v2-batch-02",
+          "commit": "3ef3716d68e3bedc0dfd656894d70e86823c16b47a1b648b1881f67d4d9f451f",
+          "parent_commit": "40b9668661f8b31b43ab91ecb35699b50a253658070951de1e5ff268d4a2c3d0",
+          "tree": "96d6581225c6ecfcd091cfad3d6c43ef69cbab86d9efbd3c8235a64625853693",
+          "stage": "finalized",
+          "path": "result-bd44af9e5836523362de3dd3d963923e981f400155c1a3fb80f4d5819fda788d.json"
+        }
+      ],
+      "sha256": "fcb891930defe5ce788607dc05873271b2aded4a3bde65644af08ab057fd098a",
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 29512,
+        "sha256": "bd44af9e5836523362de3dd3d963923e981f400155c1a3fb80f4d5819fda788d",
+        "git_blob_sha256": "ce84dcf1d79b6aab4e900d2a8896c570493b41d1edf14b638aa11c10d390f231"
+      },
+      "source_records": [
+        {
+          "role": "receipt",
+          "git_blob_sha256": "523e85878dca7d32dd8888666ac6956d26162c2bbc8101eb09236385afea669e",
+          "size_bytes": 28678,
+          "sha256": "79004d3b56cb8e3e08175676a7f628a4c6cf3233dbf29023df1a996d6d20b3ce",
+          "origins": [
+            {
+              "kind": "workflow-log-receipt",
+              "run_id": "48897013451",
+              "job_id": "150378037866",
+              "frames": 22,
+              "activation_commit": "663d0ed28fa8047a0a8ff83f6e11622de6563e0d1545a9e400cd34879241b3b8"
+            }
+          ],
+          "retention": "Receipt content verified equal to published bundle excluding origin; receipt hash and workflow provenance retained."
+        }
+      ]
+    },
+    {
+      "path": "data/studies/wa-va-math/experiments/experiment-002/evidence/authorization.json",
+      "git_blob_sha256": "c2340f9b19aa1105c1124d36bd085d506d3082c207a6bc1e58341deed427a187",
+      "size_bytes": 12044,
+      "role": "historical-authorization",
+      "origins": [
+        {
+          "kind": "git",
+          "commit": "663d0ed28fa8047a0a8ff83f6e11622de6563e0d1545a9e400cd34879241b3b8",
+          "parent_commit": "44ec52e4e68c85cb9b88738f6684eab61749300d34c1d4d712179661caba9829",
+          "tree": "b0e71f3c3e252a8ed135962407bca66669733d46f4e05c1955c6e835f687e6f0",
+          "path": "pipeline/.alignment-v2-activation.json",
+          "stage": "consumed-activation"
+        }
+      ],
+      "historical_encoding": {
+        "format": "json-spaced-v1",
+        "size_bytes": 10061,
+        "sha256": "e932fb655926f5e6657de7de1df066291070e34f1f981c19ab2be31305d61f92",
+        "git_blob_sha256": "a10a8cd09f03a7187829e88ac837052e8aa4572eadc49f9fab8eec963645be1f"
+      },
+      "sha256": "da664ef5c8c8cc989d655d17e45a30576d94a467e40fdae42acb5ac1f8b82c89"
+    }
+  ]
+}

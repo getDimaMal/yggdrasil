@@ -11,7 +11,7 @@ class TestDataPaths(unittest.TestCase):
         for alias in ("data/current.json", "data/../secret", "/outside", "data\\old.json"):
             with self.subTest(alias=alias), self.assertRaises(ValueError):
                 path_index({"generated": [{"path": "data/current.json", "previous_paths": [alias]}],
-                            "evidence_objects": [], "research_objects": []})
+                            "evidence_objects": []})
 
     def test_resolution_rejects_unknown_collision_and_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -36,7 +36,7 @@ class TestDataPaths(unittest.TestCase):
             root = Path(directory)
             (root / "data").mkdir()
             (root / "data/new.json").write_text("{}")
-            manifest = {"generated": [], "evidence_objects": [], "research_objects": []}
+            manifest = {"generated": [], "evidence_objects": []}
             (root / "data/manifest.json").write_text(json.dumps(manifest))
             with self.assertRaisesRegex(ValueError, "unknown_data_path"):
                 resolve_data_path(root, "data/new.json")
