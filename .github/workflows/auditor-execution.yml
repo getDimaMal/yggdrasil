@@ -33,11 +33,11 @@ jobs:
       - name: Checkout exact activation and its parent
         env:
           AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
-          AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
+          AUDITOR_EXPERIMENT_DIRECTORY: ${{ vars.AUDITOR_EXPERIMENT_DIRECTORY }}
         run: |
           set -euo pipefail
           test "$AUDITOR_LIVE_ENABLED" = true
-          test "$AUDITOR_EXPERIMENT_REF" = "$GITHUB_REF"
+          test "refs/heads/experiment/${AUDITOR_EXPERIMENT_DIRECTORY##*/}" = "$GITHUB_REF"
           [[ "$AUDITOR_ACTIVATION_PARENT" =~ ^[0-9a-f]{64}$ ]]
           git init --object-format=sha256 .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
@@ -53,7 +53,6 @@ jobs:
       - name: Verify independent pins and reservation before credentials
         env:
           AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
-          AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
           AUDITOR_EXPERIMENT_DIRECTORY: ${{ vars.AUDITOR_EXPERIMENT_DIRECTORY }}
           AUDITOR_REVIEWED_REVISION: ${{ vars.AUDITOR_REVIEWED_REVISION }}
           AUDITOR_PROFILE_BLOB: ${{ vars.AUDITOR_PROFILE_BLOB }}
@@ -66,7 +65,6 @@ jobs:
       - name: Verify one-use claim and execute approved batch
         env:
           AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
-          AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
           AUDITOR_EXPERIMENT_DIRECTORY: ${{ vars.AUDITOR_EXPERIMENT_DIRECTORY }}
           AUDITOR_REVIEWED_REVISION: ${{ vars.AUDITOR_REVIEWED_REVISION }}
           AUDITOR_PROFILE_BLOB: ${{ vars.AUDITOR_PROFILE_BLOB }}

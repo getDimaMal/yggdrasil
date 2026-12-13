@@ -101,8 +101,7 @@ The [Auditor execution workflow](../../../.github/workflows/auditor-execution.ym
 | Variable | Required value |
 |---|---|
 | `AUDITOR_LIVE_ENABLED` | `true` only for an explicitly authorized experiment; otherwise unset |
-| `AUDITOR_EXPERIMENT_REF` | Exact reviewed experiment ref |
-| `AUDITOR_EXPERIMENT_DIRECTORY` | Exact owning directory |
+| `AUDITOR_EXPERIMENT_DIRECTORY` | Exact owning directory; experiment ref is derived from its ID |
 | `AUDITOR_REVIEWED_REVISION` | Reviewed genesis (R), not reservation or activation SHA |
 | `AUDITOR_PROFILE_BLOB` | Independently reviewed profile Git blob |
 | `AUDITOR_INFRASTRUCTURE_SHA256` | Independently reviewed infrastructure raw digest |

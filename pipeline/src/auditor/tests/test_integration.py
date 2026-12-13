@@ -298,7 +298,6 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             "GITHUB_EVENT_PATH": str(self.root / "event.json"),
             "RUNNER_TEMP": str(self.root),
             "AUDITOR_LIVE_ENABLED": "true",
-            "AUDITOR_EXPERIMENT_REF": identity.ref,
             "AUDITOR_EXPERIMENT_DIRECTORY": self.owner_directory,
             "AUDITOR_REVIEWED_REVISION": self.revision,
             "AUDITOR_PROFILE_BLOB": self.context.deployment.profile_blob,
@@ -390,7 +389,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def test_workflow_requires_independent_pins_and_owner_push(self):
         for key, value in (
-            ("AUDITOR_LIVE_ENABLED", ""), ("AUDITOR_EXPERIMENT_REF", "refs/heads/dev"),
+            ("AUDITOR_LIVE_ENABLED", ""), ("AUDITOR_EXPERIMENT_DIRECTORY", ""),
             ("AUDITOR_REVIEWED_REVISION", ""), ("AUDITOR_PROFILE_BLOB", "0"*64),
             ("AUDITOR_INFRASTRUCTURE_SHA256", "0"*64), ("AUDITOR_CREDENTIAL_REF", ""),
             ("AUDITOR_EXPERIMENT_DIRECTORY", "data/studies/other/experiments/other"),

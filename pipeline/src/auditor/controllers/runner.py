@@ -28,12 +28,11 @@ def read_activation(path):
 def compose_workflow(*, root, env):
     """Use protected environment pins, never the activation's claimed trust."""
     require(env.get("AUDITOR_LIVE_ENABLED") == "true", "workflow_disabled")
-    ref = env.get("AUDITOR_EXPERIMENT_REF", "")
     owner = env.get("AUDITOR_EXPERIMENT_DIRECTORY", "")
-    require(re.fullmatch(r"refs/heads/experiment/[a-z0-9]+(?:-[a-z0-9]+)*", ref)
-            and env.get("GITHUB_REF") == ref
-            and re.fullmatch(r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*", owner),
+    require(re.fullmatch(r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*", owner),
             "workflow_experiment")
+    ref = "refs/heads/experiment/" + owner.rsplit("/", 1)[-1]
+    require(env.get("GITHUB_REF") == ref, "workflow_experiment")
     require(env.get("GITHUB_EVENT_NAME") == "push"
             and env.get("GITHUB_RUN_ATTEMPT") == "1"
             and env.get("GITHUB_ACTOR") == env.get("GITHUB_TRIGGERING_ACTOR")
