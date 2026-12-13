@@ -31,10 +31,13 @@ class TestDataInventory(unittest.TestCase):
                     self.assertEqual(len(raw), row["size_bytes"])
                 if "historical_encoding" in row:
                     historical = row["historical_encoding"]
-                    self.assertEqual(historical["format"], "json-spaced-v1")
+                    self.assertIn(historical["format"], {"json-spaced-v1", "json-compact-lf-v1"})
                     # Preserve string escapes and numeric tokens, not merely parsed values.
                     tokens = re.findall(rb'"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:]+', raw)
-                    original = b"".join(t + b" " if t in (b",", b":") else t for t in tokens)
+                    if historical["format"] == "json-spaced-v1":
+                        original = b"".join(t + b" " if t in (b",", b":") else t for t in tokens)
+                    else:
+                        original = b"".join(tokens) + b"\n"
                     self.assertEqual(json.loads(original), json.loads(raw))
                     self.assertEqual(len(original), historical["size_bytes"])
                     self.assertEqual(sha(original), historical["sha256"])

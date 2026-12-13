@@ -984,8 +984,8 @@
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/journal/genesis.json",
-      "git_blob_sha256": "f03a4954ebbd2f0bd841ead0dce890dc14dfed902ebb72d79432a31893d99288",
-      "size_bytes": 62,
+      "git_blob_sha256": "4f71ec33cf086168a93d79a5f61ec63ae3062a8786fff851b1ad1406e9412ac0",
+      "size_bytes": 71,
       "role": "legacy-journal-state",
       "origins": [
         {
@@ -997,7 +997,14 @@
           "path": "reservations.json",
           "stage": "genesis"
         }
-      ]
+      ],
+      "historical_encoding": {
+        "format": "json-compact-lf-v1",
+        "size_bytes": 62,
+        "sha256": "2a5a5c9fafdbe331d84b22376e4a5821bf519adbc71771203ab082e7e37dfb6c",
+        "git_blob_sha256": "f03a4954ebbd2f0bd841ead0dce890dc14dfed902ebb72d79432a31893d99288"
+      },
+      "sha256": "7400f5270565037748d9376ae2e2533186048fea32c49514149b9b0e1962d8ea"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/journal/reservation.json",
