@@ -107,7 +107,7 @@ class TestExperiment(unittest.TestCase):
             self.assertEqual(sha, profile.source_sha256)
             self.assertEqual(url, profile.source_url)
             # Missing source descriptors must fail before any request is built.
-        with patch("common.RELEASE", "unrelated-release"), self.assertRaisesRegex(ValidationError, "source_missing"):
+        with self.assertRaisesRegex(ValidationError, "source_missing"):
             experiment.reconstruct(reader, lambda node, props, **kw: self.fail("unexpected record"))
 
     def test_validate_plan_checks_coverage_and_budget(self):
