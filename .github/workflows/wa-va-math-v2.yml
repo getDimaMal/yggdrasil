@@ -8,7 +8,10 @@ on:
       - 'feature/ai-auditor/ygg-046-multi-agent-validation'
     paths:
       - 'pipeline/.alignment-v2-activation.json'
-      - 'data/reviews/wa-va-math-v2-batch-02/**'
+      - 'data/studies/wa-va-math/experiments/experiment-002/**'
+      - 'data/studies/wa-va-math/experiments/experiment-001/protocol.json'
+      - 'data/manifest.json'
+      - 'pipeline/src/data_paths.py'
       - 'pipeline/src/validate_alignment.py'
       - 'pipeline/src/auditor/**'
       - '.github/workflows/wa-va-math-v2.yml'
@@ -44,9 +47,9 @@ jobs:
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$PWD/pipeline/src"
           python pipeline/src/validate_alignment.py \
-            --profile data/reviews/wa-va-math-v2-batch-02/profile.json \
+            --profile data/studies/wa-va-math/experiments/experiment-002/profile.json \
             --profile-blob "$AUDITOR_PROFILE_BLOB" \
-            --infrastructure data/reviews/wa-va-math-v2-batch-02/infrastructure.json \
+            --infrastructure data/studies/wa-va-math/experiments/experiment-002/infrastructure.json \
             --infrastructure-sha256 "$AUDITOR_INFRASTRUCTURE_SHA256" \
             --credential-ref GROQ_API_KEY \
             --revision "$GITHUB_SHA"
@@ -113,13 +116,13 @@ jobs:
           from auditor.services.owner import compose_journal
           root = Path.cwd()
           trust = ExecutionTrust(
-              root / "data/reviews/wa-va-math-v2-batch-02/infrastructure.json",
+              root / "data/studies/wa-va-math/experiments/experiment-002/infrastructure.json",
               os.environ["AUDITOR_INFRASTRUCTURE_SHA256"],
               os.environ["AUDITOR_PROFILE_BLOB"], "GROQ_API_KEY")
           context = compose_context(deployment=trust,
               reviewed_revision=os.environ["AUDITOR_ACTIVATION_PARENT"])
           experiment = compose_experiment(
-              profile_path="data/reviews/wa-va-math-v2-batch-02/profile.json",
+              profile_path="data/studies/wa-va-math/experiments/experiment-002/profile.json",
               expected_blob=trust.profile_blob, repository_root=root,
               method=academic_alignment)
           store = compose_journal(
@@ -171,13 +174,13 @@ jobs:
           try:
               root = Path.cwd()
               trust = ExecutionTrust(
-                  root / "data/reviews/wa-va-math-v2-batch-02/infrastructure.json",
+                  root / "data/studies/wa-va-math/experiments/experiment-002/infrastructure.json",
                   os.environ["AUDITOR_INFRASTRUCTURE_SHA256"],
                   os.environ["AUDITOR_PROFILE_BLOB"], "GROQ_API_KEY")
               context = compose_context(deployment=trust,
                   reviewed_revision=os.environ["AUDITOR_ACTIVATION_PARENT"])
               experiment = compose_experiment(
-                  profile_path="data/reviews/wa-va-math-v2-batch-02/profile.json",
+                  profile_path="data/studies/wa-va-math/experiments/experiment-002/profile.json",
                   expected_blob=trust.profile_blob, repository_root=root,
                   method=academic_alignment)
           except Exception:

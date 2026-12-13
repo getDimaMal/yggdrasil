@@ -2,6 +2,8 @@
 import json
 from pathlib import Path, PurePosixPath
 
+from data_paths import resolve_data_path
+
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
 from auditor.models.infrastructure import (JournalConfiguration, WorkflowIdentity, RuntimePolicy, TransportPolicy,
@@ -81,9 +83,10 @@ def _resolve_data_path(root, value):
     require(not path.is_absolute() and ".." not in path.parts
             and str(path) == value and len(path.parts) > 1
             and path.parts[0] == "data", "profile_path")
-    resolved = (root / value).resolve()
-    require(resolved.is_relative_to(root / "data"), "profile_path")
-    return resolved
+    try:
+        return resolve_data_path(root, value)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise ValidationError("profile_path") from exc
 
 
 def _require_fields(value, names, code):

@@ -40,7 +40,7 @@ For a new experiment:
 3. Freeze the infrastructure companion and independently review its digest, workflow and exact code revision.
 4. Verify reconstruction and offline rehearsal; review current rights, account limits and protected environment before requesting live approval.
 
-Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Paths are canonical and repository-relative under `data/`. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. The journal ref must be distinct from the execution branch and in the reviewed repository.
+Profile, protocol and rights documents use SHA-256 Git blob digests (including the blob header); task and infrastructure documents use raw SHA-256. Paths are canonical and repository-relative under `data/`; historical paths resolve through the [data manifest](../../../data/manifest.json), without modifying the pinned documents or replacing independent trust anchors. Duplicate keys, unexpected fields, escaping paths and mismatched pins are rejected. The journal ref must be distinct from the execution branch and in the reviewed repository.
 
 ### Composition
 
@@ -137,6 +137,6 @@ This verifies exact pinned requests and runs fake-transport scenarios. No provid
 
 ## Evidence and history
 
-The reviewed WA/VA mathematics v2 profiles are in [data/reviews](../../../data/reviews/). Batch 01 closed with unknown outcome; Batch 02 finalized 12 provisional decisions from three models. Both protected journals retain their full histories and reservations. The [pilot workflow](../../../.github/workflows/wa-va-math-v2.yml) is pinned to the completed Batch 02 profile and specific review branch; it is not a reusable launch configuration. A future experiment needs new reviewed pins and a fresh approval, not replay of the consumed activation.
+The reviewed WA/VA mathematics v2 profiles are in [study experiments](../../../data/studies/wa-va-math/experiments/). Batch 01 closed with unknown outcome; Batch 02 finalized 12 provisional decisions from three models. Both protected journals retain their full histories and reservations. The [pilot workflow](../../../.github/workflows/wa-va-math-v2.yml) is pinned to the completed Batch 02 profile and specific review branch; it is not a reusable launch configuration. A future experiment needs new reviewed pins and a fresh approval, not replay of the consumed activation.
 
 [PR #6](https://github.com/getDimaMal/yggdrasil/pull/6) links the exact revisions, experiment results, test evidence and scientific limitations. [Release manifest](../../../data/manifest.json) · [Archived pilot history](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pilot-history) · [Earlier documentation](https://github.com/getDimaMal/yggdrasil/blob/3f8915364045cc90e40a2e52d2fea0a5e1102e2da5934753e916149e933d2b1c/pipeline/src/auditor/README.md).

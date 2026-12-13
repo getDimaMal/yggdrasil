@@ -61,9 +61,18 @@ See the [Auditor README](src/auditor/README.md) for composition, contracts, safe
 
 ## Data and evidence
 
+Data is organized by owning domain rather than global processing stages:
+
+- `data/sources/{source-id}/{source-version}/`: source rights, lawful originals when available, and `normalized/` datasets.
+- `data/studies/{study-id}/candidates/{candidate-set-id}/`: derived candidate sets and prepared historical v0.1 inputs.
+- `data/studies/{study-id}/experiments/{experiment-id}/`: frozen experiment inputs and infrastructure. A study may refer to several datasets; current scientific contracts remain limited to the supported pilot.
+- `data/canonical/` and `data/releases/` are reserved, not implemented.
+
+The manifest retains stable release IDs, original paths, previous paths and exact hashes. `data_paths.py` resolves registered aliases to current paths; callers still verify independent pins. Identical v2 protocol bytes are stored once in the first experiment. The historical profile and infrastructure documents are unchanged. Register new persisted inputs before loading them in a manifest-backed checkout. Temporary manifest-free fixtures use explicit local paths. Generated filenames and stage names remain stable for v0.1 reconstruction.
+
 - [Data manifest](../data/manifest.json): pinned sources, datasets, evidence and implementation hashes.
-- [Source rights](../data/sources/learning-commons/wa-va-lc-v1.17.0.json): preserve provenance, attribution and licensing; recheck rights for new uses. Source descriptions are not exported.
-- [Experiment profiles](../data/reviews/): reviewed inputs and infrastructure. Normalized results remain in their protected journals.
+- [Source rights](../data/sources/learning-commons/v1.17.0/wa-va-lc-v1.17.0.json): preserve provenance, attribution and licensing; recheck rights for new uses. Source descriptions are not exported.
+- [Experiment profiles](../data/studies/wa-va-math/experiments/): reviewed inputs and infrastructure. Normalized results remain in their protected journals.
 - [Archived trials](https://github.com/getDimaMal/yggdrasil/tree/archive/ygg-046-pre-cleanup) and [PR #6](https://github.com/getDimaMal/yggdrasil/pull/6): historical evidence, not execution instructions.
 
 Hierarchy is not a prerequisite graph. Hashes establish byte integrity, not scientific correctness. No model decision is automatically accepted.
