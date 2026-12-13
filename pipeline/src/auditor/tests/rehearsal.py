@@ -1,18 +1,13 @@
 """Isolated integration and reconstruction scenarios; never live authority."""
 from auditor.adapters.transport import _bounded_post
-from auditor.tests.fixtures import RUNTIME, MOCK_EXPERIMENT, BatchCurlFixture, reserve_local, claim_local, finalize_local_mock, validate_mock_gate, approval_record
-from auditor.models.infrastructure import JournalConfiguration
+from auditor.tests.fixtures import (RUNTIME, BatchCurlFixture, approval_record,
+    init_experiment_journal, EXPERIMENT, DEPLOYMENT, IDENTITY)
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import HEX, digest, encode, require, utc
 from auditor.models.receipts import BINDING, result_envelope
-from auditor.models.journal import initial_state
-from auditor.services.execution import _execute_prepared
-from auditor.storage.ledger import AttemptLedger
-from auditor.storage.journal import GitJournal, JournalChecks
+from auditor.storage.journal import GitJournal
 from auditor.services import authorization, planning, publication, execution
 from auditor.services.runner import preflight
-from auditor.services.owner import journal_checks
-from auditor.tests.fixtures import ACTOR, BRANCH, EXPERIMENT, DEPLOYMENT, IDENTITY, FILE_ACTIVATION as ACTIVATION_FILE, JOB, REVIEWED_JOURNAL_CHECKS, REF, REPOSITORY, RESERVED_TOKENS, SPACING_SECONDS, WORKFLOW, post_synthetic, init_local_journal, envelope, local_journal
 from copy import deepcopy
 from dataclasses import replace
 from functools import partial
@@ -22,88 +17,6 @@ import json
 import os
 import secrets
 import tempfile
-
-def simulate_batch(*, plan, prepared, journal_snapshot, reservation_commit,
-                   activation_sha, event, ledger_path, mock_transport):
-    """Run synthetic fixtures only; never retry or continue after uncertainty.
-
-    The injected callback must be an offline fixture. No live adapter is
-    supplied. The exclusive local ledger prevents re-entry on this path;
-    production cross-run exactly-once launch is NOT established here.
-    """
-    binding = validate_mock_gate(plan, prepared, journal_snapshot, reservation_commit,
-                            activation_sha, event, experiment=MOCK_EXPERIMENT, identity=IDENTITY)
-    return _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport)
-
-def _simulate_claimed(plan, prepared, binding, ledger_path, mock_transport):
-    """Internal offline fixture executor; no public claim receipt entry point."""
-    ledger = AttemptLedger(ledger_path, plan, initialize=True)
-    records = _execute_prepared(ledger, tuple(prepared), post=mock_transport,
-        experiment=EXPERIMENT, before_attempt=lambda _: True, after_attempt=lambda: None)
-    return {"mode":"mock", "binding":binding, "records":records,
-            "ledger":ledger.snapshot(), "canonical_changes":0}
-
-
-def run_local_mock(*, store, plan, prepared, reservation_commit,
-                   activation_sha, event, ledger_path, mock_transport):
-    """Verify -> consume -> re-read -> execute, in the same trusted process.
-
-    A failure after consumption burns the reservation. Never accept a
-    recovered receipt or create a fresh claim to resume the same batch.
-    This is not remote-runner authentication or an inference capability.
-    """
-    require(type(store) is GitJournal
-            and Path(store.remote).is_absolute()
-            and Path(store.remote).is_dir(), "local_mock_only")
-    # Freeze the caller's inputs before the claim; no mutable plan sharing.
-    import json
-    plan = json.loads(encode(plan))
-    event = json.loads(encode(event))
-    prepared = tuple(prepared)
-    require(not Path(ledger_path).exists(), "mock_ledger_exists")
-    before = store.read()
-    binding = validate_mock_gate(plan, prepared, before, reservation_commit,
-                            activation_sha, event, experiment=MOCK_EXPERIMENT, identity=IDENTITY)
-    claim = claim_local(store, plan=plan, prepared=prepared,
-                        reservation_commit=reservation_commit,
-                        activation_sha=activation_sha, event=event,
-                        publication_approved=True)
-    require(set(claim) == set(binding) | {"claim_commit", "claim_nonce", "state_sha256"}
-            and all(claim[k] == v for k,v in binding.items()), "controller_claim_binding")
-    after = store.read()
-    receipt = authorization.verify_claim_readback(before=before, after=after,
-        binding=binding, nonce=claim["claim_nonce"], experiment=MOCK_EXPERIMENT, identity=IDENTITY)
-    require(receipt["claim_commit"] == claim["claim_commit"]
-            and receipt["state_sha256"] == claim["state_sha256"],
-            "controller_claim_readback")
-    head = receipt["claim_commit"]
-    result = _simulate_claimed(plan, prepared,
-                               {**binding,"claim_commit":head},
-                               ledger_path, mock_transport)
-    return result
-
-
-def simulate_full_batch(*, store, plan, prepared, reservation_commit,
-                        activation_sha, event, ledger_path,
-                        fault=None):
-    """Consume claim, run hardcoded transport fixture, atomically finalize."""
-    require(type(store) is GitJournal and Path(store.remote).is_absolute()
-            and Path(store.remote).is_dir() and not store.read_only,"local_mock_only")
-    require(fault in (None,"unavailable","invalid_response","overrun"),"mock_fault")
-    prepared=tuple(prepared)
-    require(all(p==EXPERIMENT.prepare_synthetic(p.validator.id) for p in prepared),
-            "transport_synthetic_only")
-    fixture = BatchCurlFixture(prepared, fault=fault)
-    result=run_local_mock(store=store,plan=plan,prepared=prepared,
-        reservation_commit=reservation_commit,activation_sha=activation_sha,
-        event=event,ledger_path=ledger_path,
-        mock_transport=lambda p:post_synthetic(p,"fixture-only-not-a-real-key",run=fixture))
-    receipt=finalize_local_mock(store, result,expected_head=result["binding"]["claim_commit"])
-    readback=store.read_result(receipt["bundle_sha256"])
-    require(readback["records"]==result["records"],"mock_result_readback")
-    return {"mode":"mock","fixture_calls":[p.validator.id for p in fixture.requests],"inference_calls":0,
-        "receipt":receipt,"records":readback["records"],"canonical_changes":0}
-
 
 def rehearse_transport(plan,prepared,binding,ledger_path,*,fault=None,
                        experiment=EXPERIMENT, deployment=None):
@@ -136,8 +49,12 @@ def reserve_frozen_local(store, plan, prepared, *, expected_head, experiment=EXP
         approval_ref=plan["approval_ref"], revision=plan["revision"],
         expires_at=plan["expires_at"], rights_ref=plan["rights_ref"], experiment=experiment)
     require(encode(expected) == encode(plan), "academic_plan_binding")
-    return reserve_local(store, expected, prepared, expected_head=expected_head,
-                         publication_approved=True, experiment=experiment)
+    def build(head, previous):
+        candidate = planning.reserve_batch(previous, expected, prepared, experiment=experiment)
+        return candidate, None, None
+    _, sha, state_hash = store._publish_transition(expected_head=expected_head,
+        publication_approved=True, build=build, message="Reserve reviewed local fixture")
+    return {"reservation_commit": sha, "state_sha256": state_hash}
 
 def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
                        head, parents, message, changes, experiment=EXPERIMENT,
@@ -263,7 +180,7 @@ def finalize_rehearsal(store, result, plan, prepared, *, expected_head, experime
         require("claim" in batch and "result" not in batch,"result_already_finalized")
         bundle=json.loads(encode(result_envelope(result)))
         totals=validate_rehearsal(bundle,plan,prepared,batch,head,experiment=experiment)
-        require(store._validate_result(bundle,batch,head)==totals,"academic_result_metadata")
+        require(store.checks.result(bundle,batch,head)==totals,"academic_result_metadata")
         now=datetime.now(timezone.utc)
         require(now>=utc(batch["claim"]["claimed_at"])
             and all(row["finished_at"] is None or utc(row["finished_at"])<=now
@@ -339,7 +256,6 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
         workflow_id=1, workflow_name="Offline rehearsal", job_key="fixture",
         job_name="Offline fixture", activation_path="pipeline/.auditor-activation.json")
     owner = "data/studies/offline/experiments/isolated-rehearsal"
-    checks = journal_checks(experiment, identity)
     with tempfile.TemporaryDirectory(prefix="ygg-academic-") as directory:
         root = Path(directory)
         remote = root / "experiment.git"
@@ -355,27 +271,16 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
         deployment = replace(deployment, infrastructure_path=infrastructure_path,
             infrastructure_sha256=digest(infrastructure), profile_blob=profile.profile_blob,
             credential_ref=profile.validators[0].provider.credential_ref)
-        config = JournalConfiguration(remote, identity.ref, "a"*64, 45,
-            profile_blob=profile.profile_blob, experiment_directory=owner,
-            activation_path=identity.activation_path,
-            infrastructure_sha256=deployment.infrastructure_sha256)
-        seed = GitJournal(checks=checks, configuration=config)
+        store = init_experiment_journal(remote, experiment=experiment, identity=identity,
+            infrastructure=infrastructure, experiment_directory=owner, files={
+                owner + "/protocol.json": profile.protocol_bytes,
+                owner + "/tasks.json": profile.tasks_bytes,
+                owner + "/rights.json": profile.source_rights_bytes,
+                identity.workflow_path: b"name: Offline rehearsal",
+            })
+        revision = store.genesis
         def git(*args, **kwargs):
-            return seed._run_git(remote, *args, **kwargs).decode().strip()
-        git("init", "--bare", "--object-format=sha256")
-        empty = git("mktree", input_bytes=b"")
-        tree = seed._replace_tree_files(remote, empty, {
-            owner + "/profile.json": profile.manifest_bytes,
-            owner + "/infrastructure.json": infrastructure,
-            owner + "/reservations.json": encode(initial_state()),
-            owner + "/protocol.json": profile.protocol_bytes,
-            owner + "/tasks.json": profile.tasks_bytes,
-            owner + "/rights.json": profile.source_rights_bytes,
-            identity.workflow_path: b"name: Offline rehearsal",
-        })
-        revision = git("commit-tree", tree, "-m", "Freeze local rehearsal")
-        git("update-ref", identity.ref, revision)
-        store = GitJournal(checks=checks, configuration=replace(config, genesis=revision))
+            return store._run_git(remote, *args, **kwargs).decode().strip()
         now = datetime.now(timezone.utc)
         window = min(profile.policy.max_approval_seconds, profile.policy.max_batch_seconds + 300)
         approval = dict(approval_record(profile, owner=identity.actor),
@@ -427,7 +332,7 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
                 raise ValidationError("academic_invalid_activation_accepted")
             require(store.read()==before, "academic_rejection_mutated_state")
         receipt = claim_frozen_local(store, **args)
-        reopened = GitJournal(checks=checks, configuration=store.configuration)
+        reopened = GitJournal(checks=store.checks, configuration=store.configuration)
         after = reopened.read()
         require(receipt["claim_commit"]==after[0] and receipt["execution_authorized"] is False,
                 "academic_claim_readback")

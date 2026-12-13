@@ -42,7 +42,11 @@ class JournalConfiguration:
         require(self.profile_blob is None or (
                 isinstance(self.profile_blob, str) and HEX.fullmatch(self.profile_blob)),
                 "store_profile_binding")
-        if self.experiment_directory is not None:
+        if self.experiment_directory is None:
+            # Historical infrastructure is metadata, not an executable store.
+            require(self.read_only and self.activation_path is None
+                    and self.infrastructure_sha256 is None, "store_execution_contract")
+        else:
             require(isinstance(self.experiment_directory, str)
                     and re.fullmatch(
                         r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
@@ -50,9 +54,7 @@ class JournalConfiguration:
             require(re.fullmatch(r"refs/heads/experiment/[a-z0-9]+(?:-[a-z0-9]+)*",
                                  self.ref), "store_experiment_ref")
             require(self.profile_blob is not None, "store_profile_binding")
-        if self.activation_path is not None or self.infrastructure_sha256 is not None:
-            require(self.experiment_directory is not None
-                    and self.activation_path == "pipeline/.auditor-activation.json"
+            require(self.activation_path == "pipeline/.auditor-activation.json"
                     and isinstance(self.infrastructure_sha256, str)
                     and HEX.fullmatch(self.infrastructure_sha256),
                     "store_infrastructure_binding")

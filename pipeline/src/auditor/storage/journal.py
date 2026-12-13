@@ -8,7 +8,6 @@ Only metadata that has separately been approved for publication may be sent.
 import json
 import subprocess
 import tempfile
-from pathlib import Path
 
 from dataclasses import dataclass
 from typing import Callable
@@ -26,7 +25,7 @@ MAX_STATE_BYTES = 1_000_000
 class JournalChecks:
     identity: Callable
     result: Callable
-    activation: Callable | None = None
+    activation: Callable
 
 
 class GitJournal:
@@ -34,10 +33,11 @@ class GitJournal:
         require(type(configuration) is JournalConfiguration, "store_configuration")
         self.checks = checks
         self._configuration = configuration
-        require(isinstance(configuration.remote, Path) or configuration.read_only
-                or configuration.activation_path is not None, "store_execution_contract")
-        if configuration.activation_path is not None:
-            require(callable(checks.activation), "store_activation_check")
+        require(configuration.experiment_directory is not None
+                and configuration.activation_path is not None,
+                "store_execution_contract")
+        require(type(checks) is JournalChecks and callable(checks.identity)
+                and callable(checks.result) and callable(checks.activation), "store_checks")
 
     @property
     def configuration(self):
@@ -73,12 +73,8 @@ class GitJournal:
         require(p.returncode == 0, "git_operation_rejected")
         return p.stdout
 
-    def _validate_result(self,bundle,batch,claim_commit):
-        return self.checks.result(bundle,batch,claim_commit)
-
     def _path(self, name):
-        owner = self.configuration.experiment_directory
-        return name if owner is None else owner + "/" + name
+        return self.configuration.experiment_directory + "/" + name
 
     def _tree_entries(self, directory, sha):
         """Read exact paths, modes, object types and IDs without Git quoting."""
@@ -96,8 +92,6 @@ class GitJournal:
 
     def _frozen_entries(self, directory):
         """All genesis files except the journal are immutable until terminal."""
-        if self.configuration.experiment_directory is None:
-            return {}
         frozen = self._tree_entries(directory, self.genesis)
         journal_path = self._path(FILE).encode()
         require(journal_path in frozen, "store_tree")
@@ -106,15 +100,14 @@ class GitJournal:
         require(profile == b"100644 blob " + self.configuration.profile_blob.encode(),
                 "store_profile_binding")
         owner = self.configuration.experiment_directory.encode() + b"/"
-        if self.configuration.infrastructure_sha256 is not None:
-            path = self._path("infrastructure.json")
-            require(self._managed_blob(frozen, path), "store_infrastructure_binding")
-            raw = self._run_git(directory, "show", self.genesis + ":" + path)
-            require(0 < len(raw) <= 100_000
-                    and digest(raw) == self.configuration.infrastructure_sha256,
-                    "store_infrastructure_binding")
-            require(self.configuration.activation_path.encode() not in frozen,
-                    "store_genesis_state")
+        path = self._path("infrastructure.json")
+        require(self._managed_blob(frozen, path), "store_infrastructure_binding")
+        raw = self._run_git(directory, "show", self.genesis + ":" + path)
+        require(0 < len(raw) <= 100_000
+                and digest(raw) == self.configuration.infrastructure_sha256,
+                "store_infrastructure_binding")
+        require(self.configuration.activation_path.encode() not in frozen,
+                "store_genesis_state")
         require(not any(path.startswith(owner + b"result-")
                         or path == owner + b"manifest.json" for path in frozen),
                 "store_genesis_state")
@@ -165,12 +158,6 @@ class GitJournal:
         require(raw == encode(value) or raw == encode(value)+b"\n", "store_encoding")
         index_state(value, identity_check=self.checks.identity)
         expected={path.encode(), *frozen}
-        if (self.configuration.experiment_directory is None
-                and self.configuration.profile_blob is not None):
-            require(self._managed_blob(entries, PROFILE_FILE)
-                    and self._run_git(directory, "show", sha + ":" + PROFILE_FILE)
-                    == encode({"profile_blob": self.configuration.profile_blob}), "store_profile_binding")
-            expected.add(PROFILE_FILE.encode())
         for batch in value["batches"]:
             if "result" not in batch:
                 continue
@@ -182,12 +169,12 @@ class GitJournal:
             data=self._run_git(directory,"show",sha+":"+name)
             require(len(data)<=MAX_RESULT_BYTES and digest(data)==r["bundle_sha256"],"store_result_digest")
             bundle=json.loads(data)
-            require(data==encode(bundle) and self._validate_result(bundle,batch,r["claim_commit"])==r["totals"],
+            require(data==encode(bundle) and self.checks.result(bundle,batch,r["claim_commit"])==r["totals"],
                     "store_result_binding")
             require(all(row["finished_at"] is None or utc(row["finished_at"])<=utc(r["recorded_at"])
                         for row in bundle["ledger"]),"store_result_time")
         activation = self.configuration.activation_path
-        if activation is not None and activation.encode() in entries:
+        if activation.encode() in entries:
             require(self._managed_blob(entries, activation), "store_tree")
             expected.add(activation.encode())
         require(set(entries)==expected,"store_tree")
@@ -195,8 +182,6 @@ class GitJournal:
 
     def _activation_entry(self, directory, sha):
         path = self.configuration.activation_path
-        if path is None:
-            return b""
         return self._run_git(directory, "ls-tree", "-z", sha, "--", path)
 
     def _verify_history_step(self, directory, previous_sha, previous, sha, candidate):
@@ -204,34 +189,33 @@ class GitJournal:
                               sha).decode().split() == [sha, previous_sha], "store_history")
         activation = self.configuration.activation_path
         reservation_parent = previous_sha
-        if activation is not None:
-            before = self._activation_entry(directory, previous_sha)
-            after = self._activation_entry(directory, sha)
-            batches = previous["batches"]
-            if not before and after:
-                require(candidate == previous and len(batches) == 1
-                        and "claim" not in batches[-1] and not is_terminal(batches[-1])
-                        and batches[-1]["revision"] == self.genesis,
-                        "store_activation_transition")
-                config = self._run_git(directory, "show", sha + ":" + activation)
-                message = self.checks.activation(config, previous_sha, batches[-1])
-                actual = self._run_git(directory, "show", "-s", "--format=%B", sha)
-                require(actual.rstrip(b"\n") == message.encode(), "store_activation_message")
-                self._verify_tree_changes(directory, previous_sha, sha, {activation})
-                return digest(encode(candidate))
-            require(before == after, "store_activation_transition")
-            if len(candidate["batches"]) > len(batches):
-                require(not batches and not before and previous_sha == self.genesis
-                        and candidate["batches"][-1]["revision"] == self.genesis,
-                        "store_reservation_revision")
-            elif batches and "claim" not in batches[-1] and candidate["batches"] and "claim" in candidate["batches"][-1]:
-                claim = candidate["batches"][-1]["claim"]
-                require(bool(before) and claim["activation_sha"] == previous_sha,
-                        "store_claim_activation")
-                reservation_parent = claim["reservation_commit"]
-                require(self._run_git(directory, "rev-list", "--parents", "-n", "1",
-                                      previous_sha).decode().split()
-                        == [previous_sha, reservation_parent], "store_claim_activation")
+        before = self._activation_entry(directory, previous_sha)
+        after = self._activation_entry(directory, sha)
+        batches = previous["batches"]
+        if not before and after:
+            require(candidate == previous and len(batches) == 1
+                    and "claim" not in batches[-1] and not is_terminal(batches[-1])
+                    and batches[-1]["revision"] == self.genesis,
+                    "store_activation_transition")
+            config = self._run_git(directory, "show", sha + ":" + activation)
+            message = self.checks.activation(config, previous_sha, batches[-1])
+            actual = self._run_git(directory, "show", "-s", "--format=%B", sha)
+            require(actual.rstrip(b"\n") == message.encode(), "store_activation_message")
+            self._verify_tree_changes(directory, previous_sha, sha, {activation})
+            return digest(encode(candidate))
+        require(before == after, "store_activation_transition")
+        if len(candidate["batches"]) > len(batches):
+            require(not batches and not before and previous_sha == self.genesis
+                    and candidate["batches"][-1]["revision"] == self.genesis,
+                    "store_reservation_revision")
+        elif batches and "claim" not in batches[-1] and candidate["batches"] and "claim" in candidate["batches"][-1]:
+            claim = candidate["batches"][-1]["claim"]
+            require(bool(before) and claim["activation_sha"] == previous_sha,
+                    "store_claim_activation")
+            reservation_parent = claim["reservation_commit"]
+            require(self._run_git(directory, "rev-list", "--parents", "-n", "1",
+                                  previous_sha).decode().split()
+                    == [previous_sha, reservation_parent], "store_claim_activation")
         state_hash = verify_transition(previous, candidate, previous_commit=reservation_parent,
                                        identity_check=self.checks.identity)
         paths = {self._path(FILE)}
@@ -278,7 +262,6 @@ class GitJournal:
 
     def read_reservation(self, expected, *, activation_sha):
         """Read the reserved parent of the exact current activation or claim."""
-        require(self.configuration.activation_path is not None, "store_activation_configuration")
         require(isinstance(expected,str) and HEX.fullmatch(expected),"gate_journal_head")
         with tempfile.TemporaryDirectory() as directory:
             head,state=self._load(directory)
@@ -304,8 +287,7 @@ class GitJournal:
 
     def activate(self, config, *, expected_head, publication_approved=False):
         """Publish the one activation commit, never a claim or execution grant."""
-        require(not self.read_only and self.configuration.activation_path is not None,
-                "store_activation_configuration")
+        require(not self.read_only, "store_probe_read_only")
         require(publication_approved is True, "publication_approval")
         with tempfile.TemporaryDirectory() as directory:
             head, previous = self._load(directory)
@@ -337,17 +319,12 @@ class GitJournal:
 
     def close(self, *, expected_head, reason, publication_approved=False):
         """Explicit abandonment; never release budget or permit a replay."""
-        require(not self.read_only, "store_probe_read_only")
-        require(publication_approved is True, "publication_approval")
-        require(isinstance(expected_head, str) and HEX.fullmatch(expected_head),
-                "store_expected_head")
-        with tempfile.TemporaryDirectory() as directory:
-            head, previous = self._load(directory)
-            require(head == expected_head, "store_stale_head")
-            candidate = close_batch(previous, reason=reason, identity_check=self.checks.identity)
-            sha, state_hash = self._publish(directory, head, previous, candidate,
-                                            "Close abandoned auditor batch")
-            return {"closure_commit": sha, "state_sha256": state_hash}
+        def build(head, previous):
+            return close_batch(previous, reason=reason, identity_check=self.checks.identity), None, None
+        _, sha, state_hash = self._publish_transition(expected_head=expected_head,
+            publication_approved=publication_approved, build=build,
+            message="Close abandoned auditor batch")
+        return {"closure_commit": sha, "state_sha256": state_hash}
 
     def read_result(self, bundle_sha256):
         require(isinstance(bundle_sha256,str) and HEX.fullmatch(bundle_sha256),"result_digest")
@@ -361,8 +338,7 @@ class GitJournal:
                  activation_config=None):
         require(not self.read_only, "store_probe_read_only")
         if activation_config is not None:
-            require(self.configuration.activation_path is not None and bundle is None,
-                    "store_activation_configuration")
+            require(bundle is None, "store_activation_configuration")
             replacements = {self.configuration.activation_path: activation_config}
         else:
             raw = encode(candidate)

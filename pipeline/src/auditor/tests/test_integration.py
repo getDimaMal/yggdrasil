@@ -1,10 +1,8 @@
-import copy
 import json
 import os
 import subprocess
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
@@ -15,25 +13,18 @@ from unittest.mock import patch
 
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.infrastructure import JournalConfiguration
 from auditor.models.integrity import ValidationError, digest, encode, utc
-from auditor.models.journal import initial_state
 from auditor.services import authorization, planning
-from auditor.services.authorization import verify_claim_readback
-from auditor.services.owner import OwnerService, compose_journal, journal_checks
+from auditor.services.owner import OwnerService, compose_journal, observed_result_candidate
 from auditor.services.runner import run
 from auditor.storage.journal import GitJournal
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import (
-    ACTOR, BRANCH, EXPERIMENT, GENESIS, IDENTITY, MOCK_EXPERIMENT, REMOTE, REPOSITORY,
-    CurlFixture, JournalFixture, approval_record, envelope, init_local_journal,
-    local_journal, post_synthetic, reviewed_journal, workflow_records, reserve_local, claim_local, validate_mock_gate,
+    EXPERIMENT, GENESIS, IDENTITY, MOCK_EXPERIMENT, CurlFixture, approval_record,
+    envelope, init_experiment_journal, post_synthetic, reviewed_journal, workflow_records,
 )
 from auditor.tests.profile_fixture import ProfileFixture
-from auditor.tests.rehearsal import (
-    rehearsal_store, reserve_frozen_local, run_local_mock, simulate_batch,
-    simulate_full_batch,
-)
+from auditor.tests.rehearsal import rehearsal_store, reserve_frozen_local
 
 
 class TestMockTransport(unittest.TestCase):
@@ -90,97 +81,12 @@ class TestPlanLedgerIntegration(unittest.TestCase):
         self.assertEqual(sum(r["status"]=="reserved" for r in ledger.snapshot()),2)
 
 
-class TestMockExecution(unittest.TestCase):
-    def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.p=[EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
-        self.plan=planning.build_plan(activation_id="fixture",approval_ref="mock",
-            revision="a"*64,expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
-            prepared=self.p,reservations={p.identity["request_sha256"]:10000 for p in self.p},
-            provider_budgets={"fixture-provider":{"requests":3,"tokens":30000}},rights_ref="mock", experiment=EXPERIMENT)
-        self.sha="b"*64
-        self.reservation="c"*64
-        self.state=planning.reserve_batch(initial_state(),self.plan,self.p, experiment=MOCK_EXPERIMENT)
-        self.event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
-            run_attempt=1,before=self.reservation,after=self.sha,run_id="123",
-            message=authorization.activation_message(self.plan,self.reservation))
-        self.args=dict(plan=self.plan,prepared=self.p,journal_snapshot=(self.reservation,self.state),
-            reservation_commit=self.reservation,activation_sha=self.sha,event=self.event)
-        self.path=Path(self.tmp.name)/"mock.sqlite3"
-
-    def simulate(self,callback,**changes):
-        return simulate_batch(**{**self.args,"ledger_path":self.path,"mock_transport":callback,**changes})
-
-    def test_persists_mock_receipts_without_replay(self):
-        calls=[]
-        def mock(p):
-            calls.append(p.validator.id)
-            return encode(envelope(p))
-        r=self.simulate(mock)
-        self.assertEqual(calls,list(EXPERIMENT.validators()))
-        self.assertEqual(r["mode"],"mock")
-        self.assertEqual(r["canonical_changes"],0)
-        self.assertEqual(r["binding"]["reservation_commit"],self.reservation)
-        self.assertTrue(all(x["status"]=="provisional" for x in r["records"]))
-        self.assertTrue(all(x["status"]=="finished" for x in r["ledger"]))
-        with self.assertRaises(FileExistsError):
-            self.simulate(mock)
-        self.assertEqual(len(calls),3)
-
-    def test_stops_after_unknown_outcome(self):
-        calls=[]
-        def unknown(p):
-            calls.append(p.validator.id)
-            raise TimeoutError("not logged")
-        r=self.simulate(unknown)
-        self.assertEqual(len(calls),1)
-        self.assertEqual([x["status"] for x in r["records"]],
-                         ["transport_unknown_outcome","not_run","not_run"])
-        self.assertEqual(sum(x["status"]=="unknown" for x in r["ledger"]),1)
-
-    def test_stops_after_invalid_response(self):
-        calls=[]
-        def invalid(p):
-            calls.append(p.validator.id)
-            return b"not-json"
-        r=self.simulate(invalid)
-        self.assertEqual(len(calls),1)
-        self.assertEqual([x["status"] for x in r["records"]],
-                         ["invalid_response","not_run","not_run"])
-
-    def test_stops_after_usage_overrun(self):
-        calls=[]
-        def overrun(p):
-            calls.append(p.validator.id)
-            e=envelope(p)
-            e["usage"].update(prompt_tokens=10001,completion_tokens=1,total_tokens=10002)
-            return encode(e)
-        r=self.simulate(overrun)
-        self.assertEqual(len(calls),1)
-        self.assertEqual([x["status"] for x in r["records"]],
-                         ["provisional","not_run","not_run"])
-        self.assertTrue(any(x["receipt"] and x["receipt"]["reservation_exceeded"] for x in r["ledger"]))
-
-
 class TestLocalRehearsalIsolation(unittest.TestCase):
     def test_reserve_rejects_remote_before_io(self):
         store = reviewed_journal()
         with patch.object(store, "_publish_transition", side_effect=AssertionError("remote write")):
             with self.assertRaisesRegex(ValidationError, "academic_reservation_local_only"):
                 reserve_frozen_local(store, {}, [], expected_head=GENESIS)
-
-    def test_rejects_invalid_plan_without_changing_genesis(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)/"journal.git"
-            root.mkdir()
-            store = init_local_journal(root)
-            self.assertEqual(store.read(), (store.genesis, initial_state()))
-            plan = dict(activation_id="fixture", approval_ref="fixture", rights_ref="fixture",
-                        revision="a"*64, expires_at="2099-01-01T00:00:00+00:00")
-            with self.assertRaisesRegex(ValidationError, "academic_request_set"):
-                reserve_frozen_local(store, plan, [], expected_head=store.genesis)
-            self.assertEqual(store.read(), (store.genesis, initial_state()))
 
     def test_claim_rejects_remote_before_io(self):
         from auditor.tests.rehearsal import claim_frozen_local
@@ -193,43 +99,6 @@ class TestLocalRehearsalIsolation(unittest.TestCase):
     def test_publication_rejects_remote(self):
         with self.assertRaisesRegex(ValidationError,"academic_publication_local_only"):
             rehearsal_store(reviewed_journal(), experiment=EXPERIMENT)
-
-
-class TestClaimReadbackIntegration(unittest.TestCase):
-    def setUp(self):
-        self.fixture = JournalFixture(self.addCleanup)
-
-    def args(self):
-        a = self.fixture.setup_reservation()
-        before = self.fixture.store.read()
-        binding = validate_mock_gate(a["plan"], a["prepared"], before, a["reservation_commit"],
-                                     a["activation_sha"], a["event"], experiment=MOCK_EXPERIMENT, identity=IDENTITY)
-        claim = claim_local(self.fixture.store, **a)
-        return dict(before=before, after=self.fixture.store.read(), binding=binding,
-                    nonce=claim["claim_nonce"], experiment=MOCK_EXPERIMENT, identity=IDENTITY), claim
-
-    def test_verifies_exact_durable_claim(self):
-        args, claim = self.args()
-        result = verify_claim_readback(**args)
-        self.assertEqual(result["claim_commit"], claim["claim_commit"])
-        self.assertEqual(result["state_sha256"], digest(encode(args["after"][1])))
-        self.assertIs(result["execution_authorized"], False)
-
-    def test_rejects_wrong_runner_reservation_and_missing_claim(self):
-        args, _ = self.args()
-        for changes in (dict(binding=dict(args["binding"], run_id="124")),
-                        dict(binding=dict(args["binding"], reservation_commit="d"*64)),
-                        dict(nonce="f"*64),
-                        dict(observed_required=True)):
-            with self.subTest(changes=changes), self.assertRaises(ValidationError):
-                verify_claim_readback(**{**args, **changes})
-        head, state = args["after"]
-        invalid = copy.deepcopy(state)
-        del invalid["batches"][0]["claim"]
-        with self.assertRaises(ValidationError):
-            verify_claim_readback(**{**args, "after": (head, invalid)})
-        with self.assertRaisesRegex(ValidationError, "academic_claim_expired"):
-            verify_claim_readback(**{**args, "now": "2099-01-01T00:00:00+00:00"})
 
 
 class TestValidatorCohortIntegration(unittest.TestCase):
@@ -253,163 +122,6 @@ class TestValidatorCohortIntegration(unittest.TestCase):
         self.assertIsNone(r["accepted_relation"])
         with self.assertRaisesRegex(ValidationError,"validator_set"):
             EXPERIMENT.compare([*ps[:2],ps[0]],[])
-
-
-class TestFullIntegration(unittest.TestCase):
-    def setUp(self):
-        self.fixture = JournalFixture(self.addCleanup)
-
-    def args(self):
-        ps=[EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
-        caps={"fixture-provider":{"requests":3,"tokens":24000}}
-        plan=planning.build_plan(activation_id="full-fixture",approval_ref="fixture",
-            rights_ref="fixture",revision="a"*64,
-            expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
-            prepared=ps,reservations={p.identity["request_sha256"]:
-                8000 for p in ps},
-            provider_budgets=caps, experiment=EXPERIMENT)
-        r=reserve_local(self.fixture.store, plan,ps,expected_head=self.fixture.genesis,publication_approved=True)
-        head=r["reservation_commit"]
-        event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
-            run_attempt=1,before=head,after="b"*64,run_id="123",
-            message=authorization.activation_message(plan,head))
-        return dict(store=self.fixture.store,plan=plan,prepared=ps,reservation_commit=head,
-            activation_sha="b"*64,event=event,ledger_path=Path(self.fixture.tmp.name)/"full.sqlite3")
-
-    def test_three_models_complete_and_replay_rejected(self):
-        a=self.args()
-        r=simulate_full_batch(**a)
-        self.assertEqual(r["fixture_calls"],list(EXPERIMENT.validators()))
-        self.assertEqual(r["inference_calls"],0)
-        self.assertEqual(r["receipt"]["totals"]["provisional"],3)
-        self.assertEqual(r["receipt"]["totals"]["reported_tokens"],90)
-        with self.assertRaises(ValidationError):
-            simulate_full_batch(**{**a,"ledger_path":Path(self.fixture.tmp.name)/"replay.sqlite3"})
-
-    def test_http_failure_stops_and_is_persisted(self):
-        r=simulate_full_batch(**self.args(),fault="unavailable")
-        self.assertEqual(len(r["fixture_calls"]),1)
-        self.assertEqual([x["status"] for x in r["records"]],
-                         ["unavailable","not_run","not_run"])
-        self.assertEqual(r["receipt"]["totals"]["usage_unknown"],1)
-
-    def test_invalid_response_stops_and_is_persisted(self):
-        r=simulate_full_batch(**self.args(),fault="invalid_response")
-        self.assertEqual(len(r["fixture_calls"]),1)
-        self.assertEqual(r["records"][0]["status"],"invalid_response")
-        self.assertEqual(r["receipt"]["totals"]["not_run"],2)
-
-    def test_overrun_stops_and_is_persisted(self):
-        r=simulate_full_batch(**self.args(),fault="overrun")
-        self.assertEqual(len(r["fixture_calls"]),1)
-        self.assertEqual(r["receipt"]["totals"]["overruns"],1)
-        self.assertEqual(r["receipt"]["totals"]["not_run"],2)
-
-    def test_production_remote_rejected_before_execution(self):
-        a=self.args()
-        with self.assertRaisesRegex(ValidationError,"local_mock_only"):
-            simulate_full_batch(**{**a,"store":reviewed_journal()})
-
-
-class TestMockLifecycle(unittest.TestCase):
-    def setUp(self):
-        self.fixture = JournalFixture(self.addCleanup)
-
-    def args(self):
-        a = self.fixture.setup_reservation()
-        del a["publication_approved"]
-        return a
-
-    def invoke(self, a, name="one", store=None, callback=None):
-        return run_local_mock(**a,store=self.fixture.store if store is None else store,
-            ledger_path=Path(self.fixture.tmp.name)/(name+".sqlite3"),
-            mock_transport=callback if callback is not None else
-                lambda p:encode(envelope(p)))
-
-    def test_claim_then_execute_and_replay_on_new_ledger(self):
-        a=self.args()
-        calls=[]
-        def mock(p):
-            calls.append(p.validator.id)
-            return encode(envelope(p))
-        r=self.invoke(a,callback=mock)
-        self.assertEqual(r["records"][0]["status"],"provisional")
-        self.assertEqual(r["canonical_changes"],0)
-        self.assertEqual(r["binding"]["claim_commit"],self.fixture.store.read()[0])
-        self.assertEqual(calls,["validator-a"])
-        other=local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
-        with self.assertRaises(ValidationError):
-            self.invoke(a,"second",other,mock)
-        self.assertEqual(calls,["validator-a"])
-        self.assertFalse((Path(self.fixture.tmp.name)/"second.sqlite3").exists())
-
-    def test_concurrent_controllers_only_one_calls_mock(self):
-        a=self.args()
-        barrier=Barrier(2,timeout=10)
-        lock=Lock()
-        calls=[]
-        def worker(i):
-            other=local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
-            original=other._run_git
-            def sync(directory,*args,**kwargs):
-                if args[0]=="push":
-                    barrier.wait()
-                return original(directory,*args,**kwargs)
-            other._run_git=sync
-            def mock(p):
-                with lock:
-                    calls.append(i)
-                return encode(envelope(p))
-            try:
-                return self.invoke(a,str(i),other,mock)
-            except ValidationError:
-                return None
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            results=list(pool.map(worker,range(2)))
-        self.assertEqual(sum(x is not None for x in results),1)
-        self.assertEqual(len(calls),1)
-
-    def test_lost_claim_ack_prevents_any_mock_and_retry(self):
-        a=self.args()
-        original=self.fixture.store._run_git
-        def lost(directory,*args,**kwargs):
-            result=original(directory,*args,**kwargs)
-            if args[0]=="push":
-                raise ValidationError("git_operation_unknown")
-            return result
-        self.fixture.store._run_git=lost
-        def forbidden(p):
-            self.fail("unexpected callback")
-        with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):
-            self.invoke(a,callback=forbidden)
-        other=local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
-        self.assertIn("claim",other.read()[1]["batches"][-1])
-        with self.assertRaises(ValidationError):
-            self.invoke(a,"second",other,forbidden)
-
-    def test_failed_mock_is_not_resumable(self):
-        a=self.args()
-        def fail(p):
-            raise TimeoutError("fixture")
-        r=self.invoke(a,callback=fail)
-        self.assertEqual(r["records"][0]["status"],"transport_unknown_outcome")
-        with self.assertRaises(ValidationError):
-            self.invoke(a,"retry")
-
-    def test_invalid_event_and_existing_ledger_do_not_consume(self):
-        a=self.args()
-        with self.assertRaisesRegex(ValidationError,"gate_event"):
-            self.invoke(dict(a,event=dict(a["event"],run_attempt=2)))
-        (Path(self.fixture.tmp.name)/"one.sqlite3").touch()
-        with self.assertRaisesRegex(ValidationError,"mock_ledger_exists"):
-            self.invoke(a)
-        self.assertEqual(self.fixture.store.read()[0],a["reservation_commit"])
-
-    def test_production_remote_disabled(self):
-        a=self.args()
-        with self.assertRaisesRegex(ValidationError,"local_mock_only"):
-            self.invoke(a,store=reviewed_journal())
-        self.assertEqual(self.fixture.store.read()[0],a["reservation_commit"])
 
 
 class TestOwnerRunnerIntegration(unittest.TestCase):
@@ -497,7 +209,6 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             stack.enter_context(patch(module + ".datetime", WallClock))
 
     def _compose_owner(self):
-        checks = journal_checks(self.experiment, self.identity)
         profile = self.experiment.profile
 
         infrastructure_path = self.root / "infrastructure.json"
@@ -522,25 +233,13 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             infrastructure_path, digest(infrastructure_bytes),
             profile.profile_blob, profile.validators[0].provider.credential_ref,
         )
-        seed = GitJournal(checks=checks, configuration=JournalConfiguration(
-            self.local, self.ref, "a"*64, 45, profile_blob=profile.profile_blob,
-            experiment_directory=self.owner_directory, activation_path=self.identity.activation_path,
-            infrastructure_sha256=trust.infrastructure_sha256))
-        def git(*args, **kwargs):
-            return seed._run_git(self.local, *args, **kwargs).decode().strip()
-        git("init", "--bare", "--object-format=sha256")
         files = {path.relative_to(self.root).as_posix(): path.read_bytes()
                  for path in (self.root / "data").rglob("*") if path.is_file()}
-        files.update({
-            self.owner_directory + "/profile.json": (self.root / self.profile.entry["profile"]).read_bytes(),
-            self.owner_directory + "/infrastructure.json": infrastructure_bytes,
-            self.owner_directory + "/reservations.json": encode(initial_state()),
-            "pipeline/src/runner.py": b"reviewed fixture code",
-        })
-        empty = git("mktree", input_bytes=b"")
-        tree = seed._replace_tree_files(self.local, empty, files)
-        self.revision = git("commit-tree", tree, "-m", "Freeze experiment fixture")
-        git("update-ref", self.ref, self.revision)
+        files["pipeline/src/runner.py"] = b"reviewed fixture code"
+        seed = init_experiment_journal(self.local, experiment=self.experiment,
+            identity=self.identity, infrastructure=infrastructure_bytes,
+            experiment_directory=self.owner_directory, files=files)
+        self.revision = seed.genesis
         identity, config, runtime = load_infrastructure(trust, reviewed_revision=self.revision)
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(
@@ -823,6 +522,84 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual(receipt["totals"]["usage_unknown"], 1)
         self.assertEqual(receipt["totals"]["not_run"], 2)
         self.assertEqual(receipt["totals"]["provisional"], 0)
+
+
+    def test_lost_claim_acknowledgment_burns_claim_without_transport(self):
+        original = self.store._run_git
+
+        def lost(directory, *args, **kwargs):
+            value = original(directory, *args, **kwargs)
+            if args[0] == "push":
+                raise ValidationError("git_operation_unknown")
+            return value
+
+        self.store._run_git = lost
+        try:
+            with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
+                self.run_job()
+        finally:
+            self.store._run_git = original
+        self.assertIn("claim", self.store.read()[1]["batches"][-1])
+        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+        with self.assertRaises(ValidationError):
+            self.owner.claim(self.plan, expected_head=self.activation, event=self.event,
+                activation_sha=self.activation, run=self.run_record, job=self.job_record,
+                publication_approved=True)
+
+    def test_existing_job_directory_rejected_before_claim(self):
+        (self.root / "auditor-live-123").mkdir()
+        with self.assertRaises(FileExistsError):
+            self.run_job()
+        self.assertEqual(self.store.read(), self.before)
+        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+
+    def test_invalid_result_bundle_rejected_before_push(self):
+        self.run_job()
+        before = self.store.read()
+        candidate, bundle, _ = observed_result_candidate(before, run=self.final_run,
+            job=self.final_job, read_job_logs=lambda *_: "\n".join(self.lines),
+            identity=self.identity, experiment=self.experiment)
+        invalid = dict(bundle, canonical_changes=1)
+        original = self.store._run_git
+        pushes = []
+
+        def watch(directory, *args, **kwargs):
+            if args[0] == "push":
+                pushes.append(args)
+            return original(directory, *args, **kwargs)
+
+        self.store._run_git = watch
+        try:
+            with self.assertRaisesRegex(ValidationError, "store_result_missing"):
+                self.store._publish_transition(expected_head=before[0], publication_approved=True,
+                    build=lambda *_: (candidate, invalid, None), message="Invalid fixture")
+        finally:
+            self.store._run_git = original
+        self.assertEqual(pushes, [])
+        self.assertEqual(self.store.read(), before)
+
+    def test_result_bundle_cannot_be_removed_or_changed(self):
+        self.run_job()
+        receipt = self.finalize()
+        head, _ = self.store.read()
+        path = self.owner_directory + "/result-" + receipt["bundle_sha256"] + ".json"
+
+        def git(*args, **kwargs):
+            return self.store._run_git(self.local, *args, **kwargs).decode().strip()
+
+        git("read-tree", head)
+        git("update-index", "--force-remove", "--", path)
+        missing = git("write-tree")
+        changed = self.store._replace_tree_files(self.local, head, {path: b"{}"})
+        for tree, error in ((missing, "store_result_missing"), (changed, "store_result_digest")):
+            with self.subTest(error=error):
+                bad = git("commit-tree", tree, "-p", head, "-m", "Tampered fixture")
+                git("update-ref", self.ref, bad, head)
+                try:
+                    with self.assertRaisesRegex(ValidationError, error):
+                        self.store.read()
+                finally:
+                    git("update-ref", self.ref, head, bad)
 
 
 class TestProfileRehearsalIntegration(unittest.TestCase):

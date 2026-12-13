@@ -5,23 +5,20 @@ from auditor.manifests import load_infrastructure
 from auditor.tests.profile_fixture import ProfileFixture, digest as fixture_digest, encode as fixture_encode
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.context import ExecutionTrust, ExecutionContext
-from auditor.models.integrity import digest, encode, require, HEX
-from auditor.models.journal import initial_state, is_terminal
+from auditor.models.integrity import digest, encode, require
+from auditor.models.journal import initial_state
 from auditor.services import planning, publication, authorization
 from auditor.services.experiment import Experiment
 from auditor.services.owner import compose_journal
 from auditor.services.owner import journal_checks
-from auditor.storage.journal import GitJournal, JournalChecks, FILE
+from auditor.storage.journal import GitJournal
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
-from functools import partial
 from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 import json
-import secrets
-import subprocess
 import tempfile
 
 # All shared execution tests use fabricated data, never a repository experiment.
@@ -107,99 +104,11 @@ DEPLOYMENT = ExecutionTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTUR
     PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.credential_ref)
 _, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT, reviewed_revision="a"*64)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
-PROBE_REF = "refs/heads/experiment/test-only-auditor-probe"
 
 def reviewed_journal():
     """Fabricated remote configuration for rejection/metadata checks only."""
     return compose_journal(configuration=STORAGE, experiment=EXPERIMENT,
         context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
-
-
-def probe_journal():
-    return GitJournal(checks=REVIEWED_JOURNAL_CHECKS,
-        configuration=replace(STORAGE, ref=PROBE_REF, read_only=True))
-
-
-def local_journal(*, remote, genesis):
-    """Only an absolute local path; synthetic identity exceptions never escape."""
-    require(isinstance(remote, Path) and remote.is_absolute(), "local_mock_only")
-    checks = JournalChecks(
-        partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
-        partial(publication.validate_mock_bundle, experiment=EXPERIMENT))
-    return GitJournal(checks=checks,
-        configuration=JournalConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
-
-
-def validate_mock_gate(plan, prepared, journal_snapshot, reservation_commit,
-                  activation_sha, event, *, identity=None, experiment, now=None):
-    """Synthetic-only execution boundary; not an academic authorization."""
-    binding = authorization.validate_reservation_binding(plan, journal_snapshot, reservation_commit,
-                                           activation_sha, event, now=now, identity=identity,experiment=experiment)
-    # Regenerate the exact synthetic requests for this isolated fixture.
-    require(plan["scope"] == "synthetic", "live_execution_disabled")
-    require(0 < len(prepared) <= len(experiment.validators()), "gate_batch_size")
-    for p in prepared:
-        require(p == experiment.prepare_synthetic(p.validator.id), "gate_prepared")
-    expected = sorted((p.identity for p in prepared), key=lambda i:i["request_sha256"])
-    require(encode(expected) == encode([a["identity"] for a in plan["attempts"]]),
-            "gate_request_set")
-    return binding
-
-
-def _require_local(store, code):
-    require(not store.read_only, "store_probe_read_only")
-    require(isinstance(store.configuration.remote, Path) and store.configuration.remote.is_dir(), code)
-
-
-def reserve_local(store, plan, prepared, *, expected_head, publication_approved=False,
-                  experiment=MOCK_EXPERIMENT):
-    """Fixture-only reservation; use the same persistence transaction as the owner."""
-    _require_local(store, "store_reservation_local_only")
-    require(isinstance(expected_head, str) and HEX.fullmatch(expected_head), "store_expected_head")
-    def build(head, previous):
-        candidate = planning.reserve_batch(previous, plan, prepared, experiment=experiment)
-        return candidate, None, candidate["batches"][-1]["plan_sha256"]
-    plan_hash, sha, state_hash = store._publish_transition(
-        expected_head=expected_head, publication_approved=publication_approved,
-        build=build, message="Reserve synthetic fixture")
-    return {"reservation_commit": sha, "previous_commit": expected_head,
-            "state_sha256": state_hash, "plan_sha256": plan_hash}
-
-
-def claim_local(store, *, plan, prepared, reservation_commit, activation_sha, event,
-                publication_approved=False):
-    """Consume a local synthetic claim via the shared CAS, never a remote run."""
-    _require_local(store, "store_claim_local_only")
-    require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit), "store_expected_head")
-    nonce = secrets.token_hex(32)
-    def build(head, previous):
-        binding = validate_mock_gate(plan, prepared, (head, previous),
-            reservation_commit, activation_sha, event, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
-        candidate = planning.claim_batch(previous, binding=binding, nonce=nonce,
-                                         experiment=MOCK_EXPERIMENT)
-        return candidate, None, binding
-    binding, sha, state_hash = store._publish_transition(expected_head=reservation_commit,
-        publication_approved=publication_approved, build=build, message="Claim synthetic fixture")
-    return {**binding, "claim_commit": sha, "claim_nonce": nonce, "state_sha256": state_hash}
-
-
-def finalize_local_mock(store, result, *, expected_head):
-    """Keep fabricated receipts separate from the live publication service."""
-    require(not store.read_only and isinstance(store.configuration.remote, Path)
-            and store.configuration.remote.is_dir(), "result_local_only")
-    require(isinstance(expected_head, str) and HEX.fullmatch(expected_head), "store_expected_head")
-    def build(head, previous):
-        require(bool(previous["batches"]), "result_claim")
-        batch = previous["batches"][-1]
-        require("claim" in batch and not is_terminal(batch), "result_already_finalized")
-        bundle = publication.build_bundle(result, batch, head, experiment=EXPERIMENT)
-        pointer = publication.result_pointer(bundle, batch, head, experiment=EXPERIMENT)
-        candidate = json.loads(encode(previous))
-        candidate["batches"][-1]["result"] = pointer
-        return candidate, bundle, pointer
-    pointer, sha, state_hash = store._publish_transition(expected_head=expected_head,
-        publication_approved=True, build=build, message="Finalize synthetic fixture")
-    return {"result_commit": sha, "state_sha256": state_hash, **pointer}
 
 
 PROVIDERS = {
@@ -243,64 +152,34 @@ def provider_wire_fixture(prepared):
     return replace(prepared, validator=validator, body=raw)
 
 
-def init_local_journal(root, *, factory=local_journal):
-    # Git commands use the existing bounded, silent store helper, never a
-    # real remote, credentials, checkout, or hooks.
-    require(isinstance(root, Path) and root.is_absolute() and root.is_dir(), "local_mock_only")
-    seed = factory(remote=root, genesis="a"*64)
-    require(seed.configuration.remote == root, "local_mock_only")
-    seed._run_git(root, "init", "--bare", "--object-format=sha256")
-    blob = seed._run_git(root, "hash-object", "-w", "--stdin",
-                     input_bytes=encode(initial_state())).decode().strip()
-    entries = ["100644 blob "+blob+"\t"+FILE]
-    if seed.configuration.profile_blob is not None:
-        from auditor.storage.journal import PROFILE_FILE
-        pin = seed._run_git(root, "hash-object", "-w", "--stdin",
-            input_bytes=encode({"profile_blob": seed.configuration.profile_blob})).decode().strip()
-        entries.append("100644 blob "+pin+"\t"+PROFILE_FILE)
-    tree = seed._run_git(root, "mktree",
-        input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
-    genesis = seed._run_git(root, "commit-tree", tree, "-m", "Local academic rehearsal").decode().strip()
-    seed._run_git(root, "update-ref", seed.ref, genesis)
-    return factory(remote=root, genesis=genesis)
+def init_experiment_journal(root, *, experiment, identity, infrastructure,
+                            experiment_directory, files=None):
+    """Freeze a parented current-format experiment in a disposable local repository."""
+    require(isinstance(root, Path) and root.is_absolute() and root.is_dir()
+            and not any(root.iterdir()), "local_fixture_repository")
+    profile = experiment.profile
+    checks = journal_checks(experiment, identity)
+    configuration = JournalConfiguration(root, identity.ref, "a"*64, 45,
+        profile_blob=profile.profile_blob, experiment_directory=experiment_directory,
+        activation_path=identity.activation_path, infrastructure_sha256=digest(infrastructure))
+    seed = GitJournal(checks=checks, configuration=configuration)
 
+    def git(*args, **kwargs):
+        return seed._run_git(root, *args, **kwargs).decode().strip()
 
-class JournalFixture:
-    def __init__(self, add_cleanup):
-        self.tmp = tempfile.TemporaryDirectory()
-        add_cleanup(self.tmp.cleanup)
-        self.remote = Path(self.tmp.name)/"journal.git"
-        self.remote.mkdir()
-        self.store = init_local_journal(self.remote)
-        self.genesis = self.store.genesis
-        self.p = EXPERIMENT.prepare_synthetic("validator-a")
-    def git(self,*args,data=None):
-        return subprocess.run(["git","-C",str(self.remote),"-c","user.name=fixture",
-            "-c","user.email=fixture@example.invalid",*args],input=data,
-            stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True).stdout.decode().strip()
-    def commit(self,state,parent=None):
-        blob=self.git("hash-object","-w","--stdin",data=encode(state))
-        tree=self.git("mktree",data=("100644 blob "+blob+"\treservations.json\n").encode())
-        return self.git("commit-tree",tree,* (["-p",parent] if parent else []),"-m","fixture")
-    def plan(self,activation="a"):
-        return planning.build_plan(activation_id=activation,approval_ref="fixture",revision="a"*64,
-            expires_at=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),
-            prepared=[self.p],reservations={self.p.identity["request_sha256"]:10000},
-            provider_budgets={"fixture-provider":{"requests":1,"tokens":10000}},rights_ref="fixture", experiment=EXPERIMENT)
-    def reserve(self,head,activation="a",approved=True):
-        return reserve_local(self.store, self.plan(activation),[self.p],
-                                  expected_head=head,publication_approved=approved)
-
-    def setup_reservation(self):
-        plan = self.plan()
-        r = reserve_local(self.store, plan,[self.p],expected_head=self.genesis,
-                               publication_approved=True)
-        head = r["reservation_commit"]
-        event = dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
-                     run_attempt=1,before=head,after="b"*64,run_id="123",
-                     message=authorization.activation_message(plan,head))
-        return dict(plan=plan,prepared=[self.p],reservation_commit=head,
-                    activation_sha="b"*64,event=event,publication_approved=True)
+    git("init", "--bare", "--object-format=sha256")
+    managed = {experiment_directory + "/profile.json": profile.manifest_bytes,
+               experiment_directory + "/infrastructure.json": infrastructure,
+               experiment_directory + "/reservations.json": encode(initial_state())}
+    files = dict(files or {})
+    require(not set(files) & set(managed), "local_fixture_repository")
+    files.update(managed)
+    empty = git("mktree", input_bytes=b"")
+    parent = git("commit-tree", empty, "-m", "Unrelated project history")
+    tree = seed._replace_tree_files(root, empty, files)
+    genesis = git("commit-tree", tree, "-p", parent, "-m", "Freeze experiment fixture")
+    git("update-ref", identity.ref, genesis)
+    return GitJournal(checks=checks, configuration=replace(configuration, genesis=genesis))
 
 
 def approval_record(profile, *, owner=ACTOR):

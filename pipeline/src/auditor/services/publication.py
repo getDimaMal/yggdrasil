@@ -4,47 +4,25 @@ from datetime import datetime, timezone
 from auditor.models.integrity import digest, encode, HEX, require, utc
 from auditor.models.wire import receipt_usage_counts
 from auditor.models.receipts import (validate_receipt, validate_result_schema,
-    result_envelope, MAX_RESULT_BYTES, BINDING)
+    MAX_RESULT_BYTES, BINDING)
 from auditor.services.planning import verify_transition
 from auditor.adapters.github import (verify_observation_continuity,
     encode_receipt_lines, decode_receipt_lines)
-
-def validate_mock_bundle(bundle, batch, claim_commit,*,experiment):
-    return _validate_bundle(bundle,batch,claim_commit,academic_prepared=None,experiment=experiment)
 
 def _validate_bundle(bundle,batch,claim_commit,*,experiment,academic_prepared,live=False):
     policy=experiment.profile.policy
     validate_result_schema(bundle)
     require(len(encode(bundle)) <= policy.max_result_bytes, "result_size")
-    require(not live or academic_prepared is not None,"result_live_scope")
-    academic = academic_prepared is not None
-    if academic:
-        require(set(academic_prepared)=={a["identity"]["request_sha256"] for a in batch["attempts"]},
-                "result_coverage")
+    require(set(academic_prepared)=={a["identity"]["request_sha256"] for a in batch["attempts"]},
+            "result_coverage")
     return validate_receipt(bundle,batch,claim_commit,
-        mode="mock" if not academic else "live" if live else "rehearsal",
-        scope=experiment.profile.scope if academic else "synthetic",
-        prepared_for=(lambda identity: academic_prepared[identity["request_sha256"]]) if academic
-            else (lambda identity: experiment.prepare_synthetic(identity["validator_id"])),
+        mode="live" if live else "rehearsal", scope=experiment.profile.scope,
+        prepared_for=lambda identity: academic_prepared[identity["request_sha256"]],
         validate_decision=experiment.validate_live_decision if live else experiment.validate_decision,
-        usage_counts=receipt_usage_counts, expected_count=policy.max_requests if academic else None,
-        ordered=academic, allow_initial_not_run=academic, strict_expiry=live,
+        usage_counts=receipt_usage_counts, expected_count=policy.max_requests,
+        ordered=True, allow_initial_not_run=True, strict_expiry=live,
         min_spacing=policy.spacing_seconds if live else 0)
 
-
-def build_bundle(result,batch,claim_commit,*,experiment):
-    bundle=json.loads(encode(result_envelope(result)))
-    validate_mock_bundle(bundle,batch,claim_commit,experiment=experiment)
-    return bundle
-
-def result_pointer(bundle,batch,claim_commit,*,experiment,now=None):
-    totals=validate_mock_bundle(bundle,batch,claim_commit,experiment=experiment)
-    now=datetime.now(timezone.utc) if now is None else utc(now)
-    require(now>=utc(batch["claim"]["claimed_at"])
-        and all(row["finished_at"] is None or utc(row["finished_at"])<=now
-                for row in bundle["ledger"]),"result_time")
-    return {"claim_commit":claim_commit,"bundle_sha256":digest(encode(bundle)),
-            "recorded_at":now.isoformat(),"totals":totals}
 
 def validate_rehearsal_bundle(bundle,batch,claim_commit,*,experiment):
     views,expected=experiment.receipt_contexts()
