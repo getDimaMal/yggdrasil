@@ -67,7 +67,7 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Keep documentation concise, current and proportional to module complexity.
 - Describe responsibilities, interfaces, architectural relationships, usage, verification and relevant limitations.
 - Create additional documentation only when it serves a distinct purpose.
-- Update existing documentation instead of accumulating descriptions of historical changes.
+- Describe the current state only; update or remove superseded documentation in place. Do not maintain changelogs, dated progress entries, migration histories or implementation diaries in documentation. Use Git commits and pull requests for change history. Preserve required scientific evidence and operational audit records separately in their owning domains.
 - Document non-obvious behavior, contracts, constraints and design rationale rather than restating implementation.
 - Use verifiable references and preserve access to relevant historical records.
 - Do not expose secrets, private resources or machine-specific paths.
