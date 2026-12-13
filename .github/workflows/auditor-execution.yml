@@ -1,0 +1,70 @@
+name: Auditor experiment execution
+
+# Only the separately reviewed owner activation can enter the protected job.
+on:
+  push:
+    branches:
+      - 'experiment/*'
+    paths:
+      - 'pipeline/.auditor-activation.json'
+
+permissions:
+  contents: read
+
+jobs:
+  execute:
+    name: Authorized auditor experiment
+    if: >-
+      github.event_name == 'push' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.run_attempt == 1 &&
+      github.event.created == false &&
+      github.event.deleted == false &&
+      github.event.forced == false &&
+      startsWith(github.event.head_commit.message, 'Authorize auditor batch ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    environment: ai-auditor
+    env:
+      AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
+      AUDITOR_EXPERIMENT_REF: ${{ vars.AUDITOR_EXPERIMENT_REF }}
+      AUDITOR_EXPERIMENT_DIRECTORY: ${{ vars.AUDITOR_EXPERIMENT_DIRECTORY }}
+      AUDITOR_REVIEWED_REVISION: ${{ vars.AUDITOR_REVIEWED_REVISION }}
+      AUDITOR_PROFILE_BLOB: ${{ vars.AUDITOR_PROFILE_BLOB }}
+      AUDITOR_INFRASTRUCTURE_SHA256: ${{ vars.AUDITOR_INFRASTRUCTURE_SHA256 }}
+      AUDITOR_CREDENTIAL_REF: GROQ_API_KEY
+      AUDITOR_ACTIVATION_PARENT: ${{ github.event.before }}
+    steps:
+      - name: Checkout exact activation and its parent
+        run: |
+          set -euo pipefail
+          test "$AUDITOR_LIVE_ENABLED" = true
+          test "$AUDITOR_EXPERIMENT_REF" = "$GITHUB_REF"
+          [[ "$AUDITOR_ACTIVATION_PARENT" =~ ^[0-9a-f]{64}$ ]]
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $AUDITOR_ACTIVATION_PARENT"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = "$(printf 'A\tpipeline/.auditor-activation.json')"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify independent pins and reservation before credentials
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          python -m auditor.controllers.runner --preflight
+      - name: Verify one-use claim and execute approved batch
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set +x
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD/pipeline/src"
+          printf '%s' "$GROQ_API_KEY" | env -u GROQ_API_KEY python -m auditor.controllers.runner --execute

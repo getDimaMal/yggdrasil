@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from auditor.manifests import load_infrastructure
 from auditor.controllers.composition import verify_finalized_experiment
+from auditor.controllers.runner import compose_workflow
 from auditor.protocols import academic_alignment
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.integrity import ValidationError, digest, encode, utc
@@ -214,7 +215,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     def _compose_owner(self):
         profile = self.experiment.profile
 
-        infrastructure_path = self.root / "infrastructure.json"
+        infrastructure_path = self.root / self.owner_directory / "infrastructure.json"
         infrastructure_bytes = encode({
             "schema": "experiment-infrastructure",
             "version": 3,
@@ -239,6 +240,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         files = {path.relative_to(self.root).as_posix(): path.read_bytes()
                  for path in (self.root / "data").rglob("*") if path.is_file()}
         del files[self.profile.entry["profile"]]
+        del files[self.owner_directory + "/infrastructure.json"]
+        catalog = b'{"generated":[],"evidence_objects":[]}'
+        (self.root / "data/manifest.json").write_bytes(catalog)
+        files["data/manifest.json"] = catalog
         files["pipeline/src/runner.py"] = b"reviewed fixture code"
         seed = init_experiment_journal(self.local, experiment=self.experiment,
             identity=self.identity, infrastructure=infrastructure_bytes,
@@ -291,6 +296,13 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             "GITHUB_JOB": identity.job_key,
             "GITHUB_EVENT_PATH": str(self.root / "event.json"),
             "RUNNER_TEMP": str(self.root),
+            "AUDITOR_LIVE_ENABLED": "true",
+            "AUDITOR_EXPERIMENT_REF": identity.ref,
+            "AUDITOR_EXPERIMENT_DIRECTORY": self.owner_directory,
+            "AUDITOR_REVIEWED_REVISION": self.revision,
+            "AUDITOR_PROFILE_BLOB": self.context.deployment.profile_blob,
+            "AUDITOR_INFRASTRUCTURE_SHA256": self.context.deployment.infrastructure_sha256,
+            "AUDITOR_CREDENTIAL_REF": self.context.deployment.credential_ref,
         }
         self.raw_event = {
             "ref": identity.ref,
@@ -356,7 +368,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         return CurlFixture(prepared, body=encode(envelope(prepared, decision)))(args, **kw)
 
     def run_job(self, **changes):
-        args = dict(context=self.context, experiment=self.experiment,
+        experiment, context = compose_workflow(root=self.root, env=self.env)
+        args = dict(context=context, experiment=experiment,
             source_stream=self.profile.source_stream, verify_node=self.profile.verify_node,
             env=self.env, read_checkout=lambda: {"head": self.activation,
                 "parents": [self.reservation], "message": self.message,
@@ -373,6 +386,22 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         args = dict(expected_head=self.store.read()[0], run=self.final_run,
             job=self.final_job, read_job_logs=read_logs, publication_approved=True)
         return self.owner.finalize(**{**args, **changes})
+
+    def test_workflow_requires_independent_pins_and_owner_push(self):
+        for key, value in (
+            ("AUDITOR_LIVE_ENABLED", ""), ("AUDITOR_EXPERIMENT_REF", "refs/heads/dev"),
+            ("AUDITOR_REVIEWED_REVISION", ""), ("AUDITOR_PROFILE_BLOB", "0"*64),
+            ("AUDITOR_INFRASTRUCTURE_SHA256", "0"*64), ("AUDITOR_CREDENTIAL_REF", ""),
+            ("AUDITOR_EXPERIMENT_DIRECTORY", "data/studies/other/experiments/other"),
+            ("GITHUB_EVENT_NAME", "pull_request"), ("GITHUB_EVENT_NAME", "workflow_dispatch"),
+            ("GITHUB_REF", "refs/heads/dev"), ("GITHUB_RUN_ATTEMPT", "2"),
+            ("GITHUB_ACTOR", "other"), ("GITHUB_WORKFLOW_REF", "other"),
+            ("GITHUB_JOB", "verify"),
+        ):
+            with self.subTest(key=key, value=value), self.assertRaises(ValidationError):
+                compose_workflow(root=self.root, env=dict(self.env, **{key: value}))
+        self.assertEqual(self.store.read(), self.before)
+        self.assertEqual((self.keys, self.calls), ([], []))
 
     def test_owner_runner_finalizes_exact_batch_and_verifies_squash(self):
         self.run_job()

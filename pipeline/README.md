@@ -26,7 +26,7 @@ python pipeline/src/validate_manifest.py
 python pipeline/src/validate_data.py
 ```
 
-[Pipeline CI](../.github/workflows/knowledge-release-v01.yml) verifies a standalone snapshot without Git history. It includes the auditor tests. Merge and release candidates must not contain activation metadata. Ordinary CI makes no inference requests and needs no auditor secret.
+[Pipeline CI](../.github/workflows/knowledge-release-v01.yml) verifies a standalone snapshot without Git history. It includes the auditor tests. Ordinary CI candidates must not contain activation metadata or unregistered data files. Ordinary CI makes no inference requests and needs no auditor secret.
 
 ## Reconstruct (network)
 

@@ -88,9 +88,25 @@ Live execution requires fresh experiment-specific authorization. The following i
 6. **Record result:** `OwnerService.finalize` validates observed provenance, receipt, identities, evidence, accounting and timestamps, then publishes pointer and bundle atomically.
 7. **Finalize inventory:** `OwnerService.finalize_inventory` requires a terminal journal and explicit publication approval. It registers the existing owning files, retains authorization as evidence, removes the active marker, and publishes the local manifest in one CAS commit. For a closed unactivated reservation, supply the original approval for validation at reservation time. The finalized branch cannot accept further transitions.
 
-GitJournal checks the pinned genesis and every subsequent single-parent transition using compare-and-swap updates. The reviewed tree is immutable except for phase-specific paths. Claim must directly follow activation, which must directly follow reservation. The current profile permits one complete batch per experiment; reservations are never reset. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal. Terminal publication retains the activation until inventory finalization. Active reads and writes reject an experiment ID already retained in dev. The owner must serialize experiment merges and branch creation; Git CAS is on the experiment ref, not a transaction spanning dev and the experiment ref. Experiment workflow integration is not yet provided. No new live runs are enabled.
+GitJournal checks the pinned genesis and every subsequent single-parent transition using compare-and-swap updates. The reviewed tree is immutable except for phase-specific paths. Claim must directly follow activation, which must directly follow reservation. The current profile permits one complete batch per experiment; reservations are never reset. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal. Terminal publication retains the activation until inventory finalization. Active reads and writes reject an experiment ID already retained in dev. The owner must serialize experiment merges and branch creation; Git CAS is on the experiment ref, not a transaction spanning dev and the experiment ref. The experiment workflow is fail-closed until separately configured and approved by the owner. No live calls are authorized by repository verification.
 
 A claimed batch without a valid receipt can close at expiry, or earlier as `unknown_outcome` after independently observing its exact run and job in recognized terminal states. The closure preserves all reservations and original claim. Unknown usage is not zero usage. Never reset a journal, reuse a consumed claim or repeat an ambiguous request/write. Inspect existing history instead.
+
+
+### Protected workflow deployment
+
+The [Auditor execution workflow](../../../.github/workflows/auditor-execution.yml) is triggered only by a first-attempt owner push adding the activation marker to a flat `experiment/*` ref. Ordinary CI remains offline. The `ai-auditor` Environment must restrict deployments to the experiment branch group, require owner approval and deny unauthorized bypass. Before any separately approved live experiment, independently configure these Environment variables:
+
+| Variable | Required value |
+|---|---|
+| `AUDITOR_LIVE_ENABLED` | `true` only for an explicitly authorized experiment; otherwise unset |
+| `AUDITOR_EXPERIMENT_REF` | Exact reviewed experiment ref |
+| `AUDITOR_EXPERIMENT_DIRECTORY` | Exact owning directory |
+| `AUDITOR_REVIEWED_REVISION` | Reviewed genesis (R), not reservation or activation SHA |
+| `AUDITOR_PROFILE_BLOB` | Independently reviewed profile Git blob |
+| `AUDITOR_INFRASTRUCTURE_SHA256` | Independently reviewed infrastructure raw digest |
+
+The infrastructure must identify the actual registered workflow ID, path, name and job. The current workflow injects only the existing `GROQ_API_KEY` secret; the profile must select that credential reference. Review protected Environment settings and the exact code revision outside the activation file. Credential-free preflight verifies the durable reservation and actual activation before the secret-bearing step. The runner repeats admission and reads the key only after the independently observed claim. Clear the live-enable flag and pins after use. This deployment contract is not permission to run a model.
 
 ## Execution safety
 
@@ -126,7 +142,7 @@ PYTHONPATH=pipeline/src python -m unittest auditor.models.tests.test_journal -v
 
 Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.
 
-The ordinary test suite is independent of experiment activation. Candidate validation checks explicit pins without accessing the journal or granting authority. Finalized v3 inventories are verified offline through `verify_finalized_experiment`, including authorization, journal and result bindings. Retained commit IDs are provenance, not proof of deleted Git history. Reuse shared inputs through their existing registered paths; all new experiment-owned artifacts must be registered by the local inventory. Active-input admission in a full registered checkout is part of workflow integration, not enabled by inventory verification.
+The ordinary test suite is independent of experiment activation. Candidate validation checks explicit pins without accessing the journal or granting authority. Finalized v3 inventories are verified offline through `verify_finalized_experiment`, including authorization, journal and result bindings. Retained commit IDs are provenance, not proof of deleted Git history. Reuse shared inputs through their existing registered paths; all new experiment-owned artifacts must be registered by the local inventory. Active composition admits only exact independently pinned inputs within the new unfinalized owning directory plus existing registered shared inputs; it does not register them early or grant execution authority.
 
 For separate approved network-enabled reconstruction and isolated rehearsal:
 
