@@ -64,7 +64,7 @@ def _phase(name, diagnose):
 
 
 def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time.monotonic,
-                   sleep=time.sleep,single_branch=False):
+                   sleep=time.sleep):
     require(type(runtime) is RuntimePolicy, "runtime_claim_policy")
     start = clock()
     require(math.isfinite(start), "academic_claim_timeout")
@@ -89,7 +89,7 @@ def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time
                 raise
             after = None
         remaining()
-        pending = (binding["activation_sha"], before[1]) if single_branch else before
+        pending = (binding["activation_sha"], before[1])
         if after is None or after == pending:
             delay = min(runtime.claim_poll_seconds, remaining())
             previous = last
@@ -156,7 +156,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
     with _phase("claim_wait", diagnose):
         emit("AUDITOR-CLAIM-READY "+encode(binding).decode())
         after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,
-            experiment=experiment,runtime=context.runtime,single_branch=True)
+            experiment=experiment,runtime=context.runtime)
     with _phase("claim_verification", diagnose):
         require(store.read()==after,"academic_claim_changed")
         require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,

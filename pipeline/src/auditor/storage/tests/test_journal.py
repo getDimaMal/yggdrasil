@@ -27,7 +27,8 @@ from auditor.tests.fixtures import envelope
 
 
 from auditor.services import planning
-from auditor.tests.fixtures import MOCK_EXPERIMENT
+from auditor.tests.fixtures import MOCK_EXPERIMENT, EXPERIMENT, reserve_local, claim_local, finalize_local_mock
+from auditor.services import publication
 
 class TestGitJournal(unittest.TestCase):
     def _setup_current_profile(self):
@@ -54,7 +55,7 @@ class TestGitJournal(unittest.TestCase):
         return r
 
     def finalize(self,r):
-        return self.fixture.store.finalize_mock(r,expected_head=r["binding"]["claim_commit"])
+        return finalize_local_mock(self.fixture.store, r,expected_head=r["binding"]["claim_commit"])
 
     def test_read_checks_profile_binding_in_every_snapshot(self):
         self._setup_current_profile()
@@ -198,7 +199,7 @@ class TestGitJournal(unittest.TestCase):
         self.assertEqual(new,receipt["reservation_commit"])
         self.assertEqual(len(state["batches"]),1)
         with self.assertRaisesRegex(ValidationError,"cross_activation_duplicate"):
-            other.reserve(self.fixture.plan("b"),[self.fixture.p],expected_head=new,publication_approved=True)
+            reserve_local(other, self.fixture.plan("b"),[self.fixture.p],expected_head=new,publication_approved=True)
 
     def test_reserve_rejects_stale_head_and_missing_approval(self):
         self._setup_git_store()
@@ -256,24 +257,24 @@ class TestGitJournal(unittest.TestCase):
         store = reviewed_journal()
         with patch.object(store, "_load", side_effect=AssertionError("remote read")):
             with self.assertRaisesRegex(ValidationError, "store_reservation_local_only"):
-                store.reserve({}, [], expected_head=GENESIS, publication_approved=True)
+                reserve_local(store, {}, [], expected_head=GENESIS, publication_approved=True)
             with self.assertRaisesRegex(ValidationError, "store_claim_local_only"):
-                store.claim(plan={}, prepared=[], reservation_commit=GENESIS,
+                claim_local(store, plan={}, prepared=[], reservation_commit=GENESIS,
                     activation_sha="b"*64, event={}, publication_approved=True)
 
     def test_claim_is_permanent_across_controllers(self):
         self._setup_git_store()
         a = self.fixture.setup_reservation()
-        r = self.fixture.store.claim(**a)
+        r = claim_local(self.fixture.store, **a)
         other = local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
         head,state = other.read()
         self.assertEqual(head,r["claim_commit"])
         self.assertEqual(state["batches"][-1]["claim"]["nonce"],r["claim_nonce"])
         with self.assertRaisesRegex(ValidationError,"store_stale_head"):
-            other.claim(**a)
+            claim_local(other, **a)
         # A new run ID cannot consume the same reservation.
         with self.assertRaisesRegex(ValidationError,"store_stale_head"):
-            other.claim(**dict(a,event=dict(a["event"],run_id="124")))
+            claim_local(other, **dict(a,event=dict(a["event"],run_id="124")))
 
     def test_claim_allows_only_one_git_lease_winner(self):
         self._setup_git_store()
@@ -288,7 +289,7 @@ class TestGitJournal(unittest.TestCase):
                 return original(directory,*args,**kwargs)
             store._run_git = sync
             try:
-                return store.claim(**a)
+                return claim_local(store, **a)
             except ValidationError:
                 return None
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -301,7 +302,7 @@ class TestGitJournal(unittest.TestCase):
         self._setup_git_store()
         a = self.fixture.setup_reservation()
         with self.assertRaisesRegex(ValidationError,"gate_event"):
-            self.fixture.store.claim(**dict(a,event=dict(a["event"],run_attempt=2)))
+            claim_local(self.fixture.store, **dict(a,event=dict(a["event"],run_attempt=2)))
         self.assertEqual(self.fixture.store.read()[0],a["reservation_commit"])
 
     def test_claim_never_recovers_lost_acknowledgment(self):
@@ -315,17 +316,17 @@ class TestGitJournal(unittest.TestCase):
             return value
         self.fixture.store._run_git = lost
         with self.assertRaisesRegex(ValidationError,"git_operation_unknown"):
-            self.fixture.store.claim(**a)
+            claim_local(self.fixture.store, **a)
         other = local_journal(remote=self.fixture.remote,genesis=self.fixture.genesis)
         self.assertIn("claim",other.read()[1]["batches"][-1])
         with self.assertRaisesRegex(ValidationError,"store_stale_head"):
-            other.claim(**a)
+            claim_local(other, **a)
 
     def test_read_rejects_rewritten_claim_history(self):
         self._setup_git_store()
         a = self.fixture.setup_reservation()
         before = self.fixture.store.read()[1]
-        r = self.fixture.store.claim(**a)
+        r = claim_local(self.fixture.store, **a)
         claimed = self.fixture.store.read()[1]
         with self.assertRaisesRegex(ValidationError,"claim_already_consumed"):
             planning.claim_batch(claimed,binding={k:r[k] for k in ("run_id","activation_sha",
@@ -341,16 +342,16 @@ class TestGitJournal(unittest.TestCase):
         self._setup_git_store()
         a = self.fixture.setup_reservation()
         with self.assertRaisesRegex(ValidationError,"publication_approval"):
-            self.fixture.store.claim(**dict(a,publication_approved=False))
+            claim_local(self.fixture.store, **dict(a,publication_approved=False))
         self.assertEqual(self.fixture.store.read()[0],a["reservation_commit"])
 
     def test_reserve_and_claim_reject_probe_writes(self):
         self._setup_git_store()
         p=probe_journal()
         with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):
-            p.reserve({},[],expected_head="a"*64,publication_approved=True)
+            reserve_local(p, {},[],expected_head="a"*64,publication_approved=True)
         with self.assertRaisesRegex(ValidationError,"store_probe_read_only"):
-            p.claim(plan={},prepared=[],reservation_commit="a"*64,
+            claim_local(p, plan={},prepared=[],reservation_commit="a"*64,
                     activation_sha="b"*64,event={},publication_approved=True)
 
     def test_finalize_mock_persists_bundle_and_receipt_atomically(self):
@@ -378,7 +379,7 @@ class TestGitJournal(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError,"store_stale_head"):
             self.finalize(r)
         with self.assertRaisesRegex(ValidationError,"result_already_finalized"):
-            other.finalize_mock(r,expected_head=head)
+            finalize_local_mock(other, r,expected_head=head)
 
     def test_publish_transition_rejects_invalid_bundle_before_push(self):
         self._setup_git_store()
@@ -386,8 +387,8 @@ class TestGitJournal(unittest.TestCase):
         store = self.fixture.store
         head, previous = store.read()
         batch = previous["batches"][-1]
-        bundle = store.checks.build_mock(r, batch, head)
-        pointer = store.checks.mock_pointer(bundle, batch, head)
+        bundle = publication.build_bundle(r, batch, head, experiment=EXPERIMENT)
+        pointer = publication.result_pointer(bundle, batch, head, experiment=EXPERIMENT)
         candidate = copy.deepcopy(previous)
         candidate["batches"][-1]["result"] = pointer
         invalid = dict(bundle, canonical_changes=1)
@@ -475,7 +476,7 @@ class TestGitJournal(unittest.TestCase):
         self._setup_git_store()
         for store in (reviewed_journal(),probe_journal()):
             with self.assertRaisesRegex(ValidationError,"result_local_only"):
-                store.finalize_mock({},expected_head="a"*64)
+                finalize_local_mock(store, {},expected_head="a"*64)
 
 
 class TestExperimentTree(unittest.TestCase):
@@ -520,7 +521,7 @@ class TestExperimentTree(unittest.TestCase):
         return self.store._run_git(self.root, *args, **kwargs).decode().strip()
 
     def reserve(self):
-        return self.store.reserve(self.fixture.plan(), [self.fixture.p],
+        return reserve_local(self.store, self.fixture.plan(), [self.fixture.p],
             expected_head=self.genesis, publication_approved=True)["reservation_commit"]
 
     def test_reservation_preserves_complete_reviewed_tree(self):
@@ -649,7 +650,7 @@ class TestSingleBranchLifecycle(unittest.TestCase):
             self.assertEqual((head, previous), (self.activation, snapshot[1]))
             binding, state = observed_claim_candidate(snapshot, self.plan, event=event,
                 activation_sha=self.activation, run=run, job=job, nonce="d"*64,
-                identity=self.identity, experiment=self.experiment, single_branch=True)
+                identity=self.identity, experiment=self.experiment)
             return state, None, binding
         binding, head, _ = self.store._publish_transition(expected_head=self.activation,
             publication_approved=True, build=build, message="Claim fixture")

@@ -5,8 +5,8 @@ from auditor.manifests import load_infrastructure
 from auditor.tests.profile_fixture import ProfileFixture, digest as fixture_digest, encode as fixture_encode
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.context import ExecutionTrust, ExecutionContext
-from auditor.models.integrity import digest, encode, require
-from auditor.models.journal import initial_state
+from auditor.models.integrity import digest, encode, require, HEX
+from auditor.models.journal import initial_state, is_terminal
 from auditor.services import planning, publication, authorization
 from auditor.services.experiment import Experiment
 from auditor.services.owner import compose_journal
@@ -20,6 +20,7 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 import json
+import secrets
 import subprocess
 import tempfile
 
@@ -124,13 +125,65 @@ def local_journal(*, remote, genesis):
     require(isinstance(remote, Path) and remote.is_absolute(), "local_mock_only")
     checks = JournalChecks(
         partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
-        partial(planning.reserve_batch, experiment=MOCK_EXPERIMENT),
-        partial(authorization.validate_mock_gate, identity=IDENTITY, experiment=MOCK_EXPERIMENT),
-        partial(publication.validate_mock_bundle, experiment=EXPERIMENT),
-        partial(publication.build_bundle, experiment=EXPERIMENT),
-        partial(publication.result_pointer, experiment=EXPERIMENT))
+        partial(publication.validate_mock_bundle, experiment=EXPERIMENT))
     return GitJournal(checks=checks,
         configuration=JournalConfiguration(remote, REF, genesis, STORAGE.git_timeout_seconds))
+
+
+def _require_local(store, code):
+    require(not store.read_only, "store_probe_read_only")
+    require(isinstance(store.configuration.remote, Path) and store.configuration.remote.is_dir(), code)
+
+
+def reserve_local(store, plan, prepared, *, expected_head, publication_approved=False,
+                  experiment=MOCK_EXPERIMENT):
+    """Fixture-only reservation; use the same persistence transaction as the owner."""
+    _require_local(store, "store_reservation_local_only")
+    require(isinstance(expected_head, str) and HEX.fullmatch(expected_head), "store_expected_head")
+    def build(head, previous):
+        candidate = planning.reserve_batch(previous, plan, prepared, experiment=experiment)
+        return candidate, None, candidate["batches"][-1]["plan_sha256"]
+    plan_hash, sha, state_hash = store._publish_transition(
+        expected_head=expected_head, publication_approved=publication_approved,
+        build=build, message="Reserve synthetic fixture")
+    return {"reservation_commit": sha, "previous_commit": expected_head,
+            "state_sha256": state_hash, "plan_sha256": plan_hash}
+
+
+def claim_local(store, *, plan, prepared, reservation_commit, activation_sha, event,
+                publication_approved=False):
+    """Consume a local synthetic claim via the shared CAS, never a remote run."""
+    _require_local(store, "store_claim_local_only")
+    require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit), "store_expected_head")
+    nonce = secrets.token_hex(32)
+    def build(head, previous):
+        binding = authorization.validate_mock_gate(plan, prepared, (head, previous),
+            reservation_commit, activation_sha, event, identity=IDENTITY, experiment=MOCK_EXPERIMENT)
+        candidate = planning.claim_batch(previous, binding=binding, nonce=nonce,
+                                         experiment=MOCK_EXPERIMENT)
+        return candidate, None, binding
+    binding, sha, state_hash = store._publish_transition(expected_head=reservation_commit,
+        publication_approved=publication_approved, build=build, message="Claim synthetic fixture")
+    return {**binding, "claim_commit": sha, "claim_nonce": nonce, "state_sha256": state_hash}
+
+
+def finalize_local_mock(store, result, *, expected_head):
+    """Keep fabricated receipts separate from the live publication service."""
+    require(not store.read_only and isinstance(store.configuration.remote, Path)
+            and store.configuration.remote.is_dir(), "result_local_only")
+    require(isinstance(expected_head, str) and HEX.fullmatch(expected_head), "store_expected_head")
+    def build(head, previous):
+        require(bool(previous["batches"]), "result_claim")
+        batch = previous["batches"][-1]
+        require("claim" in batch and not is_terminal(batch), "result_already_finalized")
+        bundle = publication.build_bundle(result, batch, head, experiment=EXPERIMENT)
+        pointer = publication.result_pointer(bundle, batch, head, experiment=EXPERIMENT)
+        candidate = json.loads(encode(previous))
+        candidate["batches"][-1]["result"] = pointer
+        return candidate, bundle, pointer
+    pointer, sha, state_hash = store._publish_transition(expected_head=expected_head,
+        publication_approved=True, build=build, message="Finalize synthetic fixture")
+    return {"result_commit": sha, "state_sha256": state_hash, **pointer}
 
 
 PROVIDERS = {
@@ -219,12 +272,12 @@ class JournalFixture:
             prepared=[self.p],reservations={self.p.identity["request_sha256"]:10000},
             provider_budgets={"fixture-provider":{"requests":1,"tokens":10000}},rights_ref="fixture", experiment=EXPERIMENT)
     def reserve(self,head,activation="a",approved=True):
-        return self.store.reserve(self.plan(activation),[self.p],
+        return reserve_local(self.store, self.plan(activation),[self.p],
                                   expected_head=head,publication_approved=approved)
 
     def setup_reservation(self):
         plan = self.plan()
-        r = self.store.reserve(plan,[self.p],expected_head=self.genesis,
+        r = reserve_local(self.store, plan,[self.p],expected_head=self.genesis,
                                publication_approved=True)
         head = r["reservation_commit"]
         event = dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",

@@ -17,7 +17,7 @@ class TestOwnerController(unittest.TestCase):
         context=ExecutionContext(IDENTITY,STORAGE,"a"*64,DEPLOYMENT,RUNTIME)
         store = configured_store(configuration=STORAGE,context=context,experiment=EXPERIMENT)
         self.assertIs(OwnerController(store,context=context,experiment=EXPERIMENT).store, store)
-        modified = replace(store.checks, gate=lambda *args, **kwargs: {})
+        modified = replace(store.checks, activation=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
             OwnerController(GitJournal(checks=modified,configuration=STORAGE),context=context,experiment=EXPERIMENT)
 

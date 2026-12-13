@@ -27,7 +27,7 @@ from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import (
     ACTOR, BRANCH, EXPERIMENT, GENESIS, IDENTITY, MOCK_EXPERIMENT, REMOTE, REPOSITORY,
     CurlFixture, JournalFixture, approval_record, envelope, init_local_journal,
-    local_journal, post_synthetic, reviewed_journal, workflow_records,
+    local_journal, post_synthetic, reviewed_journal, workflow_records, reserve_local, claim_local,
 )
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.rehearsal import (
@@ -166,7 +166,7 @@ class TestMockExecution(unittest.TestCase):
 class TestLocalRehearsalIsolation(unittest.TestCase):
     def test_reserve_rejects_remote_before_io(self):
         store = reviewed_journal()
-        with patch.object(store, "reserve", side_effect=AssertionError("remote write")):
+        with patch.object(store, "_publish_transition", side_effect=AssertionError("remote write")):
             with self.assertRaisesRegex(ValidationError, "academic_reservation_local_only"):
                 reserve_frozen_local(store, {}, [], expected_head=GENESIS)
 
@@ -204,7 +204,7 @@ class TestClaimReadbackIntegration(unittest.TestCase):
         before = self.fixture.store.read()
         binding = authorization.validate_mock_gate(a["plan"], a["prepared"], before, a["reservation_commit"],
                                      a["activation_sha"], a["event"], experiment=MOCK_EXPERIMENT, identity=IDENTITY)
-        claim = self.fixture.store.claim(**a)
+        claim = claim_local(self.fixture.store, **a)
         return dict(before=before, after=self.fixture.store.read(), binding=binding,
                     nonce=claim["claim_nonce"], experiment=MOCK_EXPERIMENT, identity=IDENTITY), claim
 
@@ -268,7 +268,7 @@ class TestFullIntegration(unittest.TestCase):
             prepared=ps,reservations={p.identity["request_sha256"]:
                 8000 for p in ps},
             provider_budgets=caps, experiment=EXPERIMENT)
-        r=self.fixture.store.reserve(plan,ps,expected_head=self.fixture.genesis,publication_approved=True)
+        r=reserve_local(self.fixture.store, plan,ps,expected_head=self.fixture.genesis,publication_approved=True)
         head=r["reservation_commit"]
         event=dict(repository=REPOSITORY,ref=BRANCH,actor=ACTOR,event_name="push",
             run_attempt=1,before=plan["revision"],after="b"*64,run_id="123",

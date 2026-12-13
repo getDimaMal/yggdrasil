@@ -1,6 +1,6 @@
 """Isolated integration and reconstruction scenarios; never live authority."""
 from auditor.adapters.transport import _bounded_post
-from auditor.tests.fixtures import RUNTIME, MOCK_EXPERIMENT, BatchCurlFixture
+from auditor.tests.fixtures import RUNTIME, MOCK_EXPERIMENT, BatchCurlFixture, reserve_local, claim_local, finalize_local_mock
 from auditor.models.infrastructure import JournalConfiguration
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import HEX, digest, encode, require, utc
@@ -63,7 +63,7 @@ def run_local_mock(*, store, plan, prepared, reservation_commit,
     before = store.read()
     binding = authorization.validate_mock_gate(plan, prepared, before, reservation_commit,
                             activation_sha, event, experiment=MOCK_EXPERIMENT, identity=IDENTITY)
-    claim = store.claim(plan=plan, prepared=prepared,
+    claim = claim_local(store, plan=plan, prepared=prepared,
                         reservation_commit=reservation_commit,
                         activation_sha=activation_sha, event=event,
                         publication_approved=True)
@@ -97,7 +97,7 @@ def simulate_full_batch(*, store, plan, prepared, reservation_commit,
         reservation_commit=reservation_commit,activation_sha=activation_sha,
         event=event,ledger_path=ledger_path,
         mock_transport=lambda p:post_synthetic(p,"fixture-only-not-a-real-key",run=fixture))
-    receipt=store.finalize_mock(result,expected_head=result["binding"]["claim_commit"])
+    receipt=finalize_local_mock(store, result,expected_head=result["binding"]["claim_commit"])
     readback=store.read_result(receipt["bundle_sha256"])
     require(readback["records"]==result["records"],"mock_result_readback")
     return {"mode":"mock","fixture_calls":[p.validator.id for p in fixture.requests],"inference_calls":0,
@@ -135,49 +135,8 @@ def reserve_frozen_local(store, plan, prepared, *, expected_head, experiment=EXP
         approval_ref=plan["approval_ref"], revision=plan["revision"],
         expires_at=plan["expires_at"], rights_ref=plan["rights_ref"], experiment=experiment)
     require(encode(expected) == encode(plan), "academic_plan_binding")
-    return store.reserve(expected, prepared, expected_head=expected_head,
-                         publication_approved=True)
-
-def verify_local_reservation(prepared, *, revision):
-    prepared = tuple(prepared)
-    expiry = (datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat()
-    def plan(activation):
-        return planning.experiment_plan(prepared, activation_id=activation,
-            approval_ref="offline-rehearsal-not-authorized", revision=revision,
-            expires_at=expiry, rights_ref="offline-rehearsal-not-authorized", experiment=EXPERIMENT)
-    approved = plan("academic-local-rehearsal")
-    with tempfile.TemporaryDirectory(prefix="ygg-academic-journal-") as directory:
-        root = Path(directory)/"journal.git"
-        root.mkdir()
-        store = init_local_journal(root)
-        head, before = store.read()
-        require(head == store.genesis and before == initial_state(), "academic_fixture_genesis")
-        receipt = reserve_frozen_local(store, approved, prepared, expected_head=head)
-        # New controller instance and full Git history validation.
-        reopened = local_journal(remote=root, genesis=store.genesis)
-        new_head, state = reopened.read()
-        require(new_head == receipt["reservation_commit"]
-                and digest(encode(state)) == receipt["state_sha256"]
-                and len(state["batches"]) == 1, "academic_reservation_readback")
-        batch = state["batches"][0]
-        require(batch["attempts"] == approved["attempts"]
-                and batch["plan_sha256"] == digest(encode(approved))
-                and "claim" not in batch and "result" not in batch
-                and sum(a["reserved_tokens"] for a in batch["attempts"]) == RESERVED_TOKENS,
-                "academic_reservation_readback")
-        try:
-            reserve_frozen_local(reopened, plan("academic-local-replay"), prepared,
-                                 expected_head=new_head)
-        except ValidationError as exc:
-            require(str(exc) == "cross_activation_duplicate", "academic_replay_failure")
-        else:
-            raise ValidationError("academic_replay_not_rejected")
-        require(reopened.read() == (new_head,state), "academic_replay_mutated_state")
-        return {"mode":"isolated_local_git_rehearsal", "attempts":len(prepared),
-                "reserved_tokens":RESERVED_TOKENS, "readback_verified":True,
-                "cross_activation_replay_rejected":True, "claim_created":False,
-                "provider_calls":0, "production_journal_writes":0,
-                "canonical_changes":0, "execution_authorized":False}
+    return reserve_local(store, expected, prepared, expected_head=expected_head,
+                         publication_approved=True, experiment=experiment)
 
 def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
                        head, parents, message, changes, experiment=EXPERIMENT,
@@ -472,11 +431,7 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
         activation_path="data/offline-activation.json")
     checks=JournalChecks(
         partial(planning.validate_identity,experiment=experiment),
-        partial(planning.reserve_batch,experiment=experiment),
-        partial(authorization.validate_mock_gate,experiment=experiment,identity=identity),
-        partial(publication.validate_mock_bundle,experiment=experiment),
-        partial(publication.build_bundle,experiment=experiment),
-        partial(publication.result_pointer,experiment=experiment))
+        partial(publication.validate_mock_bundle,experiment=experiment))
     def factory(*,remote,genesis):
         require(isinstance(remote,Path) and remote.is_absolute() and remote.is_dir(),
                 "academic_fixture_local_only")

@@ -6,16 +6,15 @@ finalize. These methods do not authenticate caller-supplied API metadata.
 No CLI accepts an arbitrary log file as an execution authorization.
 """
 from dataclasses import dataclass
-from pathlib import Path
 import secrets
 from auditor.services.authorization import (plan_from_approval, validate_reservation_binding,
-    validate_mock_gate, validate_activation_record, live_activation)
+    validate_activation_record, live_activation)
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.services.publication import (build_publication, attach_observed_receipt,
-    validate_live_bundle, validate_mock_bundle, build_bundle, result_pointer)
+    validate_live_bundle)
 from auditor.models.receipts import RESULT_SCHEMA
 from auditor.models.journal import close_batch
-from auditor.services.planning import append_validated_plan, verify_transition, claim_batch, reserve_batch
+from auditor.services.planning import append_validated_plan, verify_transition, claim_batch
 from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
@@ -62,9 +61,7 @@ def journal_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     return JournalChecks(_BoundCheck(validate_identity, experiment),
-        _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_mock_gate, experiment),
-        _ResultCheck(experiment, identity), _BoundCheck(build_bundle, experiment),
-        _BoundCheck(result_pointer, experiment), _ActivationCheck(experiment, identity))
+        _ResultCheck(experiment, identity), _ActivationCheck(experiment, identity))
 
 
 def require_profile_storage(configuration, experiment):
@@ -94,10 +91,9 @@ def reservation_candidate(previous,approval,*,identity,experiment):
     plan=plan_from_approval(approval,identity=identity,experiment=experiment)
     return plan,append_validated_plan(previous,plan,experiment=experiment)
 
-def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,identity,experiment,
-                             single_branch=False):
+def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,identity,experiment):
     binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event,
-        identity=identity,experiment=experiment,single_branch=single_branch)
+        identity=identity,experiment=experiment,single_branch=True)
     observation=observe_workflow(run,job,run_id=binding["run_id"],
                                 activation_sha=binding["activation_sha"],phase="claim",identity=identity)
     candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation,experiment=experiment)
@@ -189,7 +185,7 @@ class OwnerService:
             require(head == activation_sha and previous == snapshot[1], "store_stale_head")
             binding,candidate=observed_claim_candidate(snapshot,
                 plan,event=event,activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32),
-                identity=self.context.identity,experiment=self.experiment,single_branch=True)
+                identity=self.context.identity,experiment=self.experiment)
             return candidate,None,binding
         binding,sha,state_hash=self.store._publish_transition(
             expected_head=expected_head,publication_approved=publication_approved,
