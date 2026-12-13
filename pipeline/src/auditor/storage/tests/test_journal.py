@@ -27,7 +27,7 @@ class TestGitJournal(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.experiment = EXPERIMENT
-        self.identity = replace(IDENTITY, ref="refs/heads/experiment/lifecycle-fixture")
+        self.identity = IDENTITY
         self.owner = "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id
         self.journal_path = self.owner + "/reservations.json"
         self.infrastructure = encode({"schema": "experiment-infrastructure", "version": 3,

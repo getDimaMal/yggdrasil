@@ -70,7 +70,8 @@ def claim_frozen_local(store, *, plan, prepared, config, env, raw_event,
     require(isinstance(record, dict) and set(record) == {"approval", "plan", "reservation_commit"},
             "academic_activation_config")
     before=store.read_reservation(record["reservation_commit"], activation_sha=head)
-    binding=authorization.verify_activation(plan=plan, prepared=prepared, snapshot=before,
+    execution.verify_plan(plan, prepared, experiment=experiment)
+    binding=authorization.verify_activation(plan=plan, snapshot=before,
         config=config, env=env, raw_event=raw_event, head=head, parents=parents,
         message=message, changes=changes, experiment=experiment, identity=identity,
         deployment=deployment, approval=record["approval"])
@@ -251,11 +252,11 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
     prepared = tuple(prepared)
     profile = experiment.profile
     identity = replace(IDENTITY, repository="fixture/rehearsal",
-        ref="refs/heads/experiment/isolated-rehearsal",
+        ref="refs/heads/experiment/"+profile.experiment_id,
         actor="fixture", workflow_path=".github/workflows/offline.yml",
         workflow_id=1, workflow_name="Offline rehearsal", job_key="fixture",
         job_name="Offline fixture", activation_path="pipeline/.auditor-activation.json")
-    owner = "data/studies/offline/experiments/isolated-rehearsal"
+    owner = "data/studies/offline/experiments/"+profile.experiment_id
     with tempfile.TemporaryDirectory(prefix="ygg-academic-") as directory:
         root = Path(directory)
         remote = root / "experiment.git"

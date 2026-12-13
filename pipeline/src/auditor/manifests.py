@@ -1,8 +1,9 @@
 """Explicit bounded configuration readers and independent reviewed pins."""
 import json
+import re
 from pathlib import Path, PurePosixPath
 
-from data_paths import resolve_data_path
+from data_paths import resolve_data_path, load_inventory, path_index
 
 from auditor.models.integrity import ValidationError
 from auditor.models.integrity import digest, require, encode, HEX, ID
@@ -93,7 +94,7 @@ def _read_pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
         raise ValidationError(code) from None
 
 
-def _resolve_data_path(root, value):
+def _resolve_data_path(root, value, *, active_directory=None, index=None):
     """Resolve a canonical repository-relative data path, without escaping data/."""
     require(isinstance(value, str) and "\\" not in value, "profile_path")
     path = PurePosixPath(value)
@@ -101,7 +102,10 @@ def _resolve_data_path(root, value):
             and str(path) == value and len(path.parts) > 1
             and path.parts[0] == "data", "profile_path")
     try:
-        return resolve_data_path(root, value)
+        if active_directory is not None and value.startswith(active_directory + "/"):
+            require(value not in index, "profile_active_path_conflict")
+            return resolve_data_path(root, value, index={value: value})
+        return resolve_data_path(root, value, index=index)
     except (OSError, ValueError, TypeError, KeyError) as exc:
         raise ValidationError("profile_path") from exc
 
@@ -111,11 +115,11 @@ def _require_fields(value, names, code):
     return value
 
 
-def _read_reference(root, ref, code, *, blob=True):
+def _read_reference(resolve, ref, code, *, blob=True):
     key = "git_blob_sha256" if blob else "sha256"
     _require_fields(ref, "path " + key, "profile_reference")
     require(isinstance(ref[key], str) and HEX.fullmatch(ref[key]), "profile_reference")
-    return _read_pinned_bytes(_resolve_data_path(root, ref["path"]), ref[key], code, blob=blob)
+    return _read_pinned_bytes(resolve(ref["path"]), ref[key], code, blob=blob)
 
 
 def _resolve_validators(doc, protocol_id, provider_id):
@@ -137,15 +141,33 @@ def _resolve_validators(doc, protocol_id, provider_id):
     return tuple(validators)
 
 
-def load_profile(path, *, expected_blob, repository_root):
+def load_profile(path, *, expected_blob, repository_root, active_directory=None):
     """Read independently pinned inputs; a profile never grants execution authority."""
     try:
         require(isinstance(expected_blob, str) and HEX.fullmatch(expected_blob), "profile_digest")
         root = Path(repository_root).resolve()
-        raw = _read_pinned_bytes(_resolve_data_path(root, path), expected_blob, "profile_digest")
+        index = None
+        if active_directory is not None:
+            require(isinstance(active_directory, str) and re.fullmatch(
+                r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
+                active_directory) and path == active_directory + "/profile.json",
+                "profile_active_directory")
+            manifest = active_directory + "/manifest.json"
+            require(not resolve_data_path(root, manifest, index={manifest: manifest}).exists(),
+                    "profile_active_finalized")
+            release, local = load_inventory(root)
+            index = path_index(release or {"generated": [], "evidence_objects": []},
+                [row for doc in local.values() for row in doc["artifacts"]])
+        def resolve(value):
+            return _resolve_data_path(root, value, active_directory=active_directory, index=index)
+        raw = _read_pinned_bytes(resolve(path), expected_blob, "profile_digest")
         def read(ref, code, *, blob=True):
-            return _read_reference(root, ref, code, blob=blob)
-        return _parse_profile(raw, expected_blob, read=read)
+            return _read_reference(resolve, ref, code, blob=blob)
+        profile = _parse_profile(raw, expected_blob, read=read)
+        if active_directory is not None:
+            require(profile.experiment_id == active_directory.rsplit("/", 1)[-1],
+                    "profile_active_directory")
+        return profile
     except ValidationError:
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):

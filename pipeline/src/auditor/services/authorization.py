@@ -10,7 +10,7 @@ from auditor.models.integrity import digest, encode, HEX, ID, require, utc
 from auditor.models.context import ExecutionTrust, ExecutionContext
 from auditor.models.infrastructure import WorkflowIdentity
 from auditor.models.approval import OWNER_APPROVAL_SCHEMA as SCHEMA, validate_owner_approval_schema
-from auditor.services.planning import experiment_plan, index_state, verify_transition
+from auditor.services.planning import index_state, verify_transition
 from auditor.manifests import verify_profile
 from auditor.adapters.github import validate_observation, verify_runner_context
 
@@ -119,9 +119,10 @@ def validate_activation_record(config, reservation_commit, batch, *, identity, e
             "academic_activation_config")
     plan = plan_from_approval(obj["approval"], identity=identity, experiment=experiment,
                               now=batch["reserved_at"])
-    require(config == live_activation(obj["approval"], reservation_commit,
-                                      identity=identity, experiment=experiment,
-                                      now=batch["reserved_at"]), "academic_activation_config")
+    require(isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
+            "academic_reservation_head")
+    require(config == encode({"approval": obj["approval"], "plan": plan,
+                              "reservation_commit": reservation_commit}), "academic_activation_config")
     require(digest(encode(plan)) == batch["plan_sha256"]
             and plan["revision"] == batch["revision"]
             and plan["activation_id"] == batch["activation_id"]
@@ -143,7 +144,7 @@ def require_reviewed_profile(experiment, deployment):
 
 MAX_CONFIG_BYTES = 32_768
 
-def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
+def verify_activation(*, plan, snapshot, config, env, raw_event,
                       head, parents, message, changes, identity, experiment, deployment, approval, now=None):
     """Validate immutable activation metadata, not an attestation or grant.
 
@@ -152,20 +153,16 @@ def verify_activation(*, plan, prepared, snapshot, config, env, raw_event,
     Raw Git facts must come from the checked-out object, not user input.
     """
     require_reviewed_profile(experiment, deployment)
-    prepared=tuple(prepared)
-    expected=experiment_plan(prepared, activation_id=plan["activation_id"],
-        approval_ref=plan["approval_ref"], revision=plan["revision"],
-        expires_at=plan["expires_at"], rights_ref=plan["rights_ref"],experiment=experiment)
-    require(encode(plan)==encode(expected),"academic_plan_binding")
     reservation=snapshot[0]
     require(encode(plan)==encode(plan_from_approval(approval,identity=identity,now=now,experiment=experiment)),"owner_approval_plan")
-    expected_config=live_activation(approval,reservation,identity=identity,now=now,experiment=experiment)
+    require(isinstance(reservation, str) and HEX.fullmatch(reservation), "academic_reservation_head")
+    expected_config=encode({"approval": approval, "plan": plan, "reservation_commit": reservation})
     require(isinstance(config,bytes) and len(config)<=MAX_CONFIG_BYTES
             and config==expected_config,"academic_activation_config")
     require(changes==["A\t"+identity.activation_path] and env.get("GITHUB_JOB")==identity.job_key,
             "academic_activation_tree")
     context=verify_runner_context(env,raw_event,head=head,parents=parents,message=message,
-        expected_message=activation_message(plan,reservation),expected_workflow=identity.workflow,identity=identity,deployment=deployment)
+        expected_message=activation_message(plan,reservation),identity=identity,deployment=deployment)
     event=dict(repository=env["GITHUB_REPOSITORY"],ref=env["GITHUB_REF"],
         actor=env["GITHUB_ACTOR"],event_name="push",run_attempt=1,
         before=raw_event["before"],after=raw_event["after"],message=message,

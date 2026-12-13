@@ -22,15 +22,15 @@ class TestComposeContext(unittest.TestCase):
     def test_binds_reviewed_workflow_and_journal(self):
         context = compose_context(deployment=DEPLOYMENT, reviewed_revision="a"*64)
         self.assertEqual(context, ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
-        store = configured_store(configuration=STORAGE, context=context, experiment=EXPERIMENT)
+        store = configured_store(context=context, experiment=EXPERIMENT)
         altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id+1))
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
-            configured_store(configuration=STORAGE, context=altered, experiment=EXPERIMENT)
+            configured_store(context=altered, experiment=EXPERIMENT)
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
             OwnerController(store, context=altered, experiment=EXPERIMENT)
         altered_runtime = replace(context, runtime=replace(RUNTIME, claim_poll_seconds=2))
         with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
-            configured_store(configuration=STORAGE, context=altered_runtime, experiment=EXPERIMENT)
+            configured_store(context=altered_runtime, experiment=EXPERIMENT)
         with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
             OwnerController(store, context=altered_runtime, experiment=EXPERIMENT)
 

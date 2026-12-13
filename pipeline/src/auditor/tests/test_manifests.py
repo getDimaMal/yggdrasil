@@ -91,8 +91,7 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "infrastructure.json"
         self.owner = "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id
-        self.identity = replace(IDENTITY, ref="refs/heads/experiment/example",
-                                activation_path="pipeline/.auditor-activation.json")
+        self.identity = IDENTITY
         self.doc = {"schema": "experiment-infrastructure", "version": 3,
                     "profile_blob": PROFILE_BLOB, "workflow": asdict(self.identity),
                     "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
@@ -115,7 +114,7 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
         self.assertEqual(context.journal.experiment_directory, self.owner)
         self.assertEqual(context.journal.infrastructure_sha256, trust.infrastructure_sha256)
         self.assertEqual(context.journal.activation_path, self.identity.activation_path)
-        store = compose_journal(configuration=context.journal, context=context,
+        store = compose_journal(context=context,
                                 experiment=EXPERIMENT)
         self.assertEqual(store.configuration, context.journal)
         with self.assertRaisesRegex(ValidationError, "execution_storage_revision"):
@@ -132,6 +131,7 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
     def test_rejects_non_experiment_ref_and_unbound_activation(self):
         for changes in ({"ref": "refs/heads/dev"},
                         {"ref": "refs/heads/experiment/nested/name"},
+                        {"ref": "refs/heads/experiment/different-id"},
                         {"activation_path": "pipeline/other.json"}):
             doc = dict(self.doc, workflow=dict(self.doc["workflow"], **changes))
             with self.subTest(changes=changes), self.assertRaises(ValidationError):

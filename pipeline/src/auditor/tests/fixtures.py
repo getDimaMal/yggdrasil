@@ -31,7 +31,7 @@ PROFILE_PATH = _PROFILE_FIXTURE.entry["profile"]
 PROFILE_BLOB = _PROFILE_FIXTURE.entry["git_blob_sha256"]
 PROTOCOL = EXPERIMENT.profile.protocol_id
 
-IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/experiment/test-only",
+IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/experiment/"+EXPERIMENT.profile.experiment_id,
     actor="fixture-owner", workflow_path=".github/workflows/test-fixture.yml",
     workflow_id=1, workflow_name="Fixture workflow", job_key="fixture-job",
     job_name="Fixture job", activation_path="pipeline/.auditor-activation.json")
@@ -108,7 +108,7 @@ REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 
 def reviewed_journal():
     """Fabricated remote configuration for rejection/metadata checks only."""
-    return compose_journal(configuration=STORAGE, experiment=EXPERIMENT,
+    return compose_journal(experiment=EXPERIMENT,
         context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
 
 

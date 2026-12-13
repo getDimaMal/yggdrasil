@@ -97,15 +97,14 @@ def verify_observation_continuity(claim, final, *, identity, phase="finalize"):
 GIT_SECRET_NAMES = ("GH_TOKEN", "GITHUB_TOKEN")
 MAX_EVENT_BYTES = 2_000_000
 
-def verify_runner_context(env, event, *, head, parents, message, expected_message, expected_workflow, identity, deployment):
+def verify_runner_context(env, event, *, head, parents, message, expected_message, identity, deployment):
     """Cross-check Actions context and checked-out Git objects.
 
     This is a consistency check inside a reviewed workflow, not independent
     cryptographic runner attestation. Never accept caller metadata as
     authority for a real API request.
     """
-    require(type(identity) is WorkflowIdentity and expected_workflow == identity.workflow,
-            "execution_identity_missing")
+    require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     require(env.get("GITHUB_ACTIONS") == "true"
             and env.get("RUNNER_ENVIRONMENT") == "github-hosted"
             and env.get("GITHUB_REPOSITORY") == identity.repository
@@ -114,7 +113,7 @@ def verify_runner_context(env, event, *, head, parents, message, expected_messag
             and env.get("GITHUB_ACTOR") == identity.actor
             and env.get("GITHUB_TRIGGERING_ACTOR") == identity.actor
             and env.get("GITHUB_RUN_ATTEMPT") == "1"
-            and env.get("GITHUB_WORKFLOW_REF") == expected_workflow, "runtime_context")
+            and env.get("GITHUB_WORKFLOW_REF") == identity.workflow, "runtime_context")
     run = env.get("GITHUB_RUN_ID", "")
     require(isinstance(run,str) and run.isascii() and run.isdigit()
             and 0 < len(run) <= 24 and run[0] != "0", "runtime_run_id")

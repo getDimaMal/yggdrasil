@@ -6,21 +6,19 @@ import argparse
 import json
 from pathlib import Path
 
-from auditor import compose_context, compose_experiment
+from auditor.controllers.composition import compose_active_experiment
 from auditor.models.context import ExecutionTrust
 from auditor.models.integrity import require
 from auditor.protocols import academic_alignment
 from auditor.services.owner import compose_journal
 
 
-def validate(profile_path, *, repository_root, deployment, reviewed_revision):
+def validate(*, repository_root, deployment, reviewed_revision):
     root = Path(repository_root).resolve()
-    experiment = compose_experiment(
-        profile_path=profile_path, expected_blob=deployment.profile_blob,
-        repository_root=root, method=academic_alignment)
-    context = compose_context(deployment=deployment, reviewed_revision=reviewed_revision)
+    experiment, context = compose_active_experiment(repository_root=root,
+        deployment=deployment, reviewed_revision=reviewed_revision, method=academic_alignment)
     store = compose_journal(
-        configuration=context.journal, experiment=experiment, context=context)
+        experiment=experiment, context=context)
     require((root / context.identity.workflow_path).is_file(), "candidate_workflow")
     require(not (root / context.identity.activation_path).exists(), "candidate_activation")
     plan = experiment.validate_plan()
@@ -45,7 +43,6 @@ def validate(profile_path, *, repository_root, deployment, reviewed_revision):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", required=True)
     parser.add_argument("--profile-blob", required=True)
     parser.add_argument("--infrastructure", type=Path, required=True)
     parser.add_argument("--infrastructure-sha256", required=True)
@@ -56,7 +53,7 @@ def main():
     trust = ExecutionTrust(
         (root / args.infrastructure).resolve(), args.infrastructure_sha256,
         args.profile_blob, args.credential_ref)
-    report = validate(args.profile, repository_root=root, deployment=trust,
+    report = validate(repository_root=root, deployment=trust,
                       reviewed_revision=args.revision)
     print(json.dumps(report, sort_keys=True))
 

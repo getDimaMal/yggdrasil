@@ -2,8 +2,9 @@
 from auditor.manifests import load_profile, load_infrastructure
 from pathlib import Path
 from experiment_storage import verify_experiment, parse_json
+from data_paths import resolve_data_path
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.integrity import require, digest, HEX, utc
+from auditor.models.integrity import ValidationError, require, digest, HEX, utc
 from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
 from auditor.services.publication import validate_live_bundle
@@ -11,10 +12,11 @@ from auditor.adapters.github import validate_observation, verify_observation_con
 from auditor.services.experiment import Experiment
 
 
-def compose_experiment(*, profile_path, expected_blob, repository_root, method):
+def compose_experiment(*, profile_path, expected_blob, repository_root, method, active_directory=None):
     """Read independently reviewed inputs; composition grants no live authority."""
     profile = load_profile(profile_path, expected_blob=expected_blob,
-                                      repository_root=repository_root)
+                                      repository_root=repository_root,
+                                      active_directory=active_directory)
     return Experiment(profile, method)
 
 
@@ -22,6 +24,25 @@ def compose_context(*, deployment, reviewed_revision):
     """Resolve the independently reviewed infrastructure for one code revision."""
     identity, journal, runtime = load_infrastructure(deployment, reviewed_revision=reviewed_revision)
     return ExecutionContext(identity, journal, reviewed_revision, deployment, runtime)
+
+
+def compose_active_experiment(*, repository_root, deployment, reviewed_revision, method):
+    """Admit only the independently pinned, unfinalized owning directory."""
+    root = Path(repository_root).resolve()
+    try:
+        path = deployment.infrastructure_path.relative_to(root).as_posix()
+        require(resolve_data_path(root, path, index={path: path}).is_file(),
+                "execution_storage_binding")
+    except (OSError, ValueError, AttributeError) as exc:
+        raise ValidationError("execution_storage_binding") from exc
+    context = compose_context(deployment=deployment, reviewed_revision=reviewed_revision)
+    owner = context.journal.experiment_directory
+    require(deployment.infrastructure_path == root / owner / "infrastructure.json",
+            "execution_storage_binding")
+    experiment = compose_experiment(profile_path=owner+"/profile.json",
+        expected_blob=deployment.profile_blob, repository_root=root, method=method,
+        active_directory=owner)
+    return experiment, context
 
 
 def verify_finalized_experiment(root, manifest_path, *, method):
