@@ -425,11 +425,11 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.profile = ProfileFixture(self.root, task_count=1)
         self.experiment = self.profile.experiment
-        self.identity = IDENTITY
-        self.revision = "a" * 64
-        self.activation = "b" * 64
+        self.identity = replace(IDENTITY, ref="refs/heads/experiment/isolated-owner-runner",
+                                activation_path="pipeline/.auditor-activation.json")
         self.remote = "https://github.com/" + self.identity.repository + ".git"
-        self.ref = "refs/heads/isolated-owner-runner"
+        self.ref = self.identity.ref
+        self.owner_directory = "data/studies/example/experiments/" + self.experiment.profile.experiment_id
         self.local = self.root / "isolated.git"
         self.local.mkdir()
 
@@ -500,19 +500,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         checks = journal_checks(self.experiment, self.identity)
         profile = self.experiment.profile
 
-        def factory(*, remote, genesis):
-            return GitJournal(
-                checks=checks,
-                configuration=JournalConfiguration(
-                    remote, self.ref, genesis, 45, profile_blob=profile.profile_blob
-                ),
-            )
-
-        seed = init_local_journal(self.local, factory=factory)
         infrastructure_path = self.root / "infrastructure.json"
         infrastructure_bytes = encode({
             "schema": "experiment-infrastructure",
-            "version": 2,
+            "version": 3,
             "profile_blob": profile.profile_blob,
             "workflow": asdict(self.identity),
             "runtime": {
@@ -522,9 +513,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60},
             },
             "journal": {
-                "remote": self.remote,
-                "ref": self.ref,
-                "genesis": seed.genesis,
+                "experiment_directory": self.owner_directory,
                 "git_timeout_seconds": 45,
             },
         })
@@ -533,7 +522,26 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             infrastructure_path, digest(infrastructure_bytes),
             profile.profile_blob, profile.validators[0].provider.credential_ref,
         )
-        identity, config, runtime = load_infrastructure(trust)
+        seed = GitJournal(checks=checks, configuration=JournalConfiguration(
+            self.local, self.ref, "a"*64, 45, profile_blob=profile.profile_blob,
+            experiment_directory=self.owner_directory, activation_path=self.identity.activation_path,
+            infrastructure_sha256=trust.infrastructure_sha256))
+        def git(*args, **kwargs):
+            return seed._run_git(self.local, *args, **kwargs).decode().strip()
+        git("init", "--bare", "--object-format=sha256")
+        files = {path.relative_to(self.root).as_posix(): path.read_bytes()
+                 for path in (self.root / "data").rglob("*") if path.is_file()}
+        files.update({
+            self.owner_directory + "/profile.json": (self.root / self.profile.entry["profile"]).read_bytes(),
+            self.owner_directory + "/infrastructure.json": infrastructure_bytes,
+            self.owner_directory + "/reservations.json": encode(initial_state()),
+            "pipeline/src/runner.py": b"reviewed fixture code",
+        })
+        empty = git("mktree", input_bytes=b"")
+        tree = seed._replace_tree_files(self.local, empty, files)
+        self.revision = git("commit-tree", tree, "-m", "Freeze experiment fixture")
+        git("update-ref", self.ref, self.revision)
+        identity, config, runtime = load_infrastructure(trust, reviewed_revision=self.revision)
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(
             configuration=config, experiment=self.experiment, context=self.context
@@ -541,17 +549,20 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.owner = OwnerService(
             self.store, experiment=self.experiment, context=self.context
         )
-        self.genesis = seed.genesis
+        self.genesis = self.revision
 
     def _reserve_batch(self):
         self.approval = dict(
             approval_record(self.experiment.profile, owner=self.identity.actor),
-            activation_id="test-run",
+            activation_id="test-run", revision=self.revision,
         )
         self.plan, receipt = self.owner.reserve(
             self.approval, expected_head=self.genesis, publication_approved=True
         )
         self.reservation = receipt["reservation_commit"]
+        activation = self.owner.activate(self.approval, expected_head=self.reservation,
+                                         publication_approved=True)
+        self.activation = activation["activation_sha"]
         self.before = self.store.read()
 
     def _prepare_runner_inputs(self):
@@ -583,13 +594,13 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             "repository": {"full_name": identity.repository},
             "sender": {"login": identity.actor},
             "created": False, "deleted": False, "forced": False,
-            "before": self.revision, "after": self.activation,
+            "before": self.reservation, "after": self.activation,
             "head_commit": {"id": self.activation, "message": self.message},
         }
         self.event = {
             "repository": identity.repository, "ref": identity.ref,
             "actor": identity.actor, "event_name": "push", "run_attempt": 1,
-            "before": self.revision, "after": self.activation,
+            "before": self.reservation, "after": self.activation,
             "run_id": "123", "message": self.message,
         }
         self.run_record, self.job_record = workflow_records(identity, self.activation)
@@ -606,7 +617,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         if line.startswith("AUDITOR-CLAIM-READY "):
             self.assertIsNone(self.ready)
             self.ready = json.loads(line.split(" ", 1)[1])
-            claim = self.owner.claim(self.plan, expected_head=self.reservation,
+            claim = self.owner.claim(self.plan, expected_head=self.activation,
                 event=self.event, activation_sha=self.activation, run=self.run_record,
                 job=self.job_record, publication_approved=True)
             self.assertEqual({k: claim[k] for k in self.ready}, self.ready)
@@ -645,7 +656,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         args = dict(context=self.context, experiment=self.experiment,
             source_stream=self.profile.source_stream, verify_node=self.profile.verify_node,
             env=self.env, read_checkout=lambda: {"head": self.activation,
-                "parents": [self.revision], "message": self.message,
+                "parents": [self.reservation], "message": self.message,
                 "changes": ["A\t"+self.identity.activation_path]},
             read_activation=lambda _: self.config, read_event=lambda _: self.raw_event,
             read_key=self.read_key, emit=self.emit, transport_run=self.transport,
@@ -730,7 +741,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             nonlocal raced
             if self.ready is not None and not raced:
                 raced = True
-                self.owner.claim(self.plan, expected_head=self.reservation,
+                self.owner.claim(self.plan, expected_head=self.activation,
                     event=self.event, activation_sha=self.activation, run=self.run_record,
                     job=self.job_record, publication_approved=True)
             return original(store, directory)
