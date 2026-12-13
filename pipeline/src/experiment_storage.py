@@ -1,13 +1,12 @@
-"""Read-only inventory verification and export of reviewed, public experiment data.
+"""In-place finalization and read-only verification of public experiment data.
 
 Persistence is not execution authorization. Callers must validate the scientific
-and publication contracts before exporting; this module never runs experiments.
+and publication contracts before finalizing; this module never runs experiments.
 """
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
-import shutil
 
 from data_paths import read_experiment_manifest, resolve_data_path, _without_symlinks
 
@@ -119,7 +118,7 @@ def _owner(study_id, experiment_id):
     return f"data/studies/{study_id}/experiments/{experiment_id}"
 
 
-def _check_export(artifacts, provenance):
+def _check_artifacts(artifacts, provenance):
     if not isinstance(artifacts, dict) or not artifacts:
         raise ValueError("missing_artifacts")
     if not isinstance(provenance, dict) or not provenance:
@@ -138,7 +137,7 @@ def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance)
     first. The finalized manifest is created once; no Git or journal writes.
     """
     owner = _owner(study_id, experiment_id)
-    _check_export(artifacts, provenance)
+    _check_artifacts(artifacts, provenance)
     root = Path(root).resolve()
     target = _without_symlinks(root, owner)
     if not target.is_dir():
@@ -169,39 +168,4 @@ def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance)
         return verify_experiment(root, manifest_path)
     except Exception:
         manifest_file.unlink()
-        raise
-
-
-def export_experiment(root, study_id, experiment_id, artifacts, *, provenance):
-    """Write reviewed JSON to a new directory and use the same finalization.
-
-    Artifacts map relative paths to (role, object or pinned JSON bytes).
-    Frozen input bytes remain untouched. Existing directories are not replaced.
-    """
-    owner = _owner(study_id, experiment_id)
-    _check_export(artifacts, provenance)
-    root = Path(root).resolve()
-    target = _without_symlinks(root, owner)
-    if target.exists():
-        raise FileExistsError(owner)
-    reviewed, payloads = {}, {}
-    for name, (role, value) in sorted(artifacts.items()):
-        raw = value if isinstance(value, bytes) else stored_json(value)
-        if not 0 < len(raw) <= MAX_ARTIFACT_BYTES:
-            raise ValueError("artifact_size")
-        parse_json(raw)
-        reviewed[name] = (role, _hashes(raw)["sha256"])
-        payloads[name] = raw
-    target.mkdir(parents=True, exist_ok=False)
-    try:
-        for name, raw in payloads.items():
-            dest = target / name
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            with dest.open("xb") as stream:
-                stream.write(raw)
-        return finalize_experiment(root, study_id, experiment_id, reviewed,
-                                   provenance=provenance)
-    except Exception:
-        # Only the directory created exclusively by this call is removed.
-        shutil.rmtree(target)
         raise
