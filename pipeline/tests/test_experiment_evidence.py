@@ -31,7 +31,9 @@ class TestExperimentEvidence(unittest.TestCase):
                 def read(row):
                     return json.loads((ROOT / row["path"]).read_bytes())
                 states = records("journal-state", "legacy-journal-state")
-                if records("authorization"):
+                if (records("authorization")
+                        or "terminal_commit" in doc.get("provenance", {})
+                        or any(read(row).get("version") == 3 for row in records("infrastructure"))):
                     verify_finalized_experiment(ROOT, manifest_path, method=academic_alignment)
                     checked += 1
                     continue
