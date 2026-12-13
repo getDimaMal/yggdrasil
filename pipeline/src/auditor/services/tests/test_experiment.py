@@ -49,10 +49,10 @@ class TestExperiment(unittest.TestCase):
         manifest = EXPERIMENT.validate_plan()
         fixture = ExecutionFixture()
         bundle = fixture.observed()
-        expected = reviewed_journal()._validate_result(bundle, fixture.batch, fixture.head)
+        expected = reviewed_journal().checks.result(bundle, fixture.batch, fixture.head)
         self.assertEqual(EXPERIMENT.receipt_contexts(), before)
         self.assertEqual(EXPERIMENT.validate_plan(), manifest)
-        self.assertEqual(reviewed_journal()._validate_result(bundle, fixture.batch, fixture.head), expected)
+        self.assertEqual(reviewed_journal().checks.result(bundle, fixture.batch, fixture.head), expected)
 
     def test_validate_plan_checks_pinned_coverage(self):
         report = EXPERIMENT.validate_plan()

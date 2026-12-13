@@ -24,7 +24,7 @@ class TestWaitForClaim(unittest.TestCase):
                     reads.append(now)
                     return before
                 with self.assertRaisesRegex(ValidationError, "academic_claim_timeout"):
-                    wait_for_claim(SimpleNamespace(read=read), before, {},
+                    wait_for_claim(SimpleNamespace(read=read), before, {"activation_sha": before[0]},
                         identity=None, experiment=None, runtime=RuntimePolicy(wait, poll, TransportPolicy(10, 60), 30),
                         clock=clock, sleep=sleep)
                 self.assertEqual(sleeps, expected)
@@ -38,7 +38,7 @@ class TestWaitForClaim(unittest.TestCase):
             now = 8
             return ("new", {"batches": []})
         with self.assertRaisesRegex(ValidationError, "academic_claim_timeout"):
-            wait_for_claim(SimpleNamespace(read=read), ("old", {}), {},
+            wait_for_claim(SimpleNamespace(read=read), ("old", {}), {"activation_sha": "activation"},
                 identity=None, experiment=None, runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60), 30),
                 clock=lambda: now, sleep=lambda _: self.fail("unexpected sleep"))
 
@@ -58,7 +58,7 @@ class TestWaitForClaim(unittest.TestCase):
             now += delay
 
         with self.assertRaisesRegex(ValidationError, "^academic_claim_timeout$"):
-            wait_for_claim(SimpleNamespace(read=read), ("old", {}), {},
+            wait_for_claim(SimpleNamespace(read=read), ("old", {}), {"activation_sha": "activation"},
                 identity=None, experiment=None,
                 runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60), 30),
                 clock=lambda: now, sleep=sleep)
@@ -77,7 +77,7 @@ class TestWaitForClaim(unittest.TestCase):
                     raise ValidationError(code)
 
                 with self.assertRaisesRegex(ValidationError, "^" + code + "$"):
-                    wait_for_claim(SimpleNamespace(read=read), ("old", {}), {},
+                    wait_for_claim(SimpleNamespace(read=read), ("old", {}), {"activation_sha": "activation"},
                         identity=None, experiment=None,
                         runtime=RuntimePolicy(7, 3, TransportPolicy(10, 60), 30),
                         clock=lambda: 0, sleep=lambda _: self.fail("unexpected retry"))

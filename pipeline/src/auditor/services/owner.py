@@ -6,16 +6,15 @@ finalize. These methods do not authenticate caller-supplied API metadata.
 No CLI accepts an arbitrary log file as an execution authorization.
 """
 from dataclasses import dataclass
-from pathlib import Path
 import secrets
 from auditor.services.authorization import (plan_from_approval, validate_reservation_binding,
-    validate_mock_gate)
+    validate_activation_record, live_activation)
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.services.publication import (build_publication, attach_observed_receipt,
-    validate_live_bundle, validate_mock_bundle, build_bundle, result_pointer)
+    validate_live_bundle)
 from auditor.models.receipts import RESULT_SCHEMA
 from auditor.models.journal import close_batch
-from auditor.services.planning import append_validated_plan, verify_transition, claim_batch, reserve_batch
+from auditor.services.planning import append_validated_plan, verify_transition, claim_batch
 from auditor.services.planning import validate_identity
 from auditor.services.experiment import Experiment
 from auditor.models.integrity import require
@@ -48,13 +47,21 @@ class _BoundCheck:
         return self.callback(*args, experiment=self.experiment, **kwargs)
 
 
+@dataclass(frozen=True)
+class _ActivationCheck:
+    experiment: Experiment
+    identity: WorkflowIdentity
+
+    def __call__(self, config, reservation, batch):
+        return validate_activation_record(config, reservation, batch,
+                                          identity=self.identity, experiment=self.experiment)
+
+
 def journal_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     return JournalChecks(_BoundCheck(validate_identity, experiment),
-        _BoundCheck(reserve_batch, experiment), _BoundCheck(validate_mock_gate, experiment),
-        _ResultCheck(experiment, identity), _BoundCheck(build_bundle, experiment),
-        _BoundCheck(result_pointer, experiment))
+        _ResultCheck(experiment, identity), _ActivationCheck(experiment, identity))
 
 
 def require_profile_storage(configuration, experiment):
@@ -62,13 +69,16 @@ def require_profile_storage(configuration, experiment):
     require(type(configuration) is JournalConfiguration, "store_configuration")
     expected = experiment.profile.profile_blob
     require(configuration.profile_blob == expected, "execution_storage_profile")
+    if configuration.experiment_directory is not None:
+        require(configuration.experiment_directory.rsplit("/", 1)[-1]
+                == experiment.profile.experiment_id, "execution_storage_experiment")
 
 
 def compose_journal(*, configuration, experiment, context=None, deployment=None):
     require_profile_storage(configuration, experiment)
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(deployment is None or deployment == context.deployment, "execution_storage_binding")
-    identity, journal, runtime = load_infrastructure(context.deployment)
+    identity, journal, runtime = load_infrastructure(context.deployment, reviewed_revision=context.reviewed_revision)
     require(configuration == context.journal == journal, "execution_storage_binding")
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
@@ -82,7 +92,8 @@ def reservation_candidate(previous,approval,*,identity,experiment):
     return plan,append_validated_plan(previous,plan,experiment=experiment)
 
 def observed_claim_candidate(snapshot,plan,*,event,activation_sha,run,job,nonce,identity,experiment):
-    binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event,identity=identity,experiment=experiment)
+    binding=validate_reservation_binding(plan,snapshot,snapshot[0],activation_sha,event,
+        identity=identity,experiment=experiment)
     observation=observe_workflow(run,job,run_id=binding["run_id"],
                                 activation_sha=binding["activation_sha"],phase="claim",identity=identity)
     candidate=claim_batch(snapshot[1],binding=binding,nonce=nonce,observation=observation,experiment=experiment)
@@ -137,7 +148,7 @@ class OwnerService:
                 "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context=require_execution_context(context,store)
-        identity, journal, runtime = load_infrastructure(context.deployment)
+        identity, journal, runtime = load_infrastructure(context.deployment, reviewed_revision=context.reviewed_revision)
         require(store.configuration == journal, "execution_storage_binding")
         require(context.identity == identity, "execution_workflow_binding")
         require(context.runtime == runtime, "execution_runtime_binding")
@@ -157,12 +168,23 @@ class OwnerService:
             build=transition,message="Reserve approved experiment")
         return plan,{"reservation_commit":sha,"state_sha256":state_hash}
 
+    def activate(self, approval, *, expected_head, publication_approved=False):
+        require_execution_context(self.context, self.store)
+        require(approval.get("revision") == self.context.reviewed_revision, "execution_revision")
+        config = live_activation(approval, expected_head, identity=self.context.identity,
+                                 experiment=self.experiment)
+        return self.store.activate(config, expected_head=expected_head,
+                                   publication_approved=publication_approved)
+
     def claim(self,plan,*,expected_head,event,activation_sha,run,job,publication_approved=False):
         require_execution_context(self.context,self.store)
+        require(expected_head == activation_sha, "store_stale_head")
+        snapshot = self.store.read_reservation(event.get("before"), activation_sha=activation_sha)
         def transition(head, previous):
             require(plan.get("revision")==self.context.reviewed_revision,"execution_revision")
-            binding,candidate=observed_claim_candidate((head,previous),plan,event=event,
-                activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32),
+            require(head == activation_sha and previous == snapshot[1], "store_stale_head")
+            binding,candidate=observed_claim_candidate(snapshot,
+                plan,event=event,activation_sha=activation_sha,run=run,job=job,nonce=secrets.token_hex(32),
                 identity=self.context.identity,experiment=self.experiment)
             return candidate,None,binding
         binding,sha,state_hash=self.store._publish_transition(

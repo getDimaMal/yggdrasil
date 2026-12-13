@@ -13,5 +13,5 @@ def compose_experiment(*, profile_path, expected_blob, repository_root, method):
 
 def compose_context(*, deployment, reviewed_revision):
     """Resolve the independently reviewed infrastructure for one code revision."""
-    identity, journal, runtime = load_infrastructure(deployment)
+    identity, journal, runtime = load_infrastructure(deployment, reviewed_revision=reviewed_revision)
     return ExecutionContext(identity, journal, reviewed_revision, deployment, runtime)

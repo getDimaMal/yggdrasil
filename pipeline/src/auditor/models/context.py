@@ -46,3 +46,12 @@ class ExecutionContext:
                 and HEX.fullmatch(self.reviewed_revision), "execution_context")
         require(self.journal.remote == "https://github.com/" + self.identity.repository + ".git",
                 "execution_storage_repository")
+        require(self.journal.experiment_directory is not None
+                and self.journal.activation_path is not None, "execution_storage_contract")
+        require(self.journal.ref == self.identity.ref
+                and self.journal.genesis == self.reviewed_revision,
+                "execution_storage_revision")
+        require(self.journal.profile_blob == self.deployment.profile_blob
+                and self.journal.infrastructure_sha256 == self.deployment.infrastructure_sha256
+                and self.journal.activation_path == self.identity.activation_path,
+                "execution_storage_binding")

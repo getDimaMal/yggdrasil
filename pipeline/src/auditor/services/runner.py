@@ -63,7 +63,8 @@ def _phase(name, diagnose):
             diagnose(f"AUDITOR-RUNNER-PHASE {name} completed")
 
 
-def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time.monotonic,sleep=time.sleep):
+def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time.monotonic,
+                   sleep=time.sleep):
     require(type(runtime) is RuntimePolicy, "runtime_claim_policy")
     start = clock()
     require(math.isfinite(start), "academic_claim_timeout")
@@ -88,7 +89,8 @@ def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time
                 raise
             after = None
         remaining()
-        if after is None or after == before:
+        pending = (binding["activation_sha"], before[1])
+        if after is None or after == pending:
             delay = min(runtime.claim_poll_seconds, remaining())
             previous = last
             sleep(delay)
@@ -142,7 +144,7 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
         checkout=read_checkout()
         report,prepared=reconstruct(experiment=experiment,source_stream=source_stream,verify_node=verify_node)
         experiment.verify_reconstruction(report)
-        before=store.read_reservation(obj["reservation_commit"])
+        before=store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
         binding=verify_activation(plan=plan,prepared=prepared,snapshot=before,config=config,
             env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment,
             deployment=context.deployment)
@@ -153,7 +155,8 @@ def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_ac
         work.mkdir(mode=0o700,exist_ok=False)
     with _phase("claim_wait", diagnose):
         emit("AUDITOR-CLAIM-READY "+encode(binding).decode())
-        after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,experiment=experiment,runtime=context.runtime)
+        after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,
+            experiment=experiment,runtime=context.runtime)
     with _phase("claim_verification", diagnose):
         require(store.read()==after,"academic_claim_changed")
         require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,

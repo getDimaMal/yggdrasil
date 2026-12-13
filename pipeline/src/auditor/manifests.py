@@ -23,11 +23,12 @@ def _unique_object(pairs):
     return result
 
 
-def load_infrastructure(deployment):
+def load_infrastructure(deployment, *, reviewed_revision=None):
     """Read one independently pinned execution companion; never authorize a run.
 
-    The profile is frozen before journal genesis. This companion binds the
-    already-created journal and workflow to that profile without a hash cycle.
+    V3 derives the journal coordinates from the workflow and an independently
+    supplied reviewed revision. V2 is parsed only as read-only historical
+    evidence; it cannot be composed into an ExecutionContext.
     """
     require(type(deployment) is ExecutionTrust, "deployment_trust")
     raw = _read_pinned_bytes(deployment.infrastructure_path, deployment.infrastructure_sha256,
@@ -36,17 +37,33 @@ def load_infrastructure(deployment):
         doc = _require_fields(json.loads(raw), "schema version profile_blob workflow journal runtime",
                       "infrastructure_schema")
         require(doc["schema"] == INFRASTRUCTURE_SCHEMA
-                and type(doc["version"]) is int and doc["version"] == INFRASTRUCTURE_VERSION,
+                and type(doc["version"]) is int and doc["version"] in (2, INFRASTRUCTURE_VERSION),
                 "infrastructure_schema")
         require(doc["profile_blob"] == deployment.profile_blob, "infrastructure_profile")
         workflow = _require_fields(doc["workflow"], "repository ref actor workflow_path workflow_id "
                             "workflow_name job_key job_name activation_path", "infrastructure_schema")
-        journal = _require_fields(doc["journal"], "remote ref genesis git_timeout_seconds", "infrastructure_schema")
         identity = WorkflowIdentity(**workflow)
-        configuration = JournalConfiguration(**journal, profile_blob=doc["profile_blob"])
-        require(configuration.remote == "https://github.com/" + identity.repository + ".git",
-                "execution_storage_repository")
-        require(configuration.ref != identity.ref, "infrastructure_journal_ref")
+        if doc["version"] == 2:
+            journal = _require_fields(doc["journal"], "remote ref genesis git_timeout_seconds",
+                                      "infrastructure_schema")
+            configuration = JournalConfiguration(**journal, profile_blob=doc["profile_blob"],
+                                                 read_only=True)
+            require(configuration.remote == "https://github.com/" + identity.repository + ".git",
+                    "execution_storage_repository")
+            require(configuration.ref != identity.ref, "infrastructure_journal_ref")
+        else:
+            journal = _require_fields(doc["journal"], "experiment_directory git_timeout_seconds",
+                                      "infrastructure_schema")
+            require(isinstance(reviewed_revision, str) and HEX.fullmatch(reviewed_revision),
+                    "execution_revision")
+            configuration = JournalConfiguration(
+                remote="https://github.com/" + identity.repository + ".git",
+                ref=identity.ref, genesis=reviewed_revision,
+                git_timeout_seconds=journal["git_timeout_seconds"],
+                profile_blob=doc["profile_blob"],
+                experiment_directory=journal["experiment_directory"],
+                activation_path=identity.activation_path,
+                infrastructure_sha256=deployment.infrastructure_sha256)
         runtime_fields = _require_fields(doc["runtime"],
             "claim_wait_seconds claim_poll_seconds transport checkout_git_timeout_seconds", "infrastructure_schema")
         transport = TransportPolicy(**_require_fields(runtime_fields["transport"],
