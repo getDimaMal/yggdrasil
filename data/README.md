@@ -31,7 +31,7 @@ Source versions, studies, candidate sets and experiments have independent identi
 
 ## Manifest and integrity
 
-The [root manifest](manifest.json) owns the release inventory and its source references. Each experiment owns its local `manifest.json`: artifact references, integrity and provenance. Local inventories are discovered without editing a global experiment registry.
+The [root manifest](manifest.json) registers shared generated data and evidence. It may be empty before the first current research dataset is registered. Each experiment owns its local `manifest.json`: artifact references, integrity and provenance. Local inventories are discovered without editing a global experiment registry.
 
 - Register persistent data and retain stable identifiers and source provenance.
 - Keep shared inputs in one location. Resolve registered paths and unambiguous aliases through the owning inventories.
@@ -39,6 +39,6 @@ The [root manifest](manifest.json) owns the release inventory and its source ref
 - Retain only sufficient evidence for analysis, provenance and verification; avoid redundant snapshots and diagnostic records. Historical data is read-only and does not dictate future experiment contracts.
 - Preserve licensing and attribution. Store raw data only when permitted. Rights evidence does not grant execution authorization.
 
-Manifest `source_records` describe consolidated or omitted source documents, not additional files or executable aliases. Original source hashes are provenance metadata, not current storage integrity checks.
+Use fresh experiment IDs; do not reuse retired proof-of-concept identities. Original source hashes are provenance metadata, not current storage integrity checks.
 
 See the owning manifests for the actual inventory and the [Pipeline documentation](../pipeline/README.md#verify-offline) for verification. Implementation history and migration decisions belong in the corresponding pull requests.

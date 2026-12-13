@@ -6,14 +6,14 @@ on:
     paths:
       - 'pipeline/**'
       - 'data/**'
-      - '.github/workflows/knowledge-release-v01.yml'
+      - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
   pull_request:
     branches: [dev, main]
     paths:
       - 'pipeline/**'
       - 'data/**'
-      - '.github/workflows/knowledge-release-v01.yml'
+      - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
   workflow_dispatch:
     inputs:
@@ -69,9 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
-          python pipeline/src/validate_manifest.py
-          python pipeline/src/validate_data.py
-      - name: Reconstruct explicitly selected registered experiment and pinned release
+      - name: Reconstruct explicitly selected registered experiment
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'reconstruct'
         working-directory: ${{ runner.temp }}/knowledge-snapshot
         env:
@@ -79,4 +77,3 @@ jobs:
         run: |
           set -euo pipefail
           python -m auditor.tests.readiness_cli --experiment-id "$EXPERIMENT_ID"
-          python pipeline/src/reconstruct.py

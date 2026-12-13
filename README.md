@@ -130,7 +130,7 @@ python3 scripts/check_pages_artifact.py
 
 ## Knowledge Pipeline
 
-The pipeline imports academic standards, retrieves candidate correspondences and supports provisional scientific review. The initial Washington and Virginia mathematics pilot uses pinned Learning Commons v1.17.0 data. The auditor compares requirements using multiple models; neither candidates nor review decisions automatically change canonical knowledge.
+The pipeline imports academic standards, retrieves candidate correspondences and supports provisional scientific review. The auditor compares requirements using multiple models; neither candidates nor review decisions automatically change canonical knowledge.
 
 See the [Pipeline README](pipeline/README.md) for components, offline verification, network reconstruction and task preparation, and the [Auditor README](pipeline/src/auditor/README.md) for architecture, contracts, execution safety and testing.
 
@@ -145,12 +145,15 @@ The permanent `dev` branch is the integration branch; `main` is reserved for app
 | Workflow | Responsibility |
 | --- | --- |
 | [CI · Application](.github/workflows/ci.yml) | Atlas and converter verification on pull requests into dev |
-| [CI · Knowledge Pipeline](.github/workflows/knowledge-release-v01.yml) | Offline snapshot verification; explicit manual reconstruction mode |
+| [CI · Knowledge Pipeline](.github/workflows/knowledge-pipeline.yml) | Offline snapshot verification; explicit manual reconstruction mode |
 | [Publish · Atlas demo](.github/workflows/pages.yml) | Build and deploy the demonstration site from dev |
 | [Auditor experiment execution](.github/workflows/auditor-execution.yml) | Separately authorized execution on a protected experiment ref |
 
 The application CI and Pages publisher share the [Atlas build action](.github/actions/build-atlas/action.yml); publication permissions remain confined to the separate deployment job. Keep workflow files functional rather than experiment-specific. Orchestration calls existing commands; application logic belongs to its owning component. Review triggers, permissions, required checks and protected Environment bindings before replacing a workflow. Preserve unique scientific evidence in its owning inventory before retiring any scenario. Historical runs and artifacts are not deleted by workflow replacement. See [Auditor execution safety](pipeline/src/auditor/README.md#execution-safety).
 
 ## Historical References
+
+The WA/VA proof of concept and its original evidence are retained in the [historical repository revision](https://github.com/getDimaMal/yggdrasil/tree/df14f7fc0464c7d77c36dd0a7a438dafefce7feaec2808273670c44dfb1f881e/data), with [verified reconstruction](https://github.com/getDimaMal/yggdrasil/actions/runs/49139853377). They are not active datasets, execution inputs or canonical knowledge.
+
 
 The [original Atlas specification](https://github.com/getDimaMal/yggdrasil/blob/deff42c86fe7a963f1e82e6d7ccbc08034def5a7fbeb6e6cac6febd789523fce/YGGDRASIL_TASK.md) and [PR #1](https://github.com/getDimaMal/yggdrasil/pull/1) document the initial MVP. They are historical references, not current instructions.

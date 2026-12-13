@@ -2,10 +2,10 @@
 import json
 import unittest
 
-from data_paths import load_inventory, path_index, resolve_data_path
 from pathlib import Path
 from hashlib import sha256
-from data_paths import MANIFEST
+from data_paths import MANIFEST, load_inventory, path_index, resolve_data_path
+from experiment_storage import verify_experiment
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -16,7 +16,6 @@ def sha(raw):
 
 def blob_sha(raw):
     return sha(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-from experiment_storage import verify_experiment
 
 
 class TestDataInventory(unittest.TestCase):

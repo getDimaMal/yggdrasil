@@ -1,0 +1,53 @@
+"""Offline regression checks for registered experiment selection."""
+import tempfile
+import unittest
+from hashlib import sha256
+from pathlib import Path
+from unittest.mock import patch
+
+from auditor.models.integrity import ValidationError
+from auditor.tests.readiness_cli import registered_profile, verify_profile
+from experiment_storage import finalize_experiment
+
+
+class TestRegisteredProfile(unittest.TestCase):
+    def register(self, root, study, name, role="profile"):
+        owner = root / "data/studies" / study / "experiments" / name
+        owner.mkdir(parents=True)
+        raw = b"{}"
+        (owner / "profile.json").write_bytes(raw)
+        finalize_experiment(root, study, name,
+            {"profile.json": (role, sha256(raw).hexdigest())},
+            provenance={"fixture": True})
+
+    def test_selects_unique_registered_profile_and_rejects_tampering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.register(root, "study-a", "run")
+            path, row = registered_profile(root, "run")
+            self.assertEqual(path, "data/studies/study-a/experiments/run/manifest.json")
+            (root / row["path"]).write_bytes(b"[]")
+            with self.assertRaisesRegex(ValueError, "artifact_blob_mismatch"):
+                registered_profile(root, "run")
+
+    def test_unknown_and_missing_profile_rejected_before_source_acquisition(self):
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "auditor.adapters.learning_commons.stream_frozen_source",
+            side_effect=AssertionError("network")) as stream:
+            root = Path(directory)
+            self.register(root, "study-a", "no-profile", "result")
+            for name, code in (("", "registered_experiment_id"),
+                               ("missing", "registered_experiment_id"),
+                               ("../run", "registered_experiment_id"),
+                               ("no-profile", "registered_experiment_profile")):
+                with self.subTest(name=name), self.assertRaisesRegex(ValidationError, code):
+                    verify_profile(name, root=root)
+            stream.assert_not_called()
+
+    def test_ambiguous_directory_ids_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.register(root, "study-a", "run")
+            self.register(root, "study-b", "run")
+            with self.assertRaisesRegex(ValidationError, "registered_experiment_id"):
+                registered_profile(root, "run")
