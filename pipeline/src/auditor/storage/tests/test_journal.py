@@ -476,3 +476,88 @@ class TestGitJournal(unittest.TestCase):
         for store in (reviewed_journal(),probe_journal()):
             with self.assertRaisesRegex(ValidationError,"result_local_only"):
                 store.finalize_mock({},expected_head="a"*64)
+
+
+class TestExperimentTree(unittest.TestCase):
+    """Real disposable SHA-256 Git repository with an owning data directory."""
+
+    def setUp(self):
+        from auditor.models.infrastructure import JournalConfiguration
+        from auditor.storage.journal import FILE, PROFILE_FILE
+
+        self.fixture = JournalFixture(self.addCleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.owner = "data/studies/test-study/experiments/test-experiment"
+        self.ref = "refs/heads/experiment/test-experiment"
+        self.profile_path = self.owner + "/" + PROFILE_FILE
+        self.journal_path = self.owner + "/" + FILE
+        profile = b'{"fixture":true}'
+        seed = self.fixture.store
+        seed._run_git(self.root, "init", "--bare", "--object-format=sha256")
+        pin = seed._run_git(self.root, "hash-object", "-w", "--stdin",
+                            input_bytes=profile).decode().strip()
+        self.store = GitJournal(checks=seed.checks, configuration=JournalConfiguration(
+            self.root, self.ref, "a"*64, 45, profile_blob=pin,
+            experiment_directory=self.owner))
+        empty = self.git("mktree", input_bytes=b"")
+        tree = self.store._replace_tree_files(self.root, empty, {
+            self.profile_path: profile,
+            self.journal_path: encode(initial_state()),
+            "pipeline/src/runner.py": b"reviewed code",
+            ".github/workflows/review.yml": b"reviewed workflow",
+            self.owner + "/tasks.json": b"reviewed tasks",
+            "README.md": b"project readme",
+        })
+        genesis = self.git("commit-tree", tree, "-m", "Freeze fixture")
+        self.git("update-ref", self.ref, genesis)
+        self.store = GitJournal(checks=seed.checks, configuration=replace(
+            self.store.configuration, genesis=genesis))
+        self.genesis = genesis
+
+    def git(self, *args, **kwargs):
+        return self.store._run_git(self.root, *args, **kwargs).decode().strip()
+
+    def reserve(self):
+        return self.store.reserve(self.fixture.plan(), [self.fixture.p],
+            expected_head=self.genesis, publication_approved=True)["reservation_commit"]
+
+    def test_reservation_preserves_complete_reviewed_tree(self):
+        self.assertEqual(self.store.read(), (self.genesis, initial_state()))
+        head = self.reserve()
+        self.assertEqual(self.store.read()[0], head)
+        self.assertEqual(self.git("diff-tree", "--no-commit-id", "--name-only",
+                                  "-r", self.genesis, head), self.journal_path)
+        self.assertEqual(self.git("show", head + ":pipeline/src/runner.py"), "reviewed code")
+
+    def test_rejects_changes_outside_journal_even_with_valid_reservation(self):
+        head = self.reserve()
+        for path in ("pipeline/src/runner.py", ".github/workflows/review.yml",
+                     self.profile_path, self.owner + "/tasks.json", "README.md"):
+            with self.subTest(path=path):
+                tree = self.store._replace_tree_files(self.root, head, {path: b"tampered"})
+                bad = self.git("commit-tree", tree, "-p", head, "-m", "Tamper fixture")
+                self.git("update-ref", self.ref, bad, head)
+                try:
+                    with self.assertRaisesRegex(ValidationError, "store_frozen_tree"):
+                        self.store.read()
+                finally:
+                    self.git("update-ref", self.ref, head, bad)
+
+    def test_rejects_unregistered_new_path(self):
+        head = self.reserve()
+        tree = self.store._replace_tree_files(self.root, head, {
+            self.owner + "/unexpected.json": b"{}"})
+        bad = self.git("commit-tree", tree, "-p", head, "-m", "Unexpected fixture")
+        self.git("update-ref", self.ref, bad, head)
+        with self.assertRaisesRegex(ValidationError, "store_tree"):
+            self.store.read()
+
+    def test_requires_flat_experiment_ref_and_domain_directory(self):
+        for changes in ({"ref": "refs/heads/experiment/nested/name"},
+                        {"ref": "refs/heads/dev"},
+                        {"experiment_directory": "data/../elsewhere"},
+                        {"profile_blob": None}):
+            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+                replace(self.store.configuration, **changes)

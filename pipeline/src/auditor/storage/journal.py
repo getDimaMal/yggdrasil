@@ -76,13 +76,72 @@ class GitJournal:
     def _validate_result(self,bundle,batch,claim_commit):
         return self.checks.result(bundle,batch,claim_commit)
 
+    def _path(self, name):
+        owner = self.configuration.experiment_directory
+        return name if owner is None else owner + "/" + name
+
+    def _tree_entries(self, directory, sha):
+        """Read exact paths, modes, object types and IDs without Git quoting."""
+        raw = self._run_git(directory, "ls-tree", "-r", "-z", sha)
+        require(not raw or raw.endswith(b"\0"), "store_tree")
+        entries = {}
+        for record in raw.split(b"\0")[:-1]:
+            metadata, separator, path = record.partition(b"\t")
+            require(separator and path and path not in entries, "store_tree")
+            entries[path] = metadata
+        return entries
+
+    def _managed_blob(self, entries, path):
+        return entries.get(path.encode(), b"").startswith(b"100644 blob ")
+
+    def _frozen_entries(self, directory):
+        """All genesis files except the journal are immutable until terminal."""
+        if self.configuration.experiment_directory is None:
+            return {}
+        frozen = self._tree_entries(directory, self.genesis)
+        journal_path = self._path(FILE).encode()
+        require(journal_path in frozen, "store_tree")
+        del frozen[journal_path]
+        profile = frozen.get(self._path(PROFILE_FILE).encode())
+        require(profile == b"100644 blob " + self.configuration.profile_blob.encode(),
+                "store_profile_binding")
+        owner = self.configuration.experiment_directory.encode() + b"/"
+        require(not any(path.startswith(owner + b"result-")
+                        or path == owner + b"manifest.json" for path in frozen),
+                "store_genesis_state")
+        return frozen
+
+    def _replace_tree_files(self, directory, head, replacements):
+        """Update only designated regular files using an isolated bare Git index."""
+        self._run_git(directory, "read-tree", head)
+        records = []
+        for path, data in replacements.items():
+            blob = self._run_git(directory, "hash-object", "-w", "--stdin",
+                                 input_bytes=data).decode().strip()
+            require(HEX.fullmatch(blob), "store_tree")
+            records.append(b"100644 " + blob.encode() + b"\t" + path.encode() + b"\0")
+        self._run_git(directory, "update-index", "-z", "--index-info",
+                      input_bytes=b"".join(records))
+        return self._run_git(directory, "write-tree").decode().strip()
+
+    def _verify_tree_changes(self, directory, previous, following, paths):
+        raw = self._run_git(directory, "diff-tree", "--no-commit-id", "--name-only",
+                            "--no-renames", "-r", "-z", previous, following)
+        require(not raw or raw.endswith(b"\0"), "store_tree")
+        changed = raw.split(b"\0")[:-1]
+        require(len(changed) == len(set(changed))
+                and set(changed) == {path.encode() for path in paths},
+                "store_tree_changes")
+
     def _read_state(self, directory, sha):
         require(isinstance(sha, str) and HEX.fullmatch(sha), "store_head")
-        tree = self._run_git(directory, "ls-tree", "-r", sha).decode().splitlines()
-        require(all(line.startswith("100644 blob ") and "\t" in line for line in tree), "store_tree")
-        files={line.split("\t",1)[1] for line in tree}
-        require(FILE in files and len(files)==len(tree),"store_tree")
-        raw = self._run_git(directory, "show", sha + ":" + FILE)
+        entries = self._tree_entries(directory, sha)
+        path = self._path(FILE)
+        require(self._managed_blob(entries, path), "store_tree")
+        frozen = self._frozen_entries(directory)
+        require(all(entries.get(name) == metadata for name, metadata in frozen.items()),
+                "store_frozen_tree")
+        raw = self._run_git(directory, "show", sha + ":" + path)
         require(len(raw) <= MAX_STATE_BYTES, "store_size")
         try:
             value = json.loads(raw)
@@ -90,18 +149,21 @@ class GitJournal:
             raise ValidationError("store_json") from None
         require(raw == encode(value) or raw == encode(value)+b"\n", "store_encoding")
         index_state(value, identity_check=self.checks.identity)
-        expected={FILE}
-        if self.configuration.profile_blob is not None:
-            require(PROFILE_FILE in files and self._run_git(directory, "show", sha + ":" + PROFILE_FILE)
+        expected={path.encode(), *frozen}
+        if (self.configuration.experiment_directory is None
+                and self.configuration.profile_blob is not None):
+            require(self._managed_blob(entries, PROFILE_FILE)
+                    and self._run_git(directory, "show", sha + ":" + PROFILE_FILE)
                     == encode({"profile_blob": self.configuration.profile_blob}), "store_profile_binding")
-            expected.add(PROFILE_FILE)
+            expected.add(PROFILE_FILE.encode())
         for batch in value["batches"]:
             if "result" not in batch:
                 continue
             r=batch["result"]
-            name="result-"+r["bundle_sha256"]+".json"
-            require(name not in expected and name in files,"store_result_missing")
-            expected.add(name)
+            name=self._path("result-"+r["bundle_sha256"]+".json")
+            require(name.encode() not in expected and self._managed_blob(entries, name),
+                    "store_result_missing")
+            expected.add(name.encode())
             data=self._run_git(directory,"show",sha+":"+name)
             require(len(data)<=MAX_RESULT_BYTES and digest(data)==r["bundle_sha256"],"store_result_digest")
             bundle=json.loads(data)
@@ -109,7 +171,7 @@ class GitJournal:
                     "store_result_binding")
             require(all(row["finished_at"] is None or utc(row["finished_at"])<=utc(r["recorded_at"])
                         for row in bundle["ledger"]),"store_result_time")
-        require(files==expected,"store_tree")
+        require(set(entries)==expected,"store_tree")
         return value
 
     def _read_head(self, directory):
@@ -139,6 +201,12 @@ class GitJournal:
             require(lineage == [sha, current], "store_history")
             next_state = self._read_state(directory, sha)
             verify_transition(state, next_state, previous_commit=current, identity_check=self.checks.identity)
+            paths = {self._path(FILE)}
+            old_results = {b["result"]["bundle_sha256"] for b in state["batches"] if "result" in b}
+            paths.update(self._path("result-"+b["result"]["bundle_sha256"]+".json")
+                         for b in next_state["batches"] if "result" in b
+                         and b["result"]["bundle_sha256"] not in old_results)
+            self._verify_tree_changes(directory, current, sha, paths)
             current, state = sha, next_state
         require(current == head, "store_history")
         return head, state
@@ -280,23 +348,18 @@ class GitJournal:
             head,state=self._load(directory)
             require(any(b.get("result",{}).get("bundle_sha256")==bundle_sha256
                         for b in state["batches"]),"store_result_missing")
-            return json.loads(self._run_git(directory,"show",head+":result-"+bundle_sha256+".json"))
+            return json.loads(self._run_git(directory,"show",head+":"+self._path("result-"+bundle_sha256+".json")))
 
     def _publish(self, directory, head, previous, candidate, message, *, bundle=None):
         require(not self.read_only, "store_probe_read_only")
         state_hash = verify_transition(previous, candidate, previous_commit=head, identity_check=self.checks.identity)
         raw = encode(candidate)
         require(len(raw) <= MAX_STATE_BYTES, "store_size")
-        blob = self._run_git(directory, "hash-object", "-w", "--stdin",
-                         input_bytes=raw).decode().strip()
-        entries=[line for line in self._run_git(directory,"ls-tree",head).decode().splitlines()
-                 if not line.endswith("\t"+FILE)]
-        entries.append("100644 blob "+blob+"\t"+FILE)
+        replacements = {self._path(FILE): raw}
         if bundle is not None:
             data=encode(bundle)
-            result_blob=self._run_git(directory,"hash-object","-w","--stdin",input_bytes=data).decode().strip()
-            entries.append("100644 blob "+result_blob+"\tresult-"+digest(data)+".json")
-        tree=self._run_git(directory,"mktree",input_bytes=("\n".join(entries)+"\n").encode()).decode().strip()
+            replacements[self._path("result-"+digest(data)+".json")] = data
+        tree = self._replace_tree_files(directory, head, replacements)
         sha = self._run_git(directory, "commit-tree", tree, "-p", head,
                         "-m", message).decode().strip()
         # The commit has exactly one parent, the reviewed expected head.
@@ -307,6 +370,7 @@ class GitJournal:
         # Validate the complete candidate tree and its receipts locally before
         # publishing. A post-push check alone cannot undo an invalid commit.
         require(self._read_state(directory, sha) == candidate, "store_candidate_state")
+        self._verify_tree_changes(directory, head, sha, replacements)
         self._run_git(directory, "push", "--force-with-lease="+self.ref+":"+head,
                   self.remote, sha+":"+self.ref)
         require(self._read_head(directory) == sha, "store_readback_changed")

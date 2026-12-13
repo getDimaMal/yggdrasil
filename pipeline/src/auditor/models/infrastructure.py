@@ -19,6 +19,7 @@ class JournalConfiguration:
     git_timeout_seconds: int
     read_only: bool = False
     profile_blob: str | None = None
+    experiment_directory: str | None = None
 
     def __post_init__(self):
         require((isinstance(self.remote, Path) and self.remote.is_absolute())
@@ -39,6 +40,14 @@ class JournalConfiguration:
         require(self.profile_blob is None or (
                 isinstance(self.profile_blob, str) and HEX.fullmatch(self.profile_blob)),
                 "store_profile_binding")
+        if self.experiment_directory is not None:
+            require(isinstance(self.experiment_directory, str)
+                    and re.fullmatch(
+                        r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
+                        self.experiment_directory), "store_experiment_directory")
+            require(re.fullmatch(r"refs/heads/experiment/[a-z0-9]+(?:-[a-z0-9]+)*",
+                                 self.ref), "store_experiment_ref")
+            require(self.profile_blob is not None, "store_profile_binding")
 
 
 @dataclass(frozen=True)
