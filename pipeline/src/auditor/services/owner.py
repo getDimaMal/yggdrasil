@@ -74,16 +74,16 @@ def require_profile_storage(configuration, experiment):
                 == experiment.profile.experiment_id, "execution_storage_experiment")
 
 
-def compose_journal(*, configuration, experiment, context=None):
-    require_profile_storage(configuration, experiment)
+def compose_journal(*, experiment, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
+    require_profile_storage(context.journal, experiment)
     identity, journal, runtime = load_infrastructure(context.deployment, reviewed_revision=context.reviewed_revision)
-    require(configuration == context.journal == journal, "execution_storage_binding")
+    require(context.journal == journal, "execution_storage_binding")
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
     require_reviewed_profile(experiment, context.deployment)
     return GitJournal(checks=journal_checks(experiment, context.identity),
-                               configuration=configuration)
+                               configuration=journal)
 
 
 def reservation_candidate(previous,approval,*,identity,experiment):

@@ -18,7 +18,7 @@ def validate(*, repository_root, deployment, reviewed_revision):
     experiment, context = compose_active_experiment(repository_root=root,
         deployment=deployment, reviewed_revision=reviewed_revision, method=academic_alignment)
     store = compose_journal(
-        configuration=context.journal, experiment=experiment, context=context)
+        experiment=experiment, context=context)
     require((root / context.identity.workflow_path).is_file(), "candidate_workflow")
     require(not (root / context.identity.activation_path).exists(), "candidate_activation")
     plan = experiment.validate_plan()

@@ -253,7 +253,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         identity, config, runtime = load_infrastructure(trust, reviewed_revision=self.revision)
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(
-            configuration=config, experiment=self.experiment, context=self.context
+            experiment=self.experiment, context=self.context
         )
         self.owner = OwnerService(
             self.store, experiment=self.experiment, context=self.context

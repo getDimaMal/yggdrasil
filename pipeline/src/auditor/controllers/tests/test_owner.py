@@ -15,7 +15,7 @@ from auditor.tests.fixtures import RUNTIME
 class TestOwnerController(unittest.TestCase):
     def test_init_requires_reviewed_journal_checks(self):
         context=ExecutionContext(IDENTITY,STORAGE,"a"*64,DEPLOYMENT,RUNTIME)
-        store = configured_store(configuration=STORAGE,context=context,experiment=EXPERIMENT)
+        store = configured_store(context=context,experiment=EXPERIMENT)
         self.assertIs(OwnerController(store,context=context,experiment=EXPERIMENT).store, store)
         modified = replace(store.checks, activation=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
@@ -30,8 +30,8 @@ class TestOwnerController(unittest.TestCase):
         changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
         unreviewed = Experiment(changed, reviewed.method)
         with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
-            compose_journal(configuration=STORAGE, context=context, experiment=unreviewed)
-        store = compose_journal(configuration=STORAGE, context=context, experiment=reviewed)
+            compose_journal(context=context, experiment=unreviewed)
+        store = compose_journal(context=context, experiment=reviewed)
         with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
             OwnerController(store, context=context, experiment=unreviewed)
 

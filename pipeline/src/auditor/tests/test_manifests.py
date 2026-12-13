@@ -114,7 +114,7 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
         self.assertEqual(context.journal.experiment_directory, self.owner)
         self.assertEqual(context.journal.infrastructure_sha256, trust.infrastructure_sha256)
         self.assertEqual(context.journal.activation_path, self.identity.activation_path)
-        store = compose_journal(configuration=context.journal, context=context,
+        store = compose_journal(context=context,
                                 experiment=EXPERIMENT)
         self.assertEqual(store.configuration, context.journal)
         with self.assertRaisesRegex(ValidationError, "execution_storage_revision"):

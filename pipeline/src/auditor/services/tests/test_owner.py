@@ -27,10 +27,11 @@ class TestComposeJournal(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
             journal_checks(self.experiment)
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
-            compose_journal(configuration=STORAGE, experiment=self.experiment)
+            compose_journal(context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME),
+                            experiment=self.experiment)
         bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
         with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
-            compose_journal(configuration=bound, experiment=self.experiment)
+            compose_journal(experiment=self.experiment)
         # Merely editing a configuration object cannot replace the independent pin.
         with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
             ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT, RUNTIME)
@@ -56,7 +57,7 @@ class TestComposeJournal(unittest.TestCase):
         _, configuration, _ = load_infrastructure(deployment, reviewed_revision="a"*64)
         context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
-        store = compose_journal(configuration=configuration, experiment=self.experiment, context=context)
+        store = compose_journal(experiment=self.experiment, context=context)
         owner = OwnerController(store, context=context, experiment=self.experiment)
         self.assertIs(owner.store, store)
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f"*64))

@@ -124,7 +124,7 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
 def admit_activation(*, context, experiment, env, read_checkout, read_activation, read_event):
     """Verify exact pins, owner event and durable reservation without credentials."""
     require(type(context) is ExecutionContext,"execution_context_missing")
-    store=compose_journal(configuration=context.journal,context=context,experiment=experiment)
+    store=compose_journal(context=context,experiment=experiment)
     identity=context.identity
     config=read_activation(identity.activation_path)
     require(0<len(config)<=MAX_CONFIG_BYTES,"academic_activation_config")

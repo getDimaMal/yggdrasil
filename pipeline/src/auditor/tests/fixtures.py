@@ -108,7 +108,7 @@ REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 
 def reviewed_journal():
     """Fabricated remote configuration for rejection/metadata checks only."""
-    return compose_journal(configuration=STORAGE, experiment=EXPERIMENT,
+    return compose_journal(experiment=EXPERIMENT,
         context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
 
 
