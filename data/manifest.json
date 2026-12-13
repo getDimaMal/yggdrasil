@@ -787,9 +787,9 @@
         }
       ],
       "previous_paths": [
-        "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json",
-        "pipeline/audits/wa_va_verified_review_batch_01.json"
-      ]
+        "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_01.json"
+      ],
+      "original_path": "pipeline/audits/wa_va_verified_review_batch_01.json"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/preliminary-review-002.json",
@@ -808,9 +808,9 @@
         }
       ],
       "previous_paths": [
-        "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_02.json",
-        "pipeline/audits/wa_va_verified_review_batch_02.json"
-      ]
+        "data/reviews/wa-va-math/ai/wa_va_verified_review_batch_02.json"
+      ],
+      "original_path": "pipeline/audits/wa_va_verified_review_batch_02.json"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/baseline-pilot.json",
@@ -829,9 +829,9 @@
         }
       ],
       "previous_paths": [
-        "data/reviews/wa-va-math/ai/wa_va_groq_pilot_v1.json",
-        "pipeline/audits/wa_va_groq_pilot_v1.json"
-      ]
+        "data/reviews/wa-va-math/ai/wa_va_groq_pilot_v1.json"
+      ],
+      "original_path": "pipeline/audits/wa_va_groq_pilot_v1.json"
     },
     {
       "path": "data/studies/wa-va-math/experiments/pilot-v1/evidence/baseline-review.json",
