@@ -189,15 +189,7 @@ class ExecutionRunnerService:
         )
         return approved
 
-    def admit_activation(
-        self,
-        *,
-        context,
-        env,
-        read_checkout,
-        read_activation,
-        read_event,
-    ):
+    def admit_activation(self, *, context, env, read_checkout, read_activation, read_event):
         """Verify exact pins, owner event and durable reservation without credentials."""
         require(type(context) is ExecutionContext, "execution_context_missing")
         store = self._compose_store(context=context, experiment=self._experiment)
