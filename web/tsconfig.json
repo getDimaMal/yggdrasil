@@ -13,7 +13,13 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    "plugins": [
+      {
+        "name": "typescript-plugin-css-modules",
+        "options": {"goToDefinition": true}
+      }
+    ]
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

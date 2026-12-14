@@ -30,6 +30,12 @@ Use concise semantic camelCase class names within each module, such as `root` fo
 
 Shared theme foundations and the surface mixin live in `core/styles`; use Sass `@use` for shared style resources. Only global foundations and necessary third-party integration are global. Preserve responsive behavior and do not use generated class names in E2E selectors.
 
+## Editor setup
+
+The pinned `typescript-plugin-css-modules` TypeScript language-service plugin provides local SCSS class completions and experimental go-to-definition. It uses the project TypeScript configuration, including the `@/` path alias; it is not a Vite plugin or a compiler check.
+
+Open the repository root in VS Code, run `npm ci` in `web/`, open a TSX file, select **TypeScript: Select TypeScript Version → Use Workspace Version**, then run **TypeScript: Restart TS Server**. The repository workspace setting points to `web/node_modules/typescript/lib`. Use Cmd/Ctrl-click or F12 on a class reference such as `styles.zoomControls` in `GraphView.tsx` to navigate to its SCSS definition. If using an older VS Code release that does not recognize `js/ts.tsdk.path`, set `typescript.tsdk` to the same path in local workspace settings. Trust the workspace only if you trust its code and dependencies.
+
 ## Verification
 
 From `web/`, run `npm ci`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` with the installed Playwright browser. Browser E2E scenarios (`*.e2e.spec.ts`) and their fixtures live in `e2e/`, separate from production code. Colocate unit tests with their owning modules; do not import test-only files into production code. See the [root README](../README.md) for the map contract, offline verification and Pages artifact checks.

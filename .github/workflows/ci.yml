@@ -30,7 +30,88 @@ jobs:
           ruff format --check .
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
+      - name: Generate pinned editor dependency lock
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Generate lockfile
+        working-directory: web
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git hash-object package-lock.json
+          python - <<'PY'
+          import base64
+          import hashlib
+          from pathlib import Path
+          data = Path("package-lock.json").read_bytes()
+          encoded = base64.b64encode(data).decode("ascii")
+          print("YGG088_EDITOR_LOCK_SHA256", hashlib.sha256(data).hexdigest(), len(data))
+          for offset in range(0, len(encoded), 12000):
+              print("YGG088_EDITOR_LOCK", offset, encoded[offset:offset+12000])
+          PY
       - uses: ./.github/actions/build-atlas
+      - name: Probe stylesheet navigation through tsserver
+        run: |
+          python - <<'PY'
+          import json
+          import queue
+          import subprocess
+          import threading
+          from pathlib import Path
+          root = Path.cwd()
+          web = root / "web"
+          proc = subprocess.Popen(
+              ["node", str(web / "node_modules/typescript/lib/tsserver.js"), "--disableAutomaticTypingAcquisition"],
+              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+          )
+          messages = queue.Queue()
+          def reader():
+              while True:
+                  header = proc.stdout.readline()
+                  if not header:
+                      return
+                  if not header.startswith(b"Content-Length:"):
+                      continue
+                  length = int(header.split(b":", 1)[1])
+                  proc.stdout.readline()
+                  messages.put(json.loads(proc.stdout.read(length)))
+          threading.Thread(target=reader, daemon=True).start()
+          seq = 0
+          def send(command, arguments):
+              global seq
+              seq += 1
+              request = {"seq": seq, "type": "request", "command": command, "arguments": arguments}
+              proc.stdin.write((json.dumps(request) + "\n").encode())
+              proc.stdin.flush()
+              while True:
+                  msg = messages.get(timeout=60)
+                  if msg.get("type") == "response" and msg.get("request_seq") == seq:
+                      if not msg.get("success"):
+                          raise RuntimeError(msg)
+                      return msg.get("body")
+          cases = [
+              ("features/graph-view/GraphView.tsx", "zoomControls"),
+              ("features/details-view/DetailsView.tsx", "root"),
+              ("features/knowledge-graph/GraphFilters.tsx", "root"),
+              ("features/table-view/TableView.tsx", "root"),
+              ("pages/atlas/AtlasPage.tsx", "header"),
+          ]
+          try:
+              for relative, name in cases:
+                  source = web / "src" / relative
+                  expected = source.with_suffix(".module.scss")
+                  lines = source.read_text().splitlines()
+                  line, column = next((i + 1, row.index("styles." + name) + len("styles.") + 1) for i, row in enumerate(lines) if "styles." + name in row)
+                  args = {"file": str(source), "line": line, "offset": column}
+                  send("open", {"file": str(source), "projectRootPath": str(root)})
+                  defs = send("definition", args)
+                  print("YGG088_EDITOR_DEFINITION", relative, name, json.dumps(defs))
+                  if not any(Path(d["file"]).resolve() == expected for d in (defs or [])):
+                      raise AssertionError(f"Definition did not resolve to {expected}")
+              print("YGG088_EDITOR_PROBE PASSED", len(cases))
+          finally:
+              proc.terminate()
+          PY
       - name: Install Chromium and its dependencies
         working-directory: web
         run: npx playwright install --with-deps chromium
