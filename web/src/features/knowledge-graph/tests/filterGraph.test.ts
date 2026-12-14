@@ -22,7 +22,9 @@ describe('filterGraph', () => {
 
     it('combines domain and level and keeps only edges with two visible endpoints', () => {
         const result = filterGraph(createGraphFixture(), {
-            search: '', domain: 'Mathematics', level: 'Bachelor',
+            search: '',
+            domain: 'Mathematics',
+            level: 'Bachelor',
         });
 
         expect(result.nodes.map(({id}) => id)).toEqual(['linear', 'vectors', 'eigen']);

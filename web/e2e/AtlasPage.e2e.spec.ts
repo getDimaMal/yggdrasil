@@ -24,8 +24,9 @@ test('arranges nodes in columns and spaced level bands with labels on the left',
     await expect(labels).toHaveText(['Без уровня', 'Foundation', 'Bachelor', 'Master']);
 
     const [math, matrices, linear, vectors, eigen, analysis, limits, spectral, quantum] = await Promise.all(
-        ['math', 'matrices', 'linear', 'vectors', 'eigen', 'analysis', 'limits', 'spectral', 'quantum']
-            .map((id) => graph.block(id).getGeometry()),
+        ['math', 'matrices', 'linear', 'vectors', 'eigen', 'analysis', 'limits', 'spectral', 'quantum'].map((id) =>
+            graph.block(id).getGeometry(),
+        ),
     );
     expect(vectors.x).toBe(linear.x);
     expect(analysis.x).toBe(linear.x);
@@ -58,7 +59,7 @@ test('arranges nodes in columns and spaced level bands with labels on the left',
 test('routes hierarchy through horizontal and vertical segments and keeps prerequisites dashed', async ({page}) => {
     const graph = await openGraph(page);
     for (const id of ['contains:linear:eigen', 'contains:eigen:spectral', 'contains:physics:units']) {
-        const connection = await graph.connection(id).getState() as TMultipointConnection | null;
+        const connection = (await graph.connection(id).getState()) as TMultipointConnection | null;
         const points = connection?.points ?? [];
         expect(connection?.dashed).toBe(false);
         expect(points.length).toBeGreaterThan(2);
@@ -67,7 +68,8 @@ test('routes hierarchy through horizontal and vertical segments and keeps prereq
             expect(point.x === previous.x || point.y === previous.y).toBe(true);
         }
     }
-    await expect.poll(() => graph.connection('prerequisite:motion:eigen').getState())
+    await expect
+        .poll(() => graph.connection('prerequisite:motion:eigen').getState())
         .toMatchObject({dashed: true, sourceBlockId: 'motion', targetBlockId: 'eigen'});
 });
 
@@ -85,8 +87,13 @@ test('highlights the chosen branch and direct prerequisites without moving the c
     for (const id of ['vectors', 'analysis', 'physics', 'states']) {
         await expect.poll(() => graph.block(id).getState()).toMatchObject({meta: {appearance: 'muted'}});
     }
-    for (const id of ['contains:math:linear', 'contains:linear:eigen', 'contains:eigen:spectral',
-        'prerequisite:matrices:eigen', 'prerequisite:motion:eigen']) {
+    for (const id of [
+        'contains:math:linear',
+        'contains:linear:eigen',
+        'contains:eigen:spectral',
+        'prerequisite:matrices:eigen',
+        'prerequisite:motion:eigen',
+    ]) {
         await expect.poll(() => graph.connection(id).isSelected()).toBe(true);
     }
     await expect.poll(() => graph.connection('prerequisite:eigen:states').isSelected()).toBe(false);
@@ -110,7 +117,9 @@ function sampleBlockColors(graph: GraphPO, id: string) {
         const {width, height} = instance.cameraService.getCameraState();
         const sample = (x: number, y: number) => {
             const [screenX, screenY] = instance.cameraService.getAbsoluteXY(x, y);
-            return Array.from(context.getImageData(screenX * canvas.width / width, screenY * canvas.height / height, 1, 1).data);
+            return Array.from(
+                context.getImageData((screenX * canvas.width) / width, (screenY * canvas.height) / height, 1, 1).data,
+            );
         };
         return {
             fill: sample(block.x + block.width - 28, block.y + 6),
@@ -124,20 +133,32 @@ test('renders discipline and topic styles before and during branch selection', a
     const legend = page.getByRole('list', {name: 'Типы узлов'});
     await expect(legend.getByRole('listitem')).toHaveText(['Дисциплина', 'Тема']);
 
-    await expect.poll(() => sampleBlockColors(graph, 'linear')).toEqual({
-        fill: [217, 233, 245, 255], marker: [85, 122, 151, 255],
-    });
-    await expect.poll(() => sampleBlockColors(graph, 'spectral')).toEqual({
-        fill: [255, 255, 255, 255], marker: [255, 255, 255, 255],
-    });
+    await expect
+        .poll(() => sampleBlockColors(graph, 'linear'))
+        .toEqual({
+            fill: [217, 233, 245, 255],
+            marker: [85, 122, 151, 255],
+        });
+    await expect
+        .poll(() => sampleBlockColors(graph, 'spectral'))
+        .toEqual({
+            fill: [255, 255, 255, 255],
+            marker: [255, 255, 255, 255],
+        });
 
     await graph.block('eigen').click();
-    await expect.poll(() => sampleBlockColors(graph, 'linear')).toEqual({
-        fill: [215, 234, 250, 255], marker: [85, 122, 151, 255],
-    });
-    await expect.poll(() => sampleBlockColors(graph, 'spectral')).toEqual({
-        fill: [230, 243, 235, 255], marker: [230, 243, 235, 255],
-    });
+    await expect
+        .poll(() => sampleBlockColors(graph, 'linear'))
+        .toEqual({
+            fill: [215, 234, 250, 255],
+            marker: [85, 122, 151, 255],
+        });
+    await expect
+        .poll(() => sampleBlockColors(graph, 'spectral'))
+        .toEqual({
+            fill: [230, 243, 235, 255],
+            marker: [230, 243, 235, 255],
+        });
 });
 
 test('keeps the filtered level and safely renders a single node at high zoom', async ({page}) => {
@@ -182,8 +203,12 @@ test('keeps filters, search, and the selected node when switching between graph 
     await expect(tableOption).toBeChecked();
     await expect(graph.root).toHaveCount(0);
     await expect(table.locator('tbody').getByRole('row')).toHaveCount(1);
-    await expect(table.getByRole('row', {name: /Eigenvalues/}).getByRole('cell').first())
-        .toHaveCSS('background-color', 'rgb(232, 244, 237)');
+    await expect(
+        table
+            .getByRole('row', {name: /Eigenvalues/})
+            .getByRole('cell')
+            .first(),
+    ).toHaveCSS('background-color', 'rgb(232, 244, 237)');
     await expect(page.getByRole('heading', {name: 'Eigenvalues', exact: true})).toBeVisible();
     await expect(search).toHaveValue('  EiGeN  ');
     await expect(domain).toContainText('Mathematics');

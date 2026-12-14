@@ -34,8 +34,7 @@ interface Band {
     rect: TRect;
 }
 
-export function blockConnectionPoint({x, y, height}: Pick<TBlock, 'x' | 'y' | 'height'>,
-    direction: 'in' | 'out') {
+export function blockConnectionPoint({x, y, height}: Pick<TBlock, 'x' | 'y' | 'height'>, direction: 'in' | 'out') {
     return {x, y: y + height * (direction === 'out' ? 0.75 : 0.5)};
 }
 
@@ -74,8 +73,7 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
     const children = new Map<string, string[]>();
     const hasParent = new Set<string>();
     for (const edge of edges) {
-        if (edge.kind === 'hierarchy' &&
-            byId.get(edge.source)?.group === byId.get(edge.target)?.group) {
+        if (edge.kind === 'hierarchy' && byId.get(edge.source)?.group === byId.get(edge.target)?.group) {
             const siblings = children.get(edge.source) ?? [];
             siblings.push(edge.target);
             children.set(edge.source, siblings);
@@ -158,9 +156,10 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
             sourceBlockId: edge.source,
             targetBlockId: edge.target,
             dashed: dependency,
-            points: !dependency && source && target
-                ? hierarchyRoute(source, target, bands.get(target.band)?.rect.y ?? 0)
-                : undefined,
+            points:
+                !dependency && source && target
+                    ? hierarchyRoute(source, target, bands.get(target.band)?.rect.y ?? 0)
+                    : undefined,
             styles: {
                 background: EDGE_COLORS[kind],
                 selectedBackground: HIGHLIGHTED_EDGE_COLORS[kind],

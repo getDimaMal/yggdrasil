@@ -36,6 +36,14 @@ For VS Code, open the repository root and run `npm ci` in `web/`. The workspace 
 
 The workspace setting points to the installed TypeScript SDK at `web/node_modules/typescript/lib`. In a TSX file, select **TypeScript: Select TypeScript Version → Use Workspace Version** if needed. If an older VS Code release does not recognize `js/ts.tsdk.path`, set `typescript.tsdk` to the same path in local workspace settings.
 
+## Code quality
+
+Run `npm run lint` for ESLint (TS/JS/React, including tests and tooling) and Stylelint (SCSS/CSS); use `npm run lint:code` or `npm run lint:styles` separately. Use `npm run lint:fix` for supported fixes, `npm run format` to apply Prettier, and `npm run format:check` for a read-only check. Review automatic changes before committing. Tool versions are pinned in `package.json` and `package-lock.json`. Generated outputs, dependencies and the lockfile are excluded from formatting; scientific inputs are outside the web scope.
+
+ESLint uses recommended JS, TypeScript, React and Hooks rules, with formatting conflicts disabled. Stylelint uses the recommended SCSS rules and enforces camelCase local CSS Module classes, with CSS Modules syntax exceptions. Prettier owns formatting for code and styles (four-space indentation, single quotes, 120-column print width; two spaces for JSON configuration). Workspace extensions provide editor diagnostics and formatting; saves do not automatically rewrite files.
+
+The architecture checker remains authoritative for module dependencies: ESLint's [no-restricted-imports](https://eslint.org/docs/latest/rules/no-restricted-imports) does not cover dynamic imports, and [import/no-cycle](https://github.com/import-js/eslint-plugin-import/blob/main/docs/rules/no-cycle.md) excludes type-only imports. Neither replaces the SCSS dependency and explicit public API checks. Do not remove the checker without demonstrated equivalent coverage. See [code style examples](../examples/code-style/README.md).
+
 ## Testing
 
 Run `npm test` from `web/` for the deterministic Vitest unit and integration suite, or `npm run test:watch` during development. Vitest reuses Vite's aliases and React transform in two projects: `*.test.ts` and `*.test.js` run in Node, while `*.test.tsx` and `*.test.jsx` run in jsdom. Use a file-level `@vitest-environment` directive only for exceptions. Component tests use React Testing Library; the jsdom project registers cleanup after each test in `vitest.setup.ts`. Import test APIs from Vitest rather than relying on globals.
@@ -44,4 +52,4 @@ Colocate tests with their functional owner. Keep a single test file beside its i
 
 ## Verification
 
-From `web/`, run `npm ci`, `npm test`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` with the installed Playwright browser. Browser E2E scenarios (`*.e2e.spec.ts`) and their fixtures live in `e2e/`, separate from production code. Colocate unit tests with their owning modules; do not import test-only files into production code. See the [root README](../README.md) for the map contract, offline verification and Pages artifact checks.
+From `web/`, run `npm ci`, `npm run lint`, `npm run format:check`, `npm test`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` with the installed Playwright browser. Browser E2E scenarios (`*.e2e.spec.ts`) and their fixtures live in `e2e/`, separate from production code. Colocate unit tests with their owning modules; do not import test-only files into production code. See the [root README](../README.md) for the map contract, offline verification and Pages artifact checks.

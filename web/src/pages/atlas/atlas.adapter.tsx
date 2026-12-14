@@ -30,9 +30,12 @@ export function toGraphData(nodes: MapNode[], edges: MapEdge[], nodesById: Map<s
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        kind: edge.type === 'contains' ? 'hierarchy'
-            : nodesById.get(edge.source)?.domain !== nodesById.get(edge.target)?.domain
-                ? 'crossGroupDependency' : 'dependency',
+        kind:
+            edge.type === 'contains'
+                ? 'hierarchy'
+                : nodesById.get(edge.source)?.domain !== nodesById.get(edge.target)?.domain
+                  ? 'crossGroupDependency'
+                  : 'dependency',
     }));
 
     return {nodes: graphNodes, edges: graphEdges};
@@ -41,9 +44,7 @@ export function toGraphData(nodes: MapNode[], edges: MapEdge[], nodesById: Map<s
 const collator = new Intl.Collator('ru', {numeric: true});
 
 export const defaultNodeColumn: Partial<ColumnDef<MapNode>> = {
-    sortingFn: (left, right, column) => collator.compare(
-        left.getValue<string>(column), right.getValue<string>(column),
-    ),
+    sortingFn: (left, right, column) => collator.compare(left.getValue<string>(column), right.getValue<string>(column)),
 };
 
 export function getNodeId(node: MapNode) {
@@ -58,10 +59,15 @@ export function createNodeColumns(selectedId: string | null, onSelect: (id: stri
             header: 'Название',
             size: 280,
             cell: ({row}) => (
-                <Button size="s" view="flat" selected={row.id === selectedId} onClick={(event) => {
-                    event.stopPropagation();
-                    onSelect(row.id);
-                }}>
+                <Button
+                    size="s"
+                    view="flat"
+                    selected={row.id === selectedId}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onSelect(row.id);
+                    }}
+                >
                     {row.original.name}
                 </Button>
             ),

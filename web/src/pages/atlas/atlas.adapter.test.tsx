@@ -35,10 +35,14 @@ describe('toGraphData', () => {
         const graph = toGraphData(result.nodes, result.edges, index);
 
         expect(graph.nodes.map(({id, kind}) => [id, kind])).toEqual([
-            ['math', 'root'], ['linear', 'branch'], ['vectors', 'node'],
+            ['math', 'root'],
+            ['linear', 'branch'],
+            ['vectors', 'node'],
         ]);
         expect(graph.edges.map(({id, kind}) => [id, kind])).toEqual([
-            ['contains-linear', 'hierarchy'], ['contains-vectors', 'hierarchy'], ['prerequisite-linear', 'dependency'],
+            ['contains-linear', 'hierarchy'],
+            ['contains-vectors', 'hierarchy'],
+            ['prerequisite-linear', 'dependency'],
         ]);
 
         const all = toGraphData(map.nodes, map.edges, index);
@@ -54,7 +58,8 @@ describe('toDetailsViewData', () => {
         const details = toDetailsViewData(getNodeDetails(index.get('vectors'), index, map.edges, result.visibleIds));
 
         expect(details).toMatchObject({
-            id: 'vectors', outsideSelection: true,
+            id: 'vectors',
+            outsideSelection: true,
             related: [
                 {id: 'linear', relation: 'Родитель'},
                 {id: 'motion', relation: 'Предварительное знание'},

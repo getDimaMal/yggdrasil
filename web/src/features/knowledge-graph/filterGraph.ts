@@ -11,16 +11,14 @@ export function getFilterOptions(map: MapData) {
 
 export function filterGraph({nodes, edges}: MapData, filters: Filters) {
     const query = filters.search.trim().toLocaleLowerCase('ru');
-    const visibleNodes = nodes.filter((node) =>
-        (filters.domain === null || node.domain === filters.domain) &&
-        (filters.level === null || node.level === filters.level) &&
-        (node.name.toLocaleLowerCase('ru').includes(query) ||
-            node.id.toLocaleLowerCase('ru').includes(query)),
+    const visibleNodes = nodes.filter(
+        (node) =>
+            (filters.domain === null || node.domain === filters.domain) &&
+            (filters.level === null || node.level === filters.level) &&
+            (node.name.toLocaleLowerCase('ru').includes(query) || node.id.toLocaleLowerCase('ru').includes(query)),
     );
     const visibleIds = new Set(visibleNodes.map((node) => node.id));
-    const visibleEdges = edges.filter(
-        (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
-    );
+    const visibleEdges = edges.filter((edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target));
 
     return {nodes: visibleNodes, edges: visibleEdges, visibleIds};
 }

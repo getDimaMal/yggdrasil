@@ -20,18 +20,23 @@ export function DetailsView({data, onSelect}: DetailsViewProps) {
     return (
         <aside className={styles.root} aria-labelledby="details-title">
             <div className={styles.header}>
-                <Text as="h2" id="details-title" variant="subheader-2">Карточка узла</Text>
+                <Text as="h2" id="details-title" variant="subheader-2">
+                    Карточка узла
+                </Text>
                 {data && (
-                    <Button view="flat" size="s" aria-label="Закрыть карточку узла"
-                        onClick={() => onSelect(null)}>
+                    <Button view="flat" size="s" aria-label="Закрыть карточку узла" onClick={() => onSelect(null)}>
                         Закрыть
                     </Button>
                 )}
             </div>
             {data ? (
                 <div className={styles.content}>
-                    <Text as="p" className={styles.id} color="secondary">{data.id}</Text>
-                    <Text as="h3" variant="header-1">{data.name}</Text>
+                    <Text as="p" className={styles.id} color="secondary">
+                        {data.id}
+                    </Text>
+                    <Text as="h3" variant="header-1">
+                        {data.name}
+                    </Text>
                     {data.outsideSelection && <Label theme="warning">Вне текущей выборки</Label>}
                     <dl className={styles.facts}>
                         {data.facts.map(({label, value}) => (
@@ -42,7 +47,9 @@ export function DetailsView({data, onSelect}: DetailsViewProps) {
                         {data.description || 'Описание отсутствует.'}
                     </Text>
                     <section className={styles.related} aria-labelledby="related-title">
-                        <Text as="h4" id="related-title" variant="subheader-1">Связанные узлы</Text>
+                        <Text as="h4" id="related-title" variant="subheader-1">
+                            Связанные узлы
+                        </Text>
                         {data.related.length ? (
                             <ul>
                                 {data.related.map(({edgeId, id, name, relation}) => (
@@ -50,14 +57,21 @@ export function DetailsView({data, onSelect}: DetailsViewProps) {
                                         <Text color="secondary" variant="caption-2">
                                             {relation} · {id}
                                         </Text>
-                                        <button type="button" className={styles.relatedLink}
-                                            onClick={() => onSelect(id)}>
+                                        <button
+                                            type="button"
+                                            className={styles.relatedLink}
+                                            onClick={() => onSelect(id)}
+                                        >
                                             {name}
                                         </button>
                                     </li>
                                 ))}
                             </ul>
-                        ) : <Text as="p" color="secondary">У этого узла нет связей.</Text>}
+                        ) : (
+                            <Text as="p" color="secondary">
+                                У этого узла нет связей.
+                            </Text>
+                        )}
                     </section>
                 </div>
             ) : (
@@ -70,5 +84,10 @@ export function DetailsView({data, onSelect}: DetailsViewProps) {
 }
 
 function Fact({label, value}: {label: string; value: string}) {
-    return <><dt>{label}</dt><dd>{value}</dd></>;
+    return (
+        <>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+        </>
+    );
 }

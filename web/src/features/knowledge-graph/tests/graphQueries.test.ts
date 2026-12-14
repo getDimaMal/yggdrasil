@@ -22,7 +22,10 @@ describe('getNodeDetails', () => {
 
         expect(result?.outsideSelection).toBe(false);
         expect(result?.related.map(({node, relation}) => [node.id, relation])).toEqual([
-            ['linear', 'parent'], ['spectral', 'child'], ['motion', 'prerequisite'], ['states', 'dependent'],
+            ['linear', 'parent'],
+            ['spectral', 'child'],
+            ['motion', 'prerequisite'],
+            ['states', 'dependent'],
         ]);
     });
 
@@ -56,7 +59,8 @@ describe('getGraphFocus', () => {
 
     it('handles isolated nodes', () => {
         expect(getGraphFocus('isolated', [])).toEqual({
-            nodeIds: new Set(['isolated']), edgeIds: new Set(),
+            nodeIds: new Set(['isolated']),
+            edgeIds: new Set(),
         });
     });
 });

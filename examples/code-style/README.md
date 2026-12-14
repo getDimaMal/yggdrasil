@@ -2,7 +2,7 @@
 
 Representative examples of the current code style, adapted from the project's code. The authoritative settings are in the repository's tool configuration files. Keep the examples formatted and lint-clean when those settings change. Add other languages when their tools are adopted.
 
-Examples are not production code or executable test suites. Ordinary automated checks exclude this directory; inspect it explicitly when changing style settings.
+Examples are not production code or executable test suites. Ordinary source checks exclude this directory. Application CI checks the web examples explicitly; inspect the relevant examples when changing style settings.
 
 ## Python
 
@@ -22,3 +22,16 @@ ruff format --no-force-exclude examples/code-style/python.py
 ```
 
 Review lint fixes before committing.
+
+## TypeScript and SCSS
+
+[typescript.ts](typescript.ts) and [styles.module.scss](styles.module.scss) illustrate the ESLint, Stylelint and Prettier conventions. From the repository root, install the pinned web tools and check the examples:
+
+```sh
+npm ci --prefix web
+web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 examples/code-style/typescript.ts
+web/node_modules/.bin/stylelint --config web/stylelint.config.mjs --max-warnings 0 examples/code-style/styles.module.scss
+web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.ts examples/code-style/styles.module.scss
+```
+
+Use the same commands with `--fix` for the linters or `--write` instead of `--check` for Prettier when updating the examples. Review changes before committing.

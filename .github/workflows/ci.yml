@@ -30,33 +30,17 @@ jobs:
           ruff format --check .
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
-      # Temporary draft bootstrap: generate a candidate lockfile and formatter baseline in the runner only.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - name: Generate candidate web tooling baseline
-        working-directory: web
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ci
-          npm run format
-          python3 - <<'PY'
-          import json, pathlib, subprocess
-          paths = subprocess.check_output(['git', 'diff', '--name-only', '-z', '--', '.']).decode().split('\0')
-          for path in filter(None, paths):
-              file = pathlib.Path('..') / path
-              if not file.is_file():
-                  continue
-              content = file.read_text(encoding='utf-8')
-              for i in range(0, len(content), 2000):
-                  print('YGG085_DATA ' + json.dumps([path, i, content[i:i+2000]], ensure_ascii=True))
-          PY
+      - uses: ./.github/actions/build-atlas
       - name: Check web lint and formatting
         working-directory: web
         run: |
           npm run lint
           npm run format:check
-      - uses: ./.github/actions/build-atlas
+      - name: Check web code style examples
+        run: |
+          web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 examples/code-style/typescript.ts
+          web/node_modules/.bin/stylelint --config web/stylelint.config.mjs --max-warnings 0 examples/code-style/styles.module.scss
+          web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.ts examples/code-style/styles.module.scss
       - name: Run TypeScript and JavaScript tests
         working-directory: web
         run: npm test

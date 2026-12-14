@@ -59,7 +59,8 @@
     overflow: hidden;
 }
 
-.emptyState, .loadingState {
+.emptyState,
+.loadingState {
     min-height: 186px;
     display: flex;
     flex-direction: column;

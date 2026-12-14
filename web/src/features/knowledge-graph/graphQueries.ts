@@ -6,8 +6,12 @@ export function indexNodes(nodes: MapNode[]) {
 
 export type NodeRelation = 'child' | 'parent' | 'dependent' | 'prerequisite';
 
-export function getNodeDetails(node: MapNode | undefined, nodesById: Map<string, MapNode>,
-    edges: MapEdge[], visibleIds: Set<string>) {
+export function getNodeDetails(
+    node: MapNode | undefined,
+    nodesById: Map<string, MapNode>,
+    edges: MapEdge[],
+    visibleIds: Set<string>,
+) {
     if (!node) {
         return undefined;
     }
@@ -19,9 +23,8 @@ export function getNodeDetails(node: MapNode | undefined, nodesById: Map<string,
 
         const outgoing = edge.source === node.id;
         const other = nodesById.get(outgoing ? edge.target : edge.source);
-        const relation: NodeRelation = edge.type === 'contains'
-            ? outgoing ? 'child' : 'parent'
-            : outgoing ? 'dependent' : 'prerequisite';
+        const relation: NodeRelation =
+            edge.type === 'contains' ? (outgoing ? 'child' : 'parent') : outgoing ? 'dependent' : 'prerequisite';
 
         return other ? [{edgeId: edge.id, node: other, relation}] : [];
     });

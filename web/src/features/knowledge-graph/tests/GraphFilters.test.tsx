@@ -11,8 +11,12 @@ function ControlledFilters() {
 
     return (
         <Provider theme="light" lang="ru">
-            <GraphFilters filters={filters} domains={['Mathematics', 'Physics']}
-                levels={['Bachelor', 'Master']} onChange={setFilters} />
+            <GraphFilters
+                filters={filters}
+                domains={['Mathematics', 'Physics']}
+                levels={['Bachelor', 'Master']}
+                onChange={setFilters}
+            />
             <output data-testid="filters">{JSON.stringify(filters)}</output>
         </Provider>
     );

@@ -13,7 +13,15 @@ interface TableViewProps<T> {
     onSelect: (id: string) => void;
 }
 
-export function TableView<T>({rows, columns, defaultColumn, getRowId, ariaLabel, selectedId, onSelect}: TableViewProps<T>) {
+export function TableView<T>({
+    rows,
+    columns,
+    defaultColumn,
+    getRowId,
+    ariaLabel,
+    selectedId,
+    onSelect,
+}: TableViewProps<T>) {
     const table = useTable({
         columns,
         defaultColumn,
@@ -27,7 +35,7 @@ export function TableView<T>({rows, columns, defaultColumn, getRowId, ariaLabel,
             <Table
                 table={table}
                 attributes={{'aria-label': ariaLabel}}
-                rowClassName={(row) => row?.id === selectedId ? styles.selected : ''}
+                rowClassName={(row) => (row?.id === selectedId ? styles.selected : '')}
                 onRowClick={(row) => onSelect(row.id)}
             />
         </div>

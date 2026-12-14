@@ -47,7 +47,10 @@ describe('loadGraph', () => {
         {label: 'null document', invalid: null},
         {label: 'unsupported schema', invalid: {...createGraphFixture(), metadata: {schemaVersion: 2}}},
         {label: 'invalid node', invalid: {...createGraphFixture(), nodes: [{id: 'missing-fields'}]}},
-        {label: 'invalid edge', invalid: {...createGraphFixture(), edges: [{id: 'x', source: 'math', target: 'linear', type: 'unknown'}]}},
+        {
+            label: 'invalid edge',
+            invalid: {...createGraphFixture(), edges: [{id: 'x', source: 'math', target: 'linear', type: 'unknown'}]},
+        },
     ])('rejects $label', async ({invalid}) => {
         respond(invalid);
 

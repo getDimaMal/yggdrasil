@@ -91,14 +91,18 @@ function publicIndex(ownerName) {
 }
 
 function checkPublicApi(file) {
-    return file.statements.every((statement) =>
-        ts.isExportDeclaration(statement) &&
-        statement.moduleSpecifier && ts.isStringLiteralLike(statement.moduleSpecifier) &&
-        statement.moduleSpecifier.text.startsWith('./') &&
-        statement.exportClause && ts.isNamedExports(statement.exportClause) &&
-        statement.exportClause.elements.length > 0 &&
-        statement.exportClause.elements.every((element) =>
-            element.name.text !== 'default' && element.propertyName?.text !== 'default'),
+    return file.statements.every(
+        (statement) =>
+            ts.isExportDeclaration(statement) &&
+            statement.moduleSpecifier &&
+            ts.isStringLiteralLike(statement.moduleSpecifier) &&
+            statement.moduleSpecifier.text.startsWith('./') &&
+            statement.exportClause &&
+            ts.isNamedExports(statement.exportClause) &&
+            statement.exportClause.elements.length > 0 &&
+            statement.exportClause.elements.every(
+                (element) => element.name.text !== 'default' && element.propertyName?.text !== 'default',
+            ),
     );
 }
 
@@ -143,7 +147,12 @@ for (const path of paths) {
 
     const imports = file ? scriptImports(file) : styleImports(source);
     for (const specifier of imports) {
-        if (!isTestOnly(path) && /^(?:vitest|@vitest\/[^/]+|@testing-library\/[^/]+|@playwright\/test|playwright|jsdom)(?:\/|$)/.test(specifier)) {
+        if (
+            !isTestOnly(path) &&
+            /^(?:vitest|@vitest\/[^/]+|@testing-library\/[^/]+|@playwright\/test|playwright|jsdom)(?:\/|$)/.test(
+                specifier,
+            )
+        ) {
             errors.push(`${relative(src, path)} -> ${specifier}: production code must not import test libraries`);
             continue;
         }
@@ -165,9 +174,10 @@ for (const path of paths) {
 
         checked += 1;
         const resolved = resolveSource(target);
-        const violation = resolved && !isTestOnly(path) && isTestOnly(resolved)
-            ? 'production code must not import test-only files'
-            : importViolation(from, resolved ? owner(resolved) : null, resolved, specifier);
+        const violation =
+            resolved && !isTestOnly(path) && isTestOnly(resolved)
+                ? 'production code must not import test-only files'
+                : importViolation(from, resolved ? owner(resolved) : null, resolved, specifier);
         if (violation) {
             errors.push(`${relative(src, path)} -> ${specifier}: ${violation}`);
             continue;

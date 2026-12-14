@@ -34,19 +34,23 @@ describe('toGraphEntities', () => {
         for (const edge of hierarchy) {
             const points = edge.points ?? [];
             expect(points.length).toBeGreaterThan(2);
-            expect(points.slice(1).every((point, index) =>
-                point.x === points[index].x || point.y === points[index].y,
-            )).toBe(true);
+            expect(
+                points.slice(1).every((point, index) => point.x === points[index].x || point.y === points[index].y),
+            ).toBe(true);
         }
         expect(result.connections.find(({id}) => id === 'other-topic')).toMatchObject({
-            dashed: true, sourceBlockId: 'other', targetBlockId: 'topic',
+            dashed: true,
+            sourceBlockId: 'other',
+            targetBlockId: 'topic',
         });
     });
 
     it('places each node once even when the hierarchy has no root', () => {
-        const result = toGraphEntities(nodes.slice(1, 3), [
-            edges[1], {id: 'cycle', source: 'topic', target: 'branch', kind: 'hierarchy'},
-        ], ['Bachelor']);
+        const result = toGraphEntities(
+            nodes.slice(1, 3),
+            [edges[1], {id: 'cycle', source: 'topic', target: 'branch', kind: 'hierarchy'}],
+            ['Bachelor'],
+        );
 
         expect(result.blocks.map(({id}) => id)).toEqual(['branch', 'topic']);
     });

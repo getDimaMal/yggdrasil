@@ -1,8 +1,13 @@
 import {useEffect, useMemo} from 'react';
 
 import {
-    BlockConnection, CanvasBlock, ECameraScaleLevel, ECanDrag, ESelectionStrategy,
-    GraphState, MultipointConnection,
+    BlockConnection,
+    CanvasBlock,
+    ECameraScaleLevel,
+    ECanDrag,
+    ESelectionStrategy,
+    GraphState,
+    MultipointConnection,
 } from '@gravity-ui/graph';
 import type {TBlock, TGraphConfig} from '@gravity-ui/graph';
 import {GraphCanvas, GraphPortal, useGraph, useGraphEvent} from '@gravity-ui/graph/react';
@@ -15,19 +20,35 @@ import styles from './GraphView.module.scss';
 
 const BLOCK_STYLES = {
     normal: {
-        root: '#235849', fill: '#ffffff', border: '#8fa699', text: '#172b23', width: 1.6,
+        root: '#235849',
+        fill: '#ffffff',
+        border: '#8fa699',
+        text: '#172b23',
+        width: 1.6,
         branch: {fill: '#d9e9f5', border: '#65849d', accent: '#557a97'},
     },
     selected: {
-        root: '#144535', fill: '#d6f1e2', border: '#146f52', text: '#123829', width: 3,
+        root: '#144535',
+        fill: '#d6f1e2',
+        border: '#146f52',
+        text: '#123829',
+        width: 3,
         branch: {fill: '#c5dfee', border: '#146f52', accent: '#355f82'},
     },
     related: {
-        root: '#39715b', fill: '#e6f3eb', border: '#62937c', text: '#244739', width: 2,
+        root: '#39715b',
+        fill: '#e6f3eb',
+        border: '#62937c',
+        text: '#244739',
+        width: 2,
         branch: {fill: '#d7eafa', border: '#668aa4', accent: '#557a97'},
     },
     muted: {
-        root: '#e4ece6', fill: '#f8faf8', border: '#d6e2d9', text: '#65756b', width: 1.4,
+        root: '#e4ece6',
+        fill: '#f8faf8',
+        border: '#d6e2d9',
+        text: '#65756b',
+        width: 1.4,
         branch: {fill: '#eaf0f5', border: '#c7d4df', accent: '#a8bccc'},
     },
 };
@@ -52,8 +73,7 @@ class GraphBlock extends CanvasBlock<TBlock<{appearance?: BlockAppearance}>> {
         ctx.roundRect(x, y, width, height, 6);
         ctx.fillStyle = root ? style.root : branch ? style.branch.fill : style.fill;
         ctx.fill();
-        ctx.strokeStyle = root && appearance === 'normal' ? style.root
-            : branch ? style.branch.border : style.border;
+        ctx.strokeStyle = root && appearance === 'normal' ? style.root : branch ? style.branch.border : style.border;
         ctx.lineWidth = style.width + (branch ? 0.6 : 0);
         ctx.stroke();
 
@@ -161,8 +181,8 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
             blocks: entities.blocks.map((block) => {
                 let appearance: BlockAppearance = 'normal';
                 if (focus) {
-                    appearance = block.id === activeId ? 'selected'
-                        : focus.nodeIds.has(String(block.id)) ? 'related' : 'muted';
+                    appearance =
+                        block.id === activeId ? 'selected' : focus.nodeIds.has(String(block.id)) ? 'related' : 'muted';
                 }
                 return {...block, meta: {appearance}};
             }),
@@ -174,10 +194,13 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
                 },
             })),
         });
-        graph.selectionService.select({
-            block: activeId === null ? [] : [activeId],
-            connection: focus ? [...focus.edgeIds] : [],
-        }, ESelectionStrategy.REPLACE);
+        graph.selectionService.select(
+            {
+                block: activeId === null ? [] : [activeId],
+                connection: focus ? [...focus.edgeIds] : [],
+            },
+            ESelectionStrategy.REPLACE,
+        );
     }, [entities, graph, selectedId, selectionFocus]);
 
     function zoomBy(factor: number) {
@@ -191,8 +214,11 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
                     <ul className={styles.legend} aria-label="Типы связей">
                         {legend.map(({label, color, dashed}) => (
                             <li key={label}>
-                                <span aria-hidden="true" className={dashed ? styles.dashed : ''}
-                                    style={{borderColor: color}} />
+                                <span
+                                    aria-hidden="true"
+                                    className={dashed ? styles.dashed : ''}
+                                    style={{borderColor: color}}
+                                />
                                 {label}
                             </li>
                         ))}
@@ -200,35 +226,52 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
                     <ul className={[styles.legend, styles.nodeLegend].join(' ')} aria-label="Типы узлов">
                         {nodeLegend.map(({label, fill, border, accent}) => (
                             <li key={label}>
-                                <span aria-hidden="true" style={{
-                                    backgroundColor: fill,
-                                    borderColor: border,
-                                    boxShadow: accent ? `inset -3px 0 ${accent}` : undefined,
-                                }} />
+                                <span
+                                    aria-hidden="true"
+                                    style={{
+                                        backgroundColor: fill,
+                                        borderColor: border,
+                                        boxShadow: accent ? `inset -3px 0 ${accent}` : undefined,
+                                    }}
+                                />
                                 {label}
                             </li>
                         ))}
                     </ul>
                 </div>
                 <div className={styles.zoomControls}>
-                    <Button size="s" onClick={() => zoomBy(1 / 1.3)} aria-label="Уменьшить">−</Button>
-                    <Button size="s" onClick={() => zoomBy(1.3)} aria-label="Увеличить">+</Button>
+                    <Button size="s" onClick={() => zoomBy(1 / 1.3)} aria-label="Уменьшить">
+                        −
+                    </Button>
+                    <Button size="s" onClick={() => zoomBy(1.3)} aria-label="Увеличить">
+                        +
+                    </Button>
                     <Button size="s" onClick={() => graph.zoomTo(entities.bounds, {padding: 24})}>
                         Вся выборка
                     </Button>
                 </div>
             </div>
             <div className={styles.stage} role="region" aria-label={presentation.ariaLabel}>
-                <GraphCanvas graph={graph} onStateChanged={({state}) => {
-                    if (state === GraphState.ATTACHED) {
-                        start();
-                    }
-                }}>
+                <GraphCanvas
+                    graph={graph}
+                    onStateChanged={({state}) => {
+                        if (state === GraphState.ATTACHED) {
+                            start();
+                        }
+                    }}
+                >
                     <GraphPortal zIndex={1} transformByCameraPosition>
                         {entities.bands.map(({band, rect}) => (
-                            <div key={band} className={styles.levelBand} data-level={band} data-testid="graph-level-band"
-                                style={{left: rect.x, top: rect.y, width: rect.width, height: rect.height}}>
-                                <span className={styles.levelLabel} data-testid="graph-level-label">{band || presentation.emptyBandLabel}</span>
+                            <div
+                                key={band}
+                                className={styles.levelBand}
+                                data-level={band}
+                                data-testid="graph-level-band"
+                                style={{left: rect.x, top: rect.y, width: rect.width, height: rect.height}}
+                            >
+                                <span className={styles.levelLabel} data-testid="graph-level-label">
+                                    {band || presentation.emptyBandLabel}
+                                </span>
                             </div>
                         ))}
                     </GraphPortal>
