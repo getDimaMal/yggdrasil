@@ -57,7 +57,7 @@ From the repository root:
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-python -m pytest tests
+python -m pytest tests scripts/tests
 python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
 cd web
 npm ci

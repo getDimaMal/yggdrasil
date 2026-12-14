@@ -31,7 +31,7 @@ jobs:
       - name: Validate maintained JSON
         run: python scripts/check_json.py
       - name: Test the converter and verify the committed demo graph
-        run: python -m pytest tests -v
+        run: python -m pytest tests scripts/tests -v
       - uses: ./.github/actions/build-atlas
       - name: Check web styles and formatting
         working-directory: web

@@ -9,7 +9,7 @@ on:
       - 'pyproject.toml'
       - 'requirements-dev.txt'
       - 'scripts/check_json.py'
-      - 'tests/test_check_json.py'
+      - 'scripts/tests/test_check_json.py'
       - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
   pull_request:
@@ -20,7 +20,7 @@ on:
       - 'pyproject.toml'
       - 'requirements-dev.txt'
       - 'scripts/check_json.py'
-      - 'tests/test_check_json.py'
+      - 'scripts/tests/test_check_json.py'
       - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
   workflow_dispatch:
