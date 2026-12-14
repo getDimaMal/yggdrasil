@@ -31,6 +31,9 @@ jobs:
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
       - uses: ./.github/actions/build-atlas
+      - name: Run TypeScript and JavaScript tests
+        working-directory: web
+        run: npm test
       - name: Install Chromium and its dependencies
         working-directory: web
         run: npx playwright install --with-deps chromium

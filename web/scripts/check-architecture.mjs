@@ -102,6 +102,10 @@ function checkPublicApi(file) {
     );
 }
 
+function isTestOnly(path) {
+    return relative(src, path).split(sep).includes('tests') || /\.(?:test|spec|fixture|mock)\.[jt]sx?$/.test(path);
+}
+
 function importViolation(from, to, resolved, specifier) {
     if (!resolved || !permitted(from, to)) {
         return 'unresolved or forbidden dependency';
@@ -139,6 +143,10 @@ for (const path of paths) {
 
     const imports = file ? scriptImports(file) : styleImports(source);
     for (const specifier of imports) {
+        if (!isTestOnly(path) && /^(?:vitest|@vitest\/[^/]+|@testing-library\/[^/]+|@playwright\/test|playwright|jsdom)(?:\/|$)/.test(specifier)) {
+            errors.push(`${relative(src, path)} -> ${specifier}: production code must not import test libraries`);
+            continue;
+        }
         const aliased = specifier.startsWith('@/');
         const local = specifier.startsWith('.');
         if (specifier.startsWith('/')) {
@@ -157,7 +165,9 @@ for (const path of paths) {
 
         checked += 1;
         const resolved = resolveSource(target);
-        const violation = importViolation(from, resolved ? owner(resolved) : null, resolved, specifier);
+        const violation = resolved && !isTestOnly(path) && isTestOnly(resolved)
+            ? 'production code must not import test-only files'
+            : importViolation(from, resolved ? owner(resolved) : null, resolved, specifier);
         if (violation) {
             errors.push(`${relative(src, path)} -> ${specifier}: ${violation}`);
             continue;
