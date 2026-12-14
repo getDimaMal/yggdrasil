@@ -1,4 +1,5 @@
 """Offline regression checks for registered experiment selection."""
+
 import tempfile
 import unittest
 from hashlib import sha256
@@ -16,9 +17,13 @@ class TestRegisteredProfile(unittest.TestCase):
         owner.mkdir(parents=True)
         raw = b"{}"
         (owner / "profile.json").write_bytes(raw)
-        finalize_experiment(root, study, name,
+        finalize_experiment(
+            root,
+            study,
+            name,
             {"profile.json": (role, sha256(raw).hexdigest())},
-            provenance={"fixture": True})
+            provenance={"fixture": True},
+        )
 
     def test_selects_unique_registered_profile_and_rejects_tampering(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -31,15 +36,21 @@ class TestRegisteredProfile(unittest.TestCase):
                 registered_profile(root, "run")
 
     def test_unknown_and_missing_profile_rejected_before_source_acquisition(self):
-        with tempfile.TemporaryDirectory() as directory, patch(
-            "auditor.adapters.learning_commons.stream_frozen_source",
-            side_effect=AssertionError("network")) as stream:
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch(
+                "auditor.adapters.learning_commons.stream_frozen_source",
+                side_effect=AssertionError("network"),
+            ) as stream,
+        ):
             root = Path(directory)
             self.register(root, "study-a", "no-profile", "result")
-            for name, code in (("", "registered_experiment_id"),
-                               ("missing", "registered_experiment_id"),
-                               ("../run", "registered_experiment_id"),
-                               ("no-profile", "registered_experiment_profile")):
+            for name, code in (
+                ("", "registered_experiment_id"),
+                ("missing", "registered_experiment_id"),
+                ("../run", "registered_experiment_id"),
+                ("no-profile", "registered_experiment_profile"),
+            ):
                 with self.subTest(name=name), self.assertRaisesRegex(ValidationError, code):
                     verify_profile(name, root=root)
             stream.assert_not_called()

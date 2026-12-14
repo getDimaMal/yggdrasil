@@ -1,7 +1,9 @@
-"""Offline validation of a pinned academic alignment experiment candidate.
+"""
+Offline validation of a pinned academic alignment experiment candidate.
 
 No source acquisition, provider requests, Git journal access or authorization.
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -15,10 +17,13 @@ from auditor.services.owner import compose_journal
 
 def validate(*, repository_root, deployment, reviewed_revision):
     root = Path(repository_root).resolve()
-    experiment, context = compose_active_experiment(repository_root=root,
-        deployment=deployment, reviewed_revision=reviewed_revision, method=academic_alignment)
-    store = compose_journal(
-        experiment=experiment, context=context)
+    experiment, context = compose_active_experiment(
+        repository_root=root,
+        deployment=deployment,
+        reviewed_revision=reviewed_revision,
+        method=academic_alignment,
+    )
+    store = compose_journal(experiment=experiment, context=context)
     require((root / context.identity.workflow_path).is_file(), "candidate_workflow")
     require(not (root / context.identity.activation_path).exists(), "candidate_activation")
     plan = experiment.validate_plan()
@@ -42,7 +47,7 @@ def validate(*, repository_root, deployment, reviewed_revision):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.removeprefix("\n"))
     parser.add_argument("--profile-blob", required=True)
     parser.add_argument("--infrastructure", type=Path, required=True)
     parser.add_argument("--infrastructure-sha256", required=True)
@@ -51,10 +56,12 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     trust = ExecutionTrust(
-        (root / args.infrastructure).resolve(), args.infrastructure_sha256,
-        args.profile_blob, args.credential_ref)
-    report = validate(repository_root=root, deployment=trust,
-                      reviewed_revision=args.revision)
+        (root / args.infrastructure).resolve(),
+        args.infrastructure_sha256,
+        args.profile_blob,
+        args.credential_ref,
+    )
+    report = validate(repository_root=root, deployment=trust, reviewed_revision=args.revision)
     print(json.dumps(report, sort_keys=True))
 
 

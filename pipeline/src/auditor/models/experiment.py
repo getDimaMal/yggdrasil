@@ -1,9 +1,10 @@
 """Immutable experiment profile and reviewed execution limits."""
-from dataclasses import dataclass
-from auditor.models.integrity import require
-from auditor.models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
-from auditor.models.receipts import MAX_RESULT_BYTES
 
+from dataclasses import dataclass
+
+from auditor.models.integrity import require
+from auditor.models.receipts import MAX_RESULT_BYTES
+from auditor.models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
 
 # Absolute safety ceilings for the bounded auditor; not experiment defaults.
 PROFILE_SCHEMA = "experiment-profile"
@@ -18,6 +19,7 @@ MIN_REQUEST_SPACING_SECONDS = 61
 @dataclass(frozen=True)
 class ExecutionPolicy:
     """Reviewed experiment-specific limits; no universal defaults."""
+
     provider_id: str
     reserved_tokens: int
     minute_tokens: int
@@ -34,15 +36,23 @@ class ExecutionPolicy:
     max_result_bytes: int
 
     def __post_init__(self):
-        require(all(type(value) is int and 0 < value <= ceiling for value, ceiling in (
-            (self.max_request_bytes, REQUEST_LIMIT),
-            (self.max_response_bytes, RESPONSE_LIMIT),
-            (self.max_result_bytes, MAX_RESULT_BYTES))), "profile_size_limits")
+        require(
+            all(
+                type(value) is int and 0 < value <= ceiling
+                for value, ceiling in (
+                    (self.max_request_bytes, REQUEST_LIMIT),
+                    (self.max_response_bytes, RESPONSE_LIMIT),
+                    (self.max_result_bytes, MAX_RESULT_BYTES),
+                )
+            ),
+            "profile_size_limits",
+        )
 
 
 @dataclass(frozen=True)
 class ExperimentProfile:
     """Immutable experiment inputs and prepared plan, independent of results."""
+
     experiment_id: str
     protocol_id: str
     scope: str

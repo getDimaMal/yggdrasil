@@ -1,14 +1,16 @@
-"""In-place finalization and read-only verification of public experiment data.
+"""
+In-place finalization and read-only verification of public experiment data.
 
 Persistence is not execution authorization. Callers must validate the scientific
 and publication contracts before finalizing; this module never runs experiments.
 """
+
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import re
+from pathlib import Path, PurePosixPath
 
-from data_paths import read_experiment_manifest, resolve_data_path, _without_symlinks
+from data_paths import _without_symlinks, read_experiment_manifest, resolve_data_path
 
 SCHEMA = "experiment-inventory"
 VERSION = 1
@@ -30,14 +32,16 @@ def _invalid_constant(value):
 
 
 def parse_json(raw):
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique,
-                      parse_constant=_invalid_constant)
+    return json.loads(
+        raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid_constant
+    )
 
 
 def stored_json(value):
     """Version 1: sorted keys, two-space indentation, UTF-8, final LF."""
-    raw = (json.dumps(value, ensure_ascii=False, sort_keys=True,
-                      indent=2, allow_nan=False) + "\n").encode("utf-8")
+    raw = (
+        json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
+    ).encode("utf-8")
     if parse_json(raw) != value:
         raise ValueError("non_json_value")
     return raw
@@ -45,24 +49,35 @@ def stored_json(value):
 
 def object_sha256(value):
     """Version 1 canonical object digest, distinct from storage/live wire pins."""
-    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
-        separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        json.dumps(
+            value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+    ).hexdigest()
 
 
 def _hashes(raw):
-    return {"size_bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
-            "git_blob_sha256": hashlib.sha256(
-                b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()}
+    return {
+        "size_bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "git_blob_sha256": hashlib.sha256(
+            b"blob " + str(len(raw)).encode() + b"\0" + raw
+        ).hexdigest(),
+    }
 
 
 def _artifact_name(value):
     if not isinstance(value, str):
         raise ValueError("invalid_artifact_path")
     path = PurePosixPath(value)
-    if (str(path) != value or not path.parts or path.suffix != ".json"
-            or path.name == "manifest.json"
-            or not NAME.fullmatch(path.stem)
-            or any(not NAME.fullmatch(part) for part in path.parts[:-1])):
+    if (
+        str(path) != value
+        or not path.parts
+        or path.suffix != ".json"
+        or path.name == "manifest.json"
+        or not NAME.fullmatch(path.stem)
+        or any(not NAME.fullmatch(part) for part in path.parts[:-1])
+    ):
         raise ValueError("invalid_artifact_path")
     return value
 
@@ -130,7 +145,8 @@ def _check_artifacts(artifacts, provenance):
 
 
 def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance):
-    """Register reviewed existing JSON files in place, without rewriting them.
+    """
+    Register reviewed existing JSON files in place, without rewriting them.
 
     Artifacts map relative paths to (role, independently reviewed raw SHA-256).
     The caller must complete execution and scientific/publication validation
@@ -154,11 +170,9 @@ def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance)
         if hashes["sha256"] != expected_sha256:
             raise ValueError("artifact_reviewed_digest_mismatch")
         parsed = parse_json(raw)
-        rows.append({"path": path, "role": role, **hashes,
-                     "object_sha256": object_sha256(parsed)})
+        rows.append({"path": path, "role": role, **hashes, "object_sha256": object_sha256(parsed)})
     _check_files(root, target, {row["path"] for row in rows})
-    doc = {"schema": SCHEMA, "version": VERSION, "artifacts": rows,
-           "provenance": provenance}
+    doc = {"schema": SCHEMA, "version": VERSION, "artifacts": rows, "provenance": provenance}
     manifest = stored_json(doc)
     # Exclusive creation; never remove a pre-existing manifest or input.
     stream = manifest_file.open("xb")

@@ -1,4 +1,5 @@
 """Self-contained current-format experiment fixture; no trial data or external I/O."""
+
 import hashlib
 import json
 from pathlib import Path
@@ -6,7 +7,6 @@ from pathlib import Path
 from auditor import compose_experiment
 from auditor.models.integrity import require
 from auditor.protocols import academic_alignment
-
 
 # Reviewed control vectors, independently calculated with Python's json and
 # hashlib from the v2 scientific document and explicit fixture request bodies.
@@ -89,12 +89,14 @@ def write_json(root, path, value):
 
 
 class ProfileFixture:
-    """Fabricate a complete current-format profile and deterministic source reader.
+    """
+    Fabricate a complete current-format profile and deterministic source reader.
 
     The fixture's source, endpoint, credential reference, models and experiment
     identity are invented. Expected request metadata is fixed; only composition
     uses production code during construction.
     """
+
     def __init__(self, root, *, task_count=1, directory="data/fixtures"):
         require(type(task_count) is int and 1 <= task_count <= 4, "fixture_task_count")
         self.root = root = Path(root)
@@ -107,30 +109,40 @@ class ProfileFixture:
         self.descriptions = {}
         self.tasks = []
         self.rows = []
-        for n, (task_digest, payload_digest, request_digests) in enumerate(CONTROL_VECTORS[:task_count]):
+        for n, (task_digest, payload_digest, request_digests) in enumerate(
+            CONTROL_VECTORS[:task_count]
+        ):
             task = {}
             for side, prefix in (("left", "a"), ("right", "b")):
                 ident = prefix + "-" + str(n)
                 description = f"Fixture requirement {n}: compare integer addition."
                 self.descriptions[ident] = description
-                node = {"id": ident, "statement_code": ident, "grades": "2",
-                        "description_sha256": digest(description.encode()),
-                        "source_version": self.version}
+                node = {
+                    "id": ident,
+                    "statement_code": ident,
+                    "grades": "2",
+                    "description_sha256": digest(description.encode()),
+                    "source_version": self.version,
+                }
                 task[side] = {"node": node, "ancestors_by_distance": []}
             task_id = "alignment-v2:" + task_digest
             self.tasks.append({"task_id": task_id, **task})
             for validator_id, request_digest in zip(VALIDATOR_IDS, request_digests):
-                self.rows.append({
-                    "task_id": task_id,
-                    "validator": validator_id,
-                    "request_bytes": REQUEST_BYTES,
-                    "request_sha256": request_digest,
-                    "payload_sha256": payload_digest,
-                    "reservation_floor": REQUEST_BYTES + OUTPUT_TOKENS,
-                    "reserved_tokens": RESERVED_PER_REQUEST,
-                })
-        self.source_rows = [{"identifier": ident, "properties": {"description": value}}
-                            for ident, value in self.descriptions.items()]
+                self.rows.append(
+                    {
+                        "task_id": task_id,
+                        "validator": validator_id,
+                        "request_bytes": REQUEST_BYTES,
+                        "request_sha256": request_digest,
+                        "payload_sha256": payload_digest,
+                        "reservation_floor": REQUEST_BYTES + OUTPUT_TOKENS,
+                        "reserved_tokens": RESERVED_PER_REQUEST,
+                    }
+                )
+        self.source_rows = [
+            {"identifier": ident, "properties": {"description": value}}
+            for ident, value in self.descriptions.items()
+        ]
         self.source_sha = digest(encode(self.source_rows))
         # Exercise the actual current scientific document, not a parallel test schema.
         template = Path(__file__).resolve().parents[1] / "protocols" / "academic_alignment.json"
@@ -138,11 +150,22 @@ class ProfileFixture:
         self.protocol = json.loads(protocol_raw)
         names = VALIDATOR_IDS
         catalog = {
-            "providers": {"fixture-provider": {"endpoint": "https://provider.example.invalid/v1/chat",
-                "credential_ref": "FIXTURE_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"}},
-            "models": {v: {"provider_id": "fixture-provider", "model_name": "fixture/" + v}
-                       for v in names},
-            "validators": [{"id": v, "model_id": v, "max_output_tokens": 500, "reasoning_effort": "low"} for v in names]}
+            "providers": {
+                "fixture-provider": {
+                    "endpoint": "https://provider.example.invalid/v1/chat",
+                    "credential_ref": "FIXTURE_API_KEY",
+                    "wire_protocol": "chat-completions-reasoning-v1",
+                }
+            },
+            "models": {
+                v: {"provider_id": "fixture-provider", "model_name": "fixture/" + v} for v in names
+            },
+            "validators": [
+                {"id": v, "model_id": v, "max_output_tokens": 500, "reasoning_effort": "low"}
+                for v in names
+            ],
+        }
+
         def reference(name, value, *, raw_sha=False, exact_bytes=None):
             path = directory + "/" + name + ".json"
             if exact_bytes is None:
@@ -152,58 +175,100 @@ class ProfileFixture:
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(raw)
-            return {"path": path, ("sha256" if raw_sha else "git_blob_sha256"):
-                    digest(raw) if raw_sha else blob(raw)}
+            return {
+                "path": path,
+                ("sha256" if raw_sha else "git_blob_sha256"): digest(raw) if raw_sha else blob(raw),
+            }
+
         tasks_ref = reference("tasks", self.tasks, raw_sha=True)
-        rights = {"schema": "source-rights-v1", "execution_authorized": False,
-                  "nodes_sha256": self.source_sha, "primary_tasks_sha256": tasks_ref["sha256"],
-                  "source_url": self.url, "release": self.version,
-                  "reviewed_at": "2026-01-01", "dataset": "Synthetic fixture",
-                  "evidence": [], "dataset_catalog": {}, "permissions": {},
-                  "decision": "source_rights_evidence_only", "note": "No real source rights or execution authority."}
-        self.document = {"schema": "experiment-profile", "version": 3,
-            "experiment_id": self.experiment_id, "protocol_id": self.protocol_id,
+        rights = {
+            "schema": "source-rights-v1",
+            "execution_authorized": False,
+            "nodes_sha256": self.source_sha,
+            "primary_tasks_sha256": tasks_ref["sha256"],
+            "source_url": self.url,
+            "release": self.version,
+            "reviewed_at": "2026-01-01",
+            "dataset": "Synthetic fixture",
+            "evidence": [],
+            "dataset_catalog": {},
+            "permissions": {},
+            "decision": "source_rights_evidence_only",
+            "note": "No real source rights or execution authority.",
+        }
+        self.document = {
+            "schema": "experiment-profile",
+            "version": 3,
+            "experiment_id": self.experiment_id,
+            "protocol_id": self.protocol_id,
             "scope": self.scope,
-            "inputs": {"protocol": reference("protocol", self.protocol, exact_bytes=protocol_raw), "tasks": tasks_ref,
-                       "source_rights": reference("rights", rights)},
+            "inputs": {
+                "protocol": reference("protocol", self.protocol, exact_bytes=protocol_raw),
+                "tasks": tasks_ref,
+                "source_rights": reference("rights", rights),
+            },
             **catalog,
-            "execution_policy": {"provider_id": "fixture-provider", "spacing_seconds": 61,
-                "max_batch_seconds": 1800, "reservation_margin": self.margin,
-                "max_daily_requests": 1000, "max_approval_seconds": 3600,
+            "execution_policy": {
+                "provider_id": "fixture-provider",
+                "spacing_seconds": 61,
+                "max_batch_seconds": 1800,
+                "reservation_margin": self.margin,
+                "max_daily_requests": 1000,
+                "max_approval_seconds": 3600,
                 "reserved_tokens": sum(r["reserved_tokens"] for r in self.rows),
-                "minute_tokens": 8000, "daily_tokens": 200000,
-                "max_requests": len(self.rows), "paid_budget": 0,
-                "max_request_bytes": 6000, "max_response_bytes": 1000000, "max_result_bytes": 100000},
-            "preparation": {"schema": "experiment-preparation", "version": 2,
-                "mode": "prepared_plan", "experiment_id": self.experiment_id,
+                "minute_tokens": 8000,
+                "daily_tokens": 200000,
+                "max_requests": len(self.rows),
+                "paid_budget": 0,
+                "max_request_bytes": 6000,
+                "max_response_bytes": 1000000,
+                "max_result_bytes": 100000,
+            },
+            "preparation": {
+                "schema": "experiment-preparation",
+                "version": 2,
+                "mode": "prepared_plan",
+                "experiment_id": self.experiment_id,
                 "source_sha256": self.source_sha,
                 "task_ids": [t["task_id"] for t in self.tasks],
                 "descriptor_count": len(self.descriptions),
-                "requests": self.rows, "provider_calls": 0,
-                "canonical_changes": 0, "execution_authorized": False}}
-        path = directory + ("/experiment-profile.json" if directory == "data/fixtures" else "/profile.json")
+                "requests": self.rows,
+                "provider_calls": 0,
+                "canonical_changes": 0,
+                "execution_authorized": False,
+            },
+        }
+        path = directory + (
+            "/experiment-profile.json" if directory == "data/fixtures" else "/profile.json"
+        )
         raw = write_json(root, path, self.document)
         self.entry = {"profile": path, "git_blob_sha256": blob(raw)}
-        self.experiment = compose_experiment(profile_path=path,
-            expected_blob=self.entry["git_blob_sha256"], repository_root=root,
-            method=academic_alignment)
+        self.experiment = compose_experiment(
+            profile_path=path,
+            expected_blob=self.entry["git_blob_sha256"],
+            repository_root=root,
+            method=academic_alignment,
+        )
 
     def expected_attempts(self):
         """Declarative receipt identities from the fixed control vectors."""
         attempts = [
-            {"identity": {
-                "protocol_id": self.protocol_id,
-                "protocol_sha256": PROTOCOL_SHA256,
-                "scope": self.scope,
-                "task_id": row["task_id"],
-                "source_sha256": self.source_sha,
-                "tasks_sha256": self.document["inputs"]["tasks"]["sha256"],
-                "payload_sha256": row["payload_sha256"],
-                "validator_id": row["validator"],
-                "provider": "fixture-provider",
-                "model": "fixture/" + row["validator"],
-                "request_sha256": row["request_sha256"],
-            }, "reserved_tokens": row["reserved_tokens"]}
+            {
+                "identity": {
+                    "protocol_id": self.protocol_id,
+                    "protocol_sha256": PROTOCOL_SHA256,
+                    "scope": self.scope,
+                    "task_id": row["task_id"],
+                    "source_sha256": self.source_sha,
+                    "tasks_sha256": self.document["inputs"]["tasks"]["sha256"],
+                    "payload_sha256": row["payload_sha256"],
+                    "validator_id": row["validator"],
+                    "provider": "fixture-provider",
+                    "model": "fixture/" + row["validator"],
+                    "request_sha256": row["request_sha256"],
+                },
+                "reserved_tokens": row["reserved_tokens"],
+            }
             for row in self.rows
         ]
         return sorted(attempts, key=lambda attempt: attempt["identity"]["request_sha256"])
@@ -215,7 +280,9 @@ class ProfileFixture:
 
     def verify_node(self, node, properties, *, source_version):
         description = properties["description"]
-        require(source_version == self.version == node["source_version"]
-                and digest(description.encode()) == node["description_sha256"],
-                "fixture_description_binding")
+        require(
+            source_version == self.version == node["source_version"]
+            and digest(description.encode()) == node["description_sha256"],
+            "fixture_description_binding",
+        )
         return description

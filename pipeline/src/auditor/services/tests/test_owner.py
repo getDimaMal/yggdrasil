@@ -1,14 +1,13 @@
-import json
 import tempfile
 import unittest
 
-from auditor.models.integrity import digest
-from auditor.models.integrity import ValidationError
+from auditor.models.integrity import ValidationError, digest
 
 
 class TestComposeJournal(unittest.TestCase):
     def setUp(self):
         from pathlib import Path
+
         from auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
@@ -21,53 +20,75 @@ class TestComposeJournal(unittest.TestCase):
 
     def test_rejects_other_journal(self):
         from dataclasses import replace
+
         from auditor.models.context import ExecutionContext
         from auditor.services.owner import compose_journal, journal_checks
-        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
+        from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
             journal_checks(self.experiment)
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
-            compose_journal(context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME),
-                            experiment=self.experiment)
+            compose_journal(
+                context=ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME),
+                experiment=self.experiment,
+            )
         bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
         with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
             compose_journal(experiment=self.experiment)
         # Merely editing a configuration object cannot replace the independent pin.
         with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
-            ExecutionContext(IDENTITY, bound, "a"*64, DEPLOYMENT, RUNTIME)
+            ExecutionContext(IDENTITY, bound, "a" * 64, DEPLOYMENT, RUNTIME)
 
     def test_binds_profile_and_independent_review(self):
-        from dataclasses import replace
+        from dataclasses import asdict, replace
+
+        from auditor.controllers.owner import OwnerController
         from auditor.models.context import ExecutionContext
         from auditor.models.integrity import encode
         from auditor.services.owner import compose_journal
-        from auditor.controllers.owner import OwnerController
-        from auditor.tests.fixtures import STORAGE, IDENTITY, DEPLOYMENT, RUNTIME
-        from dataclasses import asdict
-        raw = encode({"schema": "experiment-infrastructure", "version": 3,
-            "profile_blob": self.profile.profile_blob, "workflow": asdict(IDENTITY),
-            "runtime": asdict(RUNTIME),
-            "journal": {"experiment_directory": "data/studies/example/experiments/" + self.profile.experiment_id,
-                        "git_timeout_seconds": STORAGE.git_timeout_seconds}})
+        from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+
+        raw = encode(
+            {
+                "schema": "experiment-infrastructure",
+                "version": 3,
+                "profile_blob": self.profile.profile_blob,
+                "workflow": asdict(IDENTITY),
+                "runtime": asdict(RUNTIME),
+                "journal": {
+                    "experiment_directory": "data/studies/example/experiments/"
+                    + self.profile.experiment_id,
+                    "git_timeout_seconds": STORAGE.git_timeout_seconds,
+                },
+            }
+        )
         (self.root / "infrastructure.json").write_bytes(raw)
-        deployment = replace(DEPLOYMENT, infrastructure_path=self.root / "infrastructure.json",
-            infrastructure_sha256=digest(raw), profile_blob=self.profile.profile_blob,
-            credential_ref=self.profile.validators[0].provider.credential_ref)
+        deployment = replace(
+            DEPLOYMENT,
+            infrastructure_path=self.root / "infrastructure.json",
+            infrastructure_sha256=digest(raw),
+            profile_blob=self.profile.profile_blob,
+            credential_ref=self.profile.validators[0].provider.credential_ref,
+        )
         from auditor.manifests import load_infrastructure
-        _, configuration, _ = load_infrastructure(deployment, reviewed_revision="a"*64)
-        context = ExecutionContext(IDENTITY, configuration, "a"*64, deployment, RUNTIME)
+
+        _, configuration, _ = load_infrastructure(deployment, reviewed_revision="a" * 64)
+        context = ExecutionContext(IDENTITY, configuration, "a" * 64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
         store = compose_journal(experiment=self.experiment, context=context)
         owner = OwnerController(store, context=context, experiment=self.experiment)
         self.assertIs(owner.store, store)
-        other = replace(self.experiment, profile=replace(self.profile, profile_blob="f"*64))
+        other = replace(self.experiment, profile=replace(self.profile, profile_blob="f" * 64))
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
             OwnerController(store, context=context, experiment=other)
         _, attempts = self.experiment.receipt_contexts()
         identity = attempts[0]["identity"]
         store.checks.identity(identity)
         for key in ("request_sha256", "payload_sha256", "source_sha256", "tasks_sha256"):
-            with self.subTest(key=key), self.assertRaisesRegex(ValidationError, "journal_profile_request"):
-                store.checks.identity(dict(identity, **{key: "0"*64}))
+            with (
+                self.subTest(key=key),
+                self.assertRaisesRegex(ValidationError, "journal_profile_request"),
+            ):
+                store.checks.identity(dict(identity, **{key: "0" * 64}))
         with self.assertRaisesRegex(ValidationError, "result_schema"):
-            store.checks.result({"mode": "mock"}, {}, "a"*64)
+            store.checks.result({"mode": "mock"}, {}, "a" * 64)

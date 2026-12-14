@@ -1,12 +1,17 @@
 """Independent fixed-vector checks of the current scientific request contract."""
+
 import json
 import unittest
 
 from auditor.protocols import academic_alignment
 from auditor.tests.fixtures import EXPERIMENT, profile_document
 from auditor.tests.profile_fixture import (
-    CONTROL_VECTORS, PROTOCOL_SHA256, SYNTHETIC_PAYLOAD_SHA256,
-    SYNTHETIC_REQUEST_SHA256, VALIDATOR_IDS, digest,
+    CONTROL_VECTORS,
+    PROTOCOL_SHA256,
+    SYNTHETIC_PAYLOAD_SHA256,
+    SYNTHETIC_REQUEST_SHA256,
+    VALIDATOR_IDS,
+    digest,
 )
 
 
@@ -19,19 +24,29 @@ class TestReproducibility(unittest.TestCase):
         task_id = "synthetic-addition-v1"
         payload = {
             "left": {
-                "requirement": {"id": "A", "code": "A", "grades": "2",
-                                "description": "Add two integers."},
+                "requirement": {
+                    "id": "A",
+                    "code": "A",
+                    "grades": "2",
+                    "description": "Add two integers.",
+                },
                 "ancestors_by_distance": [],
             },
             "right": {
-                "requirement": {"id": "B", "code": "B", "grades": "2",
-                                "description": "Compute the sum of two integers."},
+                "requirement": {
+                    "id": "B",
+                    "code": "B",
+                    "grades": "2",
+                    "description": "Compute the sum of two integers.",
+                },
                 "ancestors_by_distance": [],
             },
         }
         for validator_id in VALIDATOR_IDS:
             synthetic = EXPERIMENT.prepare_synthetic(validator_id)
-            self.assertEqual(json.loads(json.loads(synthetic.body)["messages"][1]["content"]), payload)
+            self.assertEqual(
+                json.loads(json.loads(synthetic.body)["messages"][1]["content"]), payload
+            )
             for scope in ("synthetic", "fixture_alignment"):
                 with self.subTest(validator=validator_id, scope=scope):
                     prepared = EXPERIMENT.prepare(
@@ -39,7 +54,9 @@ class TestReproducibility(unittest.TestCase):
                     )
                     self.assertEqual(len(prepared.body), 2343)
                     self.assertEqual(digest(prepared.body), SYNTHETIC_REQUEST_SHA256[validator_id])
-                    self.assertEqual(prepared.identity["request_sha256"], SYNTHETIC_REQUEST_SHA256[validator_id])
+                    self.assertEqual(
+                        prepared.identity["request_sha256"], SYNTHETIC_REQUEST_SHA256[validator_id]
+                    )
                     self.assertEqual(prepared.identity["payload_sha256"], SYNTHETIC_PAYLOAD_SHA256)
                     self.assertEqual(prepared.identity["protocol_sha256"], PROTOCOL_SHA256)
                     self.assertEqual(synthetic.body, prepared.body)
@@ -59,8 +76,7 @@ class TestReproducibility(unittest.TestCase):
                     self.assertEqual(identity["validator_id"], validator_id)
                     self.assertEqual(identity["payload_sha256"], payload_digest)
         self.assertEqual(
-            [attempt["identity"]["request_sha256"] for attempt in attempts],
-            sorted(expected_hashes),
+            [attempt["identity"]["request_sha256"] for attempt in attempts], sorted(expected_hashes)
         )
         self.assertEqual(
             {row["request_sha256"] for row in profile_document()["preparation"]["requests"]},

@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 
 from scripts.build_graph import COLUMNS, InvalidMap, build_graph
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/build_graph.py"
 FIXTURE = ROOT / "tests/fixtures/academic_map.csv"
@@ -31,7 +30,11 @@ class BuildGraphTest(unittest.TestCase):
     def run_converter(self, input_path, *args):
         return subprocess.run(
             [sys.executable, SCRIPT, "--input", input_path, "--output", self.output, *args],
-            cwd=ROOT, check=False, capture_output=True, text=True, encoding="utf-8",
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
         )
 
     def test_valid_fixture_including_utf8_and_csv_escaping(self):
@@ -44,14 +47,29 @@ class BuildGraphTest(unittest.TestCase):
         self.assertEqual(node["description"], 'Термин "базис", пример:\nвторая строка.')
         self.assertEqual(node["externalCodes"], ["DEMO-1", "DEMO-2"])
         self.assertEqual(node["attributes"]["notes"], "Дополнительное поле")
-        self.assertEqual(graph["edges"], [
-            {"id": "contains:MOCK-001:MOCK-002", "source": "MOCK-001",
-             "target": "MOCK-002", "type": "contains"},
-            {"id": "contains:MOCK-003:MOCK-004", "source": "MOCK-003",
-             "target": "MOCK-004", "type": "contains"},
-            {"id": "prerequisite:MOCK-002:MOCK-004", "source": "MOCK-002",
-             "target": "MOCK-004", "type": "prerequisite"},
-        ])
+        self.assertEqual(
+            graph["edges"],
+            [
+                {
+                    "id": "contains:MOCK-001:MOCK-002",
+                    "source": "MOCK-001",
+                    "target": "MOCK-002",
+                    "type": "contains",
+                },
+                {
+                    "id": "contains:MOCK-003:MOCK-004",
+                    "source": "MOCK-003",
+                    "target": "MOCK-004",
+                    "type": "contains",
+                },
+                {
+                    "id": "prerequisite:MOCK-002:MOCK-004",
+                    "source": "MOCK-002",
+                    "target": "MOCK-004",
+                    "type": "prerequisite",
+                },
+            ],
+        )
 
     def test_deterministic_utf8_output(self):
         first = self.run_converter(FIXTURE)
@@ -96,8 +114,7 @@ class BuildGraphTest(unittest.TestCase):
 
     def test_duplicate_relation(self):
         self.write_rows(
-            {"id": "MOCK-001"},
-            {"id": "MOCK-002", "prerequisite_ids": "MOCK-001; MOCK-001"},
+            {"id": "MOCK-001"}, {"id": "MOCK-002", "prerequisite_ids": "MOCK-001; MOCK-001"}
         )
         with self.assertRaisesRegex(InvalidMap, "line 3 .*duplicate prerequisite relation"):
             build_graph(self.input, is_mock=True)
@@ -106,8 +123,7 @@ class BuildGraphTest(unittest.TestCase):
         for column, edge_type in (("parent_id", "contains"), ("prerequisite_ids", "prerequisite")):
             with self.subTest(column=column):
                 self.write_rows(
-                    {"id": "MOCK-001", column: "MOCK-002"},
-                    {"id": "MOCK-002", column: "MOCK-001"},
+                    {"id": "MOCK-001", column: "MOCK-002"}, {"id": "MOCK-002", column: "MOCK-001"}
                 )
                 with self.assertRaisesRegex(InvalidMap, f"line [23]: {edge_type} cycle: MOCK-00"):
                     build_graph(self.input, is_mock=True)

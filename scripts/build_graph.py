@@ -4,16 +4,21 @@ import argparse
 import csv
 import json
 import os
-import sys
 import tempfile
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from urllib.parse import quote
 
-
 COLUMNS = (
-    "id", "parent_id", "name", "level", "type", "domain",
-    "prerequisite_ids", "external_codes", "description",
+    "id",
+    "parent_id",
+    "name",
+    "level",
+    "type",
+    "domain",
+    "prerequisite_ids",
+    "external_codes",
+    "description",
 )
 REQUIRED_VALUES = ("id", "name", "type", "domain")
 LEVELS = {"", "Foundation", "Bachelor", "Master"}
@@ -115,14 +120,13 @@ def build_graph(path, is_mock):
                     raise InvalidMap(f"{location}: {edge_type} self-reference")
                 edge_id = f"{edge_type}:{quote(source_id, safe='')}:{quote(node_id, safe='')}"
                 if edge_id in edge_ids:
-                    raise InvalidMap(f"{location}: duplicate {edge_type} relation from {source_id!r}")
+                    raise InvalidMap(
+                        f"{location}: duplicate {edge_type} relation from {source_id!r}"
+                    )
                 edge_ids.add(edge_id)
-                edges.append({
-                    "id": edge_id,
-                    "source": source_id,
-                    "target": node_id,
-                    "type": edge_type,
-                })
+                edges.append(
+                    {"id": edge_id, "source": source_id, "target": node_id, "type": edge_type}
+                )
                 relations[edge_type].add(node_id, source_id)
 
     for edge_type, graph in relations.items():

@@ -1,8 +1,8 @@
-from dataclasses import replace
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from auditor import compose_context, compose_experiment
 from auditor.controllers.owner import OwnerController
@@ -12,18 +12,26 @@ from auditor.models.integrity import ValidationError
 from auditor.protocols import academic_alignment
 from auditor.services.owner import compose_journal as configured_store
 from auditor.tests.fixtures import (
-    DEPLOYMENT, EXPERIMENT, IDENTITY, PROFILE_BLOB, PROFILE_PATH, PROFILE_ROOT,
-    RUNTIME, STORAGE,
+    DEPLOYMENT,
+    EXPERIMENT,
+    IDENTITY,
+    PROFILE_BLOB,
+    PROFILE_PATH,
+    PROFILE_ROOT,
+    RUNTIME,
+    STORAGE,
 )
 from auditor.tests.profile_fixture import ProfileFixture, blob, encode
 
 
 class TestComposeContext(unittest.TestCase):
     def test_binds_reviewed_workflow_and_journal(self):
-        context = compose_context(deployment=DEPLOYMENT, reviewed_revision="a"*64)
-        self.assertEqual(context, ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
+        context = compose_context(deployment=DEPLOYMENT, reviewed_revision="a" * 64)
+        self.assertEqual(
+            context, ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+        )
         store = configured_store(context=context, experiment=EXPERIMENT)
-        altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id+1))
+        altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id + 1))
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
             configured_store(context=altered, experiment=EXPERIMENT)
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
@@ -44,22 +52,28 @@ class TestComposeExperiment(unittest.TestCase):
         self.entry = self.fixture.entry
 
     def compose(self, path, pin):
-        return compose_experiment(profile_path=path, expected_blob=pin,
-            repository_root=self.root, method=academic_alignment)
+        return compose_experiment(
+            profile_path=path,
+            expected_blob=pin,
+            repository_root=self.root,
+            method=academic_alignment,
+        )
 
     def test_requires_exact_profile_pin(self):
         path = self.entry["profile"]
         pin = self.entry["git_blob_sha256"]
         self.assertEqual(self.compose(path, pin), self.fixture.experiment)
         with self.assertRaisesRegex(ValidationError, "profile_digest"):
-            self.compose(path, "0"*64)
+            self.compose(path, "0" * 64)
 
     def test_does_not_require_completed_results(self):
         path = self.entry["profile"]
         doc = json.loads((self.root / path).read_bytes())
         expected = {path, *(ref["path"] for ref in doc["inputs"].values())}
-        self.assertEqual({p.relative_to(self.root).as_posix()
-                          for p in self.root.rglob("*") if p.is_file()}, expected)
+        self.assertEqual(
+            {p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()},
+            expected,
+        )
         experiment = self.compose(path, self.entry["git_blob_sha256"])
         self.assertIsInstance(experiment.profile, ExperimentProfile)
         self.assertEqual(experiment, self.fixture.experiment)
@@ -80,6 +94,12 @@ class TestComposeExperiment(unittest.TestCase):
                 other = self.compose(path, other_pin)
                 self.assertEqual(other.profile.experiment_id, "another-experiment-fixture")
                 self.assertEqual(other.receipt_contexts(), original.receipt_contexts())
-        self.assertEqual(compose_experiment(profile_path=PROFILE_PATH,
-            expected_blob=PROFILE_BLOB, repository_root=PROFILE_ROOT,
-            method=academic_alignment), EXPERIMENT)
+        self.assertEqual(
+            compose_experiment(
+                profile_path=PROFILE_PATH,
+                expected_blob=PROFILE_BLOB,
+                repository_root=PROFILE_ROOT,
+                method=academic_alignment,
+            ),
+            EXPERIMENT,
+        )

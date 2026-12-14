@@ -1,44 +1,78 @@
-"""One-shot academic runner. Only the exact reviewed owner push may enter.
+"""
+One-shot academic runner. Only the exact reviewed owner push may enter.
 
 A trusted external controller must reserve all attempts and atomically claim
 this actual run. No GitHub write credential enters the runner. The only
 provider key is read from stdin AFTER all checks. A lost run is never retried.
 """
-from contextlib import contextmanager
-from datetime import datetime,timezone
+
 import json
 import math
-from pathlib import Path
 import time
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 
-from auditor.services.authorization import plan_from_approval
-from auditor.services.authorization import MAX_CONFIG_BYTES, verify_activation, verify_claim_readback
+from auditor.adapters.transport import KEY_PATTERN, _bounded_post, _curl_version
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
-from auditor.services.authorization import require_reviewed_profile
-from auditor.services.publication import receipt_lines
-from auditor.models.receipts import result_envelope
-from auditor.services.execution import _execute_batch, verify_plan
 from auditor.models.integrity import ValidationError, encode, require, utc
+from auditor.models.receipts import result_envelope
+from auditor.services.authorization import (
+    MAX_CONFIG_BYTES,
+    plan_from_approval,
+    require_reviewed_profile,
+    verify_activation,
+    verify_claim_readback,
+)
+from auditor.services.execution import _execute_batch, verify_plan
 from auditor.services.owner import compose_journal
 from auditor.services.planning import reconstruct
-from auditor.adapters.transport import _bounded_post, KEY_PATTERN, _curl_version
+from auditor.services.publication import receipt_lines
 
 # Only reviewed, constant diagnostic codes may leave the runner. Never
 # serialize arbitrary exception messages, tracebacks, paths or provider data.
-SAFE_FAILURE_CODES = frozenset({
-    "git_operation_unknown", "git_operation_rejected", "store_head_changed",
-    "store_history", "store_tree", "store_profile_binding", "store_encoding",
-    "gate_journal_head", "academic_claim_timeout", "academic_claim_missing",
-    "academic_claim_head", "academic_claim_transition", "academic_claim_binding",
-    "academic_claim_expired", "academic_claim_changed", "controller_observation",
-    "controller_observed_job", "academic_execution_window", "curl_version",
-    "runtime_context", "runtime_credential_environment", "execution_revision",
-    "transport_key", "academic_plan_binding", "plan_binding", "approval_expired",
-    "attempt_already_reserved", "unapproved_request", "invalid_usage",
-    "result_size", "result_coverage", "result_binding", "result_identity",
-    "result_time", "result_live_expiry", "result_live_spacing", "result_sequence",
-})
+SAFE_FAILURE_CODES = frozenset(
+    {
+        "git_operation_unknown",
+        "git_operation_rejected",
+        "store_head_changed",
+        "store_history",
+        "store_tree",
+        "store_profile_binding",
+        "store_encoding",
+        "gate_journal_head",
+        "academic_claim_timeout",
+        "academic_claim_missing",
+        "academic_claim_head",
+        "academic_claim_transition",
+        "academic_claim_binding",
+        "academic_claim_expired",
+        "academic_claim_changed",
+        "controller_observation",
+        "controller_observed_job",
+        "academic_execution_window",
+        "curl_version",
+        "runtime_context",
+        "runtime_credential_environment",
+        "execution_revision",
+        "transport_key",
+        "academic_plan_binding",
+        "plan_binding",
+        "approval_expired",
+        "attempt_already_reserved",
+        "unapproved_request",
+        "invalid_usage",
+        "result_size",
+        "result_coverage",
+        "result_binding",
+        "result_identity",
+        "result_time",
+        "result_live_expiry",
+        "result_live_spacing",
+        "result_sequence",
+    }
+)
 
 
 @contextmanager
@@ -63,13 +97,15 @@ def _phase(name, diagnose):
             diagnose(f"AUDITOR-RUNNER-PHASE {name} completed")
 
 
-def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time.monotonic,
-                   sleep=time.sleep):
+def wait_for_claim(
+    store, before, binding, *, identity, experiment, runtime, clock=time.monotonic, sleep=time.sleep
+):
     require(type(runtime) is RuntimePolicy, "runtime_claim_policy")
     start = clock()
     require(math.isfinite(start), "academic_claim_timeout")
     deadline = start + runtime.claim_wait_seconds
     last = start
+
     def remaining():
         nonlocal last
         now = clock()
@@ -96,19 +132,30 @@ def wait_for_claim(store,before,binding,*,identity,experiment,runtime,clock=time
             sleep(delay)
             require(clock() >= previous + delay, "academic_claim_timeout")
             continue
-        require(bool(after[1]["batches"]),"academic_claim_missing")
-        c=after[1]["batches"][-1].get("claim")
-        require(isinstance(c,dict),"academic_claim_missing")
-        receipt=verify_claim_readback(before=before,after=after,binding=binding,nonce=c["nonce"],
-                                      observed_required=True,identity=identity,experiment=experiment)
+        require(bool(after[1]["batches"]), "academic_claim_missing")
+        c = after[1]["batches"][-1].get("claim")
+        require(isinstance(c, dict), "academic_claim_missing")
+        receipt = verify_claim_readback(
+            before=before,
+            after=after,
+            binding=binding,
+            nonce=c["nonce"],
+            observed_required=True,
+            identity=identity,
+            experiment=experiment,
+        )
         remaining()
-        return after,receipt
+        return after, receipt
+
 
 def preflight(plan, prepared, *, experiment, transport_run, deployment):
     """Check deterministic and mutable execution prerequisites without credentials."""
-    verify_plan(plan, prepared,experiment=experiment)
-    require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
-            "academic_execution_window")
+    verify_plan(plan, prepared, experiment=experiment)
+    require(
+        (utc(plan["expires_at"]) - datetime.now(timezone.utc)).total_seconds()
+        >= experiment.profile.policy.max_batch_seconds,
+        "academic_execution_window",
+    )
     require_reviewed_profile(experiment, deployment)
     approved = {}
     validators = experiment.validators()
@@ -117,67 +164,148 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
         require(p.validator == v, "active_validator_configuration")
         approved[p.identity["request_sha256"]] = v
     _curl_version(transport_run)
-    require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
-            "academic_execution_window")
+    require(
+        (utc(plan["expires_at"]) - datetime.now(timezone.utc)).total_seconds()
+        >= experiment.profile.policy.max_batch_seconds,
+        "academic_execution_window",
+    )
     return approved
+
 
 def admit_activation(*, context, experiment, env, read_checkout, read_activation, read_event):
     """Verify exact pins, owner event and durable reservation without credentials."""
-    require(type(context) is ExecutionContext,"execution_context_missing")
-    store=compose_journal(context=context,experiment=experiment)
-    identity=context.identity
-    config=read_activation(identity.activation_path)
-    require(0<len(config)<=MAX_CONFIG_BYTES,"academic_activation_config")
-    obj=json.loads(config)
-    require(isinstance(obj,dict) and set(obj)=={"approval","plan","reservation_commit"},
-            "academic_activation_config")
-    approval=obj["approval"]
-    plan=plan_from_approval(approval,identity=identity,experiment=experiment)
-    require(plan["revision"]==context.reviewed_revision,"execution_revision")
-    require(encode(plan)==encode(obj["plan"]),"owner_approval_plan")
-    event=read_event(env["GITHUB_EVENT_PATH"])
-    checkout=read_checkout()
-    before=store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
-    binding=verify_activation(plan=plan,snapshot=before,config=config,
-        env=env,raw_event=event,**checkout,approval=approval,identity=identity,experiment=experiment,
-        deployment=context.deployment)
+    require(type(context) is ExecutionContext, "execution_context_missing")
+    store = compose_journal(context=context, experiment=experiment)
+    identity = context.identity
+    config = read_activation(identity.activation_path)
+    require(0 < len(config) <= MAX_CONFIG_BYTES, "academic_activation_config")
+    obj = json.loads(config)
+    require(
+        isinstance(obj, dict) and set(obj) == {"approval", "plan", "reservation_commit"},
+        "academic_activation_config",
+    )
+    approval = obj["approval"]
+    plan = plan_from_approval(approval, identity=identity, experiment=experiment)
+    require(plan["revision"] == context.reviewed_revision, "execution_revision")
+    require(encode(plan) == encode(obj["plan"]), "owner_approval_plan")
+    event = read_event(env["GITHUB_EVENT_PATH"])
+    checkout = read_checkout()
+    before = store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
+    binding = verify_activation(
+        plan=plan,
+        snapshot=before,
+        config=config,
+        env=env,
+        raw_event=event,
+        **checkout,
+        approval=approval,
+        identity=identity,
+        experiment=experiment,
+        deployment=context.deployment,
+    )
     return store, plan, before, binding
 
 
-def run(*,context,experiment,source_stream,verify_node,env,read_checkout,read_activation,read_event,read_key,emit,transport_run,clock,sleep,diagnose=None):
+def run(
+    *,
+    context,
+    experiment,
+    source_stream,
+    verify_node,
+    env,
+    read_checkout,
+    read_activation,
+    read_event,
+    read_key,
+    emit,
+    transport_run,
+    clock,
+    sleep,
+    diagnose=None,
+):
     with _phase("admission", diagnose):
-        store,plan,before,binding=admit_activation(context=context,experiment=experiment,env=env,
-            read_checkout=read_checkout,read_activation=read_activation,read_event=read_event)
-        identity=context.identity
-        report,prepared=reconstruct(experiment=experiment,source_stream=source_stream,verify_node=verify_node)
+        store, plan, before, binding = admit_activation(
+            context=context,
+            experiment=experiment,
+            env=env,
+            read_checkout=read_checkout,
+            read_activation=read_activation,
+            read_event=read_event,
+        )
+        identity = context.identity
+        report, prepared = reconstruct(
+            experiment=experiment, source_stream=source_stream, verify_node=verify_node
+        )
         experiment.verify_reconstruction(report)
-        preflight(plan, prepared, transport_run=transport_run,experiment=experiment,deployment=context.deployment)
+        preflight(
+            plan,
+            prepared,
+            transport_run=transport_run,
+            experiment=experiment,
+            deployment=context.deployment,
+        )
         # Exclusive marker for this job; never recover/re-enter even if the
         # process dies before creating the SQLite ledger.
-        work=Path(env["RUNNER_TEMP"])/("auditor-live-"+binding["run_id"])
-        work.mkdir(mode=0o700,exist_ok=False)
+        work = Path(env["RUNNER_TEMP"]) / ("auditor-live-" + binding["run_id"])
+        work.mkdir(mode=0o700, exist_ok=False)
     with _phase("claim_wait", diagnose):
-        emit("AUDITOR-CLAIM-READY "+encode(binding).decode())
-        after,claim=wait_for_claim(store,before,binding,identity=identity,clock=clock,sleep=sleep,
-            experiment=experiment,runtime=context.runtime)
+        emit("AUDITOR-CLAIM-READY " + encode(binding).decode())
+        after, claim = wait_for_claim(
+            store,
+            before,
+            binding,
+            identity=identity,
+            clock=clock,
+            sleep=sleep,
+            experiment=experiment,
+            runtime=context.runtime,
+        )
     with _phase("claim_verification", diagnose):
-        require(store.read()==after,"academic_claim_changed")
-        require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
-                "academic_execution_window")
-        approved = preflight(plan, prepared, transport_run=transport_run,experiment=experiment,deployment=context.deployment)
-        require(store.read()==after,"academic_claim_changed")
-        require((utc(plan["expires_at"])-datetime.now(timezone.utc)).total_seconds()>=experiment.profile.policy.max_batch_seconds,
-                "academic_execution_window")
+        require(store.read() == after, "academic_claim_changed")
+        require(
+            (utc(plan["expires_at"]) - datetime.now(timezone.utc)).total_seconds()
+            >= experiment.profile.policy.max_batch_seconds,
+            "academic_execution_window",
+        )
+        approved = preflight(
+            plan,
+            prepared,
+            transport_run=transport_run,
+            experiment=experiment,
+            deployment=context.deployment,
+        )
+        require(store.read() == after, "academic_claim_changed")
+        require(
+            (utc(plan["expires_at"]) - datetime.now(timezone.utc)).total_seconds()
+            >= experiment.profile.policy.max_batch_seconds,
+            "academic_execution_window",
+        )
     with _phase("credential", diagnose):
         # Shell passes the one named secret through stdin, not argv or env.
-        raw=read_key()
-        key=raw.decode("ascii")
-        require(KEY_PATTERN.fullmatch(key),"transport_key")
+        raw = read_key()
+        key = raw.decode("ascii")
+        require(KEY_PATTERN.fullmatch(key), "transport_key")
     with _phase("execution", diagnose):
-        result=_execute_batch(plan,prepared,{**binding,"claim_commit":claim["claim_commit"]},
-            work/"attempts.sqlite3",post=lambda p:_bounded_post(p,key,run=transport_run,approved_validator=approved[p.identity["request_sha256"]], transport=context.runtime.transport, policy=experiment.profile.policy),
-            clock=clock,sleep=sleep,mode="live",experiment=experiment,transport=context.runtime.transport)
+        result = _execute_batch(
+            plan,
+            prepared,
+            {**binding, "claim_commit": claim["claim_commit"]},
+            work / "attempts.sqlite3",
+            post=lambda p: _bounded_post(
+                p,
+                key,
+                run=transport_run,
+                approved_validator=approved[p.identity["request_sha256"]],
+                transport=context.runtime.transport,
+                policy=experiment.profile.policy,
+            ),
+            clock=clock,
+            sleep=sleep,
+            mode="live",
+            experiment=experiment,
+            transport=context.runtime.transport,
+        )
     with _phase("receipt", diagnose):
-        bundle=result_envelope(result)
-        for line in receipt_lines(bundle,after[1]["batches"][-1],after[0],experiment=experiment):
+        bundle = result_envelope(result)
+        for line in receipt_lines(bundle, after[1]["batches"][-1], after[0], experiment=experiment):
             emit(line)

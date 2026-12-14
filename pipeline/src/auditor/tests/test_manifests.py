@@ -3,27 +3,29 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from auditor.models.integrity import digest
-from auditor.models.integrity import ValidationError
-from auditor.manifests import _resolve_validators
-from auditor.manifests import load_profile
-from auditor.manifests import load_infrastructure
-from auditor.tests.fixtures import profile_document
-from auditor.tests.fixtures import PROFILE_PATH
-from auditor.tests.fixtures import PROFILE_BLOB
-from auditor.tests.fixtures import profile_checkout
-from auditor.tests.fixtures import PROTOCOL
-from auditor.tests.fixtures import DEPLOYMENT
-from auditor.tests.fixtures import STORAGE
-from auditor.tests.fixtures import IDENTITY
-from auditor.tests.fixtures import RUNTIME
-from auditor.tests.fixtures import EXPERIMENT
+
+from auditor.manifests import _resolve_validators, load_infrastructure, load_profile
+from auditor.models.integrity import ValidationError, digest
+from auditor.tests.fixtures import (
+    DEPLOYMENT,
+    EXPERIMENT,
+    IDENTITY,
+    PROFILE_BLOB,
+    PROFILE_PATH,
+    PROTOCOL,
+    RUNTIME,
+    STORAGE,
+    profile_checkout,
+    profile_document,
+)
 
 
 class TestLoadInfrastructure(unittest.TestCase):
     def test_requires_independent_pin(self):
-        self.assertEqual(load_infrastructure(DEPLOYMENT, reviewed_revision="a"*64),
-                         (IDENTITY, STORAGE, RUNTIME))
+        self.assertEqual(
+            load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64),
+            (IDENTITY, STORAGE, RUNTIME),
+        )
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "infrastructure.json"
             path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
@@ -32,110 +34,175 @@ class TestLoadInfrastructure(unittest.TestCase):
 
     def test_rejects_retired_infrastructure_version(self):
         from auditor import compose_context
+
         doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
         doc["version"] = 2
-        doc["journal"] = {"remote": STORAGE.remote, "ref": "refs/heads/old-journal",
-                          "genesis": "b"*64, "git_timeout_seconds": 45}
+        doc["journal"] = {
+            "remote": STORAGE.remote,
+            "ref": "refs/heads/old-journal",
+            "genesis": "b" * 64,
+            "git_timeout_seconds": 45,
+        }
         with tempfile.TemporaryDirectory() as d:
             raw = json.dumps(doc).encode()
             path = Path(d) / "infrastructure.json"
             path.write_bytes(raw)
             trust = replace(DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw))
             with self.assertRaisesRegex(ValidationError, "infrastructure_schema"):
-                compose_context(deployment=trust, reviewed_revision="a"*64)
+                compose_context(deployment=trust, reviewed_revision="a" * 64)
 
     def test_binds_profile_and_runtime_policy(self):
         doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
         for changes, error in (
-                ({"profile_blob": "0"*64}, "infrastructure_profile"),
-                ({"version": True}, "infrastructure_schema"),
-                ({"version": 1}, "infrastructure_schema"),
-                ({"version": 4}, "infrastructure_schema"),
-                ({"storage": doc["journal"]}, "infrastructure_schema"),
-                ({"runtime": {}}, "infrastructure_schema"),
-                ({"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)}, "runtime_git_timeout"),
-                ({"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=True)}, "runtime_git_timeout"),
-                ({"journal": dict(doc["journal"], git_timeout_seconds=46)}, "store_git_timeout"),
-                ({"journal": dict(doc["journal"], git_timeout_seconds=0)}, "store_git_timeout"),
-                ({"runtime": dict(doc["runtime"], transport={"connect_timeout_seconds": 11, "request_timeout_seconds": 60})}, "runtime_transport_policy"),
-                ({"runtime": dict(doc["runtime"], transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 4})}, "runtime_transport_policy"),
-                ({"runtime": dict(doc["runtime"], transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 61})}, "runtime_transport_policy"),
-                ({"runtime": dict(doc["runtime"], claim_wait_seconds=151, claim_poll_seconds=3)}, "runtime_claim_policy"),
-                ({"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=6)}, "runtime_claim_policy"),
-                ({"runtime": dict(doc["runtime"], claim_wait_seconds=True, claim_poll_seconds=1)}, "runtime_claim_policy"),
-                ({"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=0)}, "runtime_claim_policy"),
-                ({"journal": dict(doc["journal"], ref=IDENTITY.ref)}, "infrastructure_schema"),
-                ({"journal": dict(doc["journal"], remote="https://github.com/other/repo.git")},
-                 "infrastructure_schema"),
-                ({"journal": dict(doc["journal"], profile_blob=DEPLOYMENT.profile_blob)},
-                 "infrastructure_schema")):
+            ({"profile_blob": "0" * 64}, "infrastructure_profile"),
+            ({"version": True}, "infrastructure_schema"),
+            ({"version": 1}, "infrastructure_schema"),
+            ({"version": 4}, "infrastructure_schema"),
+            ({"storage": doc["journal"]}, "infrastructure_schema"),
+            ({"runtime": {}}, "infrastructure_schema"),
+            (
+                {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)},
+                "runtime_git_timeout",
+            ),
+            (
+                {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=True)},
+                "runtime_git_timeout",
+            ),
+            ({"journal": dict(doc["journal"], git_timeout_seconds=46)}, "store_git_timeout"),
+            ({"journal": dict(doc["journal"], git_timeout_seconds=0)}, "store_git_timeout"),
+            (
+                {
+                    "runtime": dict(
+                        doc["runtime"],
+                        transport={"connect_timeout_seconds": 11, "request_timeout_seconds": 60},
+                    )
+                },
+                "runtime_transport_policy",
+            ),
+            (
+                {
+                    "runtime": dict(
+                        doc["runtime"],
+                        transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 4},
+                    )
+                },
+                "runtime_transport_policy",
+            ),
+            (
+                {
+                    "runtime": dict(
+                        doc["runtime"],
+                        transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 61},
+                    )
+                },
+                "runtime_transport_policy",
+            ),
+            (
+                {"runtime": dict(doc["runtime"], claim_wait_seconds=151, claim_poll_seconds=3)},
+                "runtime_claim_policy",
+            ),
+            (
+                {"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=6)},
+                "runtime_claim_policy",
+            ),
+            (
+                {"runtime": dict(doc["runtime"], claim_wait_seconds=True, claim_poll_seconds=1)},
+                "runtime_claim_policy",
+            ),
+            (
+                {"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=0)},
+                "runtime_claim_policy",
+            ),
+            ({"journal": dict(doc["journal"], ref=IDENTITY.ref)}, "infrastructure_schema"),
+            (
+                {"journal": dict(doc["journal"], remote="https://github.com/other/repo.git")},
+                "infrastructure_schema",
+            ),
+            (
+                {"journal": dict(doc["journal"], profile_blob=DEPLOYMENT.profile_blob)},
+                "infrastructure_schema",
+            ),
+        ):
             with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
                 path = Path(d) / "infrastructure.json"
                 raw = json.dumps(dict(doc, **changes)).encode()
                 path.write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path,
-                                                        infrastructure_sha256=digest(raw)),
-                                    reviewed_revision="a"*64)
+                    load_infrastructure(
+                        replace(
+                            DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw)
+                        ),
+                        reviewed_revision="a" * 64,
+                    )
 
 
 class TestSingleBranchInfrastructure(unittest.TestCase):
     def setUp(self):
         from dataclasses import asdict
+
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "infrastructure.json"
         self.owner = "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id
         self.identity = IDENTITY
-        self.doc = {"schema": "experiment-infrastructure", "version": 3,
-                    "profile_blob": PROFILE_BLOB, "workflow": asdict(self.identity),
-                    "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
-                    "runtime": asdict(RUNTIME)}
+        self.doc = {
+            "schema": "experiment-infrastructure",
+            "version": 3,
+            "profile_blob": PROFILE_BLOB,
+            "workflow": asdict(self.identity),
+            "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
+            "runtime": asdict(RUNTIME),
+        }
 
     def trust(self, doc=None):
         raw = json.dumps(self.doc if doc is None else doc).encode()
         self.path.write_bytes(raw)
-        return replace(DEPLOYMENT, infrastructure_path=self.path,
-                       infrastructure_sha256=digest(raw))
+        return replace(DEPLOYMENT, infrastructure_path=self.path, infrastructure_sha256=digest(raw))
 
     def test_derives_single_ref_and_genesis_from_independent_revision(self):
         from auditor import compose_context
         from auditor.services.owner import compose_journal
+
         trust = self.trust()
-        context = compose_context(deployment=trust, reviewed_revision="f"*64)
+        context = compose_context(deployment=trust, reviewed_revision="f" * 64)
         self.assertEqual(context.identity, self.identity)
         self.assertEqual(context.journal.ref, self.identity.ref)
-        self.assertEqual(context.journal.genesis, "f"*64)
+        self.assertEqual(context.journal.genesis, "f" * 64)
         self.assertEqual(context.journal.experiment_directory, self.owner)
         self.assertEqual(context.journal.infrastructure_sha256, trust.infrastructure_sha256)
         self.assertEqual(context.journal.activation_path, self.identity.activation_path)
-        store = compose_journal(context=context,
-                                experiment=EXPERIMENT)
+        store = compose_journal(context=context, experiment=EXPERIMENT)
         self.assertEqual(store.configuration, context.journal)
         with self.assertRaisesRegex(ValidationError, "execution_storage_revision"):
-            replace(context, reviewed_revision="b"*64)
+            replace(context, reviewed_revision="b" * 64)
 
     def test_does_not_infer_reviewed_revision_from_document(self):
         with self.assertRaisesRegex(ValidationError, "execution_revision"):
             load_infrastructure(self.trust())
         for key in ("genesis", "ref", "remote"):
             doc = dict(self.doc, journal=dict(self.doc["journal"], **{key: "x"}))
-            with self.subTest(key=key), self.assertRaisesRegex(ValidationError, "infrastructure_schema"):
-                load_infrastructure(self.trust(doc), reviewed_revision="a"*64)
+            with (
+                self.subTest(key=key),
+                self.assertRaisesRegex(ValidationError, "infrastructure_schema"),
+            ):
+                load_infrastructure(self.trust(doc), reviewed_revision="a" * 64)
 
     def test_rejects_non_experiment_ref_and_unbound_activation(self):
-        for changes in ({"ref": "refs/heads/dev"},
-                        {"ref": "refs/heads/experiment/nested/name"},
-                        {"ref": "refs/heads/experiment/different-id"},
-                        {"activation_path": "pipeline/other.json"}):
+        for changes in (
+            {"ref": "refs/heads/dev"},
+            {"ref": "refs/heads/experiment/nested/name"},
+            {"ref": "refs/heads/experiment/different-id"},
+            {"activation_path": "pipeline/other.json"},
+        ):
             doc = dict(self.doc, workflow=dict(self.doc["workflow"], **changes))
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
-                load_infrastructure(self.trust(doc), reviewed_revision="a"*64)
+                load_infrastructure(self.trust(doc), reviewed_revision="a" * 64)
 
 
 class TestLoadProfile(unittest.TestCase):
     def _setup_current_profile(self):
         from pathlib import Path
+
         from auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
@@ -160,11 +227,14 @@ class TestLoadProfile(unittest.TestCase):
                 records.append({"path": current, "previous_paths": [old]})
             manifest = {"schema": "experiment-inventory", "version": 1, "artifacts": records}
             (root / "data/studies/example/experiments/example/manifest.json").write_text(
-                json.dumps(manifest), encoding="utf-8")
+                json.dumps(manifest), encoding="utf-8"
+            )
             current = records[0]["path"]
             for path in (PROFILE_PATH, current):
-                self.assertEqual(load_profile(path, expected_blob=PROFILE_BLOB,
-                                              repository_root=root), EXPERIMENT.profile)
+                self.assertEqual(
+                    load_profile(path, expected_blob=PROFILE_BLOB, repository_root=root),
+                    EXPERIMENT.profile,
+                )
             profile_path = root / current
             original = profile_path.read_bytes()
             profile_path.write_bytes(original + b" ")
@@ -172,7 +242,11 @@ class TestLoadProfile(unittest.TestCase):
                 with self.assertRaisesRegex(ValidationError, "profile_digest"):
                     load_profile(path, expected_blob=PROFILE_BLOB, repository_root=root)
             profile_path.write_bytes(original)
-            rights_path = root / "data/studies/example/experiments/example" / Path(document["inputs"]["source_rights"]["path"]).name
+            rights_path = (
+                root
+                / "data/studies/example/experiments/example"
+                / Path(document["inputs"]["source_rights"]["path"]).name
+            )
             rights_path.write_bytes(rights_path.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
                 load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
@@ -184,8 +258,7 @@ class TestLoadProfile(unittest.TestCase):
             original = path.read_bytes()
             path.write_bytes(original + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
-                                        repository_root=root)
+                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
             raw = b'{"schema":"experiment-profile","schema":"experiment-profile"}'
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
@@ -208,14 +281,15 @@ class TestLoadProfile(unittest.TestCase):
 
     def test_rejects_execution_configuration_in_evidence(self):
         for section, changes, error in (
-                ("protocol", {"provider": "unreviewed"}, "scientific_protocol_schema"),
-                ("protocol", {"protocol_id": "other-method"}, "scientific_protocol_schema"),
-                ("protocol", {"version": True}, "scientific_protocol_schema"),
-                ("protocol", {"version": 1}, "scientific_protocol_schema"),
-                ("protocol", {"version": 3}, "scientific_protocol_schema"),
-                ("source_rights", {"execution_authorized": True}, "source_rights_schema"),
-                ("source_rights", {"activation": {}}, "source_rights_schema"),
-                ("source_rights", {"arbitrary_provider": {}}, "source_rights_schema")):
+            ("protocol", {"provider": "unreviewed"}, "scientific_protocol_schema"),
+            ("protocol", {"protocol_id": "other-method"}, "scientific_protocol_schema"),
+            ("protocol", {"version": True}, "scientific_protocol_schema"),
+            ("protocol", {"version": 1}, "scientific_protocol_schema"),
+            ("protocol", {"version": 3}, "scientific_protocol_schema"),
+            ("source_rights", {"execution_authorized": True}, "source_rights_schema"),
+            ("source_rights", {"activation": {}}, "source_rights_schema"),
+            ("source_rights", {"arbitrary_provider": {}}, "source_rights_schema"),
+        ):
             with self.subTest(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
                 root = profile_checkout(d)
                 profile_path = root / PROFILE_PATH
@@ -241,8 +315,10 @@ class TestLoadProfile(unittest.TestCase):
             changed_policy["execution_policy"]["spacing_seconds"] += 1
             changed_preparation = json.loads(json.dumps(doc))
             changed_preparation["preparation"]["requests"][0]["reserved_tokens"] += 1
-            for section, modified in (("execution_policy", changed_policy),
-                                      ("preparation", changed_preparation)):
+            for section, modified in (
+                ("execution_policy", changed_policy),
+                ("preparation", changed_preparation),
+            ):
                 with self.subTest(section=section):
                     path.write_text(json.dumps(modified))
                     with self.assertRaisesRegex(ValidationError, "profile_digest"):
@@ -255,30 +331,35 @@ class TestLoadProfile(unittest.TestCase):
             doc = json.loads(path.read_bytes())
             self.assertEqual(doc["schema"], "experiment-profile")
             self.assertEqual(doc["version"], 3)
-            for changes in ({"schema": "unknown"}, {"version": 1}, {"version": 2}, {"version": 4},
-                            {"version": True}, {"version": "1"}):
+            for changes in (
+                {"schema": "unknown"},
+                {"version": 1},
+                {"version": 2},
+                {"version": 4},
+                {"version": True},
+                {"version": "1"},
+            ):
                 raw = json.dumps(dict(doc, **changes)).encode()
                 path.write_bytes(raw)
                 pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-                with self.subTest(changes=changes), self.assertRaisesRegex(
-                        ValidationError, "profile_schema"):
-                    load_profile(PROFILE_PATH, expected_blob=pin,
-                                            repository_root=root)
+                with (
+                    self.subTest(changes=changes),
+                    self.assertRaisesRegex(ValidationError, "profile_schema"),
+                ):
+                    load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
 
     def test_requires_explicit_selection_and_safe_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
             path = root / PROFILE_PATH
-            profile = load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB,
-                                              repository_root=root)
+            profile = load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
             self.assertEqual(profile, EXPERIMENT.profile)
             doc = json.loads(path.read_bytes())
             doc["experiment_id"] = doc["preparation"]["experiment_id"] = "offline-fixture"
             raw = json.dumps(doc).encode()
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            other = load_profile(PROFILE_PATH, expected_blob=pin,
-                                            repository_root=root)
+            other = load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
             self.assertEqual(other.experiment_id, "offline-fixture")
             self.assertEqual(other.selected_tasks_bytes, profile.selected_tasks_bytes)
             doc["inputs"]["tasks"]["path"] = "data/../outside.json"
@@ -286,24 +367,36 @@ class TestLoadProfile(unittest.TestCase):
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.assertRaisesRegex(ValidationError, "profile_path"):
-                load_profile(PROFILE_PATH, expected_blob=pin,
-                                        repository_root=root)
+                load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
 
     def test_rejects_external_catalog_and_duplicate_validators(self):
         self._setup_current_profile()
         from auditor.tests.profile_fixture import blob
+
         for changes, error in (
-                ({"preparation_schema": "experiment-preparation"}, "profile_schema"),
-                ({"inputs": dict(self.fixture.document["inputs"], validator_snapshot={})},
-                 "profile_schema"),
-                ({"validators": {"cohort": "fixture", "ids": ["validator-a"]}},
-                 "profile_validator_binding"),
-                ({"validators": [*self.fixture.document["validators"],
-                                  self.fixture.document["validators"][0]]},
-                 "profile_validator_binding")):
+            ({"preparation_schema": "experiment-preparation"}, "profile_schema"),
+            (
+                {"inputs": dict(self.fixture.document["inputs"], validator_snapshot={})},
+                "profile_schema",
+            ),
+            (
+                {"validators": {"cohort": "fixture", "ids": ["validator-a"]}},
+                "profile_validator_binding",
+            ),
+            (
+                {
+                    "validators": [
+                        *self.fixture.document["validators"],
+                        self.fixture.document["validators"][0],
+                    ]
+                },
+                "profile_validator_binding",
+            ),
+        ):
             with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
                 from pathlib import Path
                 from shutil import copyfile
+
                 root = Path(d)
                 for ref in self.fixture.document["inputs"].values():
                     path = root / ref["path"]
@@ -312,8 +405,9 @@ class TestLoadProfile(unittest.TestCase):
                 raw = json.dumps(dict(self.fixture.document, **changes)).encode()
                 (root / self.entry["profile"]).write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_profile(self.entry["profile"], expected_blob=blob(raw),
-                                            repository_root=root)
+                    load_profile(
+                        self.entry["profile"], expected_blob=blob(raw), repository_root=root
+                    )
 
 
 class TestResolveValidators(unittest.TestCase):
@@ -323,11 +417,19 @@ class TestResolveValidators(unittest.TestCase):
 
         self.assertEqual(load(profile_document()), EXPERIMENT.profile.validators)
         rows = profile_document()["validators"]
-        self.assertEqual(load(dict(profile_document(), validators=list(reversed(rows)))),
-                         tuple(reversed(EXPERIMENT.profile.validators)))
-        for invalid in ([], rows + [rows[0]], rows[:-1],
-                        [dict(rows[0], id="other"), *rows],
-                        [dict(rows[0], cohort="other"), *rows[1:]]):
-            with self.subTest(invalid=invalid), self.assertRaisesRegex(
-                    ValidationError, "profile_validator_binding"):
+        self.assertEqual(
+            load(dict(profile_document(), validators=list(reversed(rows)))),
+            tuple(reversed(EXPERIMENT.profile.validators)),
+        )
+        for invalid in (
+            [],
+            rows + [rows[0]],
+            rows[:-1],
+            [dict(rows[0], id="other"), *rows],
+            [dict(rows[0], cohort="other"), *rows[1:]],
+        ):
+            with (
+                self.subTest(invalid=invalid),
+                self.assertRaisesRegex(ValidationError, "profile_validator_binding"),
+            ):
                 load(dict(profile_document(), validators=invalid))

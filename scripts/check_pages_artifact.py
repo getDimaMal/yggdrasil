@@ -33,7 +33,9 @@ def verify_pages_artifact(dist: Path, demo_graph: Path) -> None:
     if not scripts:
         raise ValueError("Pages artifact must contain compiled JavaScript")
     if len(graphs) != 1 or graphs[0].read_bytes() != expected_graph:
-        raise ValueError("Pages artifact must contain exactly one graph JSON matching knowledge/graph.json")
+        raise ValueError(
+            "Pages artifact must contain exactly one graph JSON matching knowledge/graph.json"
+        )
 
 
 if __name__ == "__main__":

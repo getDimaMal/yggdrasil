@@ -1,19 +1,21 @@
 """Explicit experiment entry point. No default execution authority."""
+
 import os
 import re
-from pathlib import Path
 import subprocess
 import sys
 import time
+from pathlib import Path
+
 from auditor.adapters.github import read_checkout, read_event
-from auditor.services.runner import run, admit_activation
+from auditor.adapters.learning_commons import stream_frozen_source, verify_node
 from auditor.controllers.composition import compose_active_experiment
+from auditor.models.context import ExecutionContext, ExecutionTrust
+from auditor.models.integrity import require
 from auditor.protocols import academic_alignment
 from auditor.services.authorization import MAX_CONFIG_BYTES
 from auditor.services.experiment import Experiment
-from auditor.adapters.learning_commons import stream_frozen_source, verify_node
-from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.integrity import require
+from auditor.services.runner import admit_activation, run
 
 
 def read_activation(path):
@@ -29,48 +31,85 @@ def compose_workflow(*, root, env):
     """Use protected environment pins, never the activation's claimed trust."""
     require(env.get("AUDITOR_LIVE_ENABLED") == "true", "workflow_disabled")
     owner = env.get("AUDITOR_EXPERIMENT_DIRECTORY", "")
-    require(re.fullmatch(r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*", owner),
-            "workflow_experiment")
+    require(
+        re.fullmatch(
+            r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*", owner
+        ),
+        "workflow_experiment",
+    )
     ref = "refs/heads/experiment/" + owner.rsplit("/", 1)[-1]
     require(env.get("GITHUB_REF") == ref, "workflow_experiment")
-    require(env.get("GITHUB_EVENT_NAME") == "push"
-            and env.get("GITHUB_RUN_ATTEMPT") == "1"
-            and env.get("GITHUB_ACTOR") == env.get("GITHUB_TRIGGERING_ACTOR")
-            and bool(env.get("GITHUB_ACTOR")), "runtime_context")
+    require(
+        env.get("GITHUB_EVENT_NAME") == "push"
+        and env.get("GITHUB_RUN_ATTEMPT") == "1"
+        and env.get("GITHUB_ACTOR") == env.get("GITHUB_TRIGGERING_ACTOR")
+        and bool(env.get("GITHUB_ACTOR")),
+        "runtime_context",
+    )
     root = Path(root).resolve()
-    trust = ExecutionTrust(root / owner / "infrastructure.json",
-        env.get("AUDITOR_INFRASTRUCTURE_SHA256", ""), env.get("AUDITOR_PROFILE_BLOB", ""),
-        env.get("AUDITOR_CREDENTIAL_REF", ""))
-    experiment, context = compose_active_experiment(repository_root=root, deployment=trust,
-        reviewed_revision=env.get("AUDITOR_REVIEWED_REVISION", ""), method=academic_alignment)
+    trust = ExecutionTrust(
+        root / owner / "infrastructure.json",
+        env.get("AUDITOR_INFRASTRUCTURE_SHA256", ""),
+        env.get("AUDITOR_PROFILE_BLOB", ""),
+        env.get("AUDITOR_CREDENTIAL_REF", ""),
+    )
+    experiment, context = compose_active_experiment(
+        repository_root=root,
+        deployment=trust,
+        reviewed_revision=env.get("AUDITOR_REVIEWED_REVISION", ""),
+        method=academic_alignment,
+    )
     identity = context.identity
-    require(identity.ref == ref and identity.repository == env.get("GITHUB_REPOSITORY")
-            and identity.actor == env.get("GITHUB_ACTOR")
-            and identity.workflow == env.get("GITHUB_WORKFLOW_REF")
-            and identity.job_key == env.get("GITHUB_JOB"), "execution_workflow_binding")
+    require(
+        identity.ref == ref
+        and identity.repository == env.get("GITHUB_REPOSITORY")
+        and identity.actor == env.get("GITHUB_ACTOR")
+        and identity.workflow == env.get("GITHUB_WORKFLOW_REF")
+        and identity.job_key == env.get("GITHUB_JOB"),
+        "execution_workflow_binding",
+    )
     return experiment, context
 
 
 def workflow_preflight(*, experiment, context, env):
     """Credential-free admission using actual checkout and remote reservation."""
-    store, _, before, binding = admit_activation(context=context, experiment=experiment, env=env,
-        read_checkout=lambda: read_checkout(timeout_seconds=context.runtime.checkout_git_timeout_seconds),
-        read_activation=read_activation, read_event=read_event)
+    store, _, before, binding = admit_activation(
+        context=context,
+        experiment=experiment,
+        env=env,
+        read_checkout=lambda: read_checkout(
+            timeout_seconds=context.runtime.checkout_git_timeout_seconds
+        ),
+        read_activation=read_activation,
+        read_event=read_event,
+    )
     require(store.read() == (binding["activation_sha"], before[1]), "academic_claim_changed")
 
 
-def main(*,experiment=None,context=None):
+def main(*, experiment=None, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(type(experiment) is Experiment, "execution_experiment_missing")
-    return run(context=context,experiment=experiment,
-        source_stream=stream_frozen_source,verify_node=verify_node,env=os.environ,
-        read_checkout=lambda:read_checkout(timeout_seconds=context.runtime.checkout_git_timeout_seconds),
-        read_activation=read_activation,read_event=read_event,
-        read_key=lambda:sys.stdin.buffer.read(513),emit=lambda line:print(line,flush=True),
-        transport_run=subprocess.run,clock=time.monotonic,sleep=time.sleep,
-        diagnose=lambda line:print(line,flush=True))
+    return run(
+        context=context,
+        experiment=experiment,
+        source_stream=stream_frozen_source,
+        verify_node=verify_node,
+        env=os.environ,
+        read_checkout=lambda: read_checkout(
+            timeout_seconds=context.runtime.checkout_git_timeout_seconds
+        ),
+        read_activation=read_activation,
+        read_event=read_event,
+        read_key=lambda: sys.stdin.buffer.read(513),
+        emit=lambda line: print(line, flush=True),
+        transport_run=subprocess.run,
+        clock=time.monotonic,
+        sleep=time.sleep,
+        diagnose=lambda line: print(line, flush=True),
+    )
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     try:
         require(sys.argv[1:] in (["--preflight"], ["--execute"]), "workflow_command")
         experiment, context = compose_workflow(root=Path.cwd(), env=os.environ)

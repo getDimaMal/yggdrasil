@@ -81,7 +81,7 @@ With Google Chrome installed, use `PLAYWRIGHT_BROWSER_CHANNEL=chrome npm run tes
 
 The browser tests use a separate fixture and verify the graph, table, view switching, search and empty selections. The test command builds the application; Playwright starts a local preview server.
 
-The [Application CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
+The [Application CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python lint and formatting checks, tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
 
 ### Map Contract
 
@@ -140,6 +140,19 @@ The pipeline supports preparation of research inputs, provisional scientific rev
 See the [Pipeline README](pipeline/README.md) for components, offline verification, network reconstruction and task preparation, and the [Auditor README](pipeline/src/auditor/README.md) for architecture, contracts, execution safety and testing.
 
 ## Development and Releases
+
+### Python code quality
+
+Install the pinned development tools from the repository root:
+
+```sh
+python -m pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+```
+
+To format maintained Python code, run `ruff format .`. For reviewed lint fixes, run `ruff check --fix --no-unsafe-fixes .` and inspect the diff before committing. `pyproject.toml` is the authoritative configuration. The [code style examples](examples/code-style/README.md) are checked explicitly and excluded from normal discovery, along with data, generated knowledge and test fixture directories. Preserve byte-sensitive inputs and review affected code pins before changing maintained code. CI checks without rewriting files.
+
 
 Follow [AGENTS.md](AGENTS.md) for repository-wide engineering principles and the ticket, pull request and verification workflow. Read the relevant component documentation before changing its implementation.
 
