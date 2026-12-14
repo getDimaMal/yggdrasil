@@ -8,13 +8,13 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-from auditor.auditor_composition import compose_authorization, compose_github, compose_planning
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.experiment import activation_message
-from auditor.journal import JournalStorage, initial_state
-from auditor.models.infrastructure import JournalConfiguration
-from auditor.owner_service import observed_claim_candidate, reservation_candidate
-from auditor.tests.fixtures import (
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.experiment import activation_message
+from features.auditor.journal import JournalStorage, initial_state
+from features.auditor.models.infrastructure import JournalConfiguration
+from features.auditor.owner_service import observed_claim_candidate, reservation_candidate
+from features.auditor.tests.fixtures import (
+from pipeline_composition import compose_authorization, compose_github, compose_planning
     EXPERIMENT,
     IDENTITY,
     RUNTIME,
@@ -257,13 +257,13 @@ class TestJournalStorage(unittest.TestCase):
     def test_run_git_uses_reviewed_timeout_and_hides_diagnostics(self):
         store = self.reopen(git_timeout_seconds=17)
         with patch(
-            "auditor.journal.journal_storage.subprocess.run",
+            "features.auditor.journal.journal_storage.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b""),
         ) as run:
             self.assertEqual(store._run_git(self.root, "status"), b"ok")
             self.assertEqual(run.call_args.kwargs["timeout"], 17)
         with patch(
-            "auditor.journal.journal_storage.subprocess.run",
+            "features.auditor.journal.journal_storage.subprocess.run",
             side_effect=subprocess.TimeoutExpired("git", 17),
         ):
             with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):

@@ -2,9 +2,9 @@ import json
 import unittest
 from dataclasses import replace
 
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.tests.fixtures import (
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.models.catalog import parse_catalog, resolve_validator
+from features.auditor.tests.fixtures import (
     DECISION,
     EXPERIMENT,
     MODELS,
@@ -17,7 +17,7 @@ from auditor.tests.fixtures import (
 
 class TestBuildRequest(unittest.TestCase):
     def test_respects_explicit_wire_reasoning_effort(self):
-        from auditor.models.wire import build_request
+        from features.auditor.models.wire import build_request
 
         providers, models = parse_catalog(PROVIDERS, MODELS)
 
@@ -66,9 +66,9 @@ class TestBuildRequest(unittest.TestCase):
             EXPERIMENT.prepare_synthetic(p.validator.id)
 
     def test_wire_contract_is_independent_of_provider_id(self):
-        from auditor.auditor_utils import encode
-        from auditor.models.wire import build_request, normalize, receipt_usage_counts
-        from auditor.tests.fixtures import envelope
+        from features.auditor.auditor_utils import encode
+        from features.auditor.models.wire import build_request, normalize, receipt_usage_counts
+        from features.auditor.tests.fixtures import envelope
 
         for p in (
             EXPERIMENT.prepare_synthetic("validator-a"),

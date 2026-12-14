@@ -5,14 +5,14 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from auditor import compose_context, compose_experiment
-from auditor.auditor_composition import compose_journal as configured_store
-from auditor.auditor_utils import ValidationError
-from auditor.controllers.owner import OwnerController
-from auditor.models.context import ExecutionContext
-from auditor.models.experiment import ExperimentProfile
-from auditor.protocols import academic_alignment
-from auditor.tests.fixtures import (
+from features.auditor.auditor_utils import ValidationError
+from features.auditor.models.context import ExecutionContext
+from features.auditor.models.experiment import ExperimentProfile
+from features.auditor.protocols import academic_alignment
+from features.auditor.tests.fixtures import (
+from owner_controller import OwnerController
+from pipeline_composition import compose_context, compose_experiment
+from pipeline_composition import compose_journal as configured_store
     DEPLOYMENT,
     EXPERIMENT,
     IDENTITY,
@@ -22,7 +22,7 @@ from auditor.tests.fixtures import (
     RUNTIME,
     STORAGE,
 )
-from auditor.tests.profile_fixture import ProfileFixture, blob, encode
+from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode
 
 
 class TestComposeContext(unittest.TestCase):

@@ -2,7 +2,7 @@ import hashlib
 from datetime import datetime, timezone
 
 import pytest
-from auditor.auditor_utils import (
+from features.auditor.auditor_utils import (
     ValidationError,
     digest,
     encode,

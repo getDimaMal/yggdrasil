@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from auditor.auditor_composition import (
+from pipeline_composition import (
     compose_authorization,
     compose_github,
     compose_journal,
@@ -20,15 +20,15 @@ from auditor.auditor_composition import (
     compose_runner,
     verify_finalized_experiment,
 )
-from auditor.auditor_utils import ValidationError, digest, encode, utc
-from auditor.controllers.runner import compose_workflow, workflow_preflight
-from auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
-from auditor.experiment import ExperimentManifestService, activation_message
-from auditor.journal import JournalStorage, validate_batch_plan_schema
-from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.owner_service import observed_result_candidate
-from auditor.protocols import academic_alignment
-from auditor.tests.fixtures import (
+from features.auditor.auditor_utils import ValidationError, digest, encode, utc
+from features.auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
+from features.auditor.experiment import ExperimentManifestService, activation_message
+from features.auditor.journal import JournalStorage, validate_batch_plan_schema
+from features.auditor.models.context import ExecutionContext, ExecutionTrust
+from features.auditor.owner_service import observed_result_candidate
+from features.auditor.protocols import academic_alignment
+from features.auditor.tests.fixtures import (
+from runner_controller import compose_workflow, workflow_preflight
     EXPERIMENT,
     GENESIS,
     IDENTITY,
@@ -41,8 +41,8 @@ from auditor.tests.fixtures import (
     reviewed_journal,
     workflow_records,
 )
-from auditor.tests.profile_fixture import ProfileFixture
-from auditor.tests.rehearsal import rehearsal_store, reserve_frozen_local
+from features.auditor.tests.profile_fixture import ProfileFixture
+from features.auditor.tests.rehearsal import rehearsal_store, reserve_frozen_local
 
 
 class TestMockTransport(unittest.TestCase):
@@ -125,7 +125,7 @@ class TestLocalRehearsalIsolation(unittest.TestCase):
                 reserve_frozen_local(store, {}, [], expected_head=GENESIS)
 
     def test_claim_rejects_remote_before_io(self):
-        from auditor.tests.rehearsal import claim_frozen_local
+        from features.auditor.tests.rehearsal import claim_frozen_local
 
         store = reviewed_journal()
         with patch.object(store, "_load", side_effect=AssertionError("remote read")):
@@ -247,7 +247,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             return real_run(local_args, **kwargs, env=git_env)
 
         stack.enter_context(
-            patch("auditor.journal.journal_storage.subprocess.run", side_effect=local_git)
+            patch("features.auditor.journal.journal_storage.subprocess.run", side_effect=local_git)
         )
 
     def _freeze_time(self, stack):
@@ -261,12 +261,12 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 return value.astimezone(tz) if tz else value.replace(tzinfo=None)
 
         for module in (
-            "auditor.journal.journal_model",
-            "auditor.execution.attempt_ledger_storage",
-            "auditor.experiment.experiment_authorization_service",
-            "auditor.execution.execution_service",
-            "auditor.execution.execution_runner_service",
-            "auditor.execution.execution_publication_service",
+            "features.auditor.journal.journal_model",
+            "features.auditor.execution.attempt_ledger_storage",
+            "features.auditor.experiment.experiment_authorization_service",
+            "features.auditor.execution.execution_service",
+            "features.auditor.execution.execution_runner_service",
+            "features.auditor.execution.execution_publication_service",
         ):
             stack.enter_context(patch(module + ".datetime", WallClock))
 
@@ -524,9 +524,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             "changes": ["A\t" + self.identity.activation_path],
         }
         with (
-            patch("auditor.controllers.runner.read_checkout", return_value=checkout),
-            patch("auditor.controllers.runner.read_event", return_value=self.raw_event),
-            patch("auditor.controllers.runner.read_activation", return_value=self.config),
+            patch("runner_controller.read_checkout", return_value=checkout),
+            patch("runner_controller.read_event", return_value=self.raw_event),
+            patch("runner_controller.read_activation", return_value=self.config),
         ):
             workflow_preflight(experiment=experiment, context=context, env=self.env)
             self.assertEqual(self.store.read(), self.before)
@@ -942,9 +942,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
 class TestProfileRehearsalIntegration(unittest.TestCase):
     def test_current_synthetic_profile_keeps_offline_results_isolated(self):
-        from auditor.tests.fixtures import DEPLOYMENT
-        from auditor.tests.profile_fixture import ProfileFixture
-        from auditor.tests.rehearsal import verify_profile_rehearsal
+        from features.auditor.tests.fixtures import DEPLOYMENT
+        from features.auditor.tests.profile_fixture import ProfileFixture
+        from features.auditor.tests.rehearsal import verify_profile_rehearsal
 
         with tempfile.TemporaryDirectory() as directory:
             fixture = ProfileFixture(Path(directory), task_count=1)

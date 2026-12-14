@@ -4,9 +4,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from auditor import compose_experiment
-from auditor.auditor_utils import require
-from auditor.protocols import academic_alignment
+from features.auditor.auditor_utils import require
+from features.auditor.protocols import academic_alignment
+from pipeline_composition import compose_experiment
 
 # Reviewed control vectors, independently calculated with Python's json and
 # hashlib from the v2 scientific document and explicit fixture request bodies.
@@ -145,7 +145,7 @@ class ProfileFixture:
         ]
         self.source_sha = digest(encode(self.source_rows))
         # Exercise the actual current scientific document, not a parallel test schema.
-        template = Path(__file__).resolve().parents[1] / "protocols" / "academic_alignment.json"
+        template = Path(__file__).resolve().parents[3] / "auditor/protocols/academic_alignment.json"
         protocol_raw = template.read_bytes()
         self.protocol = json.loads(protocol_raw)
         names = VALIDATOR_IDS

@@ -2,10 +2,10 @@ import copy
 import unittest
 from dataclasses import replace
 
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.models.wire import failure
-from auditor.protocols import academic_alignment
-from auditor.tests.fixtures import DECISION, EXPERIMENT, envelope
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.models.wire import failure
+from features.auditor.protocols import academic_alignment
+from features.auditor.tests.fixtures import DECISION, EXPERIMENT, envelope
 
 
 class TestCompare(unittest.TestCase):
@@ -75,9 +75,9 @@ class TestCompare(unittest.TestCase):
             EXPERIMENT.normalize(self.s, encode(envelope(self.q)))
 
     def test_supports_variable_validator_cohort_and_inputs(self):
-        from auditor.models.catalog import Model, Provider, Validator
-        from auditor.models.requests import PreparedRequest
-        from auditor.protocols import academic_alignment as method
+        from features.auditor.models.catalog import Model, Provider, Validator
+        from features.auditor.models.requests import PreparedRequest
+        from features.auditor.protocols import academic_alignment as method
 
         # Same codec, unrelated synthetic data, provider and protocol identity.
         def node(i, description):

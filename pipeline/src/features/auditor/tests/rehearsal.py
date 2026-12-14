@@ -10,14 +10,14 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
-from auditor.auditor_composition import compose_authorization, compose_planning, compose_runner
-from auditor.auditor_utils import HEX, ValidationError, digest, encode, require, utc
-from auditor.execution import execution_publication_service as publication
-from auditor.execution.execution_service import ExecutionService
-from auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
-from auditor.journal import JournalStorage
-from auditor.models.receipts import BINDING, result_envelope
-from auditor.tests.fixtures import (
+from features.auditor.auditor_utils import HEX, ValidationError, digest, encode, require, utc
+from features.auditor.execution import execution_publication_service as publication
+from features.auditor.execution.execution_service import ExecutionService
+from features.auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
+from features.auditor.journal import JournalStorage
+from features.auditor.models.receipts import BINDING, result_envelope
+from features.auditor.tests.fixtures import (
+from pipeline_composition import compose_authorization, compose_planning, compose_runner
     DEPLOYMENT,
     EXPERIMENT,
     IDENTITY,

@@ -9,22 +9,22 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
-from auditor.auditor_composition import (
+from pipeline_composition import (
     compose_authorization,
     compose_journal,
     compose_publication,
     journal_checks,
 )
-from auditor.auditor_utils import digest, encode, require
-from auditor.execution import execution_publication_service as publication
-from auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
-from auditor.experiment import ExperimentManifestService, ExperimentService
-from auditor.journal import JournalStorage, initial_state
-from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.tests.profile_fixture import ProfileFixture
-from auditor.tests.profile_fixture import digest as fixture_digest
-from auditor.tests.profile_fixture import encode as fixture_encode
+from features.auditor.auditor_utils import digest, encode, require
+from features.auditor.execution import execution_publication_service as publication
+from features.auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
+from features.auditor.experiment import ExperimentManifestService, ExperimentService
+from features.auditor.journal import JournalStorage, initial_state
+from features.auditor.models.context import ExecutionContext, ExecutionTrust
+from features.auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
+from features.auditor.tests.profile_fixture import digest as fixture_digest
+from features.auditor.tests.profile_fixture import encode as fixture_encode
+from features.auditor.tests.profile_fixture import ProfileFixture
 
 # All shared execution tests use fabricated data, never a repository experiment.
 _PROFILE_DIRECTORY = tempfile.TemporaryDirectory()
@@ -212,8 +212,8 @@ def provider_wire_fixture(prepared):
     import json
     from dataclasses import replace
 
-    from auditor.models.catalog import Model, Provider
-    from auditor.models.wire import build_request
+    from features.auditor.models.catalog import Model, Provider
+    from features.auditor.models.wire import build_request
 
     provider = Provider(
         "wire-fixture-provider",

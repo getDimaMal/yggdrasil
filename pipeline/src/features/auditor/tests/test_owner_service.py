@@ -1,14 +1,14 @@
 import tempfile
 import unittest
 
-from auditor.auditor_utils import ValidationError, digest
+from features.auditor.auditor_utils import ValidationError, digest
 
 
 class TestComposeJournal(unittest.TestCase):
     def setUp(self):
         from pathlib import Path
 
-        from auditor.tests.profile_fixture import ProfileFixture
+        from features.auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -21,9 +21,9 @@ class TestComposeJournal(unittest.TestCase):
     def test_rejects_other_journal(self):
         from dataclasses import replace
 
-        from auditor.auditor_composition import compose_journal, journal_checks
-        from auditor.models.context import ExecutionContext
-        from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+        from features.auditor.models.context import ExecutionContext
+        from features.auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+        from pipeline_composition import compose_journal, journal_checks
 
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
             journal_checks(self.experiment)
@@ -42,11 +42,11 @@ class TestComposeJournal(unittest.TestCase):
     def test_binds_profile_and_independent_review(self):
         from dataclasses import asdict, replace
 
-        from auditor.auditor_composition import compose_journal
-        from auditor.auditor_utils import encode
-        from auditor.controllers.owner import OwnerController
-        from auditor.models.context import ExecutionContext
-        from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+        from features.auditor.auditor_utils import encode
+        from features.auditor.models.context import ExecutionContext
+        from features.auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+        from owner_controller import OwnerController
+        from pipeline_composition import compose_journal
 
         raw = encode(
             {
@@ -70,7 +70,7 @@ class TestComposeJournal(unittest.TestCase):
             profile_blob=self.profile.profile_blob,
             credential_ref=self.profile.validators[0].provider.credential_ref,
         )
-        from auditor.experiment import ExperimentManifestService
+        from features.auditor.experiment import ExperimentManifestService
 
         _, configuration, _ = ExperimentManifestService.load_infrastructure(
             deployment, reviewed_revision="a" * 64

@@ -3,9 +3,9 @@
 import json
 import unittest
 
-from auditor.protocols import academic_alignment
-from auditor.tests.fixtures import EXPERIMENT, profile_document
-from auditor.tests.profile_fixture import (
+from features.auditor.protocols import academic_alignment
+from features.auditor.tests.fixtures import EXPERIMENT, profile_document
+from features.auditor.tests.profile_fixture import (
     CONTROL_VECTORS,
     PROTOCOL_SHA256,
     SYNTHETIC_PAYLOAD_SHA256,
