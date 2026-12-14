@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 from auditor.auditor_utils import ValidationError, digest, encode, require, utc
 from auditor.models.infrastructure import TransportPolicy
 from auditor.models.wire import FAILURES, failure, receipt_usage_counts
-from auditor.storage.ledger import AttemptLedger
+
+from .attempt_ledger_storage import AttemptLedgerStorage
 
 # Conservative spacing from completion, not start, avoids overlapping
 # provider rolling windows even when the prior request takes time.
@@ -108,7 +109,9 @@ def _execute_batch(
     require(binding["plan_sha256"] == digest(encode(plan)), "academic_transport_binding")
     by_hash = {p.identity["request_sha256"]: p for p in prepared}
     ordered = [by_hash[a["identity"]["request_sha256"]] for a in plan["attempts"]]
-    ledger = AttemptLedger(ledger_path, plan, initialize=True)
+    ledger = AttemptLedgerStorage(
+        ledger_path, plan, validate_plan=planning.validate_plan_schema, initialize=True
+    )
     start = clock()
     require(math.isfinite(start), "academic_clock")
     last = start

@@ -13,14 +13,14 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from auditor.adapters.transport import KEY_PATTERN, _bounded_post, _curl_version
 from auditor.auditor_utils import ValidationError, encode, require, utc
-from auditor.experiment import MAX_CONFIG_BYTES, require_reviewed_profile
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
 from auditor.models.receipts import result_envelope
-from auditor.services.execution import _execute_batch, verify_plan
-from auditor.services.publication import receipt_lines
+
+from .execution_service import _execute_batch, verify_plan
+from .publication_service import receipt_lines
+from .transport_adapter import KEY_PATTERN, _bounded_post, _curl_version
 
 # Only reviewed, constant diagnostic codes may leave the runner. Never
 # serialize arbitrary exception messages, tracebacks, paths or provider data.
@@ -147,7 +147,9 @@ def wait_for_claim(
         return after, receipt
 
 
-def preflight(plan, prepared, *, experiment, planning, transport_run, deployment):
+def preflight(
+    plan, prepared, *, experiment, planning, transport_run, deployment, review_profile
+):
     """Check deterministic and mutable execution prerequisites without credentials."""
     verify_plan(plan, prepared, experiment=experiment, planning=planning)
     require(
@@ -155,7 +157,7 @@ def preflight(plan, prepared, *, experiment, planning, transport_run, deployment
         >= experiment.profile.policy.max_batch_seconds,
         "academic_execution_window",
     )
-    require_reviewed_profile(experiment, deployment)
+    review_profile(experiment, deployment)
     approved = {}
     validators = experiment.validators()
     for p in prepared:
@@ -177,6 +179,7 @@ def admit_activation(
     experiment,
     authorization,
     compose_store,
+    max_config_bytes,
     env,
     read_checkout,
     read_activation,
@@ -187,7 +190,7 @@ def admit_activation(
     store = compose_store(context=context, experiment=experiment)
     identity = context.identity
     config = read_activation(identity.activation_path)
-    require(0 < len(config) <= MAX_CONFIG_BYTES, "academic_activation_config")
+    require(0 < len(config) <= max_config_bytes, "academic_activation_config")
     obj = json.loads(config)
     require(
         isinstance(obj, dict) and set(obj) == {"approval", "plan", "reservation_commit"},
@@ -221,6 +224,8 @@ def run(
     planning,
     authorization,
     compose_store,
+    max_config_bytes,
+    review_profile,
     source_stream,
     verify_node,
     env,
@@ -240,6 +245,7 @@ def run(
             experiment=experiment,
             authorization=authorization,
             compose_store=compose_store,
+            max_config_bytes=max_config_bytes,
             env=env,
             read_checkout=read_checkout,
             read_activation=read_activation,
@@ -255,6 +261,7 @@ def run(
             experiment=experiment,
             planning=planning,
             deployment=context.deployment,
+            review_profile=review_profile,
         )
         # Exclusive marker for this job; never recover/re-enter even if the
         # process dies before creating the SQLite ledger.
@@ -286,6 +293,7 @@ def run(
             experiment=experiment,
             planning=planning,
             deployment=context.deployment,
+            review_profile=review_profile,
         )
         require(store.read() == after, "academic_claim_changed")
         require(

@@ -1,6 +1,7 @@
 """Compose Auditor services and independently reviewed experiment inputs."""
 
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from features.inventory import (
@@ -11,13 +12,16 @@ from features.inventory import (
 )
 
 from auditor import journal
-from auditor.adapters.github import (
-    validate_observation,
-    verify_observation_continuity,
+from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
+from auditor.execution import (
+    GitHubAdapter,
+    PublicationService,
+    admit_activation,
+    run,
     verify_runner_context,
 )
-from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
 from auditor.experiment import (
+    MAX_CONFIG_BYTES,
     ExperimentAuthorizationService,
     ExperimentManifestService,
     ExperimentPlanningService,
@@ -30,18 +34,26 @@ from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import WorkflowIdentity
 from auditor.models.receipts import RESULT_SCHEMA
 from auditor.owner_service import OwnerService
-from auditor.services.publication import validate_live_bundle
 
 
 def compose_planning(experiment):
     return ExperimentPlanningService(experiment, journal)
 
 
-def compose_experiment_services(experiment):
+def compose_github():
+    return GitHubAdapter(journal)
+
+
+def compose_publication():
+    return PublicationService(compose_github().verify_observation_continuity)
+
+
+def compose_experiment_services(experiment, *, github=None):
     planning = compose_planning(experiment)
+    github = compose_github() if github is None else github
     authorization = ExperimentAuthorizationService(
         planning,
-        validate_observation=validate_observation,
+        validate_observation=github.validate_observation,
         verify_runner_context=verify_runner_context,
     )
     return planning, authorization
@@ -64,7 +76,7 @@ class _ResultCheck:
             "result_schema",
         )
         require(type(self.identity) is WorkflowIdentity, "execution_identity_missing")
-        return validate_live_bundle(
+        return compose_publication().validate_live_bundle(
             bundle, batch, claim_commit, identity=self.identity, experiment=self.experiment
         )
 
@@ -123,7 +135,8 @@ def compose_journal(*, experiment, context=None):
 def compose_owner(store, *, experiment, context):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(type(experiment) is ExperimentService, "execution_experiment_missing")
-    planning, authorization = compose_experiment_services(experiment)
+    github = compose_github()
+    planning, authorization = compose_experiment_services(experiment, github=github)
     return OwnerService(
         store,
         experiment=experiment,
@@ -131,6 +144,31 @@ def compose_owner(store, *, experiment, context):
         planning=planning,
         authorization=authorization,
         expected_checks=journal_checks(experiment, context.identity),
+        github=github,
+        publication=PublicationService(github.verify_observation_continuity),
+    )
+
+
+def compose_admission(experiment):
+    return partial(
+        admit_activation,
+        experiment=experiment,
+        authorization=compose_authorization(experiment),
+        compose_store=compose_journal,
+        max_config_bytes=MAX_CONFIG_BYTES,
+    )
+
+
+def compose_runner(experiment):
+    planning, authorization = compose_experiment_services(experiment)
+    return partial(
+        run,
+        experiment=experiment,
+        planning=planning,
+        authorization=authorization,
+        compose_store=compose_journal,
+        max_config_bytes=MAX_CONFIG_BYTES,
+        review_profile=require_reviewed_profile,
     )
 
 
@@ -272,6 +310,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     compose_authorization(experiment).validate_activation_record(
         authorization, provenance["reservation_commit"], batch, identity=identity
     )
+    github = compose_github()
     if "claim" in batch:
         claim = batch["claim"]
         require(
@@ -279,7 +318,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
             and claim["reservation_commit"] == provenance["reservation_commit"],
             "finalized_claim",
         )
-        validate_observation(
+        github.validate_observation(
             claim.get("observation"),
             run_id=claim["run_id"],
             activation_sha=claim["activation_sha"],
@@ -287,7 +326,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
             identity=identity,
         )
         if "observation" in batch.get("closure", {}):
-            verify_observation_continuity(
+            github.verify_observation_continuity(
                 claim, batch["closure"]["observation"], identity=identity, phase="close"
             )
     if "result" in batch:
@@ -297,7 +336,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
         require(
             digest(data) == pointer["bundle_sha256"]
             and pointer["claim_commit"] not in commits
-            and validate_live_bundle(
+            and compose_publication().validate_live_bundle(
                 bundle, batch, pointer["claim_commit"], experiment=experiment, identity=identity
             )
             == pointer["totals"]

@@ -12,12 +12,10 @@ A modular monolith with explicit composition:
 | `models/` | Pure shared contracts, validation, identities and wire |
 | `experiment/` | Pinned input and infrastructure readers, experiment preparation, planning, authorization and transitional source acquisition |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |
-| `adapters/` | GitHub observations and bounded transport |
-| `services/` | Execution and publication |
+| `execution/` | Bounded transport, local attempt ledger, runner admission, GitHub observations and receipt publication |
 | `owner_service.py` | Owner lifecycle orchestration |
 | `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
-| `auditor_composition.py` | Composes experiment inputs, planning, authorization, reviewed journal, owner service and evidence verification |
-| `storage/` | Local SQLite attempt ledger |
+| `auditor_composition.py` | Composes experiment inputs, planning, authorization, reviewed journal, execution, owner service and evidence verification |
 | `controllers/` | Owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
@@ -53,7 +51,8 @@ Profile, protocol and rights documents use SHA-256 Git blob digests (including t
 - `compose_active_experiment(repository_root=..., deployment=..., reviewed_revision=..., method=...)` derives the active profile path from the independently pinned infrastructure. The offline candidate CLI `pipeline/src/validate_alignment.py` uses the same composition; it takes `--infrastructure`, `--infrastructure-sha256`, `--profile-blob`, `--credential-ref` and `--revision`, without a separate profile path.
 - `auditor_composition.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
 - `compose_owner(store, experiment=..., context=...)` constructs `OwnerService` with shared planning and authorization instances and independently reviewed journal checks. `OwnerController` delegates through this composition boundary. Functional services do not import composition.
-- `controllers.runner.main(experiment=..., context=...)` requires explicit inputs and shares one planning instance with authorization.
+- `compose_runner(experiment)` and `compose_admission(experiment)` bind the reviewed runner dependencies, including profile checks and journal composition. The protected `controllers.runner` entry point retains its interface.
+- Execution owns the local ledger, transport and receipt processing. Its journal plan validator and observation rules are injected from the common Auditor composition; execution does not import experiment or journal implementations.
 
 Admission re-resolves pinned inputs and checks resolved values. Do not derive trust anchors from activation metadata or the event itself. These are consistency checks inside trusted code; they do not authenticate an arbitrary caller or protect against malicious workflow code.
 

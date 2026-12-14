@@ -23,6 +23,9 @@ class ExperimentPlanningService:
         self._journal.validate_identity_shape(identity)
         self.experiment.validate_identity(identity)
 
+    def validate_plan_schema(self, plan):
+        return self._journal.validate_batch_plan_schema(plan)
+
     def index_state(self, state):
         return self._journal.index_state(state, identity_check=self.experiment.validate_identity)
 
