@@ -23,7 +23,6 @@ from auditor.experiment import (
     require_reviewed_profile,
 )
 from auditor.journal import JournalStorage, close_batch
-from auditor.models.context import ExecutionContext
 from auditor.services.publication import attach_observed_receipt, build_publication
 
 

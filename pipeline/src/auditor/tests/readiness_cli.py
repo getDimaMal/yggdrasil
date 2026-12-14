@@ -29,8 +29,8 @@ def verify_profile(experiment_id, *, root=ROOT):
     manifest_path, row = registered_profile(root, experiment_id)
     before = (root / manifest_path).read_bytes()
     from auditor import compose_experiment
-    from auditor.experiment import LearningCommonsAdapter
     from auditor.auditor_composition import compose_planning
+    from auditor.experiment import LearningCommonsAdapter
     from auditor.protocols import academic_alignment
     from auditor.tests.fixtures import DEPLOYMENT
     from auditor.tests.rehearsal import verify_profile_rehearsal

@@ -8,9 +8,9 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
+from auditor.auditor_composition import compose_authorization, compose_planning
 from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.experiment import activation_message
-from auditor.auditor_composition import compose_authorization, compose_planning
 from auditor.journal import JournalStorage, initial_state
 from auditor.models.infrastructure import JournalConfiguration
 from auditor.owner_service import observed_claim_candidate, reservation_candidate

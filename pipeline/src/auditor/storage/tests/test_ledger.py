@@ -4,8 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from auditor.auditor_utils import ValidationError
 from auditor.auditor_composition import compose_planning
+from auditor.auditor_utils import ValidationError
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import EXPERIMENT
 
