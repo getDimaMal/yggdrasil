@@ -14,7 +14,7 @@ import type {Dispatch, SetStateAction} from "react";
 import {useEffect, useMemo, useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vitest";
 
-import styles from "./styles.module.scss";
+import styles from "./StylesExample.module.scss";
 
 // A02 — interfaces, union types and typed configuration (knowledgeGraph.model.ts).
 export interface MapNode {
