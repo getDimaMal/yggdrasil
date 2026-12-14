@@ -32,4 +32,4 @@ Shared theme foundations and the surface mixin live in `core/styles`; use Sass `
 
 ## Verification
 
-From `web/`, run `npm ci`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` with the installed Playwright browser. Browser E2E scenarios (`*.e2e.spec.ts`) and their fixtures remain in `tests/`, separate from production code. Colocate unit tests with their owning modules; do not import test-only files into production code. See the [root README](../README.md) for the map contract, offline verification and Pages artifact checks.
+From `web/`, run `npm ci`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` with the installed Playwright browser. Browser E2E scenarios (`*.e2e.spec.ts`) and their fixtures live in `e2e/`, separate from production code. Colocate unit tests with their owning modules; do not import test-only files into production code. See the [root README](../README.md) for the map contract, offline verification and Pages artifact checks.
