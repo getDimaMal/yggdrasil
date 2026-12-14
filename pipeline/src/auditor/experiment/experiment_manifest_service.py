@@ -2,11 +2,9 @@
 
 import json
 import re
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
-from features.inventory import DataInventoryService
-
-from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, require
+from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, git_blob_digest, require
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.context import ExecutionTrust
 from auditor.models.experiment import (
@@ -36,88 +34,12 @@ def _unique_object(pairs):
     return result
 
 
-def load_infrastructure(deployment, *, reviewed_revision=None):
-    """
-    Read one independently pinned execution companion; never authorize a run.
-
-    Derive journal coordinates from the workflow and independently reviewed revision.
-    """
-    require(type(deployment) is ExecutionTrust, "deployment_trust")
-    raw = _read_pinned_bytes(
-        deployment.infrastructure_path,
-        deployment.infrastructure_sha256,
-        "infrastructure_digest",
-        blob=False,
-        maximum=100_000,
-    )
-    try:
-        doc = _require_fields(
-            json.loads(raw),
-            "schema version profile_blob workflow journal runtime",
-            "infrastructure_schema",
-        )
-        require(
-            doc["schema"] == INFRASTRUCTURE_SCHEMA
-            and type(doc["version"]) is int
-            and doc["version"] == INFRASTRUCTURE_VERSION,
-            "infrastructure_schema",
-        )
-        require(doc["profile_blob"] == deployment.profile_blob, "infrastructure_profile")
-        workflow = _require_fields(
-            doc["workflow"],
-            "repository ref actor workflow_path workflow_id "
-            "workflow_name job_key job_name activation_path",
-            "infrastructure_schema",
-        )
-        identity = WorkflowIdentity(**workflow)
-        journal = _require_fields(
-            doc["journal"], "experiment_directory git_timeout_seconds", "infrastructure_schema"
-        )
-        require(
-            isinstance(reviewed_revision, str) and HEX.fullmatch(reviewed_revision),
-            "execution_revision",
-        )
-        configuration = JournalConfiguration(
-            remote="https://github.com/" + identity.repository + ".git",
-            ref=identity.ref,
-            genesis=reviewed_revision,
-            git_timeout_seconds=journal["git_timeout_seconds"],
-            profile_blob=doc["profile_blob"],
-            experiment_directory=journal["experiment_directory"],
-            activation_path=identity.activation_path,
-            infrastructure_sha256=deployment.infrastructure_sha256,
-        )
-        runtime_fields = _require_fields(
-            doc["runtime"],
-            "claim_wait_seconds claim_poll_seconds transport checkout_git_timeout_seconds",
-            "infrastructure_schema",
-        )
-        transport = TransportPolicy(
-            **_require_fields(
-                runtime_fields["transport"],
-                "connect_timeout_seconds request_timeout_seconds",
-                "infrastructure_schema",
-            )
-        )
-        runtime = RuntimePolicy(
-            runtime_fields["claim_wait_seconds"],
-            runtime_fields["claim_poll_seconds"],
-            transport,
-            runtime_fields["checkout_git_timeout_seconds"],
-        )
-        return identity, configuration, runtime
-    except ValidationError:
-        raise
-    except (ValueError, TypeError, KeyError, AttributeError):
-        raise ValidationError("infrastructure_schema") from None
-
-
 def _read_pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
     try:
         with path.open("rb") as stream:
             raw = stream.read(maximum + 1)
         require(0 < len(raw) <= maximum, code)
-        actual = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw) if blob else digest(raw)
+        actual = git_blob_digest(raw) if blob else digest(raw)
         require(actual == expected, code)
         json.loads(raw, object_pairs_hook=_unique_object)
         return raw
@@ -189,57 +111,6 @@ def _resolve_validators(doc, protocol_id, provider_id):
         "profile_validator_binding",
     )
     return tuple(validators)
-
-
-def load_profile(path, *, expected_blob, repository_root, active_directory=None):
-    """Read independently pinned inputs; a profile never grants execution authority."""
-    try:
-        require(isinstance(expected_blob, str) and HEX.fullmatch(expected_blob), "profile_digest")
-        root = Path(repository_root).resolve()
-        inventory = DataInventoryService(root)
-        index = None
-        if active_directory is not None:
-            require(
-                isinstance(active_directory, str)
-                and re.fullmatch(
-                    r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
-                    active_directory,
-                )
-                and path == active_directory + "/profile.json",
-                "profile_active_directory",
-            )
-            manifest = active_directory + "/manifest.json"
-            require(
-                not inventory.resolve_path(manifest, index={manifest: manifest}).exists(),
-                "profile_active_finalized",
-            )
-            release, local = inventory.load_inventory()
-            index = inventory.build_path_index(
-                release or {"generated": [], "evidence_objects": []},
-                [row for doc in local.values() for row in doc["artifacts"]],
-            )
-
-        def resolve(value):
-            return _resolve_data_path(
-                inventory, value, active_directory=active_directory, index=index
-            )
-
-        raw = _read_pinned_bytes(resolve(path), expected_blob, "profile_digest")
-
-        def read(ref, code, *, blob=True):
-            return _read_reference(resolve, ref, code, blob=blob)
-
-        profile = _parse_profile(raw, expected_blob, read=read)
-        if active_directory is not None:
-            require(
-                profile.experiment_id == active_directory.rsplit("/", 1)[-1],
-                "profile_active_directory",
-            )
-        return profile
-    except ValidationError:
-        raise
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
-        raise ValidationError("profile_schema") from None
 
 
 def _parse_profile(manifest_bytes, profile_blob, *, read):
@@ -357,7 +228,7 @@ def _parse_profile(manifest_bytes, profile_blob, *, read):
         source_sha256=source_sha,
         tasks_sha256=task_sha,
         protocol_blob=inputs["protocol"]["git_blob_sha256"],
-        preparation_blob=digest(b"blob " + str(len(preparation)).encode() + b"\0" + preparation),
+        preparation_blob=git_blob_digest(preparation),
         protocol_bytes=baseline,
         tasks_bytes=primary,
         selected_tasks_bytes=encode([by_id[tid] for tid in selected]),
@@ -370,39 +241,172 @@ def _parse_profile(manifest_bytes, profile_blob, *, read):
     )
 
 
-def verify_profile(profile, expected_blob):
-    """
-    Re-resolve the exact pinned bytes at the execution trust boundary.
+class ExperimentManifestService:
+    def __init__(self, inventory):
+        self._inventory = inventory
 
-    A frozen dataclass prevents accidental mutation, not construction of a
-    replacement carrying the old digest. Never trust resolved fields alone.
-    No filesystem or network access occurs during this verification.
-    """
-    require(type(profile) is ExperimentProfile, "execution_profile_binding")
+    def load_profile(self, path, *, expected_blob, active_directory=None):
+        """Read independently pinned inputs; a profile never grants execution authority."""
+        try:
+            require(
+                isinstance(expected_blob, str) and HEX.fullmatch(expected_blob), "profile_digest"
+            )
+            inventory = self._inventory
+            index = None
+            if active_directory is not None:
+                require(
+                    isinstance(active_directory, str)
+                    and re.fullmatch(
+                        r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/"
+                        r"experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
+                        active_directory,
+                    )
+                    and path == active_directory + "/profile.json",
+                    "profile_active_directory",
+                )
+                manifest = active_directory + "/manifest.json"
+                require(
+                    not inventory.resolve_path(manifest, index={manifest: manifest}).exists(),
+                    "profile_active_finalized",
+                )
+                release, local = inventory.load_inventory()
+                index = inventory.build_path_index(
+                    release or {"generated": [], "evidence_objects": []},
+                    [row for doc in local.values() for row in doc["artifacts"]],
+                )
 
-    def checked(raw, expected, code, *, blob=True):
-        require(type(raw) is bytes and 0 < len(raw) <= 2_000_000, code)
-        actual = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw) if blob else digest(raw)
-        require(actual == expected, code)
-        json.loads(raw, object_pairs_hook=_unique_object)
-        return raw
+            def resolve(value):
+                return _resolve_data_path(
+                    inventory, value, active_directory=active_directory, index=index
+                )
 
-    try:
-        raw = checked(profile.manifest_bytes, expected_blob, "execution_profile_pin")
-        values = {
-            "baseline_protocol_digest": profile.protocol_bytes,
-            "task_snapshot_digest": profile.tasks_bytes,
-            "profile_rights_digest": profile.source_rights_bytes,
-        }
+            raw = _read_pinned_bytes(resolve(path), expected_blob, "profile_digest")
 
-        def read(ref, code, *, blob=True):
-            key = "git_blob_sha256" if blob else "sha256"
-            _require_fields(ref, "path " + key, "profile_reference")
-            return checked(values[code], ref[key], code, blob=blob)
+            def read(ref, code, *, blob=True):
+                return _read_reference(resolve, ref, code, blob=blob)
 
-        resolved = _parse_profile(raw, expected_blob, read=read)
-        require(resolved == profile, "execution_profile_binding")
-    except ValidationError:
-        raise
-    except (ValueError, TypeError, KeyError, AttributeError):
-        raise ValidationError("execution_profile_binding") from None
+            profile = _parse_profile(raw, expected_blob, read=read)
+            if active_directory is not None:
+                require(
+                    profile.experiment_id == active_directory.rsplit("/", 1)[-1],
+                    "profile_active_directory",
+                )
+            return profile
+        except ValidationError:
+            raise
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
+            raise ValidationError("profile_schema") from None
+
+    @staticmethod
+    def load_infrastructure(deployment, *, reviewed_revision=None):
+        """
+        Read one independently pinned execution companion; never authorize a run.
+
+        Derive journal coordinates from the workflow and independently reviewed revision.
+        """
+        require(type(deployment) is ExecutionTrust, "deployment_trust")
+        raw = _read_pinned_bytes(
+            deployment.infrastructure_path,
+            deployment.infrastructure_sha256,
+            "infrastructure_digest",
+            blob=False,
+            maximum=100_000,
+        )
+        try:
+            doc = _require_fields(
+                json.loads(raw),
+                "schema version profile_blob workflow journal runtime",
+                "infrastructure_schema",
+            )
+            require(
+                doc["schema"] == INFRASTRUCTURE_SCHEMA
+                and type(doc["version"]) is int
+                and doc["version"] == INFRASTRUCTURE_VERSION,
+                "infrastructure_schema",
+            )
+            require(doc["profile_blob"] == deployment.profile_blob, "infrastructure_profile")
+            workflow = _require_fields(
+                doc["workflow"],
+                "repository ref actor workflow_path workflow_id "
+                "workflow_name job_key job_name activation_path",
+                "infrastructure_schema",
+            )
+            identity = WorkflowIdentity(**workflow)
+            journal = _require_fields(
+                doc["journal"], "experiment_directory git_timeout_seconds", "infrastructure_schema"
+            )
+            require(
+                isinstance(reviewed_revision, str) and HEX.fullmatch(reviewed_revision),
+                "execution_revision",
+            )
+            configuration = JournalConfiguration(
+                remote="https://github.com/" + identity.repository + ".git",
+                ref=identity.ref,
+                genesis=reviewed_revision,
+                git_timeout_seconds=journal["git_timeout_seconds"],
+                profile_blob=doc["profile_blob"],
+                experiment_directory=journal["experiment_directory"],
+                activation_path=identity.activation_path,
+                infrastructure_sha256=deployment.infrastructure_sha256,
+            )
+            runtime_fields = _require_fields(
+                doc["runtime"],
+                "claim_wait_seconds claim_poll_seconds transport checkout_git_timeout_seconds",
+                "infrastructure_schema",
+            )
+            transport = TransportPolicy(
+                **_require_fields(
+                    runtime_fields["transport"],
+                    "connect_timeout_seconds request_timeout_seconds",
+                    "infrastructure_schema",
+                )
+            )
+            runtime = RuntimePolicy(
+                runtime_fields["claim_wait_seconds"],
+                runtime_fields["claim_poll_seconds"],
+                transport,
+                runtime_fields["checkout_git_timeout_seconds"],
+            )
+            return identity, configuration, runtime
+        except ValidationError:
+            raise
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise ValidationError("infrastructure_schema") from None
+
+    @staticmethod
+    def verify_profile(profile, expected_blob):
+        """
+        Re-resolve the exact pinned bytes at the execution trust boundary.
+
+        A frozen dataclass prevents accidental mutation, not construction of a
+        replacement carrying the old digest. Never trust resolved fields alone.
+        No filesystem or network access occurs during this verification.
+        """
+        require(type(profile) is ExperimentProfile, "execution_profile_binding")
+
+        def checked(raw, expected, code, *, blob=True):
+            require(type(raw) is bytes and 0 < len(raw) <= 2_000_000, code)
+            actual = git_blob_digest(raw) if blob else digest(raw)
+            require(actual == expected, code)
+            json.loads(raw, object_pairs_hook=_unique_object)
+            return raw
+
+        try:
+            raw = checked(profile.manifest_bytes, expected_blob, "execution_profile_pin")
+            values = {
+                "baseline_protocol_digest": profile.protocol_bytes,
+                "task_snapshot_digest": profile.tasks_bytes,
+                "profile_rights_digest": profile.source_rights_bytes,
+            }
+
+            def read(ref, code, *, blob=True):
+                key = "git_blob_sha256" if blob else "sha256"
+                _require_fields(ref, "path " + key, "profile_reference")
+                return checked(values[code], ref[key], code, blob=blob)
+
+            resolved = _parse_profile(raw, expected_blob, read=read)
+            require(resolved == profile, "execution_profile_binding")
+        except ValidationError:
+            raise
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise ValidationError("execution_profile_binding") from None

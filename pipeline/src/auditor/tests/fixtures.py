@@ -11,12 +11,11 @@ from types import SimpleNamespace
 
 from auditor.adapters.transport import _bounded_post
 from auditor.auditor_utils import digest, encode, require
-from auditor.manifests import load_infrastructure
+from auditor.experiment import ExperimentManifestService, ExperimentService
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.journal import initial_state
 from auditor.services import authorization, publication
-from auditor.services.experiment import Experiment
 from auditor.services.owner import compose_journal, journal_checks
 from auditor.storage.journal import GitJournal
 from auditor.tests.profile_fixture import ProfileFixture
@@ -65,10 +64,10 @@ class SyntheticIdentityFixture:
     """
     Only local unit tests allow synthetic requests or altered request bytes.
 
-    Production Experiment.validate_identity remains exact and profile-bound.
+    Production ExperimentService.validate_identity remains exact and profile-bound.
     """
 
-    experiment: Experiment
+    experiment: ExperimentService
 
     @property
     def profile(self):
@@ -140,7 +139,9 @@ DEPLOYMENT = ExecutionTrust(
     PROFILE_BLOB,
     EXPERIMENT.profile.validators[0].provider.credential_ref,
 )
-_, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64)
+_, STORAGE, RUNTIME = ExperimentManifestService.load_infrastructure(
+    DEPLOYMENT, reviewed_revision="a" * 64
+)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 
 

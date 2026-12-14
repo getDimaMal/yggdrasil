@@ -3,9 +3,11 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import Mock
 
 from auditor.auditor_utils import ValidationError, digest
-from auditor.manifests import _resolve_validators, load_infrastructure, load_profile
+from auditor.experiment import ExperimentManifestService
+from auditor.experiment.experiment_manifest_service import _resolve_validators
 from auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,
@@ -18,19 +20,22 @@ from auditor.tests.fixtures import (
     profile_checkout,
     profile_document,
 )
+from features.inventory import DataInventoryService
 
 
 class TestLoadInfrastructure(unittest.TestCase):
     def test_requires_independent_pin(self):
         self.assertEqual(
-            load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64),
+            ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64),
             (IDENTITY, STORAGE, RUNTIME),
         )
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "infrastructure.json"
             path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
-                load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path))
+                ExperimentManifestService.load_infrastructure(
+                    replace(DEPLOYMENT, infrastructure_path=path)
+                )
 
     def test_rejects_retired_infrastructure_version(self):
         from auditor import compose_context
@@ -128,7 +133,7 @@ class TestLoadInfrastructure(unittest.TestCase):
                 raw = json.dumps(dict(doc, **changes)).encode()
                 path.write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_infrastructure(
+                    ExperimentManifestService.load_infrastructure(
                         replace(
                             DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw)
                         ),
@@ -178,14 +183,16 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
 
     def test_does_not_infer_reviewed_revision_from_document(self):
         with self.assertRaisesRegex(ValidationError, "execution_revision"):
-            load_infrastructure(self.trust())
+            ExperimentManifestService.load_infrastructure(self.trust())
         for key in ("genesis", "ref", "remote"):
             doc = dict(self.doc, journal=dict(self.doc["journal"], **{key: "x"}))
             with (
                 self.subTest(key=key),
                 self.assertRaisesRegex(ValidationError, "infrastructure_schema"),
             ):
-                load_infrastructure(self.trust(doc), reviewed_revision="a" * 64)
+                ExperimentManifestService.load_infrastructure(
+                    self.trust(doc), reviewed_revision="a" * 64
+                )
 
     def test_rejects_non_experiment_ref_and_unbound_activation(self):
         for changes in (
@@ -196,7 +203,9 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
         ):
             doc = dict(self.doc, workflow=dict(self.doc["workflow"], **changes))
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
-                load_infrastructure(self.trust(doc), reviewed_revision="a" * 64)
+                ExperimentManifestService.load_infrastructure(
+                    self.trust(doc), reviewed_revision="a" * 64
+                )
 
 
 class TestLoadProfile(unittest.TestCase):
@@ -216,6 +225,7 @@ class TestLoadProfile(unittest.TestCase):
     def test_registered_aliases_preserve_independent_profile_and_input_pins(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
+            manifest_service = ExperimentManifestService(DataInventoryService(root))
             document = profile_document()
             paths = [PROFILE_PATH, *[ref["path"] for ref in document["inputs"].values()]]
             records = []
@@ -232,7 +242,7 @@ class TestLoadProfile(unittest.TestCase):
             current = records[0]["path"]
             for path in (PROFILE_PATH, current):
                 self.assertEqual(
-                    load_profile(path, expected_blob=PROFILE_BLOB, repository_root=root),
+                    manifest_service.load_profile(path, expected_blob=PROFILE_BLOB),
                     EXPERIMENT.profile,
                 )
             profile_path = root / current
@@ -240,7 +250,7 @@ class TestLoadProfile(unittest.TestCase):
             profile_path.write_bytes(original + b" ")
             for path in (PROFILE_PATH, current):
                 with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                    load_profile(path, expected_blob=PROFILE_BLOB, repository_root=root)
+                    manifest_service.load_profile(path, expected_blob=PROFILE_BLOB)
             profile_path.write_bytes(original)
             rights_path = (
                 root
@@ -249,35 +259,37 @@ class TestLoadProfile(unittest.TestCase):
             )
             rights_path.write_bytes(rights_path.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
-                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
     def test_rejects_changed_digest_and_duplicate_keys(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
+            manifest_service = ExperimentManifestService(DataInventoryService(root))
             path = root / PROFILE_PATH
             original = path.read_bytes()
             path.write_bytes(original + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
             raw = b'{"schema":"experiment-profile","schema":"experiment-profile"}'
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
-                load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
     def test_rejects_missing_or_modified_inputs(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
+            manifest_service = ExperimentManifestService(DataInventoryService(root))
             protocol = root / profile_document()["inputs"]["protocol"]["path"]
             original = protocol.read_bytes()
             protocol.unlink()
             with self.assertRaisesRegex(ValidationError, "baseline_protocol_digest"):
-                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
             protocol.write_bytes(original)
             rights = root / profile_document()["inputs"]["source_rights"]["path"]
             rights.write_bytes(rights.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
-                load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
     def test_rejects_execution_configuration_in_evidence(self):
         for section, changes, error in (
@@ -292,6 +304,7 @@ class TestLoadProfile(unittest.TestCase):
         ):
             with self.subTest(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
                 root = profile_checkout(d)
+                manifest_service = ExperimentManifestService(DataInventoryService(root))
                 profile_path = root / PROFILE_PATH
                 doc = json.loads(profile_path.read_bytes())
                 ref = doc["inputs"][section]
@@ -304,11 +317,12 @@ class TestLoadProfile(unittest.TestCase):
                 profile_path.write_bytes(profile_raw)
                 pin = digest(b"blob " + str(len(profile_raw)).encode() + b"\0" + profile_raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+                    manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
     def test_requires_independent_profile_pin(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
+            manifest_service = ExperimentManifestService(DataInventoryService(root))
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
             changed_policy = json.loads(json.dumps(doc))
@@ -322,11 +336,12 @@ class TestLoadProfile(unittest.TestCase):
                 with self.subTest(section=section):
                     path.write_text(json.dumps(modified))
                     with self.assertRaisesRegex(ValidationError, "profile_digest"):
-                        load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+                        manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
     def test_requires_current_schema_and_version(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
+            manifest_service = ExperimentManifestService(DataInventoryService(root))
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
             self.assertEqual(doc["schema"], "experiment-profile")
@@ -346,20 +361,21 @@ class TestLoadProfile(unittest.TestCase):
                     self.subTest(changes=changes),
                     self.assertRaisesRegex(ValidationError, "profile_schema"),
                 ):
-                    load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+                    manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
     def test_requires_explicit_selection_and_safe_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
+            manifest_service = ExperimentManifestService(DataInventoryService(root))
             path = root / PROFILE_PATH
-            profile = load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, repository_root=root)
+            profile = manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
             self.assertEqual(profile, EXPERIMENT.profile)
             doc = json.loads(path.read_bytes())
             doc["experiment_id"] = doc["preparation"]["experiment_id"] = "offline-fixture"
             raw = json.dumps(doc).encode()
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            other = load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+            other = manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
             self.assertEqual(other.experiment_id, "offline-fixture")
             self.assertEqual(other.selected_tasks_bytes, profile.selected_tasks_bytes)
             doc["inputs"]["tasks"]["path"] = "data/../outside.json"
@@ -367,7 +383,7 @@ class TestLoadProfile(unittest.TestCase):
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.assertRaisesRegex(ValidationError, "profile_path"):
-                load_profile(PROFILE_PATH, expected_blob=pin, repository_root=root)
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
     def test_rejects_external_catalog_and_duplicate_validators(self):
         self._setup_current_profile()
@@ -398,6 +414,7 @@ class TestLoadProfile(unittest.TestCase):
                 from shutil import copyfile
 
                 root = Path(d)
+                manifest_service = ExperimentManifestService(DataInventoryService(root))
                 for ref in self.fixture.document["inputs"].values():
                     path = root / ref["path"]
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -405,9 +422,7 @@ class TestLoadProfile(unittest.TestCase):
                 raw = json.dumps(dict(self.fixture.document, **changes)).encode()
                 (root / self.entry["profile"]).write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_profile(
-                        self.entry["profile"], expected_blob=blob(raw), repository_root=root
-                    )
+                    manifest_service.load_profile(self.entry["profile"], expected_blob=blob(raw))
 
 
 class TestResolveValidators(unittest.TestCase):
@@ -433,3 +448,16 @@ class TestResolveValidators(unittest.TestCase):
                 self.assertRaisesRegex(ValidationError, "profile_validator_binding"),
             ):
                 load(dict(profile_document(), validators=invalid))
+
+
+def test_profile_reads_use_injected_inventory(tmp_path):
+    root = profile_checkout(tmp_path)
+    inventory = Mock(spec=DataInventoryService, wraps=DataInventoryService(root))
+    manifest_service = ExperimentManifestService(inventory)
+
+    profile = manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
+
+    assert profile == EXPERIMENT.profile
+    inventory.resolve_path.assert_any_call(PROFILE_PATH, index=None)
+    for reference in profile_document()["inputs"].values():
+        inventory.resolve_path.assert_any_call(reference["path"], index=None)

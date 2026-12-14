@@ -8,13 +8,12 @@ import time
 from pathlib import Path
 
 from auditor.adapters.github import read_checkout, read_event
-from auditor.adapters.learning_commons import stream_frozen_source, verify_node
 from auditor.auditor_utils import require
 from auditor.controllers.composition import compose_active_experiment
+from auditor.experiment import ExperimentService, LearningCommonsAdapter
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.protocols import academic_alignment
 from auditor.services.authorization import MAX_CONFIG_BYTES
-from auditor.services.experiment import Experiment
 from auditor.services.runner import admit_activation, run
 
 
@@ -88,12 +87,13 @@ def workflow_preflight(*, experiment, context, env):
 
 def main(*, experiment=None, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
-    require(type(experiment) is Experiment, "execution_experiment_missing")
+    require(type(experiment) is ExperimentService, "execution_experiment_missing")
+    source = LearningCommonsAdapter()
     return run(
         context=context,
         experiment=experiment,
-        source_stream=stream_frozen_source,
-        verify_node=verify_node,
+        source_stream=source.stream_source,
+        verify_node=source.verify_node,
         env=os.environ,
         read_checkout=lambda: read_checkout(
             timeout_seconds=context.runtime.checkout_git_timeout_seconds

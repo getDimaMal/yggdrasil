@@ -29,7 +29,7 @@ def verify_profile(experiment_id, *, root=ROOT):
     manifest_path, row = registered_profile(root, experiment_id)
     before = (root / manifest_path).read_bytes()
     from auditor import compose_experiment
-    from auditor.adapters.learning_commons import stream_frozen_source, verify_node
+    from auditor.experiment import LearningCommonsAdapter
     from auditor.protocols import academic_alignment
     from auditor.services.planning import experiment_plan
     from auditor.tests.fixtures import DEPLOYMENT
@@ -41,7 +41,8 @@ def verify_profile(experiment_id, *, root=ROOT):
         repository_root=root,
         method=academic_alignment,
     )
-    report, prepared = experiment.reconstruct(stream_frozen_source, verify_node)
+    source = LearningCommonsAdapter()
+    report, prepared = experiment.reconstruct(source.stream_source, source.verify_node)
     plan = experiment_plan(
         prepared,
         experiment=experiment,

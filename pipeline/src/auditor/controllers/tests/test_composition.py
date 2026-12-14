@@ -4,6 +4,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from auditor import compose_context, compose_experiment
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
@@ -102,4 +103,14 @@ class TestComposeExperiment(unittest.TestCase):
                 method=academic_alignment,
             ),
             EXPERIMENT,
+        )
+
+
+def test_compose_experiment_rejects_invalid_repository_root():
+    with pytest.raises(ValidationError, match="profile_schema"):
+        compose_experiment(
+            profile_path=PROFILE_PATH,
+            expected_blob=PROFILE_BLOB,
+            repository_root=None,
+            method=academic_alignment,
         )

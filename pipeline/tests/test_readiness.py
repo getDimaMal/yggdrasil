@@ -39,7 +39,7 @@ class TestRegisteredProfile(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch(
-                "auditor.adapters.learning_commons.stream_frozen_source",
+                "auditor.experiment.LearningCommonsAdapter.stream_source",
                 side_effect=AssertionError("network"),
             ) as stream,
         ):

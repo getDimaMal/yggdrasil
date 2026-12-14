@@ -36,11 +36,7 @@ def test_production_uses_public_registry_api():
     allowed = {"features.inventory": inventory.__all__}
     legacy = {"auditor.models.integrity", "data_paths", "experiment_storage"}
     # Existing direct consumers until Pipeline composition is separated.
-    auditor_consumers = {
-        "auditor/controllers/composition.py",
-        "auditor/manifests.py",
-        "auditor/storage/journal.py",
-    }
+    auditor_consumers = {"auditor/controllers/composition.py", "auditor/storage/journal.py"}
 
     for path in production_files(SRC):
         if path.is_relative_to(REGISTRY):

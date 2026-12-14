@@ -4,11 +4,10 @@ from pathlib import Path
 
 from auditor.adapters.github import validate_observation, verify_observation_continuity
 from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
-from auditor.manifests import load_infrastructure, load_profile
+from auditor.experiment import ExperimentManifestService, ExperimentService
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
-from auditor.services.experiment import Experiment
 from auditor.services.publication import validate_live_bundle
 from features.inventory import DataInventoryService, ExperimentInventoryService, parse_json
 
@@ -17,18 +16,20 @@ def compose_experiment(
     *, profile_path, expected_blob, repository_root, method, active_directory=None
 ):
     """Read independently reviewed inputs; composition grants no live authority."""
-    profile = load_profile(
-        profile_path,
-        expected_blob=expected_blob,
-        repository_root=repository_root,
-        active_directory=active_directory,
+    try:
+        inventory = DataInventoryService(Path(repository_root).resolve())
+    except (OSError, ValueError, TypeError, RuntimeError):
+        raise ValidationError("profile_schema") from None
+
+    profile = ExperimentManifestService(inventory).load_profile(
+        profile_path, expected_blob=expected_blob, active_directory=active_directory
     )
-    return Experiment(profile, method)
+    return ExperimentService(profile, method)
 
 
 def compose_context(*, deployment, reviewed_revision):
     """Resolve the independently reviewed infrastructure for one code revision."""
-    identity, journal, runtime = load_infrastructure(
+    identity, journal, runtime = ExperimentManifestService.load_infrastructure(
         deployment, reviewed_revision=reviewed_revision
     )
     return ExecutionContext(identity, journal, reviewed_revision, deployment, runtime)
@@ -131,7 +132,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
         experiment.profile.profile_blob,
         experiment.profile.validators[0].provider.credential_ref,
     )
-    identity, configuration, _ = load_infrastructure(
+    identity, configuration, _ = ExperimentManifestService.load_infrastructure(
         trust, reviewed_revision=provenance["reviewed_revision"]
     )
     require(

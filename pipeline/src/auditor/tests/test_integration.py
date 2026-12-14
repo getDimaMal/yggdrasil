@@ -13,7 +13,7 @@ from unittest.mock import patch
 from auditor.auditor_utils import ValidationError, digest, encode, utc
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
-from auditor.manifests import load_infrastructure
+from auditor.experiment import ExperimentManifestService
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.protocols import academic_alignment
 from auditor.services import authorization, planning
@@ -306,7 +306,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             files=files,
         )
         self.revision = seed.genesis
-        identity, config, runtime = load_infrastructure(trust, reviewed_revision=self.revision)
+        identity, config, runtime = ExperimentManifestService.load_infrastructure(
+            trust, reviewed_revision=self.revision
+        )
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(experiment=self.experiment, context=self.context)
         self.owner = OwnerService(self.store, experiment=self.experiment, context=self.context)
