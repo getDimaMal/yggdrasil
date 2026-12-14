@@ -48,6 +48,26 @@ jobs:
               print("YGG088_LOCK", offset, encoded[offset:offset+12000])
           PY
       - uses: ./.github/actions/build-atlas
+      - name: Probe architecture boundary and cycle checks
+        working-directory: web
+        run: |
+          set -eu
+          probe=src/features/graph-view/architecture-probe.ts
+          second=src/features/graph-view/architecture-probe-peer.ts
+          trap 'rm -f "$probe" "$second"' EXIT
+          printf "import '../knowledge-graph/model';\n" > "$probe"
+          if node scripts/check-architecture.mjs; then
+            echo 'Sibling feature import was not rejected.'
+            exit 1
+          fi
+          printf "import './architecture-probe-peer';\n" > "$probe"
+          printf "import './architecture-probe';\n" > "$second"
+          if node scripts/check-architecture.mjs; then
+            echo 'Circular import was not rejected.'
+            exit 1
+          fi
+          rm -f "$probe" "$second"
+          node scripts/check-architecture.mjs
       - name: Install Chromium and its dependencies
         working-directory: web
         run: npx playwright install --with-deps chromium

@@ -75,7 +75,7 @@ class GraphBlock extends CanvasBlock<TBlock<{appearance?: BlockAppearance}>> {
 
 class GraphConnection extends MultipointConnection {
     override createArrowPath() {
-        // Prerequisites use the default Bezier path and its arrow.
+        // Dependency edges use the default Bezier path and its arrow.
         return this.getPoints().length === 0
             ? BlockConnection.prototype.createArrowPath.call(this)
             : super.createArrowPath();
@@ -113,7 +113,6 @@ const viewConfiguration = {
         },
     },
 };
-
 
 interface GraphViewProps {
     nodes: GraphNode[];
@@ -167,11 +166,11 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
                 }
                 return {...block, meta: {appearance}};
             }),
-            connections: entities.connections.map(({id, styles}) => ({
+            connections: entities.connections.map(({id, styles: connectionStyles}) => ({
                 id,
                 styles: {
-                    ...styles,
-                    background: focus && !focus.edgeIds.has(id) ? '#dce3df' : styles.background,
+                    ...connectionStyles,
+                    background: focus && !focus.edgeIds.has(id) ? '#dce3df' : connectionStyles.background,
                 },
             })),
         });

@@ -89,7 +89,7 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
     for (const lane of byGroup.values()) {
         const lastRowByBand = new Map<string, {y: number; branchId: string | null}>();
         const roots = lane.filter((node) => !hasParent.has(node.id));
-        // Visit each subtree before moving to the next branch in its domain.
+        // Visit each subtree before moving to the next branch in its group.
         // The appended lane also covers data without a visible root.
         for (const start of [...roots, ...lane]) {
             const stack: {id: string; depth: number; branchId: string | null}[] = [
@@ -149,7 +149,7 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
     }
 
     const connections = edges.map((edge) => {
-        const prerequisite = edge.kind !== 'hierarchy';
+        const dependency = edge.kind !== 'hierarchy';
         const kind = edge.kind;
         const source = placed.get(edge.source);
         const target = placed.get(edge.target);
@@ -157,8 +157,8 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
             id: edge.id,
             sourceBlockId: edge.source,
             targetBlockId: edge.target,
-            dashed: prerequisite,
-            points: !prerequisite && source && target
+            dashed: dependency,
+            points: !dependency && source && target
                 ? hierarchyRoute(source, target, bands.get(target.band)?.rect.y ?? 0)
                 : undefined,
             styles: {

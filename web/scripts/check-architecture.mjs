@@ -1,5 +1,5 @@
 import {readdirSync, readFileSync} from 'node:fs';
-import {dirname, relative, resolve, sep} from 'node:path';
+import {basename, dirname, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
 
@@ -70,9 +70,22 @@ function* styleImports(source) {
     }
 }
 
+const paths = [...sourceFiles(src)].sort();
+const known = new Set(paths);
+const dependencies = new Map(paths.map((path) => [path, new Set()]));
+
+function resolveSource(target) {
+    return [
+        target,
+        ...['.ts', '.tsx', '.js', '.jsx', '.scss'].map((extension) => target + extension),
+        resolve(dirname(target), '_' + basename(target) + '.scss'),
+        ...['index.ts', 'index.tsx', 'index.js', 'index.jsx'].map((name) => resolve(target, name)),
+    ].find((candidate) => known.has(candidate));
+}
+
 const errors = [];
 let checked = 0;
-for (const path of sourceFiles(src)) {
+for (const path of paths) {
     const source = readFileSync(path, 'utf8');
     const imports = path.endsWith('.scss') ? styleImports(source) : scriptImports(source, path);
     const from = owner(path);
@@ -85,16 +98,44 @@ for (const path of sourceFiles(src)) {
         if (target === graphAsset && from?.startsWith('pages/')) {
             continue;
         }
+
         checked += 1;
-        if (!permitted(from, owner(target))) {
+        const resolved = resolveSource(target);
+        if (!resolved || !permitted(from, owner(resolved))) {
             errors.push(`${relative(src, path)} -> ${specifier}`);
+            continue;
         }
+        dependencies.get(path).add(resolved);
     }
+}
+
+const visited = new Set();
+const active = new Set();
+function checkCycles(path, trail) {
+    if (active.has(path)) {
+        const cycle = [...trail.slice(trail.indexOf(path)), path].map((file) => relative(src, file));
+        errors.push('Circular dependency: ' + cycle.join(' -> '));
+        return;
+    }
+    if (visited.has(path)) {
+        return;
+    }
+
+    active.add(path);
+    for (const dependency of dependencies.get(path)) {
+        checkCycles(dependency, [...trail, path]);
+    }
+    active.delete(path);
+    visited.add(path);
+}
+
+for (const path of paths) {
+    checkCycles(path, []);
 }
 
 if (errors.length) {
     console.error('Invalid Atlas module dependencies:\n' + errors.join('\n'));
     process.exitCode = 1;
 } else {
-    console.log(`Atlas architecture: ${checked} relative dependencies verified.`);
+    console.log(`Atlas architecture: ${checked} relative dependencies verified; no cycles.`);
 }

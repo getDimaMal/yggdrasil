@@ -124,7 +124,7 @@ export function AtlasPage() {
             </header>
             <main className={[styles.pageWidth, styles.main].join(' ')}>
                 {state.status === 'loading' && (
-                    <div className="loadingState" role="status">
+                    <div className={styles.loadingState} role="status">
                         <Loader />
                         <Text as="p" color="secondary">Загрузка карты…</Text>
                     </div>
