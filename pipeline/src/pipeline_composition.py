@@ -9,18 +9,18 @@ from features.auditor import (
     ExperimentManifestService,
     ExperimentService,
     ValidationError,
-    compose_authorization as compose_authorization,
-    compose_github as compose_github,
-    compose_planning as compose_planning,
-    compose_publication as compose_publication,
     digest,
     index_state,
     is_terminal,
     require,
     utc,
 )
+from features.auditor import compose_authorization as compose_authorization
+from features.auditor import compose_github as compose_github
 from features.auditor import compose_journal as bind_journal
 from features.auditor import compose_owner as bind_owner
+from features.auditor import compose_planning as compose_planning
+from features.auditor import compose_publication as compose_publication
 from features.auditor import compose_runner as bind_runner
 from features.auditor import journal_checks as bind_journal_checks
 from features.inventory import (

@@ -16,9 +16,9 @@ from features.auditor.experiment import ExperimentManifestService, ExperimentSer
 from features.auditor.journal import JournalStorage, initial_state
 from features.auditor.models.context import ExecutionContext, ExecutionTrust
 from features.auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
+from features.auditor.tests.profile_fixture import ProfileFixture
 from features.auditor.tests.profile_fixture import digest as fixture_digest
 from features.auditor.tests.profile_fixture import encode as fixture_encode
-from features.auditor.tests.profile_fixture import ProfileFixture
 from pipeline_composition import (
     compose_authorization,
     compose_journal,

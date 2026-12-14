@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from ..auditor_utils import HEX, digest, encode, require, utc
 from ..models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
 from ..models.wire import receipt_usage_counts
-
 from .github_adapter import decode_receipt_lines, encode_receipt_lines
 
 

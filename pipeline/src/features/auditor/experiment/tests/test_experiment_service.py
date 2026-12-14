@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.tests.fixtures import(
+from features.auditor.tests.fixtures import (
     EXPERIMENT,
     RESERVED_TOKENS,
     ExecutionFixture,

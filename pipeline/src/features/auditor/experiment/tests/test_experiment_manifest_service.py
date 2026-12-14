@@ -165,8 +165,7 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
         return replace(DEPLOYMENT, infrastructure_path=self.path, infrastructure_sha256=digest(raw))
 
     def test_derives_single_ref_and_genesis_from_independent_revision(self):
-        from pipeline_composition import compose_context
-        from pipeline_composition import compose_journal
+        from pipeline_composition import compose_context, compose_journal
 
         trust = self.trust()
         context = compose_context(deployment=trust, reviewed_revision="f" * 64)

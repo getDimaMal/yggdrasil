@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 from ..auditor_utils import HEX, ID, digest, encode, require, utc
 from ..models.context import ExecutionContext, ExecutionTrust
 from ..models.infrastructure import JournalConfiguration, WorkflowIdentity
-
 from .experiment_manifest_service import ExperimentManifestService
 
 EVENT_FIELDS = {

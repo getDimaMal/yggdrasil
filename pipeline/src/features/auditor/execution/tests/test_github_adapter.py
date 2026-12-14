@@ -3,8 +3,6 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
-from pipeline_composition import compose_github
-
 # Fabricated launch metadata, not execution authority.
 from features.auditor.auditor_utils import ValidationError
 from features.auditor.execution import execution_publication_service as publication
@@ -18,6 +16,7 @@ from features.auditor.tests.fixtures import (
     REPOSITORY,
     ExecutionFixture,
 )
+from pipeline_composition import compose_github
 
 MESSAGE = "test: activate reviewed batch"
 CONTEXT = replace(IDENTITY, workflow_path=".github/workflows/test-fixture.yml")

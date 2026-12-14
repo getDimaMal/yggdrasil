@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from ..auditor_utils import ValidationError, digest, encode, require, utc
 from ..models.infrastructure import TransportPolicy
 from ..models.wire import FAILURES, failure, receipt_usage_counts
-
 from .attempt_ledger_storage import AttemptLedgerStorage
 
 # Conservative spacing from completion, not start, avoids overlapping
