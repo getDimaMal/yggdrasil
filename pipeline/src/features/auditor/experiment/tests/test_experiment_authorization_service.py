@@ -9,7 +9,13 @@ from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.experiment import activation_message, require_reviewed_profile
 from features.auditor.journal import initial_state
 from features.auditor.models.context import ExecutionTrust
-from features.auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, PROFILE_BLOB, ExecutionFixture
+from features.auditor.tests.fixtures import(
+    DEPLOYMENT,
+    EXPERIMENT,
+    IDENTITY,
+    PROFILE_BLOB,
+    ExecutionFixture,
+)
 from pipeline_composition import compose_authorization
 
 

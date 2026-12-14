@@ -7,7 +7,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.tests.fixtures import EXPERIMENT, RESERVED_TOKENS, ExecutionFixture, reviewed_journal
+from features.auditor.tests.fixtures import(
+    EXPERIMENT,
+    RESERVED_TOKENS,
+    ExecutionFixture,
+    reviewed_journal,
+)
 
 
 class TestExperimentService(unittest.TestCase):
@@ -291,7 +296,8 @@ class TestExperimentService(unittest.TestCase):
             tasks = copy.deepcopy(self.tasks)
             tasks[0]["left"]["node"][key] = value
             with patch(
-                "features.auditor.experiment.experiment_service.ExperimentService.tasks", return_value=tasks
+                "features.auditor.experiment.experiment_service.ExperimentService.tasks",
+                return_value=tasks,
             ):
                 with self.assertRaisesRegex(ValidationError, "public_training_provider"):
                     EXPERIMENT.prepare_review("validator-a", self.tid, {}, public_training=True)

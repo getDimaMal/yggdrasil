@@ -28,7 +28,9 @@ class TestOwnerController(unittest.TestCase):
     def test_init_reuses_composed_planning_for_authorization(self):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         store = configured_store(context=context, experiment=EXPERIMENT)
-        with patch("features.auditor.auditor_composition.compose_planning", wraps=compose_planning) as build:
+        with patch(
+            "features.auditor.auditor_composition.compose_planning", wraps=compose_planning
+        ) as build:
             controller = OwnerController(store, context=context, experiment=EXPERIMENT)
         build.assert_called_once_with(EXPERIMENT)
         service = controller._service
