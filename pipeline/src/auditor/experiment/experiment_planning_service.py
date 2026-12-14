@@ -149,8 +149,7 @@ class ExperimentPlanningService:
         }
 
     def build_experiment_plan(
-        self,
-        prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref
+        self, prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref
     ):
         prepared = tuple(prepared)
         reservations = self.experiment.reservations(prepared)

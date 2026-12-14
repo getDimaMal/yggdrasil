@@ -65,7 +65,8 @@ class _ActivationCheck:
 
     def __call__(self, config, reservation, batch):
         return compose_authorization(self.experiment).validate_activation_record(
-            config, reservation, batch, identity=self.identity)
+            config, reservation, batch, identity=self.identity
+        )
 
 
 def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
@@ -108,7 +109,9 @@ def compose_journal(*, experiment, context=None):
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
     require_reviewed_profile(experiment, context.deployment)
-    return JournalStorage(checks=journal_checks(experiment, context.identity), configuration=journal)
+    return JournalStorage(
+        checks=journal_checks(experiment, context.identity), configuration=journal
+    )
 
 
 def reservation_candidate(previous, approval, *, identity, experiment):
@@ -120,7 +123,8 @@ def observed_claim_candidate(
     snapshot, plan, *, event, activation_sha, run, job, nonce, identity, experiment
 ):
     binding = compose_authorization(experiment).validate_reservation_binding(
-        plan, snapshot, snapshot[0], activation_sha, event, identity=identity)
+        plan, snapshot, snapshot[0], activation_sha, event, identity=identity
+    )
     observation = observe_workflow(
         run,
         job,
@@ -130,8 +134,11 @@ def observed_claim_candidate(
         identity=identity,
     )
     candidate = compose_planning(experiment).claim_batch(
-        snapshot[1], binding=binding, nonce=nonce, observation=observation)
-    compose_planning(experiment).verify_transition(snapshot[1], candidate, previous_commit=snapshot[0])
+        snapshot[1], binding=binding, nonce=nonce, observation=observation
+    )
+    compose_planning(experiment).verify_transition(
+        snapshot[1], candidate, previous_commit=snapshot[0]
+    )
     return binding, candidate
 
 
@@ -248,7 +255,8 @@ class OwnerService:
         require_execution_context(self.context, self.store)
         require(approval.get("revision") == self.context.reviewed_revision, "execution_revision")
         config = compose_authorization(self.experiment).live_activation(
-            approval, expected_head, identity=self.context.identity)
+            approval, expected_head, identity=self.context.identity
+        )
         return self.store.activate(
             config, expected_head=expected_head, publication_approved=publication_approved
         )

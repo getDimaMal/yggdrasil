@@ -158,8 +158,7 @@ def claim_frozen_local(
 
     def transition(current, previous):
         require(current == head and previous == before[1], "store_stale_head")
-        candidate = compose_planning(experiment).claim_batch(
-            previous, binding=binding, nonce=nonce)
+        candidate = compose_planning(experiment).claim_batch(previous, binding=binding, nonce=nonce)
         return candidate, None, None
 
     _, sha, state_hash = store._publish_transition(
@@ -520,7 +519,8 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
             store, plan, prepared, expected_head=revision, experiment=experiment
         )["reservation_commit"]
         config_bytes = compose_authorization(experiment).live_activation(
-            approval, reservation, identity=identity)
+            approval, reservation, identity=identity
+        )
         activation = store.activate(
             config_bytes, expected_head=reservation, publication_approved=True
         )["activation_sha"]

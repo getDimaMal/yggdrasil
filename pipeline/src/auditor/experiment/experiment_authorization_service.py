@@ -25,7 +25,6 @@ EVENT_FIELDS = {
     "run_id",
 }
 
-
 OWNER_APPROVAL_SCHEMA = "owner-approval"
 OWNER_APPROVAL_VERSION = 2
 OWNER_APPROVAL_FIELDS = {
@@ -52,7 +51,7 @@ OWNER_APPROVAL_FIELDS = {
 }
 
 
-def validate_owner_approval_schema(record, *, expected_profile_blob):
+def _validate_owner_approval_schema(record, *, expected_profile_blob):
     """Validate the single profile-bound metadata contract, not execution authority."""
     require(
         isinstance(expected_profile_blob, str) and HEX.fullmatch(expected_profile_blob),
@@ -186,7 +185,7 @@ class ExperimentAuthorizationService:
         profile = self._planning.experiment.profile
         policy = profile.policy
         require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-        validate_owner_approval_schema(record, expected_profile_blob=profile.profile_blob)
+        _validate_owner_approval_schema(record, expected_profile_blob=profile.profile_blob)
         require(record["owner"] == identity.actor, "owner_approval")
         require(
             all(
@@ -288,9 +287,7 @@ class ExperimentAuthorizationService:
             isinstance(obj, dict) and set(obj) == {"approval", "plan", "reservation_commit"},
             "academic_activation_config",
         )
-        plan = self.plan_from_approval(
-            obj["approval"], identity=identity, now=batch["reserved_at"]
-        )
+        plan = self.plan_from_approval(obj["approval"], identity=identity, now=batch["reserved_at"])
         require(
             isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
             "academic_reservation_head",
@@ -343,8 +340,7 @@ class ExperimentAuthorizationService:
         require_reviewed_profile(self._planning.experiment, deployment)
         reservation = snapshot[0]
         require(
-            encode(plan)
-            == encode(self.plan_from_approval(approval, identity=identity, now=now)),
+            encode(plan) == encode(self.plan_from_approval(approval, identity=identity, now=now)),
             "owner_approval_plan",
         )
         require(
@@ -360,8 +356,7 @@ class ExperimentAuthorizationService:
             "academic_activation_config",
         )
         require(
-            changes == ["A\t" + identity.activation_path]
-            and env.get("GITHUB_JOB") == identity.job_key,
+            changes == ["A\t" + identity.activation_path] and env.get("GITHUB_JOB") == identity.job_key,
             "academic_activation_tree",
         )
         context = self._verify_runner_context(
@@ -390,8 +385,7 @@ class ExperimentAuthorizationService:
         )
 
     def verify_claim_readback(
-        self,
-        *, before, after, binding, nonce, now=None, observed_required=False, identity=None
+        self, *, before, after, binding, nonce, now=None, observed_required=False, identity=None
     ):
         """Validate the exact claim transition and binding, not authorize inference."""
         old_head, previous = before

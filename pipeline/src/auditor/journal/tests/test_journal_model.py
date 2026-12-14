@@ -76,7 +76,8 @@ class TestAppendValidatedPlan(unittest.TestCase):
         self.assertEqual(
             len(
                 compose_planning(MOCK_EXPERIMENT).verify_transition(
-                    s, closed, previous_commit="a" * 64)
+                    s, closed, previous_commit="a" * 64
+                )
             ),
             64,
         )
@@ -200,8 +201,7 @@ class TestCloseBatch(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
             self.reserve(closed, self.plan("b", self.p[:1]), self.p[:1])
         with self.assertRaisesRegex(ValidationError, "journal_not_append_only"):
-            compose_planning(MOCK_EXPERIMENT).verify_transition(
-                closed, s, previous_commit="a" * 64)
+            compose_planning(MOCK_EXPERIMENT).verify_transition(closed, s, previous_commit="a" * 64)
 
 
 class TestValidateBatchPlanSchema(unittest.TestCase):

@@ -6,8 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.experiment import activation_message
-from auditor.experiment import require_reviewed_profile
+from auditor.experiment import activation_message, require_reviewed_profile
 from auditor.experiment_composition import compose_authorization
 from auditor.journal import initial_state
 from auditor.models.context import ExecutionTrust
@@ -209,7 +208,8 @@ class TestValidateReservationBinding(unittest.TestCase):
 
     def test_binds_exact_reserved_parent_and_run(self):
         self.assertEqual(
-            compose_authorization(EXPERIMENT).validate_reservation_binding(**self.args), self.fixture.binding
+            compose_authorization(EXPERIMENT).validate_reservation_binding(**self.args),
+            self.fixture.binding
         )
 
     def test_rejects_event_mismatch(self):
@@ -242,7 +242,9 @@ class TestValidateReservationBinding(unittest.TestCase):
             dict(now=f.plan["expires_at"]),
         ):
             with self.subTest(changes=list(changes)), self.assertRaises(ValidationError):
-                compose_authorization(EXPERIMENT).validate_reservation_binding(**dict(self.args, **changes))
+                compose_authorization(EXPERIMENT).validate_reservation_binding(
+                    **dict(self.args, **changes)
+                )
 
 
 class TestVerifyClaimReadback(unittest.TestCase):

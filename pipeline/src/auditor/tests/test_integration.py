@@ -13,8 +13,7 @@ from unittest.mock import patch
 from auditor.auditor_utils import ValidationError, digest, encode, utc
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
-from auditor.experiment import activation_message
-from auditor.experiment import ExperimentManifestService
+from auditor.experiment import ExperimentManifestService, activation_message
 from auditor.experiment_composition import compose_authorization, compose_planning
 from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext, ExecutionTrust
@@ -335,7 +334,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     def _prepare_runner_inputs(self):
         identity = self.identity
         self.config = compose_authorization(self.experiment).live_activation(
-            self.approval, self.reservation, identity=identity)
+            self.approval, self.reservation, identity=identity
+        )
         self.message = activation_message(self.plan, self.reservation)
         self.env = {
             "GITHUB_ACTIONS": "true",

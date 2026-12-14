@@ -97,7 +97,8 @@ class TestJournalStorage(unittest.TestCase):
     def prepare(self):
         self.plan, self.reservation = self.reserve()
         self.config = compose_authorization(self.experiment).live_activation(
-            self.approval, self.reservation, identity=self.identity)
+            self.approval, self.reservation, identity=self.identity
+        )
         self.activation = self.store.activate(
             self.config, expected_head=self.reservation, publication_approved=True
         )["activation_sha"]
@@ -317,11 +318,13 @@ class TestJournalStorage(unittest.TestCase):
     def test_rejects_wrong_activation_and_unauthorized_claim(self):
         self.plan, self.reservation = self.reserve()
         raw = compose_authorization(self.experiment).live_activation(
-            self.approval, "b" * 64, identity=self.identity)
+            self.approval, "b" * 64, identity=self.identity
+        )
         with self.assertRaises(ValidationError):
             self.store.activate(raw, expected_head=self.reservation, publication_approved=True)
         self.config = compose_authorization(self.experiment).live_activation(
-            self.approval, self.reservation, identity=self.identity)
+            self.approval, self.reservation, identity=self.identity
+        )
         self.activation = self.store.activate(
             self.config, expected_head=self.reservation, publication_approved=True
         )["activation_sha"]
@@ -355,7 +358,8 @@ class TestJournalStorage(unittest.TestCase):
                 "plan_sha256": digest(encode(self.plan)),
             }
             state = compose_planning(self.experiment).claim_batch(
-                previous, binding=binding, nonce="d" * 64)
+                previous, binding=binding, nonce="d" * 64
+            )
             return state, None, binding
 
         with self.assertRaisesRegex(ValidationError, "store_claim_activation"):
