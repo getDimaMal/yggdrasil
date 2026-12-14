@@ -468,7 +468,9 @@ class ExecutionFixture:
 
     def observe_runner(self, runner):
         """Explicitly exercise receipt framing and observed publication."""
-        lines = publication.encode_runner_receipt(runner, self.batch, self.head, experiment=EXPERIMENT)
+        lines = publication.encode_runner_receipt(
+            runner, self.batch, self.head, experiment=EXPERIMENT
+        )
         logs = "\n".join("2026-01-01T00:10:00.000Z " + line for line in lines)
         return compose_publication().attach_observed_receipt(
             logs,

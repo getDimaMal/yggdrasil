@@ -258,12 +258,7 @@ class ExecutionRunnerService:
             identity = context.identity
             report, prepared = self._experiment.reconstruct(source_stream, verify_node)
             self._experiment.verify_reconstruction(report)
-            self.preflight(
-                plan,
-                prepared,
-                transport=transport,
-                deployment=context.deployment,
-            )
+            self.preflight(plan, prepared, transport=transport, deployment=context.deployment)
             # Exclusive marker for this job; never recover/re-enter even if the
             # process dies before creating the SQLite ledger.
             work = Path(env["RUNNER_TEMP"]) / ("auditor-live-" + binding["run_id"])
@@ -288,10 +283,7 @@ class ExecutionRunnerService:
                 "academic_execution_window",
             )
             approved = self.preflight(
-                plan,
-                prepared,
-                transport=transport,
-                deployment=context.deployment,
+                plan, prepared, transport=transport, deployment=context.deployment
             )
             require(store.read() == after, "academic_claim_changed")
             require(

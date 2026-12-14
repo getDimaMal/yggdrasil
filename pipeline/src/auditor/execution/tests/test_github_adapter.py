@@ -7,8 +7,8 @@ from auditor.auditor_composition import compose_github
 
 # Fabricated launch metadata, not execution authority.
 from auditor.auditor_utils import ValidationError
-from auditor.execution import github_adapter as github
 from auditor.execution import execution_publication_service as publication
+from auditor.execution import github_adapter as github
 from auditor.tests.fixtures import (
     ACTOR,
     BRANCH,
