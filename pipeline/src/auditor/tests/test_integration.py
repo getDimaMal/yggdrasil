@@ -13,10 +13,10 @@ from unittest.mock import patch
 from auditor.auditor_utils import ValidationError, digest, encode, utc
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
+from auditor.experiment import activation_message
 from auditor.experiment import ExperimentManifestService
-from auditor.experiment import experiment_authorization as authorization
-from auditor.experiment import experiment_planning as planning
-from auditor.journal import GitJournal
+from auditor.experiment_composition import compose_authorization, compose_planning
+from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.owner_service import OwnerService, compose_journal, observed_result_candidate
 from auditor.protocols import academic_alignment
@@ -78,7 +78,7 @@ class TestPlanLedgerIntegration(unittest.TestCase):
             c = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += tokens
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id="transport-fixture",
             approval_ref="fixture",
             rights_ref="fixture",
@@ -87,7 +87,6 @@ class TestPlanLedgerIntegration(unittest.TestCase):
             prepared=ps,
             reservations={p.identity["request_sha256"]: tokens for p in ps},
             provider_budgets=totals if caps is None else caps,
-            experiment=EXPERIMENT,
         )
 
     def test_enforces_shared_budget_and_durable_replay(self):
@@ -155,7 +154,7 @@ class TestValidatorCohortIntegration(unittest.TestCase):
             self.assertEqual(b["reasoning_effort"], "low")
             self.assertEqual(b["max_completion_tokens"], 500)
             self.assertEqual(p.validator.provider.credential_ref, "FIXTURE_API_KEY")
-            planning.validate_identity(p.identity, experiment=MOCK_EXPERIMENT)
+            compose_planning(MOCK_EXPERIMENT).validate_identity(p.identity)
             self.assertEqual(
                 post_synthetic(p, "fixture-only", run=CurlFixture(p)), encode(envelope(p))
             )
@@ -237,7 +236,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             return real_run(local_args, **kwargs, env=git_env)
 
         stack.enter_context(
-            patch("auditor.journal.git_journal.subprocess.run", side_effect=local_git)
+            patch("auditor.journal.journal_storage.subprocess.run", side_effect=local_git)
         )
 
     def _freeze_time(self, stack):
@@ -251,9 +250,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 return value.astimezone(tz) if tz else value.replace(tzinfo=None)
 
         for module in (
-            "auditor.journal_state",
+            "auditor.journal.journal_model",
             "auditor.storage.ledger",
-            "auditor.experiment.experiment_authorization",
+            "auditor.experiment.experiment_authorization_service",
             "auditor.services.execution",
             "auditor.services.runner",
             "auditor.services.publication",
@@ -335,10 +334,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def _prepare_runner_inputs(self):
         identity = self.identity
-        self.config = authorization.live_activation(
-            self.approval, self.reservation, identity=identity, experiment=self.experiment
-        )
-        self.message = authorization.activation_message(self.plan, self.reservation)
+        self.config = compose_authorization(self.experiment).live_activation(
+            self.approval, self.reservation, identity=identity)
+        self.message = activation_message(self.plan, self.reservation)
         self.env = {
             "GITHUB_ACTIONS": "true",
             "RUNNER_ENVIRONMENT": "github-hosted",
@@ -583,7 +581,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     def test_claim_published_during_journal_read(self):
         # Defer the real owner transition until after the runner has fetched
         # the reserved head but before its independent remote-head check.
-        original = GitJournal._read_head
+        original = JournalStorage._read_head
         raced = False
 
         def emit(line):
@@ -607,7 +605,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 )
             return original(store, directory)
 
-        with patch.object(GitJournal, "_read_head", read_head):
+        with patch.object(JournalStorage, "_read_head", read_head):
             self.run_job(emit=emit)
 
         self.assertTrue(raced)

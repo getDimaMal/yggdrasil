@@ -23,16 +23,13 @@ class ExperimentPlanningService:
         self._journal.validate_identity_shape(identity)
         self.experiment.validate_identity(identity)
 
-
     def index_state(self, state):
         return self._journal.index_state(state, identity_check=self.experiment.validate_identity)
-
 
     def append_validated_plan(self, previous, plan, *, now=None):
         return self._journal.append_validated_plan(
             previous, plan, identity_check=self.experiment.validate_identity, now=now
         )
-
 
     def claim_batch(self, previous, *, binding, nonce, now=None, observation=None):
         return self._journal.claim_batch(
@@ -44,7 +41,6 @@ class ExperimentPlanningService:
             observation=observation,
         )
 
-
     def verify_transition(self, previous, candidate, *, previous_commit=None):
         return self._journal.verify_transition(
             previous,
@@ -52,7 +48,6 @@ class ExperimentPlanningService:
             identity_check=self.experiment.validate_identity,
             previous_commit=previous_commit,
         )
-
 
     def build_plan(
         self,
@@ -90,13 +85,16 @@ class ExperimentPlanningService:
         scope = prepared[0].scope
         for p in prepared:
             require(
-                p.scope == scope and scope in ("synthetic", self.experiment.profile.scope), "mixed_scope"
+                p.scope == scope and scope in ("synthetic", self.experiment.profile.scope),
+                "mixed_scope",
             )
             require(
-                p.validator == self.experiment.validators().get(p.validator.id), "validator_configuration"
+                p.validator == self.experiment.validators().get(p.validator.id),
+                "validator_configuration",
             )
             require(
-                0 < len(p.body) <= min(REQUEST_LIMIT, self.experiment.profile.policy.max_request_bytes),
+                0 < len(p.body)
+                <= min(REQUEST_LIMIT, self.experiment.profile.policy.max_request_bytes),
                 "request_size",
             )
             identity = p.identity
@@ -109,7 +107,8 @@ class ExperimentPlanningService:
             # Byte count + output cap is a deliberately conservative local floor,
             # not a guarantee of provider tokenizer accounting.
             require(
-                positive(token_bound) and token_bound >= len(p.body) + p.validator.max_output_tokens,
+                positive(token_bound)
+                and token_bound >= len(p.body) + p.validator.max_output_tokens,
                 "token_reservation",
             )
             attempts.append({"identity": identity, "reserved_tokens": token_bound})
@@ -117,7 +116,8 @@ class ExperimentPlanningService:
             counter["requests"] += 1
             counter["tokens"] += token_bound
         require(
-            set(reservations) == {a["identity"]["request_sha256"] for a in attempts}, "reservation_set"
+            set(reservations) == {a["identity"]["request_sha256"] for a in attempts},
+            "reservation_set",
         )
         require(set(provider_budgets) == set(totals), "provider_budget_set")
         for name, total in totals.items():
@@ -148,10 +148,9 @@ class ExperimentPlanningService:
             "attempts": sorted(attempts, key=lambda a: a["identity"]["request_sha256"]),
         }
 
-
     def build_experiment_plan(
         self,
-        prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref, experiment
+        prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref
     ):
         prepared = tuple(prepared)
         reservations = self.experiment.reservations(prepared)
@@ -164,12 +163,13 @@ class ExperimentPlanningService:
             prepared=prepared,
             reservations=reservations,
             provider_budgets={
-                policy.provider_id: {"requests": policy.max_requests, "tokens": policy.reserved_tokens}
+                policy.provider_id: {
+                    "requests": policy.max_requests, "tokens": policy.reserved_tokens
+                }
             },
             rights_ref=rights_ref,
             paid_budget=policy.paid_budget,
         )
-
 
     def reserve_batch(self, previous, approved_plan, prepared, *, now=None):
         """

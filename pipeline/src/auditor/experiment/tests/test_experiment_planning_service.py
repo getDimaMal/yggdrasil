@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from auditor.auditor_utils import ValidationError
-from auditor.experiment import experiment_planning as planning
-from auditor.journal_state import initial_state
+from auditor.experiment_composition import compose_planning
+from auditor.journal import initial_state
 from auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
 
 
@@ -22,7 +22,7 @@ class TestReserveBatch(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id=activation,
             approval_ref="fixture",
             revision="a" * 64,
@@ -31,17 +31,15 @@ class TestReserveBatch(unittest.TestCase):
             reservations={p.identity["request_sha256"]: 10000 for p in ps},
             provider_budgets=caps,
             rights_ref="fixture",
-            experiment=EXPERIMENT,
         )
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return planning.reserve_batch(
+        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
             state,
             self.plan(prepared=ps) if plan is None else plan,
             ps,
             now=self.now.isoformat(),
-            experiment=MOCK_EXPERIMENT,
         )
 
     def test_rejects_tampered_plan_and_expiry(self):
@@ -50,12 +48,11 @@ class TestReserveBatch(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
             self.reserve(initial_state(), plan)
         with self.assertRaisesRegex(ValidationError, "approval_expired"):
-            planning.reserve_batch(
+            compose_planning(MOCK_EXPERIMENT).reserve_batch(
                 initial_state(),
                 self.plan(),
                 self.p,
                 now=(self.now + timedelta(hours=2)).isoformat(),
-                experiment=MOCK_EXPERIMENT,
             )
 
 
@@ -70,9 +67,9 @@ class TestExperimentPlan(unittest.TestCase):
             expires_at="2099-01-01T00:00:00+00:00",
         )
         with self.assertRaisesRegex(ValidationError, "academic_request_set"):
-            planning.experiment_plan([p], **kwargs, experiment=EXPERIMENT)
+            compose_planning(EXPERIMENT).build_experiment_plan([p], **kwargs)
         with self.assertRaisesRegex(ValidationError, "academic_request_binding"):
-            planning.experiment_plan([p] * 12, **kwargs, experiment=EXPERIMENT)
+            compose_planning(EXPERIMENT).build_experiment_plan([p] * 12, **kwargs)
 
 
 class TestBuildPlan(unittest.TestCase):
@@ -92,25 +89,24 @@ class TestBuildPlan(unittest.TestCase):
             provider_budgets={"fixture-provider": {"requests": 3, "tokens": 30000}},
             rights_ref="synthetic-only",
         )
-        self.plan = planning.build_plan(**self.args, experiment=EXPERIMENT)
+        self.plan = compose_planning(EXPERIMENT).build_plan(**self.args)
 
     def test_enforces_shared_provider_and_zero_paid_budget(self):
         self._setup_ledger()
         bad = copy.deepcopy(self.args["provider_budgets"])
         bad["fixture-provider"]["requests"] = 2
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
-            planning.build_plan(**dict(self.args, provider_budgets=bad), experiment=EXPERIMENT)
+            compose_planning(EXPERIMENT).build_plan(**dict(self.args, provider_budgets=bad))
         with self.assertRaisesRegex(ValidationError, "paid_budget"):
-            planning.build_plan(**self.args, paid_budget=1, experiment=EXPERIMENT)
+            compose_planning(EXPERIMENT).build_plan(**self.args, paid_budget=1)
         with self.assertRaisesRegex(ValidationError, "token_reservation"):
-            planning.build_plan(
+            compose_planning(EXPERIMENT).build_plan(
                 **dict(self.args, reservations={k: 1 for k in self.reservations}),
-                experiment=EXPERIMENT,
             )
 
     def test_aggregates_shared_provider_budget(self):
         p, q = [EXPERIMENT.prepare_synthetic(n) for n in ("validator-b", "validator-c")]
-        plan = planning.build_plan(
+        plan = compose_planning(EXPERIMENT).build_plan(
             activation_id="cohort-fixture",
             approval_ref="fixture",
             rights_ref="fixture",
@@ -119,13 +115,12 @@ class TestBuildPlan(unittest.TestCase):
             prepared=[p, q],
             reservations={v.identity["request_sha256"]: 6000 for v in (p, q)},
             provider_budgets={"fixture-provider": {"requests": 2, "tokens": 12000}},
-            experiment=EXPERIMENT,
         )
         self.assertEqual(
             plan["provider_budgets"]["fixture-provider"], {"requests": 2, "tokens": 12000}
         )
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
-            planning.build_plan(
+            compose_planning(EXPERIMENT).build_plan(
                 activation_id="cohort-fixture",
                 approval_ref="fixture",
                 rights_ref="fixture",
@@ -134,5 +129,4 @@ class TestBuildPlan(unittest.TestCase):
                 prepared=[p, q],
                 reservations={v.identity["request_sha256"]: 6000 for v in (p, q)},
                 provider_budgets={"fixture-provider": {"requests": 2, "tokens": 8000}},
-                experiment=EXPERIMENT,
             )

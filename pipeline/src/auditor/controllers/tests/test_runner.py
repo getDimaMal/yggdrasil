@@ -20,7 +20,7 @@ class TestReadActivation(unittest.TestCase):
         from pathlib import Path
 
         from auditor.controllers.runner import read_activation
-        from auditor.experiment.experiment_authorization import MAX_CONFIG_BYTES
+        from auditor.experiment import MAX_CONFIG_BYTES
 
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

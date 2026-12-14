@@ -30,7 +30,7 @@ def verify_profile(experiment_id, *, root=ROOT):
     before = (root / manifest_path).read_bytes()
     from auditor import compose_experiment
     from auditor.experiment import LearningCommonsAdapter
-    from auditor.experiment.experiment_planning import experiment_plan
+    from auditor.experiment_composition import compose_planning
     from auditor.protocols import academic_alignment
     from auditor.tests.fixtures import DEPLOYMENT
     from auditor.tests.rehearsal import verify_profile_rehearsal
@@ -43,9 +43,8 @@ def verify_profile(experiment_id, *, root=ROOT):
     )
     source = LearningCommonsAdapter()
     report, prepared = experiment.reconstruct(source.stream_source, source.verify_node)
-    plan = experiment_plan(
+    plan = compose_planning(experiment).build_experiment_plan(
         prepared,
-        experiment=experiment,
         activation_id="offline-check",
         approval_ref="not-authorized",
         revision="0" * 64,

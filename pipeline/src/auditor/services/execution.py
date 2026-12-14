@@ -9,7 +9,7 @@ import math
 from datetime import datetime, timezone
 
 from auditor.auditor_utils import ValidationError, digest, encode, require, utc
-from auditor.experiment import experiment_plan
+from auditor.experiment_composition import compose_planning
 from auditor.models.infrastructure import TransportPolicy
 from auditor.models.wire import FAILURES, failure, receipt_usage_counts
 from auditor.storage.ledger import AttemptLedger
@@ -20,14 +20,13 @@ from auditor.storage.ledger import AttemptLedger
 
 def verify_plan(plan, prepared, *, experiment):
     policy = experiment.profile.policy
-    expected = experiment_plan(
+    expected = compose_planning(experiment).build_experiment_plan(
         prepared,
         activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"],
         revision=plan["revision"],
         expires_at=plan["expires_at"],
         rights_ref=plan["rights_ref"],
-        experiment=experiment,
     )
     require(encode(expected) == encode(plan), "academic_plan_binding")
     require(

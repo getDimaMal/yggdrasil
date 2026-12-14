@@ -4,7 +4,7 @@ from dataclasses import replace
 import pytest
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
-from auditor.journal import GitJournal
+from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext
 from auditor.owner_service import compose_journal as configured_store
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE
@@ -18,7 +18,7 @@ class TestOwnerController(unittest.TestCase):
         modified = replace(store.checks, activation=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
             OwnerController(
-                GitJournal(checks=modified, configuration=STORAGE),
+                JournalStorage(checks=modified, configuration=STORAGE),
                 context=context,
                 experiment=EXPERIMENT,
             )
@@ -56,7 +56,7 @@ def test_owner_rejects_unreviewed_inventory_dependencies(changes):
 
     with pytest.raises(ValidationError, match="controller_store"):
         OwnerController(
-            GitJournal(checks=modified, configuration=STORAGE),
+            JournalStorage(checks=modified, configuration=STORAGE),
             context=context,
             experiment=EXPERIMENT,
         )

@@ -6,9 +6,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.experiment import experiment_authorization as authorization
-from auditor.experiment.experiment_authorization import require_reviewed_profile
-from auditor.journal_state import initial_state
+from auditor.experiment import activation_message
+from auditor.experiment import require_reviewed_profile
+from auditor.experiment_composition import compose_authorization
+from auditor.journal import initial_state
 from auditor.models.context import ExecutionTrust
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, PROFILE_BLOB, ExecutionFixture
 
@@ -82,7 +83,6 @@ class TestPlanFromApproval(unittest.TestCase):
         from dataclasses import replace
 
         from auditor.auditor_utils import encode
-        from auditor.experiment.experiment_authorization import plan_from_approval
         from auditor.tests.fixtures import IDENTITY, approval_record
 
         policy = self.profile.policy
@@ -90,10 +90,9 @@ class TestPlanFromApproval(unittest.TestCase):
             IDENTITY, actor="reviewer", workflow_id=1, workflow_path=".github/workflows/test.yml"
         )
         record = approval_record(self.profile, owner=identity.actor)
-        kwargs = dict(
-            identity=identity, experiment=self.experiment, now="2026-01-01T00:01:00+00:00"
-        )
-        plan = plan_from_approval(record, **kwargs)
+        kwargs = dict(identity=identity, now="2026-01-01T00:01:00+00:00")
+        authorization = compose_authorization(self.experiment)
+        plan = authorization.plan_from_approval(record, **kwargs)
         self.assertEqual(plan["attempts"], self.fixture.expected_attempts())
         self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(record)))
         self.assertEqual(plan["paid_budget"], 0)
@@ -113,12 +112,12 @@ class TestPlanFromApproval(unittest.TestCase):
         ]
         for candidate in invalid:
             with self.subTest(candidate=candidate), self.assertRaises(ValidationError):
-                plan_from_approval(candidate, **kwargs)
+                authorization.plan_from_approval(candidate, **kwargs)
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f" * 64))
         with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
-            plan_from_approval(record, **dict(kwargs, experiment=other))
+            compose_authorization(other).plan_from_approval(record, **kwargs)
         with self.assertRaisesRegex(ValidationError, "owner_approval_window"):
-            plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
+            authorization.plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
 
     def test_rejects_missing_rights_and_budget(self):
         self._setup_academic_live()
@@ -132,17 +131,15 @@ class TestPlanFromApproval(unittest.TestCase):
             ("public_subset_only", False),
         ):
             with self.subTest(k=k), self.assertRaises(ValidationError):
-                authorization.plan_from_approval(
+                compose_authorization(EXPERIMENT).plan_from_approval(
                     dict(self.fixture.approval, **{k: v}),
                     now=self.fixture.now,
-                    experiment=EXPERIMENT,
                     identity=IDENTITY,
                 )
         with self.assertRaises(ValidationError):
-            authorization.plan_from_approval(
+            compose_authorization(EXPERIMENT).plan_from_approval(
                 self.fixture.approval,
                 now="2026-01-01T01:00:00+00:00",
-                experiment=EXPERIMENT,
                 identity=IDENTITY,
             )
         self.assertEqual(
@@ -156,8 +153,8 @@ class TestPlanFromApproval(unittest.TestCase):
         self.assertEqual((current["schema"], current["version"]), ("owner-approval", 2))
         self.assertEqual(current["profile_blob"], PROFILE_BLOB)
         self.assertEqual(
-            authorization.plan_from_approval(
-                current, now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY
+            compose_authorization(EXPERIMENT).plan_from_approval(
+                current, now=self.fixture.now, identity=IDENTITY
             ),
             self.fixture.plan,
         )
@@ -165,8 +162,8 @@ class TestPlanFromApproval(unittest.TestCase):
             missing = dict(current)
             del missing[key]
             with self.assertRaisesRegex(ValidationError, "owner_approval"):
-                authorization.plan_from_approval(
-                    missing, now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY
+                compose_authorization(EXPERIMENT).plan_from_approval(
+                    missing, now=self.fixture.now, identity=IDENTITY
                 )
         invalid = [dict(current, schema="unknown"), dict(current, extra=True)]
         invalid += [dict(current, version=v) for v in (0, 1, 3, True, "2", None)]
@@ -175,14 +172,13 @@ class TestPlanFromApproval(unittest.TestCase):
                 self.subTest(record=record),
                 self.assertRaisesRegex(ValidationError, "owner_approval"),
             ):
-                authorization.plan_from_approval(
-                    record, now=self.fixture.now, experiment=EXPERIMENT, identity=IDENTITY
+                compose_authorization(EXPERIMENT).plan_from_approval(
+                    record, now=self.fixture.now, identity=IDENTITY
                 )
         with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
-            authorization.plan_from_approval(
+            compose_authorization(EXPERIMENT).plan_from_approval(
                 dict(current, profile_blob="0" * 64),
                 now=self.fixture.now,
-                experiment=EXPERIMENT,
                 identity=IDENTITY,
             )
 
@@ -199,7 +195,7 @@ class TestValidateReservationBinding(unittest.TestCase):
             before=f.binding["reservation_commit"],
             after=f.binding["activation_sha"],
             run_id=f.binding["run_id"],
-            message=authorization.activation_message(f.plan, f.binding["reservation_commit"]),
+            message=activation_message(f.plan, f.binding["reservation_commit"]),
         )
         self.args = dict(
             plan=f.plan,
@@ -207,14 +203,13 @@ class TestValidateReservationBinding(unittest.TestCase):
             reservation_commit=f.binding["reservation_commit"],
             activation_sha=f.binding["activation_sha"],
             event=self.event,
-            experiment=EXPERIMENT,
             identity=IDENTITY,
             now=f.now,
         )
 
     def test_binds_exact_reserved_parent_and_run(self):
         self.assertEqual(
-            authorization.validate_reservation_binding(**self.args), self.fixture.binding
+            compose_authorization(EXPERIMENT).validate_reservation_binding(**self.args), self.fixture.binding
         )
 
     def test_rejects_event_mismatch(self):
@@ -230,7 +225,7 @@ class TestValidateReservationBinding(unittest.TestCase):
             ("repository", "other/repo"),
         ):
             with self.subTest(field=key), self.assertRaises(ValidationError):
-                authorization.validate_reservation_binding(
+                compose_authorization(EXPERIMENT).validate_reservation_binding(
                     **dict(self.args, event=dict(self.event, **{key: value}))
                 )
 
@@ -247,7 +242,7 @@ class TestValidateReservationBinding(unittest.TestCase):
             dict(now=f.plan["expires_at"]),
         ):
             with self.subTest(changes=list(changes)), self.assertRaises(ValidationError):
-                authorization.validate_reservation_binding(**dict(self.args, **changes))
+                compose_authorization(EXPERIMENT).validate_reservation_binding(**dict(self.args, **changes))
 
 
 class TestVerifyClaimReadback(unittest.TestCase):

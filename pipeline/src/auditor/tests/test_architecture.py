@@ -23,17 +23,23 @@ class TestArchitecture(unittest.TestCase):
     def test_production_import_graph(self):
         modules = production_modules()
         graph = {}
-        shared = {"journal_state", "models"}
         allowed = {
             "auditor_utils": set(),
             "models": {"models"},
-            "experiment": {"models", "experiment", "journal_state", "adapters"},
-            "journal_state": {"models"},
-            "journal": {"journal", "journal_state", "models"},
-            "owner_service": shared | {"adapters", "experiment", "journal", "services"},
-            "adapters": {"models", "adapters", "journal_state"},
+            "experiment": {"models", "experiment"},
+            "experiment_composition": {"experiment", "journal", "adapters"},
+            "journal": {"journal", "models"},
+            "owner_service": {
+                "models",
+                "adapters",
+                "experiment",
+                "experiment_composition",
+                "journal",
+                "services",
+            },
+            "adapters": {"models", "adapters", "journal"},
             "protocols": {"models", "protocols"},
-            "storage": {"models", "storage", "journal_state"},
+            "storage": {"models", "storage", "journal"},
             "services": {"models", "experiment", "adapters", "storage", "services"},
             "controllers": {
                 "models",
@@ -42,11 +48,12 @@ class TestArchitecture(unittest.TestCase):
                 "adapters",
                 "services",
                 "controllers",
-                "journal_state",
+                "journal",
+                "experiment_composition",
                 "owner_service",
             },
         }
-        allowed["services"].add("owner_service")
+        allowed["services"].update({"owner_service", "experiment_composition"})
         # Include the public package boundary in the test-import prohibition,
         # without treating its intentional service export as a subsystem edge.
         boundary = ROOT / "__init__.py"
@@ -89,6 +96,11 @@ class TestArchitecture(unittest.TestCase):
             "auditor.services.authorization",
             "auditor.services.owner",
             "auditor.storage.journal",
+            "auditor.journal_state",
+            "auditor.journal.git_journal",
+            "auditor.experiment.experiment_planning",
+            "auditor.experiment.experiment_authorization",
+            "auditor.experiment.approval_model",
         }
         owner = name.split(".")[1]
         deps = set()
@@ -137,10 +149,9 @@ class TestArchitecture(unittest.TestCase):
                         )
                     deps.add(alias.name)
 
-        # Only the existing workflow checks cross this boundary until execution is composed.
-        if owner == "experiment":
-            adapter_deps = {dep for dep in deps if dep.startswith("auditor.adapters.")}
-            self.assertLessEqual(adapter_deps, {"auditor.adapters.github"}, (name, deps))
+        # Existing execution consumers use the journal public contract until execution is composed.
+        if owner in {"adapters", "storage"} and "auditor.journal" in deps:
+            self.assertIn(name, {"auditor.adapters.github", "auditor.storage.ledger"})
         if owner == "services" and "auditor.owner_service" in deps:
             self.assertEqual(name, "auditor.services.runner")
 

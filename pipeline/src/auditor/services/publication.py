@@ -9,7 +9,7 @@ from auditor.adapters.github import (
     verify_observation_continuity,
 )
 from auditor.auditor_utils import HEX, digest, encode, require, utc
-from auditor.experiment import verify_transition
+from auditor.experiment_composition import compose_planning
 from auditor.models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
 from auditor.models.wire import receipt_usage_counts
 
@@ -119,5 +119,5 @@ def build_publication(previous, head, bundle, *, identity, experiment, now=None)
     }
     candidate = json.loads(encode(previous))
     candidate["batches"][-1]["result"] = pointer
-    verify_transition(previous, candidate, previous_commit=head, experiment=experiment)
+    compose_planning(experiment).verify_transition(previous, candidate, previous_commit=head)
     return candidate, pointer

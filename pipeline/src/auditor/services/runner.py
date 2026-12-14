@@ -15,14 +15,8 @@ from pathlib import Path
 
 from auditor.adapters.transport import KEY_PATTERN, _bounded_post, _curl_version
 from auditor.auditor_utils import ValidationError, encode, require, utc
-from auditor.experiment import (
-    MAX_CONFIG_BYTES,
-    plan_from_approval,
-    reconstruct,
-    require_reviewed_profile,
-    verify_activation,
-    verify_claim_readback,
-)
+from auditor.experiment import MAX_CONFIG_BYTES, require_reviewed_profile
+from auditor.experiment_composition import compose_authorization
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
 from auditor.models.receipts import result_envelope
@@ -135,14 +129,13 @@ def wait_for_claim(
         require(bool(after[1]["batches"]), "academic_claim_missing")
         c = after[1]["batches"][-1].get("claim")
         require(isinstance(c, dict), "academic_claim_missing")
-        receipt = verify_claim_readback(
+        receipt = compose_authorization(experiment).verify_claim_readback(
             before=before,
             after=after,
             binding=binding,
             nonce=c["nonce"],
             observed_required=True,
             identity=identity,
-            experiment=experiment,
         )
         remaining()
         return after, receipt
@@ -185,13 +178,13 @@ def admit_activation(*, context, experiment, env, read_checkout, read_activation
         "academic_activation_config",
     )
     approval = obj["approval"]
-    plan = plan_from_approval(approval, identity=identity, experiment=experiment)
+    plan = compose_authorization(experiment).plan_from_approval(approval, identity=identity)
     require(plan["revision"] == context.reviewed_revision, "execution_revision")
     require(encode(plan) == encode(obj["plan"]), "owner_approval_plan")
     event = read_event(env["GITHUB_EVENT_PATH"])
     checkout = read_checkout()
     before = store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
-    binding = verify_activation(
+    binding = compose_authorization(experiment).verify_activation(
         plan=plan,
         snapshot=before,
         config=config,
@@ -200,7 +193,6 @@ def admit_activation(*, context, experiment, env, read_checkout, read_activation
         **checkout,
         approval=approval,
         identity=identity,
-        experiment=experiment,
         deployment=context.deployment,
     )
     return store, plan, before, binding
@@ -233,9 +225,7 @@ def run(
             read_event=read_event,
         )
         identity = context.identity
-        report, prepared = reconstruct(
-            experiment=experiment, source_stream=source_stream, verify_node=verify_node
-        )
+        report, prepared = experiment.reconstruct(source_stream, verify_node)
         experiment.verify_reconstruction(report)
         preflight(
             plan,

@@ -17,19 +17,11 @@ from auditor.auditor_utils import require
 from auditor.experiment import (
     ExperimentManifestService,
     ExperimentService,
-    append_validated_plan,
-    claim_batch,
-    live_activation,
-    plan_from_approval,
     require_execution_context,
     require_reviewed_profile,
-    validate_activation_record,
-    validate_identity,
-    validate_reservation_binding,
-    verify_transition,
 )
-from auditor.journal import GitJournal, JournalChecks
-from auditor.journal_state import close_batch
+from auditor.experiment_composition import compose_authorization, compose_planning
+from auditor.journal import JournalChecks, JournalStorage, close_batch
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.receipts import RESULT_SCHEMA
@@ -59,12 +51,11 @@ class _ResultCheck:
 
 
 @dataclass(frozen=True)
-class _BoundCheck:
-    callback: object
+class _IdentityCheck:
     experiment: ExperimentService
 
-    def __call__(self, *args, **kwargs):
-        return self.callback(*args, experiment=self.experiment, **kwargs)
+    def __call__(self, identity):
+        return compose_planning(self.experiment).validate_identity(identity)
 
 
 @dataclass(frozen=True)
@@ -73,9 +64,8 @@ class _ActivationCheck:
     identity: WorkflowIdentity
 
     def __call__(self, config, reservation, batch):
-        return validate_activation_record(
-            config, reservation, batch, identity=self.identity, experiment=self.experiment
-        )
+        return compose_authorization(self.experiment).validate_activation_record(
+            config, reservation, batch, identity=self.identity)
 
 
 def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
@@ -87,7 +77,7 @@ def journal_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     return JournalChecks(
-        _BoundCheck(validate_identity, experiment),
+        _IdentityCheck(experiment),
         _ResultCheck(experiment, identity),
         _ActivationCheck(experiment, identity),
         _finalize_inventory,
@@ -118,20 +108,19 @@ def compose_journal(*, experiment, context=None):
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
     require_reviewed_profile(experiment, context.deployment)
-    return GitJournal(checks=journal_checks(experiment, context.identity), configuration=journal)
+    return JournalStorage(checks=journal_checks(experiment, context.identity), configuration=journal)
 
 
 def reservation_candidate(previous, approval, *, identity, experiment):
-    plan = plan_from_approval(approval, identity=identity, experiment=experiment)
-    return plan, append_validated_plan(previous, plan, experiment=experiment)
+    plan = compose_authorization(experiment).plan_from_approval(approval, identity=identity)
+    return plan, compose_planning(experiment).append_validated_plan(previous, plan)
 
 
 def observed_claim_candidate(
     snapshot, plan, *, event, activation_sha, run, job, nonce, identity, experiment
 ):
-    binding = validate_reservation_binding(
-        plan, snapshot, snapshot[0], activation_sha, event, identity=identity, experiment=experiment
-    )
+    binding = compose_authorization(experiment).validate_reservation_binding(
+        plan, snapshot, snapshot[0], activation_sha, event, identity=identity)
     observation = observe_workflow(
         run,
         job,
@@ -140,10 +129,9 @@ def observed_claim_candidate(
         phase="claim",
         identity=identity,
     )
-    candidate = claim_batch(
-        snapshot[1], binding=binding, nonce=nonce, observation=observation, experiment=experiment
-    )
-    verify_transition(snapshot[1], candidate, previous_commit=snapshot[0], experiment=experiment)
+    candidate = compose_planning(experiment).claim_batch(
+        snapshot[1], binding=binding, nonce=nonce, observation=observation)
+    compose_planning(experiment).verify_transition(snapshot[1], candidate, previous_commit=snapshot[0])
     return binding, candidate
 
 
@@ -172,7 +160,7 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment):
         identity_check=experiment.validate_identity,
         observation=observation,
     )
-    verify_transition(previous, candidate, previous_commit=head, experiment=experiment)
+    compose_planning(experiment).verify_transition(previous, candidate, previous_commit=head)
     return candidate
 
 
@@ -222,7 +210,7 @@ class OwnerService:
     """
 
     def __init__(self, store, *, experiment, context=None):
-        require(type(store) is GitJournal and not store.read_only, "controller_store")
+        require(type(store) is JournalStorage and not store.read_only, "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context = require_execution_context(context, store)
         identity, journal, runtime = ExperimentManifestService.load_infrastructure(
@@ -259,9 +247,8 @@ class OwnerService:
     def activate(self, approval, *, expected_head, publication_approved=False):
         require_execution_context(self.context, self.store)
         require(approval.get("revision") == self.context.reviewed_revision, "execution_revision")
-        config = live_activation(
-            approval, expected_head, identity=self.context.identity, experiment=self.experiment
-        )
+        config = compose_authorization(self.experiment).live_activation(
+            approval, expected_head, identity=self.context.identity)
         return self.store.activate(
             config, expected_head=expected_head, publication_approved=publication_approved
         )
@@ -371,10 +358,9 @@ class OwnerService:
             require(len(state["batches"]) == 1, "store_finalization_terminal")
             # An unactivated reservation has no persisted approval bytes yet.
             # Reconstruct the approved plan at its original reservation time.
-            plan = plan_from_approval(
+            plan = compose_authorization(self.experiment).plan_from_approval(
                 approval,
                 identity=self.context.identity,
-                experiment=self.experiment,
                 now=state["batches"][0]["reserved_at"],
             )
             record = {"approval": approval, "plan": plan}

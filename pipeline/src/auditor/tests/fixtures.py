@@ -12,9 +12,8 @@ from types import SimpleNamespace
 from auditor.adapters.transport import _bounded_post
 from auditor.auditor_utils import digest, encode, require
 from auditor.experiment import ExperimentManifestService, ExperimentService
-from auditor.experiment import experiment_authorization as authorization
-from auditor.journal import GitJournal
-from auditor.journal_state import initial_state
+from auditor.experiment_composition import compose_authorization
+from auditor.journal import JournalStorage, initial_state
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.owner_service import compose_journal, journal_checks
@@ -253,7 +252,7 @@ def init_experiment_journal(
         activation_path=identity.activation_path,
         infrastructure_sha256=digest(infrastructure),
     )
-    seed = GitJournal(checks=checks, configuration=configuration)
+    seed = JournalStorage(checks=checks, configuration=configuration)
 
     def git(*args, **kwargs):
         return seed._run_git(root, *args, **kwargs).decode().strip()
@@ -273,7 +272,7 @@ def init_experiment_journal(
     genesis = git("commit-tree", tree, "-p", parent, "-m", "Freeze experiment fixture")
     git("update-ref", "refs/heads/dev", parent)
     git("update-ref", identity.ref, genesis)
-    return GitJournal(checks=checks, configuration=replace(configuration, genesis=genesis))
+    return JournalStorage(checks=checks, configuration=replace(configuration, genesis=genesis))
 
 
 def approval_record(profile, *, owner=ACTOR):
@@ -485,8 +484,8 @@ class ExecutionFixture:
             now="2026-01-01T00:02:01+00:00",
             observed_required=True,
         )
-        return authorization.verify_claim_readback(
-            **{**args, **changes}, experiment=EXPERIMENT, identity=IDENTITY
+        return compose_authorization(EXPERIMENT).verify_claim_readback(
+            **{**args, **changes}, identity=IDENTITY
         )
 
 

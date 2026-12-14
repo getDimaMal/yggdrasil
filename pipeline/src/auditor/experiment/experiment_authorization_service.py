@@ -181,7 +181,6 @@ class ExperimentAuthorizationService:
             "plan_sha256": digest(encode(plan)),
         }
 
-
     def validate_approval(self, record, *, identity, now=None):
         """Validate a reviewed approval record; no storage or execution authority."""
         profile = self._planning.experiment.profile
@@ -229,14 +228,15 @@ class ExperimentAuthorizationService:
             and record["reserved_tokens"] == policy.reserved_tokens
             and record["minute_tokens"] == policy.minute_tokens
             and policy.reserved_tokens <= record["daily_tokens_available"] <= policy.daily_tokens
-            and policy.max_requests <= record["daily_requests_available"] <= policy.max_daily_requests
+            and policy.max_requests
+            <= record["daily_requests_available"]
+            <= policy.max_daily_requests
             and record["exclusive_account_window"] is True
             and record["public_subset_only"] is True
             and record["publish_normalized_results"] is True,
             "owner_approval_budget",
         )
         return record
-
 
     def plan_from_approval(self, record, *, identity, now=None):
         policy = self._planning.experiment.profile.policy
@@ -254,11 +254,12 @@ class ExperimentAuthorizationService:
             "paid_budget": policy.paid_budget,
             "scope": self._planning.experiment.profile.scope,
             "provider_budgets": {
-                policy.provider_id: {"requests": policy.max_requests, "tokens": policy.reserved_tokens}
+                policy.provider_id: {
+                    "requests": policy.max_requests, "tokens": policy.reserved_tokens
+                }
             },
             "attempts": attempts,
         }
-
 
     def live_activation(self, record, reservation_commit, *, identity, now=None):
         require(
@@ -272,7 +273,6 @@ class ExperimentAuthorizationService:
                 "reservation_commit": reservation_commit,
             }
         )
-
 
     def validate_activation_record(self, config, reservation_commit, batch, *, identity):
         """Check durable activation bytes against the exact reserved plan at reservation time."""
@@ -298,7 +298,11 @@ class ExperimentAuthorizationService:
         require(
             config
             == encode(
-                {"approval": obj["approval"], "plan": plan, "reservation_commit": reservation_commit}
+                {
+                    "approval": obj["approval"],
+                    "plan": plan,
+                    "reservation_commit": reservation_commit,
+                }
             ),
             "academic_activation_config",
         )
@@ -311,7 +315,6 @@ class ExperimentAuthorizationService:
             "gate_reservation_binding",
         )
         return activation_message(plan, reservation_commit)
-
 
     def verify_activation(
         self,
@@ -351,11 +354,14 @@ class ExperimentAuthorizationService:
             {"approval": approval, "plan": plan, "reservation_commit": reservation}
         )
         require(
-            isinstance(config, bytes) and len(config) <= MAX_CONFIG_BYTES and config == expected_config,
+            isinstance(config, bytes)
+            and len(config) <= MAX_CONFIG_BYTES
+            and config == expected_config,
             "academic_activation_config",
         )
         require(
-            changes == ["A\t" + identity.activation_path] and env.get("GITHUB_JOB") == identity.job_key,
+            changes == ["A\t" + identity.activation_path]
+            and env.get("GITHUB_JOB") == identity.job_key,
             "academic_activation_tree",
         )
         context = self._verify_runner_context(
@@ -382,7 +388,6 @@ class ExperimentAuthorizationService:
         return self.validate_reservation_binding(
             plan, snapshot, reservation, head, event, identity=identity, now=now
         )
-
 
     def verify_claim_readback(
         self,

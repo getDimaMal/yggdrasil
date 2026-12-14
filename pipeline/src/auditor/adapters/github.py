@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 from auditor.auditor_utils import HEX, ValidationError, digest, encode, require
-from auditor.journal_state import (
+from auditor.journal import (
     OBSERVATION_FIELDS,
     OBSERVATION_STATUS_FIELDS,
     validate_terminal_observation,

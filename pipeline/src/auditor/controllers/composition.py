@@ -4,12 +4,9 @@ from pathlib import Path
 
 from auditor.adapters.github import validate_observation, verify_observation_continuity
 from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
-from auditor.experiment import (
-    ExperimentManifestService,
-    ExperimentService,
-    validate_activation_record,
-)
-from auditor.journal_state import index_state, is_terminal
+from auditor.experiment import ExperimentManifestService, ExperimentService
+from auditor.experiment_composition import compose_authorization
+from auditor.journal import index_state, is_terminal
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.services.publication import validate_live_bundle
 from features.inventory import DataInventoryService, ExperimentInventoryService, parse_json
@@ -150,12 +147,11 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     batch = state["batches"][0]
     require(batch["revision"] == provenance["reviewed_revision"], "finalized_provenance")
     authorization = artifact("authorization", "authorization.json")[0]
-    validate_activation_record(
+    compose_authorization(experiment).validate_activation_record(
         authorization,
         provenance["reservation_commit"],
         batch,
         identity=identity,
-        experiment=experiment,
     )
     if "claim" in batch:
         claim = batch["claim"]
