@@ -111,28 +111,50 @@ def build_plan(
     """
     require(type(paid_budget) is int and paid_budget == 0, "paid_budget")
     require(0 < len(prepared) <= MAX_BATCH_REQUESTS, "batch_size")
+
     attempts = []
     totals = {}
+
     for p in prepared:
-        require(0 < len(p.body) <= min(REQUEST_LIMIT, policy.max_request_bytes), "request_size")
+        require(
+            0 < len(p.body) <= min(REQUEST_LIMIT, policy.max_request_bytes),
+            "request_size",
+        )
+
         identity = p.identity
         token_bound = reservations[identity["request_sha256"]]
-        attempts.append({"identity": identity, "reserved_tokens": token_bound})
+
+        attempts.append(
+            {
+                "identity": identity,
+                "reserved_tokens": token_bound,
+            },
+        )
+
         counter = totals.setdefault(p.provider, {"requests": 0, "tokens": 0})
         counter["requests"] += 1
         counter["tokens"] += token_bound
+
     require(
-        set(reservations) == {a["identity"]["request_sha256"] for a in attempts}, "reservation_set"
+        set(reservations) == {a["identity"]["request_sha256"] for a in attempts},
+        "reservation_set",
     )
+
     for name, total in totals.items():
         cap = provider_budgets[name]
+
         require(
             isinstance(cap, dict)
             and set(cap) == {"requests", "tokens"}
             and all(n > 0 for n in cap.values()),
             "invalid_budget",
         )
-        require(all(total[k] <= cap[k] for k in total), "provider_budget")
+
+        require(
+            all(total[k] <= cap[k] for k in total),
+            "provider_budget",
+        )
+
     return {
         "schema": "fixture-plan",
         "version": 1,
@@ -149,6 +171,7 @@ def build_plan(
 
 def sample_calls(prepared, policy):
     reservations = {p.identity["request_sha256"]: 10000 for p in prepared}
+
     return build_plan(
         activation_id="fixture",
         approval_ref="fixture",
@@ -200,6 +223,7 @@ def split_list(value):
 
 def build_node(row, *, source_ids, edges):
     node_id = row["id"]
+
     node = {
         "id": node_id,
         "name": row["name"],
@@ -209,18 +233,23 @@ def build_node(row, *, source_ids, edges):
         "description": row["description"],
         "externalCodes": split_list(row["external_codes"]),
     }
+
     attributes = {key: value for key, value in row.items() if key not in COLUMNS}
     if attributes:
         node["attributes"] = attributes
+
     sources = {
         "contains": [row["parent_id"]] if row["parent_id"] else [],
         "prerequisite": split_list(row["prerequisite_ids"]),
     }
+
     for edge_type, ids in sources.items():
         for source_id in ids:
             edge_id = f"{edge_type}:{quote(source_id, safe='')}:{quote(node_id, safe='')}"
             edges.append({"id": edge_id, "source": source_id, "target": node_id})
+
     visible = source_ids[1 : len(source_ids) - 1 : 2]
+
     return node, visible, any(source_id == node_id for source_id in source_ids)
 
 
@@ -260,6 +289,7 @@ def reserve(db, request_hash, now):
         "UPDATE attempts SET status='reserved', reserved_at=? WHERE request_hash=?",
         (now.isoformat(), request_hash),
     )
+
     return db.execute(
         "SELECT identity, status FROM attempts WHERE request_hash=?", (request_hash,)
     ).fetchone()
@@ -289,12 +319,15 @@ class PlanningFixture(unittest.TestCase):
 
     def test_identity(self):
         result = self.prepared[0].identity
+
         self.assertEqual(result["request_sha256"], hashlib.sha256(FIXTURE_BYTES).hexdigest())
 
     def test_mock_transaction(self):
         db = MagicMock()
+
         with patch.object(db, "execute") as execute:
             reserve(db, "fixture-hash", self.now)
+
         execute.assert_has_calls(
             [
                 call(
@@ -336,4 +369,5 @@ def width_probe(profile, experiment, validator, repository, configuration):
         strict=True,
         offline=True,
     )
+
     return compact, extended, result
