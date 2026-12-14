@@ -8,7 +8,7 @@ from auditor.auditor_composition import compose_github
 # Fabricated launch metadata, not execution authority.
 from auditor.auditor_utils import ValidationError
 from auditor.execution import github_adapter as github
-from auditor.execution import publication_service as publication
+from auditor.execution import execution_publication_service as publication
 from auditor.tests.fixtures import (
     ACTOR,
     BRANCH,
@@ -200,7 +200,7 @@ class TestDecodeReceiptLines(unittest.TestCase):
         self.fixture = ExecutionFixture()
 
     def test_rejects_missing_duplicate_or_reordered_chunks(self):
-        lines = publication.receipt_lines(
+        lines = publication.encode_runner_receipt(
             self.fixture.runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
         )
         from auditor.execution.github_adapter import decode_receipt_lines
@@ -210,7 +210,7 @@ class TestDecodeReceiptLines(unittest.TestCase):
                 decode_receipt_lines("\n".join(rows))
 
     def test_rejects_unsupported_marker(self):
-        lines = publication.receipt_lines(
+        lines = publication.encode_runner_receipt(
             self.fixture.runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
         )
         old = "\n".join(

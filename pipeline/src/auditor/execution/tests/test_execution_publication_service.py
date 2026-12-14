@@ -4,7 +4,7 @@ from functools import partial
 
 from auditor.auditor_composition import compose_github, compose_planning, compose_publication
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.execution import publication_service as publication
+from auditor.execution import execution_publication_service as publication
 from auditor.tests.fixtures import EXPERIMENT, IDENTITY, ExecutionFixture, reviewed_journal
 
 
@@ -21,7 +21,7 @@ class TestBuildPublication(unittest.TestCase):
         self.assertTrue(
             all(
                 line.startswith("AUDITOR-LIVE-RECEIPT ")
-                for line in publication.receipt_lines(
+                for line in publication.encode_runner_receipt(
                     self.fixture.runner,
                     self.fixture.batch,
                     self.fixture.head,
@@ -57,7 +57,7 @@ class TestValidateLiveBundle(unittest.TestCase):
     def test_enforces_runner_and_observed_result_limits(self):
         from dataclasses import replace
 
-        from auditor.execution.publication_service import validate_runner_bundle
+        from auditor.execution.execution_publication_service import validate_runner_bundle
         from auditor.tests.fixtures import EXPERIMENT, IDENTITY
 
         runner = self.fixture.runner
@@ -207,7 +207,7 @@ class TestValidateLiveBundle(unittest.TestCase):
                 identity=IDENTITY,
             )
         with self.assertRaisesRegex(ValidationError, "result_schema"):
-            publication.receipt_lines(
+            publication.encode_runner_receipt(
                 runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
             )
         from auditor.execution.github_adapter import encode_receipt_lines
@@ -257,7 +257,7 @@ class TestAttachObservedReceipt(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "controller_observed_job_changed"):
             self.publication.attach_observed_receipt(
                 "\n".join(
-                    publication.receipt_lines(
+                    publication.encode_runner_receipt(
                         self.fixture.runner,
                         self.fixture.batch,
                         self.fixture.head,
@@ -291,7 +291,7 @@ class TestReceiptLines(unittest.TestCase):
                 self.subTest(version=runner.get("version")),
                 self.assertRaisesRegex(ValidationError, "result_schema"),
             ):
-                publication.receipt_lines(
+                publication.encode_runner_receipt(
                     runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
                 )
         for mode in ("offline_mock", "academic_offline_rehearsal", "academic_live"):
@@ -299,7 +299,7 @@ class TestReceiptLines(unittest.TestCase):
                 self.subTest(mode=mode),
                 self.assertRaisesRegex(ValidationError, "result_mock_only"),
             ):
-                publication.receipt_lines(
+                publication.encode_runner_receipt(
                     dict(self.fixture.runner, mode=mode),
                     self.fixture.batch,
                     self.fixture.head,

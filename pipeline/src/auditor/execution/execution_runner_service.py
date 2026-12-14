@@ -150,7 +150,14 @@ class ExecutionRunnerService:
     """Orchestrate reviewed admission, claim, execution and receipt delivery."""
 
     def __init__(
-        self, experiment, execution, authorization, *, compose_store, max_config_bytes, review_profile
+        self,
+        experiment,
+        execution,
+        authorization,
+        *,
+        compose_store,
+        max_config_bytes,
+        review_profile,
     ):
         self._experiment = experiment
         self._execution = execution

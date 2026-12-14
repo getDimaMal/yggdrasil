@@ -89,10 +89,13 @@ class ExecutionTransportAdapter:
             {},
         )
         require(
-            prepared.validator.model.provider_id == prepared.validator.provider.id, "transport_provider"
+            prepared.validator.model.provider_id == prepared.validator.provider.id,
+            "transport_provider",
         )
         require(isinstance(key, str) and KEY_PATTERN.fullmatch(key), "transport_key")
-        require(0 < len(prepared.body) <= min(REQUEST_LIMIT, policy.max_request_bytes), "request_size")
+        require(
+            0 < len(prepared.body) <= min(REQUEST_LIMIT, policy.max_request_bytes), "request_size"
+        )
         self.check_version()
         with tempfile.TemporaryDirectory(prefix="ygg-auditor-") as directory:
             root = Path(directory)
@@ -165,5 +168,7 @@ class ExecutionTransportAdapter:
                 "response_size",
             )
             raw = response.read_bytes()
-            require(0 < len(raw) <= min(RESPONSE_LIMIT, policy.max_response_bytes), "invalid_response")
+            require(
+                0 < len(raw) <= min(RESPONSE_LIMIT, policy.max_response_bytes), "invalid_response"
+            )
             return raw

@@ -80,7 +80,12 @@ class ExecutionService:
         require(encode(expected) == encode(plan), "academic_plan_binding")
         require(
             plan["provider_budgets"]
-            == {policy.provider_id: {"requests": policy.max_requests, "tokens": policy.reserved_tokens}}
+            == {
+                policy.provider_id: {
+                    "requests": policy.max_requests,
+                    "tokens": policy.reserved_tokens,
+                }
+            }
             and policy.reserved_tokens <= policy.daily_tokens
             and all(a["reserved_tokens"] <= policy.minute_tokens for a in plan["attempts"]),
             "academic_transport_budget",

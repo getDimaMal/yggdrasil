@@ -89,7 +89,7 @@ Live execution requires fresh experiment-specific authorization. The following i
 2. **Reserve:** `OwnerService.reserve` atomically appends the full approved plan before activation.
 3. **Activate:** `OwnerService.activate` adds only canonical activation metadata to the reservation commit via CAS. The protected environment requires owner approval. Credential-free checks verify the revision, plan and reservation.
 4. **Claim:** runner verifies admission, reconstructs the exact requests, emits `AUDITOR-CLAIM-READY` and waits within the reviewed bound. Owner independently observes the exact run/job and publishes a one-use claim; runner verifies the durable transition and head before reading the key.
-5. **Execute:** sequential requests; `AttemptLedger` reserves each attempt before transport. Stop on failure, uncertain outcome, overrun or inadequate time. No automatic retry or fallback.
+5. **Execute:** sequential requests; `AttemptLedgerStorage` reserves each attempt before transport. Stop on failure, uncertain outcome, overrun or inadequate time. No automatic retry or fallback.
 6. **Record result:** `OwnerService.finalize` validates observed provenance, receipt, identities, evidence, accounting and timestamps, then publishes pointer and bundle atomically.
 7. **Finalize inventory:** `OwnerService.finalize_inventory` requires a terminal journal and explicit publication approval. It registers the existing owning files, retains authorization as evidence, removes the active marker, and publishes the local manifest in one CAS commit. For a closed unactivated reservation, supply the original approval for validation at reservation time. The finalized branch cannot accept further transitions.
 
@@ -129,7 +129,7 @@ Current hard bounds (not default deployment quotas):
 | Checkout / journal Git | 30 / 45 s max |
 | Paid budget | Exactly zero |
 
-See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/experiment_manifest_service.py) and [transport](adapters/transport.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
+See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/experiment_manifest_service.py) and [transport](execution/execution_transport_adapter.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
 
 Curl 8.4+ is required. HTTPS, TLS 1.2 minimum, bounded private files; no redirects, retries, proxies or automatic decompression. Diagnostic markers and allowlisted error codes do not expose raw exception text. Activation/event readers are bounded and reject symlinks.
 

@@ -16,8 +16,8 @@ from auditor.auditor_composition import (
     journal_checks,
 )
 from auditor.auditor_utils import digest, encode, require
-from auditor.execution import publication_service as publication
-from auditor.execution.transport_adapter import _bounded_post
+from auditor.execution import execution_publication_service as publication
+from auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
 from auditor.experiment import ExperimentManifestService, ExperimentService
 from auditor.journal import JournalStorage, initial_state
 from auditor.models.context import ExecutionContext, ExecutionTrust
@@ -468,7 +468,7 @@ class ExecutionFixture:
 
     def observe_runner(self, runner):
         """Explicitly exercise receipt framing and observed publication."""
-        lines = publication.receipt_lines(runner, self.batch, self.head, experiment=EXPERIMENT)
+        lines = publication.encode_runner_receipt(runner, self.batch, self.head, experiment=EXPERIMENT)
         logs = "\n".join("2026-01-01T00:10:00.000Z " + line for line in lines)
         return compose_publication().attach_observed_receipt(
             logs,
@@ -506,10 +506,9 @@ def post_synthetic(prepared, key, *, run):
         and prepared == EXPERIMENT.prepare_synthetic(prepared.validator.id),
         "transport_synthetic_only",
     )
-    return _bounded_post(
+    return ExecutionTransportAdapter(run).post(
         prepared,
         key,
-        run=run,
         approved_validator=EXPERIMENT.validators()[prepared.validator.id],
         transport=RUNTIME.transport,
         policy=EXPERIMENT.profile.policy,

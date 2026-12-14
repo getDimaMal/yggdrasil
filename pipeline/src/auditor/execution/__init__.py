@@ -6,10 +6,10 @@ from .execution_service import ExecutionService
 from .github_adapter import GitHubAdapter, read_checkout, read_event, verify_runner_context
 
 __all__ = [
-    "GitHubAdapter",
     "ExecutionPublicationService",
     "ExecutionRunnerService",
     "ExecutionService",
+    "GitHubAdapter",
     "read_checkout",
     "read_event",
     "verify_runner_context",

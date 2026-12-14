@@ -265,8 +265,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             "auditor.execution.attempt_ledger_storage",
             "auditor.experiment.experiment_authorization_service",
             "auditor.execution.execution_service",
-            "auditor.execution.runner_service",
-            "auditor.execution.publication_service",
+            "auditor.execution.execution_runner_service",
+            "auditor.execution.execution_publication_service",
         ):
             stack.enter_context(patch(module + ".datetime", WallClock))
 
@@ -477,7 +477,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             sleep=self.sleep,
             diagnose=self.diagnostics.append,
         )
-        compose_runner(experiment)(**{**args, **changes})
+        compose_runner(experiment).run(**{**args, **changes})
 
     def finalize(self, **changes):
         def read_logs(repository, job_id):
