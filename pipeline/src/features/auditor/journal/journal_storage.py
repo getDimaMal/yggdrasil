@@ -14,9 +14,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from auditor.auditor_utils import HEX, ValidationError, digest, encode, require, utc
-from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.receipts import MAX_RESULT_BYTES
+from ..auditor_utils import HEX, ValidationError, digest, encode, require, utc
+from ..models.infrastructure import JournalConfiguration
+from ..models.receipts import MAX_RESULT_BYTES
 
 from .journal_model import close_batch, index_state, initial_state, is_terminal, verify_transition
 

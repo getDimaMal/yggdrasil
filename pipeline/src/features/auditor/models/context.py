@@ -4,8 +4,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from auditor.auditor_utils import HEX, require
-from auditor.models.infrastructure import JournalConfiguration, RuntimePolicy, WorkflowIdentity
+from ..auditor_utils import HEX, require
+from .infrastructure import JournalConfiguration, RuntimePolicy, WorkflowIdentity
 
 
 @dataclass(frozen=True)

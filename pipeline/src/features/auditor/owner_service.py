@@ -9,14 +9,14 @@ No CLI accepts an arbitrary log file as an execution authorization.
 
 import secrets
 
-from auditor.auditor_utils import require
-from auditor.experiment import (
+from .auditor_utils import require
+from .experiment import (
     ExperimentManifestService,
     require_execution_context,
     require_profile_storage,
     require_reviewed_profile,
 )
-from auditor.journal import JournalStorage, close_batch
+from .journal import JournalStorage, close_batch
 
 
 def reservation_candidate(previous, approval, *, identity, planning, authorization):

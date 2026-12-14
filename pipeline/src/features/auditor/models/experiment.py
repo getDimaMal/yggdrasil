@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 
-from auditor.auditor_utils import require
-from auditor.models.receipts import MAX_RESULT_BYTES
-from auditor.models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
+from ..auditor_utils import require
+from .receipts import MAX_RESULT_BYTES
+from .wire import REQUEST_LIMIT, RESPONSE_LIMIT
 
 # Absolute safety ceilings for the bounded auditor; not experiment defaults.
 PROFILE_SCHEMA = "experiment-profile"

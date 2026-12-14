@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from auditor.auditor_utils import HEX, require
+from ..auditor_utils import HEX, require
 
 INFRASTRUCTURE_SCHEMA = "experiment-infrastructure"
 INFRASTRUCTURE_VERSION = 3
