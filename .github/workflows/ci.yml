@@ -28,6 +28,8 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
+      - name: Validate maintained JSON
+        run: python scripts/check_json.py
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
       - uses: ./.github/actions/build-atlas
@@ -41,7 +43,7 @@ jobs:
           npm run typecheck:examples --prefix web
           web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 examples/code-style/typescript.tsx
           web/node_modules/.bin/stylelint --config web/stylelint.config.mjs --max-warnings 0 examples/code-style/StylesExample.module.scss
-          web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.tsx examples/code-style/StylesExample.module.scss examples/code-style/tsconfig.json
+          web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.tsx examples/code-style/StylesExample.module.scss
       - name: Run TypeScript and JavaScript tests
         working-directory: web
         run: npm test

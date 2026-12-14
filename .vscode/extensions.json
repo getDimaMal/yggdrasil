@@ -3,6 +3,8 @@
     "c75.quick-css-modules",
     "dbaeumer.vscode-eslint",
     "stylelint.vscode-stylelint",
-    "esbenp.prettier-vscode"
+    "esbenp.prettier-vscode",
+    "charliermarsh.ruff",
+    "editorconfig.editorconfig"
   ]
 }

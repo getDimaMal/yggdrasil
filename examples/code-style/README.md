@@ -32,7 +32,8 @@ npm ci --prefix web
 npm run typecheck:examples --prefix web
 web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 examples/code-style/typescript.tsx
 web/node_modules/.bin/stylelint --config web/stylelint.config.mjs --max-warnings 0 examples/code-style/StylesExample.module.scss
-web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.tsx examples/code-style/StylesExample.module.scss examples/code-style/tsconfig.json
+web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.tsx examples/code-style/StylesExample.module.scss
+npm run format:json:check --prefix web
 ```
 
 The example has its own `tsconfig.json` extending the web configuration. `npm ci --prefix web` creates an ignored local link from `examples/code-style/node_modules` to `web/node_modules` (a junction on Windows), so the editor and TypeScript resolve the real dependencies and Vite SCSS declarations without a second installation. For existing installations or installs with lifecycle scripts disabled, run `npm run setup:examples --prefix web` once. The link helper never replaces an existing unrelated directory or link. Type checking emits no files and the example remains outside the application build and test discovery.

@@ -1,34 +1,18 @@
 {
   "js/ts.tsdk.path": "web/node_modules/typescript/lib",
-  "eslint.workingDirectories": [
-    {
-      "directory": "web",
-      "changeProcessCWD": true
-    }
-  ],
-  "stylelint.validate": [
-    "css",
-    "scss"
-  ],
+  "eslint.workingDirectories": [{"directory": "web", "changeProcessCWD": true}],
+  "stylelint.validate": ["css", "scss"],
   "stylelint.configFile": "web/stylelint.config.mjs",
   "prettier.configPath": "web/.prettierrc.json",
   "prettier.prettierPath": "web/node_modules/prettier",
-  "[javascript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[javascriptreact]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[typescriptreact]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[scss]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[css]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  }
+  "prettier.ignorePath": ".prettierignore",
+  "[python]": {"editor.defaultFormatter": "charliermarsh.ruff"},
+  "[javascript]": {"editor.defaultFormatter": "esbenp.prettier-vscode"},
+  "[javascriptreact]": {"editor.defaultFormatter": "esbenp.prettier-vscode"},
+  "[typescript]": {"editor.defaultFormatter": "esbenp.prettier-vscode"},
+  "[typescriptreact]": {"editor.defaultFormatter": "esbenp.prettier-vscode"},
+  "[scss]": {"editor.defaultFormatter": "esbenp.prettier-vscode"},
+  "[css]": {"editor.defaultFormatter": "esbenp.prettier-vscode"},
+  "[json]": {"editor.defaultFormatter": "esbenp.prettier-vscode", "editor.formatOnSave": false},
+  "[jsonc]": {"editor.formatOnSave": false}
 }
