@@ -4,16 +4,7 @@
   "singleQuote": false,
   "bracketSpacing": false,
   "trailingComma": "all",
-  "overrides": [
-    {
-      "files": [
-        "*.json"
-      ],
-      "options": {
-        "tabWidth": 2
-      }
-    }
-  ],
+  "overrides": [{"files": ["*.json"], "options": {"tabWidth": 2}}],
   "jsxSingleQuote": false,
   "useTabs": false,
   "endOfLine": "lf",

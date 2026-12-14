@@ -10,8 +10,8 @@
 import {BlockConnection, MultipointConnection} from "@gravity-ui/graph";
 import type {ColumnDef} from "@gravity-ui/table/tanstack";
 import {Button, Label, Loader, Select, Text, TextInput} from "@gravity-ui/uikit";
-import {useEffect, useMemo, useState} from "react";
 import type {Dispatch, SetStateAction} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vitest";
 
 import styles from "./styles.module.scss";
@@ -31,7 +31,7 @@ export interface MapEdge {
     id: string;
     source: string;
     target: string;
-    type: 'contains' | 'prerequisite';
+    type: "contains" | "prerequisite";
 }
 
 export interface MapData {
@@ -61,25 +61,30 @@ type LoadState =
     | {status: "error"; message: string};
 
 // A03 — compact objects, destructured arguments, callbacks and collections (filterGraph.ts).
-export const defaultFilters: Filters = {search: '', domain: null, level: null};
+export const defaultFilters: Filters = {search: "", domain: null, level: null};
 
 export function getFilterOptions(map: MapData) {
     return {
-        domains: [...new Set(map.nodes.map((node) => node.domain))].sort((a, b) => a.localeCompare(b, 'ru')),
+        domains: [...new Set(map.nodes.map((node) => node.domain))].sort((a, b) =>
+            a.localeCompare(b, "ru"),
+        ),
         levels: [...new Set(map.nodes.map((node) => node.level))],
     };
 }
 
 export function filterGraph({nodes, edges}: MapData, filters: Filters) {
-    const query = filters.search.trim().toLocaleLowerCase('ru');
+    const query = filters.search.trim().toLocaleLowerCase("ru");
     const visibleNodes = nodes.filter(
         (node) =>
             (filters.domain === null || node.domain === filters.domain) &&
             (filters.level === null || node.level === filters.level) &&
-            (node.name.toLocaleLowerCase('ru').includes(query) || node.id.toLocaleLowerCase('ru').includes(query)),
+            (node.name.toLocaleLowerCase("ru").includes(query) ||
+                node.id.toLocaleLowerCase("ru").includes(query)),
     );
     const visibleIds = new Set(visibleNodes.map((node) => node.id));
-    const visibleEdges = edges.filter((edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target));
+    const visibleEdges = edges.filter(
+        (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
+    );
 
     return {nodes: visibleNodes, edges: visibleEdges, visibleIds};
 }
@@ -89,7 +94,7 @@ export function indexNodes(nodes: MapNode[]) {
     return new Map(nodes.map((node) => [node.id, node]));
 }
 
-export type NodeRelation = 'child' | 'parent' | 'dependent' | 'prerequisite';
+export type NodeRelation = "child" | "parent" | "dependent" | "prerequisite";
 
 export function getNodeDetails(
     node: MapNode | undefined,
@@ -109,7 +114,13 @@ export function getNodeDetails(
         const outgoing = edge.source === node.id;
         const other = nodesById.get(outgoing ? edge.target : edge.source);
         const relation: NodeRelation =
-            edge.type === 'contains' ? (outgoing ? 'child' : 'parent') : outgoing ? 'dependent' : 'prerequisite';
+            edge.type === "contains"
+                ? outgoing
+                    ? "child"
+                    : "parent"
+                : outgoing
+                  ? "dependent"
+                  : "prerequisite";
 
         return other ? [{edgeId: edge.id, node: other, relation}] : [];
     });
@@ -121,10 +132,10 @@ export function getGraphFocus(selectedId: string, edges: MapEdge[]) {
     const nodeIds = new Set([selectedId]);
     const edgeIds = new Set<string>();
     const hierarchy = {source: new Map<string, MapEdge[]>(), target: new Map<string, MapEdge[]>()};
-    const directions = ['source', 'target'] as const;
+    const directions = ["source", "target"] as const;
 
     for (const edge of edges) {
-        if (edge.type === 'contains') {
+        if (edge.type === "contains") {
             for (const direction of directions) {
                 const nodeId = edge[direction];
                 const adjacent = hierarchy[direction].get(nodeId) ?? [];
@@ -139,7 +150,7 @@ export function getGraphFocus(selectedId: string, edges: MapEdge[]) {
 
     // Follow ancestors and descendants separately so siblings stay outside the branch.
     for (const direction of directions) {
-        const otherEnd = direction === 'source' ? 'target' : 'source';
+        const otherEnd = direction === "source" ? "target" : "source";
         const visited = new Set([selectedId]);
         const queue = [selectedId];
         for (const nodeId of queue) {
@@ -160,25 +171,27 @@ export function getGraphFocus(selectedId: string, edges: MapEdge[]) {
 
 // A05 — type guards, asynchronous loading and error handling (loadGraph.ts).
 function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+    return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isNode(value: unknown): value is MapNode {
     return (
         isRecord(value) &&
-        ['id', 'name', 'domain', 'level', 'type', 'description'].every((field) => typeof value[field] === 'string') &&
+        ["id", "name", "domain", "level", "type", "description"].every(
+            (field) => typeof value[field] === "string",
+        ) &&
         Array.isArray(value.externalCodes) &&
-        value.externalCodes.every((code: unknown) => typeof code === 'string')
+        value.externalCodes.every((code: unknown) => typeof code === "string")
     );
 }
 
 function isEdge(value: unknown): value is MapEdge {
     return (
         isRecord(value) &&
-        typeof value.id === 'string' &&
-        typeof value.source === 'string' &&
-        typeof value.target === 'string' &&
-        (value.type === 'contains' || value.type === 'prerequisite')
+        typeof value.id === "string" &&
+        typeof value.source === "string" &&
+        typeof value.target === "string" &&
+        (value.type === "contains" || value.type === "prerequisite")
     );
 }
 
@@ -193,7 +206,7 @@ export async function loadGraph(url: string, signal: AbortSignal): Promise<MapDa
         value = await response.json();
     } catch (error) {
         if (error instanceof SyntaxError) {
-            throw new Error('Файл карты содержит некорректный JSON.');
+            throw new Error("Файл карты содержит некорректный JSON.");
         }
         throw error;
     }
@@ -202,14 +215,14 @@ export async function loadGraph(url: string, signal: AbortSignal): Promise<MapDa
         !isRecord(value) ||
         !isRecord(value.metadata) ||
         value.metadata.schemaVersion !== 1 ||
-        typeof value.metadata.source !== 'string' ||
-        typeof value.metadata.isMock !== 'boolean' ||
+        typeof value.metadata.source !== "string" ||
+        typeof value.metadata.isMock !== "boolean" ||
         !Array.isArray(value.nodes) ||
         !value.nodes.every(isNode) ||
         !Array.isArray(value.edges) ||
         !value.edges.every(isEdge)
     ) {
-        throw new Error('Файл карты не соответствует схеме Yggdrasil версии 1.');
+        throw new Error("Файл карты не соответствует схеме Yggdrasil версии 1.");
     }
 
     const nodeIds = new Set(value.nodes.map((node) => node.id));
@@ -219,37 +232,37 @@ export async function loadGraph(url: string, signal: AbortSignal): Promise<MapDa
         edgeIds.size !== value.edges.length ||
         value.edges.some((edge) => !nodeIds.has(edge.source) || !nodeIds.has(edge.target))
     ) {
-        throw new Error('В файле карты есть повторяющиеся ID или связи с отсутствующими узлами.');
+        throw new Error("В файле карты есть повторяющиеся ID или связи с отсутствующими узлами.");
     }
 
     return {
-        metadata: {
-            schemaVersion: 1,
-            source: value.metadata.source,
-            isMock: value.metadata.isMock,
-        },
+        metadata: {schemaVersion: 1, source: value.metadata.source, isMock: value.metadata.isMock},
         nodes: value.nodes,
         edges: value.edges,
     };
 }
 
 // A06 — generic types, typed callbacks, JSX cell renderers and adapters (atlas.adapter.tsx).
-const collator = new Intl.Collator('ru', {numeric: true});
+const collator = new Intl.Collator("ru", {numeric: true});
 
 export const defaultNodeColumn: Partial<ColumnDef<MapNode>> = {
-    sortingFn: (left, right, column) => collator.compare(left.getValue<string>(column), right.getValue<string>(column)),
+    sortingFn: (left, right, column) =>
+        collator.compare(left.getValue<string>(column), right.getValue<string>(column)),
 };
 
 export function getNodeId(node: MapNode) {
     return node.id;
 }
 
-export function createNodeColumns(selectedId: string | null, onSelect: (id: string) => void): ColumnDef<MapNode>[] {
+export function createNodeColumns(
+    selectedId: string | null,
+    onSelect: (id: string) => void,
+): ColumnDef<MapNode>[] {
     return [
-        {accessorKey: 'id', header: 'ID', size: 108},
+        {accessorKey: "id", header: "ID", size: 108},
         {
-            accessorKey: 'name',
-            header: 'Название',
+            accessorKey: "name",
+            header: "Название",
             size: 280,
             cell: ({row}) => (
                 <Button
@@ -265,20 +278,22 @@ export function createNodeColumns(selectedId: string | null, onSelect: (id: stri
                 </Button>
             ),
         },
-        {accessorKey: 'domain', header: 'Область'},
-        {accessorKey: 'level', header: 'Уровень', cell: ({row}) => row.original.level || '—'},
-        {accessorKey: 'type', header: 'Тип'},
+        {accessorKey: "domain", header: "Область"},
+        {accessorKey: "level", header: "Уровень", cell: ({row}) => row.original.level || "—"},
+        {accessorKey: "type", header: "Тип"},
     ];
 }
 
 const relationLabels: Record<NodeRelation, string> = {
-    child: 'Содержит',
-    parent: 'Родитель',
-    dependent: 'Нужно для',
-    prerequisite: 'Предварительное знание',
+    child: "Содержит",
+    parent: "Родитель",
+    dependent: "Нужно для",
+    prerequisite: "Предварительное знание",
 };
 
-export function toDetailsViewData(data: ReturnType<typeof getNodeDetails>): DetailsViewData | undefined {
+export function toDetailsViewData(
+    data: ReturnType<typeof getNodeDetails>,
+): DetailsViewData | undefined {
     if (!data) {
         return undefined;
     }
@@ -290,10 +305,10 @@ export function toDetailsViewData(data: ReturnType<typeof getNodeDetails>): Deta
         description: node.description,
         outsideSelection,
         facts: [
-            {label: 'Область', value: node.domain},
-            {label: 'Уровень', value: node.level || '—'},
-            {label: 'Тип', value: node.type},
-            {label: 'Внешние коды', value: node.externalCodes.join(', ') || '—'},
+            {label: "Область", value: node.domain},
+            {label: "Уровень", value: node.level || "—"},
+            {label: "Тип", value: node.type},
+            {label: "Внешние коды", value: node.externalCodes.join(", ") || "—"},
         ],
         related: related.map(({edgeId, node: neighbor, relation}) => ({
             edgeId,
@@ -313,10 +328,10 @@ export class GraphConnection extends MultipointConnection {
             : super.createArrowPath();
     }
 
-    override styleArrow(ctx: CanvasRenderingContext2D): {type: 'stroke'} {
+    override styleArrow(ctx: CanvasRenderingContext2D): {type: "stroke"} {
         this.setRenderStyles(ctx, this.state, false);
         ctx.setLineDash([]);
-        return {type: 'stroke'};
+        return {type: "stroke"};
     }
 }
 
@@ -356,7 +371,9 @@ export function GraphFilters({filters, domains, levels, onChange}: GraphFiltersP
                     placeholder="Все области"
                     options={domains.map((domain) => ({value: domain, content: domain}))}
                     value={filters.domain === null ? [] : [filters.domain]}
-                    onUpdate={([domain]) => onChange((current) => ({...current, domain: domain ?? null}))}
+                    onUpdate={([domain]) =>
+                        onChange((current) => ({...current, domain: domain ?? null}))
+                    }
                 />
             </div>
             <div className={styles.field}>
@@ -368,12 +385,22 @@ export function GraphFilters({filters, domains, levels, onChange}: GraphFiltersP
                     width="max"
                     hasClear
                     placeholder="Все уровни"
-                    options={levels.map((level) => ({value: level, content: level || 'Без уровня'}))}
+                    options={levels.map((level) => ({
+                        value: level,
+                        content: level || "Без уровня",
+                    }))}
                     value={filters.level === null ? [] : [filters.level]}
-                    onUpdate={([level]) => onChange((current) => ({...current, level: level ?? null}))}
+                    onUpdate={([level]) =>
+                        onChange((current) => ({...current, level: level ?? null}))
+                    }
                 />
             </div>
-            <Button size="l" view="flat" disabled={!hasFilters} onClick={() => onChange(defaultFilters)}>
+            <Button
+                size="l"
+                view="flat"
+                disabled={!hasFilters}
+                onClick={() => onChange(defaultFilters)}
+            >
                 Сбросить
             </Button>
         </div>
@@ -388,32 +415,46 @@ function AtlasContent({map}: {map: MapData}) {
     const nodesById = useMemo(() => indexNodes(map.nodes), [map]);
     const filterOptions = useMemo(() => getFilterOptions(map), [map]);
     const details = useMemo(
-        () => toDetailsViewData(
-            getNodeDetails(
-                selectedId === null ? undefined : nodesById.get(selectedId),
-                nodesById,
-                map.edges,
-                visible.visibleIds,
+        () =>
+            toDetailsViewData(
+                getNodeDetails(
+                    selectedId === null ? undefined : nodesById.get(selectedId),
+                    nodesById,
+                    map.edges,
+                    visible.visibleIds,
+                ),
             ),
-        ),
         [selectedId, nodesById, map.edges, visible.visibleIds],
     );
 
     return (
         <section className={styles.root} aria-label="Карта знаний">
             <GraphFilters filters={filters} {...filterOptions} onChange={setFilters} />
-            <Text as="h2" variant="header-2">Карта знаний</Text>
+            <Text as="h2" variant="header-2">
+                Карта знаний
+            </Text>
             <div role="status">
-                <span>Узлы {visible.nodes.length} из {map.nodes.length}</span>
-                <span>Связи {visible.edges.length} из {map.edges.length}</span>
+                <span>
+                    Узлы {visible.nodes.length} из {map.nodes.length}
+                </span>
+                <span>
+                    Связи {visible.edges.length} из {map.edges.length}
+                </span>
             </div>
             {visible.nodes.length === 0 ? (
                 <Text color="secondary">Узлы не найдены.</Text>
             ) : (
                 <ul>
                     {visible.nodes.map(({id, name}) => (
-                        <li key={id} className={id === selectedId ? styles.selected : styles.itemLabel}>
-                            <Button view="flat" selected={id === selectedId} onClick={() => setSelectedId(id)}>
+                        <li
+                            key={id}
+                            className={id === selectedId ? styles.selected : styles.itemLabel}
+                        >
+                            <Button
+                                view="flat"
+                                selected={id === selectedId}
+                                onClick={() => setSelectedId(id)}
+                            >
                                 {name}
                             </Button>
                         </li>
@@ -422,14 +463,18 @@ function AtlasContent({map}: {map: MapData}) {
             )}
             {details && (
                 <aside aria-label="Карточка узла">
-                    <Text as="h3" variant="header-1">{details.name}</Text>
+                    <Text as="h3" variant="header-1">
+                        {details.name}
+                    </Text>
                     {details.outsideSelection && <Label theme="warning">Вне текущей выборки</Label>}
                     <dl>
                         {details.facts.map(({label, value}) => (
                             <Fact key={label} label={label} value={value} />
                         ))}
                     </dl>
-                    <Button view="flat" onClick={() => setSelectedId(null)}>Закрыть</Button>
+                    <Button view="flat" onClick={() => setSelectedId(null)}>
+                        Закрыть
+                    </Button>
                 </aside>
             )}
         </section>
@@ -474,10 +519,14 @@ export function AtlasExample({mapUrl}: {mapUrl: string}) {
         return (
             <div role="alert">
                 <Text>{state.message}</Text>
-                <Button onClick={() => {
-                    setState({status: "loading"});
-                    setAttempt((current) => current + 1);
-                }}>Повторить</Button>
+                <Button
+                    onClick={() => {
+                        setState({status: "loading"});
+                        setAttempt((current) => current + 1);
+                    }}
+                >
+                    Повторить
+                </Button>
             </div>
         );
     }
@@ -486,36 +535,41 @@ export function AtlasExample({mapUrl}: {mapUrl: string}) {
 }
 
 // A10 — typed fixtures, entity-based suites, parameterized tests and mocks (knowledgeGraph/tests).
-function node(id: string, name: string, domain: string, level: string, type = 'topic'): MapNode {
-    return {id, name, domain, level, type, description: '', externalCodes: []};
+function node(id: string, name: string, domain: string, level: string, type = "topic"): MapNode {
+    return {id, name, domain, level, type, description: "", externalCodes: []};
 }
 
-function edge(id: string, source: string, target: string, type: MapEdge['type'] = 'contains'): MapEdge {
+function edge(
+    id: string,
+    source: string,
+    target: string,
+    type: MapEdge["type"] = "contains",
+): MapEdge {
     return {id, source, target, type};
 }
 
 export function createGraphFixture(): MapData {
     return {
-        metadata: {schemaVersion: 1, source: 'unit-fixture', isMock: true},
+        metadata: {schemaVersion: 1, source: "unit-fixture", isMock: true},
         nodes: [
-            node('math', 'Математика', 'Mathematics', '', 'domain'),
-            node('linear', 'Линейная алгебра', 'Mathematics', 'Bachelor', 'discipline'),
-            node('vectors', 'Векторы', 'Mathematics', 'Bachelor'),
-            node('eigen', 'Собственные значения', 'Mathematics', 'Bachelor'),
-            node('spectral', 'Спектральное разложение', 'Mathematics', 'Master'),
-            node('physics', 'Физика', 'Physics', '', 'domain'),
-            node('motion', 'Движение', 'Physics', 'Foundation'),
-            node('states', 'Состояния', 'Physics', 'Bachelor'),
+            node("math", "Математика", "Mathematics", "", "domain"),
+            node("linear", "Линейная алгебра", "Mathematics", "Bachelor", "discipline"),
+            node("vectors", "Векторы", "Mathematics", "Bachelor"),
+            node("eigen", "Собственные значения", "Mathematics", "Bachelor"),
+            node("spectral", "Спектральное разложение", "Mathematics", "Master"),
+            node("physics", "Физика", "Physics", "", "domain"),
+            node("motion", "Движение", "Physics", "Foundation"),
+            node("states", "Состояния", "Physics", "Bachelor"),
         ],
         edges: [
-            edge('math-linear', 'math', 'linear'),
-            edge('linear-vectors', 'linear', 'vectors'),
-            edge('linear-eigen', 'linear', 'eigen'),
-            edge('eigen-spectral', 'eigen', 'spectral'),
-            edge('physics-motion', 'physics', 'motion'),
-            edge('physics-states', 'physics', 'states'),
-            edge('motion-eigen', 'motion', 'eigen', 'prerequisite'),
-            edge('eigen-states', 'eigen', 'states', 'prerequisite'),
+            edge("math-linear", "math", "linear"),
+            edge("linear-vectors", "linear", "vectors"),
+            edge("linear-eigen", "linear", "eigen"),
+            edge("eigen-spectral", "eigen", "spectral"),
+            edge("physics-motion", "physics", "motion"),
+            edge("physics-states", "physics", "states"),
+            edge("motion-eigen", "motion", "eigen", "prerequisite"),
+            edge("eigen-states", "eigen", "states", "prerequisite"),
         ],
     };
 }
@@ -530,7 +584,11 @@ describe("filterGraph", () => {
         const result = filterGraph(map, {...defaultFilters, domain});
 
         expect(result.nodes.every((node) => node.domain === domain)).toBe(true);
-        expect(result.edges.every((edge) => result.visibleIds.has(edge.source) && result.visibleIds.has(edge.target))).toBe(true);
+        expect(
+            result.edges.every(
+                (edge) => result.visibleIds.has(edge.source) && result.visibleIds.has(edge.target),
+            ),
+        ).toBe(true);
     });
 });
 

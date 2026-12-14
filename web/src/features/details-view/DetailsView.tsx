@@ -1,6 +1,6 @@
-import {Button, Label, Text} from '@gravity-ui/uikit';
+import {Button, Label, Text} from "@gravity-ui/uikit";
 
-import styles from './DetailsView.module.scss';
+import styles from "./DetailsView.module.scss";
 
 export interface DetailsViewData {
     id: string;
@@ -24,7 +24,12 @@ export function DetailsView({data, onSelect}: DetailsViewProps) {
                     Карточка узла
                 </Text>
                 {data && (
-                    <Button view="flat" size="s" aria-label="Закрыть карточку узла" onClick={() => onSelect(null)}>
+                    <Button
+                        view="flat"
+                        size="s"
+                        aria-label="Закрыть карточку узла"
+                        onClick={() => onSelect(null)}
+                    >
                         Закрыть
                     </Button>
                 )}
@@ -44,7 +49,7 @@ export function DetailsView({data, onSelect}: DetailsViewProps) {
                         ))}
                     </dl>
                     <Text as="p" variant="body-2" className={styles.description}>
-                        {data.description || 'Описание отсутствует.'}
+                        {data.description || "Описание отсутствует."}
                     </Text>
                     <section className={styles.related} aria-labelledby="related-title">
                         <Text as="h4" id="related-title" variant="subheader-1">

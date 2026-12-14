@@ -1,10 +1,11 @@
-import {readdirSync, readFileSync} from 'node:fs';
-import {basename, dirname, relative, resolve, sep} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import ts from 'typescript';
+import {readdirSync, readFileSync} from "node:fs";
+import {basename, dirname, relative, resolve, sep} from "node:path";
+import {fileURLToPath} from "node:url";
 
-const src = fileURLToPath(new URL('../src/', import.meta.url));
-const graphAsset = resolve(src, '../../knowledge/graph.json');
+import ts from "typescript";
+
+const src = fileURLToPath(new URL("../src/", import.meta.url));
+const graphAsset = resolve(src, "../../knowledge/graph.json");
 
 function* sourceFiles(directory) {
     for (const entry of readdirSync(directory, {withFileTypes: true})) {
@@ -19,26 +20,26 @@ function* sourceFiles(directory) {
 
 function owner(path) {
     const parts = relative(src, path).split(sep);
-    if (parts[0] === '..') {
+    if (parts[0] === "..") {
         return null;
     }
-    if (parts[0] === 'core') {
-        return 'core';
+    if (parts[0] === "core") {
+        return "core";
     }
-    if (parts[0] === 'features' || parts[0] === 'pages') {
-        return parts.slice(0, 2).join('/');
+    if (parts[0] === "features" || parts[0] === "pages") {
+        return parts.slice(0, 2).join("/");
     }
-    return 'app';
+    return "app";
 }
 
 function permitted(from, to) {
-    if (from === to || to === 'core') {
+    if (from === to || to === "core") {
         return true;
     }
-    if (from === 'app') {
-        return to?.startsWith('pages/');
+    if (from === "app") {
+        return to?.startsWith("pages/");
     }
-    return from?.startsWith('pages/') && to?.startsWith('features/');
+    return from?.startsWith("pages/") && to?.startsWith("features/");
 }
 
 function* scriptImports(file) {
@@ -46,7 +47,10 @@ function* scriptImports(file) {
         let specifier;
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             specifier = node.moduleSpecifier;
-        } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+        } else if (
+            ts.isCallExpression(node) &&
+            node.expression.kind === ts.SyntaxKind.ImportKeyword
+        ) {
             specifier = node.arguments[0];
         } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
             specifier = node.argument.literal;
@@ -76,39 +80,42 @@ const dependencies = new Map(paths.map((path) => [path, new Set()]));
 function resolveSource(target) {
     return [
         target,
-        ...['.ts', '.tsx', '.js', '.jsx', '.scss'].map((extension) => target + extension),
-        resolve(dirname(target), '_' + basename(target) + '.scss'),
-        ...['index.ts', 'index.tsx', 'index.js', 'index.jsx'].map((name) => resolve(target, name)),
+        ...[".ts", ".tsx", ".js", ".jsx", ".scss"].map((extension) => target + extension),
+        resolve(dirname(target), "_" + basename(target) + ".scss"),
+        ...["index.ts", "index.tsx", "index.js", "index.jsx"].map((name) => resolve(target, name)),
     ].find((candidate) => known.has(candidate));
 }
 
 function isModule(ownerName) {
-    return ownerName?.startsWith('features/') || ownerName?.startsWith('pages/');
+    return ownerName?.startsWith("features/") || ownerName?.startsWith("pages/");
 }
 
 function publicIndex(ownerName) {
-    return resolve(src, ownerName, 'index.ts');
+    return resolve(src, ownerName, "index.ts");
 }
 
 function isTestOnly(path) {
-    return relative(src, path).split(sep).includes('tests') || /\.(?:test|spec|fixture|mock)\.[jt]sx?$/.test(path);
+    return (
+        relative(src, path).split(sep).includes("tests") ||
+        /\.(?:test|spec|fixture|mock)\.[jt]sx?$/.test(path)
+    );
 }
 
 function importViolation(from, to, resolved, specifier) {
     if (!resolved || !permitted(from, to)) {
-        return 'unresolved or forbidden dependency';
+        return "unresolved or forbidden dependency";
     }
     if (from === to) {
         if (isModule(from) && resolved === publicIndex(from)) {
-            return 'internal imports must not use their own public API';
+            return "internal imports must not use their own public API";
         }
-        return specifier.startsWith('.') ? null : 'use a relative import within the owner';
+        return specifier.startsWith(".") ? null : "use a relative import within the owner";
     }
-    if (!specifier.startsWith('@/')) {
-        return 'use the @/ alias between owners';
+    if (!specifier.startsWith("@/")) {
+        return "use the @/ alias between owners";
     }
-    if (isModule(to) && (resolved !== publicIndex(to) || specifier !== '@/' + to)) {
-        return 'import the public module API, not an internal file';
+    if (isModule(to) && (resolved !== publicIndex(to) || specifier !== "@/" + to)) {
+        return "import the public module API, not an internal file";
     }
     return null;
 }
@@ -118,13 +125,15 @@ let checked = 0;
 const moduleOwners = new Set(paths.map(owner).filter(isModule));
 for (const moduleOwner of moduleOwners) {
     if (!known.has(publicIndex(moduleOwner))) {
-        errors.push(moduleOwner + ': missing index.ts public API');
+        errors.push(moduleOwner + ": missing index.ts public API");
     }
 }
 for (const path of paths) {
-    const source = readFileSync(path, 'utf8');
+    const source = readFileSync(path, "utf8");
     const from = owner(path);
-    const file = path.endsWith('.scss') ? null : ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+    const file = path.endsWith(".scss")
+        ? null
+        : ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
 
     const imports = file ? scriptImports(file) : styleImports(source);
     for (const specifier of imports) {
@@ -135,22 +144,26 @@ for (const path of paths) {
                 specifier,
             )
         ) {
-            errors.push(`${relative(src, path)} -> ${specifier}: production code must not import test libraries`);
+            errors.push(
+                `${relative(src, path)} -> ${specifier}: production code must not import test libraries`,
+            );
             continue;
         }
-        const aliased = specifier.startsWith('@/');
-        const local = specifier.startsWith('.');
-        if (!file && specifier.startsWith('/')) {
-            errors.push(`${relative(src, path)} -> ${specifier}: use a relative import or the @/ alias`);
+        const aliased = specifier.startsWith("@/");
+        const local = specifier.startsWith(".");
+        if (!file && specifier.startsWith("/")) {
+            errors.push(
+                `${relative(src, path)} -> ${specifier}: use a relative import or the @/ alias`,
+            );
             continue;
         }
         if (!aliased && !local) {
             continue;
         }
 
-        const request = specifier.split('?')[0];
+        const request = specifier.split("?")[0];
         const target = aliased ? resolve(src, request.slice(2)) : resolve(dirname(path), request);
-        if (local && target === graphAsset && from?.startsWith('pages/')) {
+        if (local && target === graphAsset && from?.startsWith("pages/")) {
             continue;
         }
 
@@ -158,7 +171,7 @@ for (const path of paths) {
         const resolved = resolveSource(target);
         const violation =
             resolved && !isTestOnly(path) && isTestOnly(resolved)
-                ? 'production code must not import test-only files'
+                ? "production code must not import test-only files"
                 : importViolation(from, resolved ? owner(resolved) : null, resolved, specifier);
         if (violation) {
             errors.push(`${relative(src, path)} -> ${specifier}: ${violation}`);
@@ -172,8 +185,10 @@ const visited = new Set();
 const active = new Set();
 function checkCycles(path, trail) {
     if (active.has(path)) {
-        const cycle = [...trail.slice(trail.indexOf(path)), path].map((file) => relative(src, file));
-        errors.push('Circular dependency: ' + cycle.join(' -> '));
+        const cycle = [...trail.slice(trail.indexOf(path)), path].map((file) =>
+            relative(src, file),
+        );
+        errors.push("Circular dependency: " + cycle.join(" -> "));
         return;
     }
     if (visited.has(path)) {
@@ -193,8 +208,10 @@ for (const path of paths) {
 }
 
 if (errors.length) {
-    console.error('Invalid Atlas module dependencies:\n' + errors.join('\n'));
+    console.error("Invalid Atlas module dependencies:\n" + errors.join("\n"));
     process.exitCode = 1;
 } else {
-    console.log(`Atlas architecture: ${checked} internal dependencies verified; public APIs valid; no cycles.`);
+    console.log(
+        `Atlas architecture: ${checked} internal dependencies verified; public APIs valid; no cycles.`,
+    );
 }

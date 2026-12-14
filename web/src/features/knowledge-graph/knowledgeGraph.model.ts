@@ -12,7 +12,7 @@ export interface MapEdge {
     id: string;
     source: string;
     target: string;
-    type: 'contains' | 'prerequisite';
+    type: "contains" | "prerequisite";
 }
 
 export interface MapData {

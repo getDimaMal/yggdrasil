@@ -1,1 +1,1 @@
-export {AtlasPage} from './AtlasPage';
+export {AtlasPage} from "./AtlasPage";

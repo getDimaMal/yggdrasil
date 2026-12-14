@@ -1,6 +1,6 @@
-import type {TBlock, TMultipointConnection, TRect} from '@gravity-ui/graph';
+import type {TBlock, TMultipointConnection, TRect} from "@gravity-ui/graph";
 
-import type {GraphEdge, GraphNode} from './graphView.model';
+import type {GraphEdge, GraphNode} from "./graphView.model";
 
 const BLOCK_WIDTH = 235;
 const BLOCK_HEIGHT = 32;
@@ -12,15 +12,15 @@ const BAND_PADDING = 18;
 const BAND_GAP = 42;
 
 export const EDGE_COLORS = {
-    hierarchy: '#87968f',
-    dependency: '#307f70',
-    crossGroupDependency: '#805ba2',
+    hierarchy: "#87968f",
+    dependency: "#307f70",
+    crossGroupDependency: "#805ba2",
 };
 
 const HIGHLIGHTED_EDGE_COLORS = {
-    hierarchy: '#236450',
-    dependency: '#167564',
-    crossGroupDependency: '#75419a',
+    hierarchy: "#236450",
+    dependency: "#167564",
+    crossGroupDependency: "#75419a",
 };
 
 interface PositionedBlock {
@@ -34,13 +34,16 @@ interface Band {
     rect: TRect;
 }
 
-export function blockConnectionPoint({x, y, height}: Pick<TBlock, 'x' | 'y' | 'height'>, direction: 'in' | 'out') {
-    return {x, y: y + height * (direction === 'out' ? 0.75 : 0.5)};
+export function blockConnectionPoint(
+    {x, y, height}: Pick<TBlock, "x" | "y" | "height">,
+    direction: "in" | "out",
+) {
+    return {x, y: y + height * (direction === "out" ? 0.75 : 0.5)};
 }
 
 function hierarchyRoute(source: PositionedBlock, target: PositionedBlock, targetBandTop: number) {
-    const start = blockConnectionPoint(source.block, 'out');
-    const end = blockConnectionPoint(target.block, 'in');
+    const start = blockConnectionPoint(source.block, "out");
+    const end = blockConnectionPoint(target.block, "in");
     const trackOffset = Math.max(16, 48 - source.depth * 9);
     const sourceTrack = start.x - trackOffset;
 
@@ -61,7 +64,11 @@ function hierarchyRoute(source: PositionedBlock, target: PositionedBlock, target
     ];
 }
 
-export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrder: readonly string[]) {
+export function toGraphEntities(
+    nodes: GraphNode[],
+    edges: GraphEdge[],
+    bandOrder: readonly string[],
+) {
     const byId = new Map(nodes.map((node) => [node.id, node]));
     const byGroup = new Map<string, GraphNode[]>();
     for (const node of nodes) {
@@ -73,7 +80,10 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
     const children = new Map<string, string[]>();
     const hasParent = new Set<string>();
     for (const edge of edges) {
-        if (edge.kind === 'hierarchy' && byId.get(edge.source)?.group === byId.get(edge.target)?.group) {
+        if (
+            edge.kind === "hierarchy" &&
+            byId.get(edge.source)?.group === byId.get(edge.target)?.group
+        ) {
             const siblings = children.get(edge.source) ?? [];
             siblings.push(edge.target);
             children.set(edge.source, siblings);
@@ -102,12 +112,15 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
                 if (!node) {
                     continue;
                 }
-                const branchId = node.kind === 'branch' ? node.id : next.branchId;
+                const branchId = node.kind === "branch" ? node.id : next.branchId;
                 const previous = lastRowByBand.get(node.band);
                 const gap = previous && previous.branchId !== branchId ? BRANCH_GAP : 0;
                 const y = previous ? previous.y + ROW_HEIGHT + gap : 0;
                 lastRowByBand.set(node.band, {y, branchId});
-                maxHeightByBand.set(node.band, Math.max(y + BLOCK_HEIGHT, maxHeightByBand.get(node.band) ?? 0));
+                maxHeightByBand.set(
+                    node.band,
+                    Math.max(y + BLOCK_HEIGHT, maxHeightByBand.get(node.band) ?? 0),
+                );
                 placed.set(node.id, {
                     depth: next.depth,
                     band: node.band,
@@ -147,7 +160,7 @@ export function toGraphEntities(nodes: GraphNode[], edges: GraphEdge[], bandOrde
     }
 
     const connections = edges.map((edge) => {
-        const dependency = edge.kind !== 'hierarchy';
+        const dependency = edge.kind !== "hierarchy";
         const kind = edge.kind;
         const source = placed.get(edge.source);
         const target = placed.get(edge.target);

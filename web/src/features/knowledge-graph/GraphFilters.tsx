@@ -1,10 +1,10 @@
-import type {Dispatch, SetStateAction} from 'react';
-import {Button, Select, TextInput} from '@gravity-ui/uikit';
+import {Button, Select, TextInput} from "@gravity-ui/uikit";
+import type {Dispatch, SetStateAction} from "react";
 
-import {defaultFilters} from './filterGraph';
-import type {Filters} from './knowledgeGraph.model';
+import {defaultFilters} from "./filterGraph";
+import type {Filters} from "./knowledgeGraph.model";
 
-import styles from './GraphFilters.module.scss';
+import styles from "./GraphFilters.module.scss";
 
 interface GraphFiltersProps {
     filters: Filters;
@@ -41,7 +41,9 @@ export function GraphFilters({filters, domains, levels, onChange}: GraphFiltersP
                     placeholder="Все области"
                     options={domains.map((domain) => ({value: domain, content: domain}))}
                     value={filters.domain === null ? [] : [filters.domain]}
-                    onUpdate={([domain]) => onChange((current) => ({...current, domain: domain ?? null}))}
+                    onUpdate={([domain]) =>
+                        onChange((current) => ({...current, domain: domain ?? null}))
+                    }
                 />
             </div>
             <div className={styles.field}>
@@ -53,12 +55,22 @@ export function GraphFilters({filters, domains, levels, onChange}: GraphFiltersP
                     width="max"
                     hasClear
                     placeholder="Все уровни"
-                    options={levels.map((level) => ({value: level, content: level || 'Без уровня'}))}
+                    options={levels.map((level) => ({
+                        value: level,
+                        content: level || "Без уровня",
+                    }))}
                     value={filters.level === null ? [] : [filters.level]}
-                    onUpdate={([level]) => onChange((current) => ({...current, level: level ?? null}))}
+                    onUpdate={([level]) =>
+                        onChange((current) => ({...current, level: level ?? null}))
+                    }
                 />
             </div>
-            <Button size="l" view="flat" disabled={!hasFilters} onClick={() => onChange(defaultFilters)}>
+            <Button
+                size="l"
+                view="flat"
+                disabled={!hasFilters}
+                onClick={() => onChange(defaultFilters)}
+            >
                 Сбросить
             </Button>
         </div>
