@@ -53,12 +53,12 @@ def validate_runner_bundle(bundle, batch, claim_commit, *, experiment):
     )
 
 
-def receipt_lines(bundle, batch, claim_commit, *, experiment):
+def encode_runner_receipt(bundle, batch, claim_commit, *, experiment):
     validate_runner_bundle(bundle, batch, claim_commit, experiment=experiment)
     return encode_receipt_lines(bundle)
 
 
-class PublicationService:
+class ExecutionPublicationService:
     """Verify observed receipts and assemble reviewed journal result transitions."""
 
     def __init__(self, verify_observation_continuity):

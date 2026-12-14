@@ -1,7 +1,6 @@
 """Compose Auditor services and independently reviewed experiment inputs."""
 
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 
 from features.inventory import (
@@ -14,10 +13,10 @@ from features.inventory import (
 from auditor import journal
 from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
 from auditor.execution import (
+    ExecutionPublicationService,
+    ExecutionRunnerService,
+    ExecutionService,
     GitHubAdapter,
-    PublicationService,
-    admit_activation,
-    run,
     verify_runner_context,
 )
 from auditor.experiment import (
@@ -45,7 +44,7 @@ def compose_github():
 
 
 def compose_publication():
-    return PublicationService(compose_github().verify_observation_continuity)
+    return ExecutionPublicationService(compose_github().verify_observation_continuity)
 
 
 def compose_experiment_services(experiment, *, github=None):
@@ -145,27 +144,16 @@ def compose_owner(store, *, experiment, context):
         authorization=authorization,
         expected_checks=journal_checks(experiment, context.identity),
         github=github,
-        publication=PublicationService(github.verify_observation_continuity),
-    )
-
-
-def compose_admission(experiment):
-    return partial(
-        admit_activation,
-        experiment=experiment,
-        authorization=compose_authorization(experiment),
-        compose_store=compose_journal,
-        max_config_bytes=MAX_CONFIG_BYTES,
+        publication=ExecutionPublicationService(github.verify_observation_continuity),
     )
 
 
 def compose_runner(experiment):
     planning, authorization = compose_experiment_services(experiment)
-    return partial(
-        run,
-        experiment=experiment,
-        planning=planning,
-        authorization=authorization,
+    return ExecutionRunnerService(
+        experiment,
+        ExecutionService(experiment, planning),
+        authorization,
         compose_store=compose_journal,
         max_config_bytes=MAX_CONFIG_BYTES,
         review_profile=require_reviewed_profile,

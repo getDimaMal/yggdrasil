@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from auditor.auditor_composition import compose_active_experiment, compose_admission, compose_runner
+from auditor.auditor_composition import compose_active_experiment, compose_runner
 from auditor.auditor_utils import require
 from auditor.execution import read_checkout, read_event
 from auditor.experiment import MAX_CONFIG_BYTES, ExperimentService, LearningCommonsAdapter
@@ -70,7 +70,7 @@ def compose_workflow(*, root, env):
 
 def workflow_preflight(*, experiment, context, env):
     """Credential-free admission using actual checkout and remote reservation."""
-    store, _, before, binding = compose_admission(experiment)(
+    store, _, before, binding = compose_runner(experiment).admit_activation(
         context=context,
         env=env,
         read_checkout=lambda: read_checkout(
@@ -86,7 +86,7 @@ def main(*, experiment=None, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(type(experiment) is ExperimentService, "execution_experiment_missing")
     source = LearningCommonsAdapter()
-    return compose_runner(experiment)(
+    return compose_runner(experiment).run(
         context=context,
         source_stream=source.stream_source,
         verify_node=source.verify_node,
