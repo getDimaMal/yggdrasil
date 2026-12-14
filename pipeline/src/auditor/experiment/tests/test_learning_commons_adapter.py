@@ -65,7 +65,9 @@ class TestLearningCommonsAdapter(unittest.TestCase):
             "case_uri": "uri",
             "description_sha256": sha256(props["description"].encode()).hexdigest(),
         }
-        self.assertEqual(adapter.verify_node(node, props, source_version="v1"), props["description"])
+        self.assertEqual(
+            adapter.verify_node(node, props, source_version="v1"), props["description"]
+        )
         for changes in (
             {"license": "restricted"},
             {"attributionStatement": "Other"},
