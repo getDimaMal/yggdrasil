@@ -16,9 +16,9 @@ A modular monolith with explicit composition:
 | `services/` | Execution and publication |
 | `owner_service.py` | Owner orchestration and reviewed journal composition |
 | `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
-| `experiment_composition.py` | Binds experiment planning/authorization to journal and observation operations |
+| `auditor_composition.py` | Composes experiment inputs, planning, authorization and evidence verification |
 | `storage/` | Local SQLite attempt ledger |
-| `controllers/` | Composition, owner commands and runner entry point |
+| `controllers/` | Owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
 Models and protocols are pure. `ExperimentService` receives the scientific method and source operations explicitly; `ExperimentManifestService` receives a repository-bound inventory from composition. `LearningCommonsAdapter` is a transitional source-specific reader for reconstruction of the existing pinned experiments; it accepts an injected opener. It is not a permanent scientific Auditor responsibility. The current reader and verification safeguards remain required by the existing experiment contracts. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.

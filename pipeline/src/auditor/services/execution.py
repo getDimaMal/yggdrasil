@@ -9,7 +9,6 @@ import math
 from datetime import datetime, timezone
 
 from auditor.auditor_utils import ValidationError, digest, encode, require, utc
-from auditor.experiment_composition import compose_planning
 from auditor.models.infrastructure import TransportPolicy
 from auditor.models.wire import FAILURES, failure, receipt_usage_counts
 from auditor.storage.ledger import AttemptLedger
@@ -18,9 +17,9 @@ from auditor.storage.ledger import AttemptLedger
 # provider rolling windows even when the prior request takes time.
 
 
-def verify_plan(plan, prepared, *, experiment):
+def verify_plan(plan, prepared, *, experiment, planning):
     policy = experiment.profile.policy
-    expected = compose_planning(experiment).build_experiment_plan(
+    expected = planning.build_experiment_plan(
         prepared,
         activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"],
@@ -87,6 +86,7 @@ def _execute_batch(
     ledger_path,
     *,
     experiment,
+    planning,
     post,
     clock,
     sleep,
@@ -104,7 +104,7 @@ def _execute_batch(
     require(type(transport) is TransportPolicy, "runtime_transport_policy")
     policy = experiment.profile.policy
     prepared = tuple(prepared)
-    verify_plan(plan, prepared, experiment=experiment)
+    verify_plan(plan, prepared, experiment=experiment, planning=planning)
     require(binding["plan_sha256"] == digest(encode(plan)), "academic_transport_binding")
     by_hash = {p.identity["request_sha256"]: p for p in prepared}
     ordered = [by_hash[a["identity"]["request_sha256"]] for a in plan["attempts"]]

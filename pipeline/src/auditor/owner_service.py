@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
 
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
+from auditor.auditor_composition import compose_authorization, compose_planning
 from auditor.auditor_utils import require
 from auditor.experiment import (
     ExperimentManifestService,
@@ -20,7 +21,6 @@ from auditor.experiment import (
     require_execution_context,
     require_reviewed_profile,
 )
-from auditor.experiment_composition import compose_authorization, compose_planning
 from auditor.journal import JournalChecks, JournalStorage, close_batch
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
@@ -202,7 +202,8 @@ def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, ex
         experiment=experiment,
     )
     candidate, pointer = build_publication(
-        previous, head, bundle, identity=identity, experiment=experiment
+        previous, head, bundle, identity=identity, experiment=experiment,
+        planning=compose_planning(experiment)
     )
     return candidate, bundle, pointer
 
