@@ -3,14 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from features.data_registry import path_index, resolve_data_path
+from features.data_registry import build_path_index, resolve_data_path
 
 
 class TestDataInventory(unittest.TestCase):
     def test_index_rejects_ambiguous_and_unsafe_aliases(self):
         for alias in ("data/current.json", "data/../secret", "/outside", "data\\old.json"):
             with self.subTest(alias=alias), self.assertRaises(ValueError):
-                path_index(
+                build_path_index(
                     {
                         "generated": [{"path": "data/current.json", "previous_paths": [alias]}],
                         "evidence_objects": [],

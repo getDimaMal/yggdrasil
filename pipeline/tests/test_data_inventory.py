@@ -6,10 +6,10 @@ from pathlib import Path
 
 from features.data_registry import (
     MANIFEST,
-    load_inventory,
-    path_index,
+    build_path_index,
+    load_data_inventory,
     resolve_data_path,
-    verify_experiment,
+    verify_experiment_inventory,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,14 +25,14 @@ def blob_sha(raw):
 
 class TestDataInventory(unittest.TestCase):
     def test_public_data_inventory(self):
-        manifest, local = load_inventory(ROOT)
+        manifest, local = load_data_inventory(ROOT)
         experiments = [row for doc in local.values() for row in doc["artifacts"]]
         self.assertEqual(set(manifest), {"generated", "evidence_objects"})
         for manifest_path in local:
             with self.subTest(manifest=manifest_path):
-                verify_experiment(ROOT, manifest_path)
+                verify_experiment_inventory(ROOT, manifest_path)
         records = manifest["generated"] + manifest["evidence_objects"] + experiments
-        index = path_index(manifest, experiments)
+        index = build_path_index(manifest, experiments)
         documentation = {"data/README.md"}
         metadata = {MANIFEST, *local}
         expected = metadata | {row["path"] for row in records}

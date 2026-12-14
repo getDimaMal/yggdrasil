@@ -72,10 +72,19 @@ def test_production_uses_public_registry_api():
 
 
 def test_legacy_imports_reference_the_same_implementations():
+    renamed = {
+        "experiment_manifests": "discover_experiment_manifests",
+        "finalize_experiment": "finalize_experiment_inventory",
+        "load_inventory": "load_data_inventory",
+        "path_index": "build_path_index",
+        "stored_json": "encode_stored_json",
+        "verify_experiment": "verify_experiment_inventory",
+    }
+
     for module, public in (
         (legacy_integrity, auditor_utils),
         (data_paths, data_registry),
         (experiment_storage, data_registry),
     ):
         for name in module.__all__:
-            assert getattr(module, name) is getattr(public, name), (module, name)
+            assert getattr(module, name) is getattr(public, renamed.get(name, name)), (module, name)

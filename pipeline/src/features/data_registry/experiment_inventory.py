@@ -37,7 +37,7 @@ def parse_json(raw):
     )
 
 
-def stored_json(value):
+def encode_stored_json(value):
     """Version 1: sorted keys, two-space indentation, UTF-8, final LF."""
     raw = (
         json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
@@ -99,7 +99,7 @@ def _check_files(root, owner, expected):
         raise ValueError("unregistered_artifact")
 
 
-def verify_experiment(root, manifest_path):
+def verify_experiment_inventory(root, manifest_path):
     """Check stored files against local pins. Source hashes are provenance."""
     root = Path(root).resolve()
     doc = read_experiment_manifest(root, manifest_path)
@@ -144,7 +144,7 @@ def _check_artifacts(artifacts, provenance):
             raise ValueError("invalid_artifact_role")
 
 
-def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance):
+def finalize_experiment_inventory(root, study_id, experiment_id, artifacts, *, provenance):
     """
     Register reviewed existing JSON files in place, without rewriting them.
 
@@ -173,13 +173,13 @@ def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance)
         rows.append({"path": path, "role": role, **hashes, "object_sha256": object_sha256(parsed)})
     _check_files(root, target, {row["path"] for row in rows})
     doc = {"schema": SCHEMA, "version": VERSION, "artifacts": rows, "provenance": provenance}
-    manifest = stored_json(doc)
+    manifest = encode_stored_json(doc)
     # Exclusive creation; never remove a pre-existing manifest or input.
     stream = manifest_file.open("xb")
     try:
         with stream:
             stream.write(manifest)
-        return verify_experiment(root, manifest_path)
+        return verify_experiment_inventory(root, manifest_path)
     except Exception:
         manifest_file.unlink()
         raise

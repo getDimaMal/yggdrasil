@@ -37,7 +37,7 @@ def _unique_object(pairs):
     return result
 
 
-def path_index(manifest, experiment_records=()):
+def build_path_index(manifest, experiment_records=()):
     """Derive one index from the owning records, including historical aliases."""
     index = {}
     for rows in (manifest["generated"], manifest["evidence_objects"], experiment_records):
@@ -120,7 +120,7 @@ def read_experiment_manifest(root, path):
     return doc
 
 
-def experiment_manifests(root):
+def discover_experiment_manifests(root):
     """Discover local inventories without maintaining a parallel root catalog."""
     root = Path(root).resolve()
     studies = _without_symlinks(root, "data/studies")
@@ -133,12 +133,12 @@ def experiment_manifests(root):
                 yield path, read_experiment_manifest(root, path)
 
 
-def load_inventory(root):
+def load_data_inventory(root):
     """Return root release records and local experiment records, without I/O to Git."""
     root = Path(root).resolve()
     path = _without_symlinks(root, MANIFEST)
     release = read_manifest(path) if path.exists() else None
-    local = dict(experiment_manifests(root))
+    local = dict(discover_experiment_manifests(root))
     return release, local
 
 
@@ -152,9 +152,9 @@ def resolve_data_path(root, value, *, index=None):
     root = Path(root).resolve()
     value = _safe_path(value)
     if index is None:
-        release, local = load_inventory(root)
+        release, local = load_data_inventory(root)
         if release is not None or local:
-            index = path_index(
+            index = build_path_index(
                 release or {"generated": [], "evidence_objects": []},
                 [row for doc in local.values() for row in doc["artifacts"]],
             )

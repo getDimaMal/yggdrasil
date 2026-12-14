@@ -10,7 +10,7 @@ from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
 from auditor.services.experiment import Experiment
 from auditor.services.publication import validate_live_bundle
-from features.data_registry import parse_json, resolve_data_path, verify_experiment
+from features.data_registry import parse_json, resolve_data_path, verify_experiment_inventory
 
 
 def compose_experiment(
@@ -68,7 +68,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     are retained for provenance; this function cannot authenticate deleted refs.
     """
     root = Path(root).resolve()
-    doc = verify_experiment(root, manifest_path)
+    doc = verify_experiment_inventory(root, manifest_path)
     owner = manifest_path.rsplit("/", 1)[0]
     provenance = doc.get("provenance")
     require(

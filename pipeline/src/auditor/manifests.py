@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 
-from features.data_registry import load_inventory, path_index, resolve_data_path
+from features.data_registry import build_path_index, load_data_inventory, resolve_data_path
 
 from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, require
 from auditor.models.catalog import parse_catalog, resolve_validator
@@ -212,8 +212,8 @@ def load_profile(path, *, expected_blob, repository_root, active_directory=None)
                 not resolve_data_path(root, manifest, index={manifest: manifest}).exists(),
                 "profile_active_finalized",
             )
-            release, local = load_inventory(root)
-            index = path_index(
+            release, local = load_data_inventory(root)
+            index = build_path_index(
                 release or {"generated": [], "evidence_objects": []},
                 [row for doc in local.values() for row in doc["artifacts"]],
             )

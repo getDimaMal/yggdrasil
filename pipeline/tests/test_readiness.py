@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from auditor.auditor_utils import ValidationError
 from auditor.tests.readiness_cli import registered_profile, verify_profile
-from features.data_registry import finalize_experiment
+from features.data_registry import finalize_experiment_inventory
 
 
 class TestRegisteredProfile(unittest.TestCase):
@@ -17,7 +17,7 @@ class TestRegisteredProfile(unittest.TestCase):
         owner.mkdir(parents=True)
         raw = b"{}"
         (owner / "profile.json").write_bytes(raw)
-        finalize_experiment(
+        finalize_experiment_inventory(
             root,
             study,
             name,

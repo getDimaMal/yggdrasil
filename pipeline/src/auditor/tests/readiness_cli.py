@@ -5,18 +5,18 @@ import json
 from pathlib import Path
 
 from auditor.auditor_utils import digest, encode, require
-from features.data_registry import load_inventory, verify_experiment
+from features.data_registry import load_data_inventory, verify_experiment_inventory
 
 ROOT = Path(__file__).resolve().parents[4]
 
 
 def registered_profile(root, experiment_id):
     """Select one owning inventory by its directory ID, never by an arbitrary path."""
-    _, local = load_inventory(root)
+    _, local = load_data_inventory(root)
     matches = [(path, doc) for path, doc in local.items() if path.split("/")[-2] == experiment_id]
     require(len(matches) == 1, "registered_experiment_id")
     path, _ = matches[0]
-    doc = verify_experiment(root, path)
+    doc = verify_experiment_inventory(root, path)
     profiles = [row for row in doc["artifacts"] if row["role"] == "profile"]
     require(len(profiles) == 1, "registered_experiment_profile")
     return path, profiles[0]
@@ -51,7 +51,7 @@ def verify_profile(experiment_id, *, root=ROOT):
         rights_ref="not-authorized",
     )
     rehearsal = verify_profile_rehearsal(experiment, prepared, deployment=DEPLOYMENT)
-    verify_experiment(root, manifest_path)
+    verify_experiment_inventory(root, manifest_path)
     require((root / manifest_path).read_bytes() == before, "registered_experiment_mutated")
     return {
         "experiment_id": experiment_id,

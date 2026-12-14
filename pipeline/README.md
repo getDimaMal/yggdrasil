@@ -12,7 +12,7 @@ Supports preparation of research inputs, provisional scientific review and bound
 | `src/validate_alignment.py` | Offline candidate verification |
 | `tests/` | Pipeline tests |
 
-The data registry is a functional module independent of Auditor. The data registry exposes its API through `features.data_registry` with `pipeline/src` on the Python path; the existing top-level registry/storage modules are compatibility re-exports only. Stored JSON and object digests retain their distinct byte contracts. Registry unit tests live with their owner; inventory and retained evidence integration tests remain in `tests/`.
+The data registry is a functional module independent of Auditor. The data registry exposes its API through `features.data_registry` with `pipeline/src` on the Python path; the existing top-level registry/storage modules are compatibility re-exports only. Use `load_data_inventory`, `build_path_index`, `discover_experiment_manifests` and `resolve_data_path` to inspect registered data; `finalize_experiment_inventory` and `verify_experiment_inventory` operate on stored evidence, not scientific validity or execution authority. `encode_stored_json` and object digests retain their distinct byte contracts. Registry unit tests live with their owner; inventory and retained evidence integration tests remain in `tests/`.
 
 ## Verify (offline)
 
