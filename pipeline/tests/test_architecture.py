@@ -60,9 +60,8 @@ def check_edge(name, target, *, relative, alias, apis):
         assert target in {PREFIX, "features.inventory"}, (name, target)
         assert alias in apis[target], (name, target, alias)
     if source_feature == "inventory":
-        assert target.startswith("features.inventory.") and len(target.split(".")) == 3, (
-            name, target
-        )
+        assert target.startswith("features.inventory."), (name, target)
+        assert len(target.split(".")) == 3, (name, target)
     if source_feature == "auditor":
         source, dest = auditor_owner(name), auditor_owner(target)
         assert target != PREFIX, (name, target, "self package import")
@@ -120,9 +119,7 @@ def import_dependencies(node, name, modules, apis):
 
 
 def dependency_graph(modules):
-    apis = {
-        name: public_exports(path) for name, path in modules.items() if path.name == "__init__.py"
-    }
+    apis = {name: public_exports(p) for name, p in modules.items() if p.name == "__init__.py"}
     graph = {}
     for name, path in modules.items():
         deps = set()
@@ -194,23 +191,23 @@ def test_rejects_cycle():
 
 
 def test_legacy_namespace_contains_only_compatibility_contracts():
-    assert {
+    actual = {
         p.relative_to(SRC / "auditor").as_posix()
         for p in (SRC / "auditor").rglob("*")
         if p.is_file() and "__pycache__" not in p.parts
-    } == {
+    }
+    expected = {
         "__init__.py",
         "controllers/owner.py",
         "controllers/runner.py",
         "protocols/academic_alignment.json",
         "tests/readiness_cli.py",
     }
+    assert actual == expected
 
 
 def auditor_modules():
-    return {
-        name: path for name, path in production_modules().items() if name.startswith(PREFIX + ".")
-    }
+    return {name: p for name, p in production_modules().items() if name.startswith(PREFIX + ".")}
 
 
 class TestDomainArchitecture(unittest.TestCase):
