@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 4
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
@@ -48,7 +48,7 @@ jobs:
               }
 
           path = "examples/code-style/python.py"
-          old = literals(subprocess.check_output(["git", "show", "HEAD^:" + path], text=True))
+          old = literals(subprocess.check_output(["git", "show", "91650027d67edebd741b140ce7bcba6e58d45ad1f11ec132e8b5db1ac5e9f4bd:" + path], text=True))
           new = literals(Path(path).read_text())
           assert all(new[key] == value for key, value in old.items() if key != "SQL")
           def check(sql):
