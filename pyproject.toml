@@ -3,3 +3,7 @@ testpaths = ["tests", "pipeline/**/tests"]
 pythonpath = [".", "pipeline/src"]
 python_files = ["test_*.py"]
 addopts = "--import-mode=importlib"
+
+[tool.ruff]
+extend-exclude = ["examples/code-style"]
+force-exclude = true
