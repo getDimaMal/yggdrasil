@@ -24,6 +24,27 @@ jobs:
           python-version: '3.13'
       - name: Install Python test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Verify agreed Ruff style on the example
+        shell: bash
+        run: |
+          set -euo pipefail
+          sample=examples/code-style/python.py
+          out="$RUNNER_TEMP/formatted-example.py"
+          ruff --version
+          ruff format --stdin-filename "$sample" --no-force-exclude - < "$sample" > "$out"
+          ruff format --check --stdin-filename "$sample" --no-force-exclude - < "$out"
+          python - "$sample" "$out" <<'PY'
+          import ast
+          import pathlib
+          import sys
+          a, b = [pathlib.Path(p).read_text() for p in sys.argv[1:]]
+          assert ast.dump(ast.parse(a, feature_version=(3, 10)), include_attributes=False) == ast.dump(ast.parse(b, feature_version=(3, 10)), include_attributes=False)
+          print("STYLE_PREVIEW_BEGIN")
+          for line in b.splitlines():
+              print("STYLE_LINE:" + line)
+          print("STYLE_PREVIEW_END")
+          PY
+          ruff check --no-force-exclude --output-format concise "$out" || test "$?" -eq 1
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
       - uses: ./.github/actions/build-atlas
