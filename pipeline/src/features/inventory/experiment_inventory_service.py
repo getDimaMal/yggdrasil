@@ -5,65 +5,22 @@ Persistence is not execution authorization. Callers must validate the scientific
 and publication contracts before finalizing; this module never runs experiments.
 """
 
-import hashlib
-import json
 import re
 from pathlib import PurePosixPath
 
-from .data_inventory_service import DataInventoryService, _without_symlinks
+from .data_inventory_service import DataInventoryService
+from .inventory_utils import (
+    artifact_hashes,
+    encode_stored_json,
+    object_sha256,
+    parse_json,
+    without_symlinks,
+)
 
 SCHEMA = "experiment-inventory"
 VERSION = 1
 MAX_ARTIFACT_BYTES = 20 * 1024 * 1024
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-
-
-def _unique(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate_json_key")
-        result[key] = value
-    return result
-
-
-def _invalid_constant(value):
-    raise ValueError("invalid_json_number")
-
-
-def parse_json(raw):
-    return json.loads(
-        raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid_constant
-    )
-
-
-def encode_stored_json(value):
-    """Version 1: sorted keys, two-space indentation, UTF-8, final LF."""
-    raw = (
-        json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    ).encode("utf-8")
-    if parse_json(raw) != value:
-        raise ValueError("non_json_value")
-    return raw
-
-
-def object_sha256(value):
-    """Version 1 canonical object digest, distinct from storage/live wire pins."""
-    return hashlib.sha256(
-        json.dumps(
-            value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-        ).encode("utf-8")
-    ).hexdigest()
-
-
-def _hashes(raw):
-    return {
-        "size_bytes": len(raw),
-        "sha256": hashlib.sha256(raw).hexdigest(),
-        "git_blob_sha256": hashlib.sha256(
-            b"blob " + str(len(raw)).encode() + b"\0" + raw
-        ).hexdigest(),
-    }
 
 
 def _artifact_name(value):
@@ -135,7 +92,7 @@ class ExperimentInventoryService:
             seen.add(path)
             file = self._data_inventory.resolve_path(path, index={path: path})
             raw = _read_artifact(file)
-            hashes = _hashes(raw)
+            hashes = artifact_hashes(raw)
             if row.get("git_blob_sha256") != hashes["git_blob_sha256"]:
                 raise ValueError("artifact_blob_mismatch")
             for key in ("size_bytes", "sha256"):
@@ -158,18 +115,18 @@ class ExperimentInventoryService:
         owner = _owner(study_id, experiment_id)
         _check_artifacts(artifacts, provenance)
         root = self._data_inventory.root.resolve()
-        target = _without_symlinks(root, owner)
+        target = without_symlinks(root, owner)
         if not target.is_dir():
             raise ValueError("missing_experiment_directory")
         manifest_path = owner + "/manifest.json"
-        manifest_file = _without_symlinks(root, manifest_path)
+        manifest_file = without_symlinks(root, manifest_path)
         if manifest_file.exists():
             raise FileExistsError(manifest_path)
         rows = []
         for name, (role, expected_sha256) in sorted(artifacts.items()):
             path = f"{owner}/{name}"
-            raw = _read_artifact(_without_symlinks(root, path))
-            hashes = _hashes(raw)
+            raw = _read_artifact(without_symlinks(root, path))
+            hashes = artifact_hashes(raw)
             if hashes["sha256"] != expected_sha256:
                 raise ValueError("artifact_reviewed_digest_mismatch")
             parsed = parse_json(raw)

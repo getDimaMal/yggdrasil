@@ -3,6 +3,8 @@
 import json
 from pathlib import Path, PurePosixPath
 
+from .inventory_utils import without_symlinks
+
 MANIFEST = "data/manifest.json"
 MAX_MANIFEST_BYTES = 2_000_000
 
@@ -34,15 +36,6 @@ def _unique_object(pairs):
         if key in result:
             raise ValueError("duplicate_manifest_key")
         result[key] = value
-    return result
-
-
-def _without_symlinks(root, path):
-    result = root
-    for part in PurePosixPath(path).parts:
-        result = result / part
-        if result.is_symlink():
-            raise ValueError("unsafe_data_path")
     return result
 
 
@@ -105,7 +98,7 @@ class DataInventoryService:
             or parts[-1] != "manifest.json"
         ):
             raise ValueError("invalid_experiment_manifest")
-        doc = self.read_manifest(_without_symlinks(self._root, path))
+        doc = self.read_manifest(without_symlinks(self._root, path))
         if (
             not isinstance(doc, dict)
             or not {"schema", "version", "artifacts"} <= doc.keys()
@@ -130,21 +123,21 @@ class DataInventoryService:
     def discover_experiment_manifests(self):
         """Discover local inventories without maintaining a parallel root catalog."""
         root = self._root.resolve()
-        studies = _without_symlinks(root, "data/studies")
+        studies = without_symlinks(root, "data/studies")
         for study in _directories(studies):
-            experiments = _without_symlinks(
+            experiments = without_symlinks(
                 root, (study / "experiments").relative_to(root).as_posix()
             )
             for experiment in _directories(experiments):
                 path = (experiment / "manifest.json").relative_to(root).as_posix()
-                manifest = _without_symlinks(root, path)
+                manifest = without_symlinks(root, path)
                 if manifest.exists():
                     yield path, self.read_experiment_manifest(path)
 
     def load_inventory(self):
         """Return root release records and local experiment records, without I/O to Git."""
         root = self._root.resolve()
-        path = _without_symlinks(root, MANIFEST)
+        path = without_symlinks(root, MANIFEST)
         release = self.read_manifest(path) if path.exists() else None
         local = dict(self.discover_experiment_manifests())
         return release, local
@@ -166,10 +159,10 @@ class DataInventoryService:
                     [row for doc in local.values() for row in doc["artifacts"]],
                 )
         if index is None:
-            return _without_symlinks(root, _data_path(value))
+            return without_symlinks(root, _data_path(value))
         if value not in index:
             raise ValueError("unknown_data_path")
         current = _data_path(index[value])
-        if value != current and _without_symlinks(root, value).exists():
+        if value != current and without_symlinks(root, value).exists():
             raise ValueError("ambiguous_data_path")
-        return _without_symlinks(root, current)
+        return without_symlinks(root, current)

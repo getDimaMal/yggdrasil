@@ -6,10 +6,8 @@ from .experiment_inventory_service import (
     SCHEMA,
     VERSION,
     ExperimentInventoryService,
-    encode_stored_json,
-    object_sha256,
-    parse_json,
 )
+from .inventory_utils import encode_stored_json, object_sha256, parse_json
 
 __all__ = [
     "MANIFEST",
