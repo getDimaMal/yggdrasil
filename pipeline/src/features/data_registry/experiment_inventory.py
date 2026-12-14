@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 
-from .data_paths import _without_symlinks, read_experiment_manifest, resolve_data_path
+from .data_inventory import _without_symlinks, read_experiment_manifest, resolve_data_path
 
 SCHEMA = "experiment-inventory"
 VERSION = 1

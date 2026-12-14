@@ -1,6 +1,6 @@
 """Registered data paths and experiment inventories."""
 
-from .data_paths import (
+from .data_inventory import (
     MANIFEST,
     MAX_MANIFEST_BYTES,
     experiment_manifests,
@@ -10,7 +10,7 @@ from .data_paths import (
     read_manifest,
     resolve_data_path,
 )
-from .experiment_storage import (
+from .experiment_inventory import (
     MAX_ARTIFACT_BYTES,
     SCHEMA,
     VERSION,

@@ -14,7 +14,7 @@ from features.data_registry import (
 )
 
 
-class TestExperimentStorage(unittest.TestCase):
+class TestExperimentInventory(unittest.TestCase):
     def test_json_round_trip_and_digest_reproducibility(self):
         a = {"b": [1, True, None], "a": "λ"}
         b = {"a": "λ", "b": [1, True, None]}

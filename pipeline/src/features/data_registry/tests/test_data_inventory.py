@@ -6,7 +6,7 @@ from pathlib import Path
 from features.data_registry import path_index, resolve_data_path
 
 
-class TestDataPaths(unittest.TestCase):
+class TestDataInventory(unittest.TestCase):
     def test_index_rejects_ambiguous_and_unsafe_aliases(self):
         for alias in ("data/current.json", "data/../secret", "/outside", "data\\old.json"):
             with self.subTest(alias=alias), self.assertRaises(ValueError):
