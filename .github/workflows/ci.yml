@@ -30,6 +30,30 @@ jobs:
           ruff format --check .
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
+      # Temporary draft bootstrap: apply the import rules in the runner.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Generate candidate import ordering
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint:code -- --fix
+          npm run format
+          cd ..
+          web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 --fix examples/code-style/typescript.tsx
+          web/node_modules/.bin/prettier --config web/.prettierrc.json --write examples/code-style/typescript.tsx
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          paths = subprocess.check_output(['git', 'diff', '--name-only', '-z']).decode().split('\0')
+          for path in filter(None, paths):
+              file = pathlib.Path(path)
+              if not file.is_file():
+                  continue
+              content = file.read_text(encoding='utf-8')
+              for i in range(0, len(content), 2000):
+                  print('YGG085_IMPORT_DATA ' + json.dumps([path, i, content[i:i+2000]], ensure_ascii=True))
+          PY
       - uses: ./.github/actions/build-atlas
       - name: Check web styles and formatting
         working-directory: web

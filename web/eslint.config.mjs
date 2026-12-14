@@ -62,10 +62,16 @@ export default tseslint.config(
                 {
                     groups: [
                         ["^node:"],
-                        ["^@?\\w"],
+                        ["^react(?:-dom)?(?:/|$)", "^(?:vite(?:/|$)|@vitejs/)", "^@?\\w"],
                         ["^@/"],
                         ["^\\u0000"],
                         ["^\\."],
+                        [
+                            "^node:.*\\u0000$",
+                            "^react(?:-dom)?(?:/.*)?\\u0000$",
+                            "^(?:vite(?:/.*)?|@vitejs/.*)\\u0000$",
+                            "^[^\\u0000].*\\u0000$",
+                        ],
                         ["^[^\\u0000].*\\.s?css(?:\\u0000)?$"],
                     ],
                 },
@@ -82,7 +88,20 @@ export default tseslint.config(
             ...react.configs.flat["jsx-runtime"].rules,
         },
     },
-    {files: ["**/*.{ts,tsx}"], rules: {"react/prop-types": "off"}},
+    {
+        files: ["**/*.{ts,tsx}"],
+        rules: {
+            "react/prop-types": "off",
+            "@typescript-eslint/consistent-type-imports": [
+                "error",
+                {
+                    prefer: "type-imports",
+                    fixStyle: "separate-type-imports",
+                    disallowTypeAnnotations: false,
+                },
+            ],
+        },
+    },
     {
         files: ["src/**/*.{js,jsx,ts,tsx}", "**/*.{jsx,tsx}"],
         plugins: {"react-hooks": reactHooks},

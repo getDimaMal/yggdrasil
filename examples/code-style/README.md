@@ -25,7 +25,7 @@ Review lint fixes before committing.
 
 ## TypeScript and SCSS
 
-[typescript.tsx](typescript.tsx) and [StylesExample.module.scss](StylesExample.module.scss) illustrate the ESLint, Stylelint and Prettier conventions using representative Atlas code, including models, algorithms, adapters, asynchronous loading, classes, React components and test patterns. From the repository root, install the pinned web tools and check the examples:
+[typescript.tsx](typescript.tsx) and [StylesExample.module.scss](StylesExample.module.scss) illustrate the ESLint, Stylelint and Prettier conventions using representative Atlas code, including grouped runtime and type imports, models, algorithms, adapters, asynchronous loading, classes, React components and test patterns. From the repository root, install the pinned web tools and check the examples:
 
 ```sh
 npm ci --prefix web
