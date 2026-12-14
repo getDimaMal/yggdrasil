@@ -73,10 +73,12 @@ class TestArchitecture(unittest.TestCase):
                                 else base for alias in node.names)
             elif isinstance(node, ast.Import):
                 for alias in node.names:
-                    if alias.name.startswith("auditor."):
-                        self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
-                        if name.startswith("auditor.protocols."):
-                            self.assertFalse(alias.name.startswith("auditor.manifests"), (name, alias.name))
+                    if not alias.name.startswith("auditor."):
+                        continue
+
+                    self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
+                    if name.startswith("auditor.protocols."):
+                        self.assertFalse(alias.name.startswith("auditor.manifests"), (name, alias.name))
                 deps.update(a.name for a in node.names if a.name.startswith("auditor."))
         return deps
 
