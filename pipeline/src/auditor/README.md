@@ -10,13 +10,13 @@ A modular monolith with explicit composition:
 |---|---|
 | `auditor_utils.py` | Shared Auditor serialization, hashing and validation utilities; preserves canonical request bytes |
 | `models/` | Pure shared contracts, validation, identities and wire |
-| `journal_state.py` | Pure shared reservation journal contract and state transitions |
 | `experiment/` | Pinned input and infrastructure readers, experiment preparation, planning, authorization and transitional source acquisition |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |
 | `adapters/` | GitHub observations and bounded transport |
 | `services/` | Execution and publication |
 | `owner_service.py` | Owner orchestration and reviewed journal composition |
-| `journal/` | Append-only Git journal with injected verification and inventory finalization |
+| `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
+| `experiment_composition.py` | Binds experiment planning/authorization to journal and observation operations |
 | `storage/` | Local SQLite attempt ledger |
 | `controllers/` | Composition, owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
@@ -93,7 +93,7 @@ Live execution requires fresh experiment-specific authorization. The following i
 6. **Record result:** `OwnerService.finalize` validates observed provenance, receipt, identities, evidence, accounting and timestamps, then publishes pointer and bundle atomically.
 7. **Finalize inventory:** `OwnerService.finalize_inventory` requires a terminal journal and explicit publication approval. It registers the existing owning files, retains authorization as evidence, removes the active marker, and publishes the local manifest in one CAS commit. For a closed unactivated reservation, supply the original approval for validation at reservation time. The finalized branch cannot accept further transitions.
 
-GitJournal checks the pinned genesis and every subsequent single-parent transition using compare-and-swap updates. The reviewed tree is immutable except for phase-specific paths. Claim must directly follow activation, which must directly follow reservation. The current profile permits one complete batch per experiment; reservations are never reset. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal. Terminal publication retains the activation until inventory finalization. Active reads and writes reject an experiment ID already retained in dev. The owner must serialize experiment merges and branch creation; Git CAS is on the experiment ref, not a transaction spanning dev and the experiment ref. The experiment workflow is fail-closed until separately configured and approved by the owner. No live calls are authorized by repository verification.
+JournalStorage checks the pinned genesis and every subsequent single-parent transition using compare-and-swap updates. The reviewed tree is immutable except for phase-specific paths. Claim must directly follow activation, which must directly follow reservation. The current profile permits one complete batch per experiment; reservations are never reset. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal. Terminal publication retains the activation until inventory finalization. Active reads and writes reject an experiment ID already retained in dev. The owner must serialize experiment merges and branch creation; Git CAS is on the experiment ref, not a transaction spanning dev and the experiment ref. The experiment workflow is fail-closed until separately configured and approved by the owner. No live calls are authorized by repository verification.
 
 A claimed batch without a valid receipt can close at expiry, or earlier as `unknown_outcome` after independently observing its exact run and job in recognized terminal states. The closure preserves all reservations and original claim. Unknown usage is not zero usage. Never reset a journal, reuse a consumed claim or repeat an ambiguous request/write. Inspect existing history instead.
 
@@ -142,7 +142,7 @@ From the repository root, with Python 3.12 and Git supporting SHA-256:
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pytest pipeline/src/auditor
-python -m pytest pipeline/src/auditor/tests/test_journal_state.py
+python -m pytest pipeline/src/auditor/journal/tests/test_journal_model.py
 ```
 
 Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.
