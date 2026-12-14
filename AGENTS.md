@@ -24,6 +24,7 @@ These guidelines define repository-wide engineering principles for AI agents and
 - Prefer module isolation, cohesion and simplicity over eliminating incidental duplication.
 - Extract shared abstractions only when they represent a stable common responsibility.
 - Maintain a single authoritative implementation of shared contracts and domain invariants.
+- Each processing stage owns the correctness of its output contract. Downstream consumers validate their input contracts without duplicating upstream transformations or validation logic.
 
 ### Local Architecture
 
