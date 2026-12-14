@@ -8,9 +8,9 @@ before invoking the internal executor. No CLI, credentials or retry logic.
 import math
 from datetime import datetime, timezone
 
-from auditor.auditor_utils import ValidationError, digest, encode, require, utc
-from auditor.models.infrastructure import TransportPolicy
-from auditor.models.wire import FAILURES, failure, receipt_usage_counts
+from ..auditor_utils import ValidationError, digest, encode, require, utc
+from ..models.infrastructure import TransportPolicy
+from ..models.wire import FAILURES, failure, receipt_usage_counts
 
 from .attempt_ledger_storage import AttemptLedgerStorage
 

@@ -10,10 +10,10 @@ import re
 import subprocess
 from pathlib import Path
 
-from auditor.auditor_utils import HEX, ValidationError, digest, encode, require
-from auditor.models.context import ExecutionTrust
-from auditor.models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS, WorkflowIdentity
-from auditor.models.receipts import MAX_RESULT_BYTES
+from ..auditor_utils import HEX, ValidationError, digest, encode, require
+from ..models.context import ExecutionTrust
+from ..models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS, WorkflowIdentity
+from ..models.receipts import MAX_RESULT_BYTES
 
 
 def _observed_id(value):

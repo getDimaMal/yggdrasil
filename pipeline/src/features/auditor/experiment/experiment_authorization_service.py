@@ -7,9 +7,9 @@ Metadata checks are not independent attestation or execution authority.
 import json
 from datetime import datetime, timezone
 
-from auditor.auditor_utils import HEX, ID, digest, encode, require, utc
-from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
+from ..auditor_utils import HEX, ID, digest, encode, require, utc
+from ..models.context import ExecutionContext, ExecutionTrust
+from ..models.infrastructure import JournalConfiguration, WorkflowIdentity
 
 from .experiment_manifest_service import ExperimentManifestService
 

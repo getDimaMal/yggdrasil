@@ -1,8 +1,8 @@
 """Plan assembly and durable reservation validation for an explicitly selected experiment."""
 
-from auditor.auditor_utils import HEX, ID, encode, positive, require, utc
-from auditor.models.experiment import MAX_BATCH_REQUESTS
-from auditor.models.wire import REQUEST_LIMIT
+from ..auditor_utils import HEX, ID, encode, positive, require, utc
+from ..models.experiment import MAX_BATCH_REQUESTS
+from ..models.wire import REQUEST_LIMIT
 
 
 class ExperimentPlanningService:

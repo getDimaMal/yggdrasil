@@ -4,10 +4,10 @@ import json
 import re
 from pathlib import PurePosixPath
 
-from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, git_blob_digest, require
-from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.models.context import ExecutionTrust
-from auditor.models.experiment import (
+from ..auditor_utils import HEX, ID, ValidationError, digest, encode, git_blob_digest, require
+from ..models.catalog import parse_catalog, resolve_validator
+from ..models.context import ExecutionTrust
+from ..models.experiment import (
     PREPARATION_SCHEMA,
     PREPARATION_VERSION,
     PROFILE_SCHEMA,
@@ -15,7 +15,7 @@ from auditor.models.experiment import (
     ExecutionPolicy,
     ExperimentProfile,
 )
-from auditor.models.infrastructure import (
+from ..models.infrastructure import (
     INFRASTRUCTURE_SCHEMA,
     INFRASTRUCTURE_VERSION,
     JournalConfiguration,

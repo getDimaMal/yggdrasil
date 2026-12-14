@@ -12,8 +12,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from auditor.auditor_utils import HEX, digest, encode, require, utc
-from auditor.models.wire import FAILURES
+from ..auditor_utils import HEX, digest, encode, require, utc
+from ..models.wire import FAILURES
 
 # Internal fail-closed contention bound for the exclusive local ledger.
 # This is not a provider, experiment or deployment timing parameter.
