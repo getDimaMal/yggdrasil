@@ -147,9 +147,7 @@ def wait_for_claim(
         return after, receipt
 
 
-def preflight(
-    plan, prepared, *, experiment, planning, transport_run, deployment, review_profile
-):
+def preflight(plan, prepared, *, experiment, planning, transport_run, deployment, review_profile):
     """Check deterministic and mutable execution prerequisites without credentials."""
     verify_plan(plan, prepared, experiment=experiment, planning=planning)
     require(

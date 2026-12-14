@@ -119,7 +119,5 @@ class TestAttemptLedgerStorage(unittest.TestCase):
             ):
                 open_ledger(self.path, candidate)
         self.assertTrue(
-            all(
-                row["status"] == "pending" for row in open_ledger(self.path, self.plan).snapshot()
-            )
+            all(row["status"] == "pending" for row in open_ledger(self.path, self.plan).snapshot())
         )

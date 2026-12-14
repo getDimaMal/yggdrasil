@@ -166,7 +166,9 @@ class TestValidateLiveBundle(unittest.TestCase):
         del batch["claim"]["observation"]
         bundle = self.fixture.observed()
         for validate in (
-            partial(self.publication.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY),
+            partial(
+                self.publication.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY
+            ),
             reviewed_journal().checks.result,
         ):
             with self.assertRaisesRegex(ValidationError, "controller_observation"):
