@@ -12,31 +12,31 @@ from dataclasses import dataclass
 
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.auditor_utils import require
-from auditor.experiment import ExperimentManifestService, ExperimentService
-from auditor.models.context import ExecutionContext
-from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.journal import close_batch
-from auditor.models.receipts import RESULT_SCHEMA
-from auditor.services.authorization import (
+from auditor.experiment import (
+    ExperimentManifestService,
+    ExperimentService,
+    append_validated_plan,
+    claim_batch,
     live_activation,
     plan_from_approval,
     require_execution_context,
     require_reviewed_profile,
     validate_activation_record,
-    validate_reservation_binding,
-)
-from auditor.services.planning import (
-    append_validated_plan,
-    claim_batch,
     validate_identity,
+    validate_reservation_binding,
     verify_transition,
 )
+from auditor.journal import GitJournal, JournalChecks
+from auditor.journal_state import close_batch
+from auditor.models.context import ExecutionContext
+from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
+from auditor.models.receipts import RESULT_SCHEMA
 from auditor.services.publication import (
     attach_observed_receipt,
     build_publication,
     validate_live_bundle,
 )
-from auditor.storage.journal import GitJournal, JournalChecks
+from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,11 @@ class _ActivationCheck:
         )
 
 
+def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
+    inventory = ExperimentInventoryService(DataInventoryService(root))
+    inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
+
+
 def journal_checks(experiment, identity=None):
     """Bind immutable, explicitly selected verification dependencies."""
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
@@ -84,6 +89,8 @@ def journal_checks(experiment, identity=None):
         _BoundCheck(validate_identity, experiment),
         _ResultCheck(experiment, identity),
         _ActivationCheck(experiment, identity),
+        _finalize_inventory,
+        MAX_ARTIFACT_BYTES,
     )
 
 

@@ -26,11 +26,16 @@ class TestArchitecture(unittest.TestCase):
         allowed = {
             "auditor_utils": set(),
             "models": {"models"},
-            "experiment": {"models", "experiment"},
-            "adapters": {"models", "adapters"},
+            "experiment": {"models", "experiment", "journal_state", "adapters"},
+            "journal_state": {"models"},
+            "journal": {"journal", "journal_state", "models"},
+            "owner_service": {
+                "adapters", "experiment", "journal", "journal_state", "models", "services"
+            },
+            "adapters": {"models", "adapters", "journal_state"},
             "protocols": {"models", "protocols"},
-            "storage": {"models", "storage"},
-            "services": {"models", "experiment", "adapters", "storage", "services"},
+            "storage": {"models", "storage", "journal_state"},
+            "services": {"models", "experiment", "adapters", "storage", "services", "owner_service"},
             "controllers": {
                 "models",
                 "experiment",
@@ -38,6 +43,8 @@ class TestArchitecture(unittest.TestCase):
                 "adapters",
                 "services",
                 "controllers",
+                "journal_state",
+                "owner_service",
             },
         }
         # Include the public package boundary in the test-import prohibition,
@@ -72,48 +79,82 @@ class TestArchitecture(unittest.TestCase):
 
     def _module_dependencies(self, name, path, modules):
         from auditor.experiment import __all__ as experiment_api
+        from auditor.journal import __all__ as journal_api
 
+        apis = {"auditor.experiment": experiment_api, "auditor.journal": journal_api}
+        legacy = {
+            "auditor.models.journal",
+            "auditor.models.approval",
+            "auditor.services.planning",
+            "auditor.services.authorization",
+            "auditor.services.owner",
+            "auditor.storage.journal",
+        }
+        owner = name.split(".")[1]
         deps = set()
         for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
             if isinstance(node, ast.ImportFrom):
                 base = node.module or ""
                 if node.level:
-                    self.assertEqual(name, "auditor.experiment")
+                    self.assertIn(owner, {"experiment", "journal"})
                     self.assertEqual(node.level, 1)
                     self.assertTrue(node.module)
-                    base = name + "." + base
+                    base = "auditor." + owner + "." + base
                     self.assertIn(base, modules)
-                if base == "auditor.experiment":
-                    self.assertTrue(all(alias.name in experiment_api for alias in node.names))
-                if base.startswith("auditor.experiment."):
-                    self.assertTrue(
-                        name == "auditor.experiment" or name.startswith("auditor.experiment."),
-                        (name, base),
-                    )
+                    self.assertNotEqual(base, name)
                 if base == "auditor" or base.startswith("auditor."):
                     self.assertNotIn("tests", base.split("."), (name, base))
+                    self.assertNotIn(base, legacy, (name, base))
                     for alias in node.names:
                         self.assertNotIn("tests", alias.name.split("."), (name, base, alias.name))
-                if base.startswith("auditor."):
-                    deps.update(
-                        base + "." + alias.name if base + "." + alias.name in modules else base
-                        for alias in node.names
-                    )
+                        self.assertNotIn(base + "." + alias.name, legacy, (name, base))
+                    if base in apis:
+                        self.assertNotEqual(name.split(".")[1], base.split(".")[1], (name, base))
+                        self.assertTrue(all(alias.name in apis[base] for alias in node.names))
+                    elif any(base.startswith(api + ".") for api in apis):
+                        self.assertTrue(node.level, (name, base))
+                    if base != "auditor":
+                        deps.update(
+                            base + "." + alias.name if base + "." + alias.name in modules else base
+                            for alias in node.names
+                        )
+                    else:
+                        deps.update(
+                            "auditor." + alias.name
+                            for alias in node.names
+                            if "auditor." + alias.name in modules
+                        )
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     if not alias.name.startswith("auditor."):
                         continue
 
                     self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
+                    self.assertNotIn(alias.name, legacy, (name, alias.name))
                     self.assertFalse(
-                        alias.name.startswith("auditor.experiment."), (name, alias.name)
+                        any(alias.name.startswith(api + ".") for api in apis),
+                        (name, alias.name),
                     )
                     if name.startswith("auditor.protocols."):
                         self.assertFalse(
                             alias.name.startswith(("auditor.manifests", "auditor.experiment")),
                             (name, alias.name),
                         )
-                deps.update(a.name for a in node.names if a.name.startswith("auditor."))
+                    deps.add(alias.name)
+
+        # Only the existing workflow checks cross this boundary until execution is composed.
+        if owner == "experiment":
+            self.assertTrue(
+                all(
+                    dep == "auditor.adapters.github"
+                    for dep in deps
+                    if dep.startswith("auditor.adapters.")
+                ),
+                (name, deps),
+            )
+        if owner == "services" and "auditor.owner_service" in deps:
+            self.assertEqual(name, "auditor.services.runner")
+
         return deps
 
     def test_scientific_method_has_no_io_or_experiment_selection(self):

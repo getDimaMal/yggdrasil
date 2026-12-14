@@ -4,10 +4,13 @@ from pathlib import Path
 
 from auditor.adapters.github import validate_observation, verify_observation_continuity
 from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
-from auditor.experiment import ExperimentManifestService, ExperimentService
+from auditor.experiment import (
+    ExperimentManifestService,
+    ExperimentService,
+    validate_activation_record,
+)
+from auditor.journal_state import index_state, is_terminal
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.journal import index_state, is_terminal
-from auditor.services.authorization import validate_activation_record
 from auditor.services.publication import validate_live_bundle
 from features.inventory import DataInventoryService, ExperimentInventoryService, parse_json
 

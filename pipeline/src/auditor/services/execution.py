@@ -9,9 +9,9 @@ import math
 from datetime import datetime, timezone
 
 from auditor.auditor_utils import ValidationError, digest, encode, require, utc
+from auditor.experiment import experiment_plan
 from auditor.models.infrastructure import TransportPolicy
 from auditor.models.wire import FAILURES, failure, receipt_usage_counts
-from auditor.services.planning import experiment_plan
 from auditor.storage.ledger import AttemptLedger
 
 # Conservative spacing from completion, not start, avoids overlapping

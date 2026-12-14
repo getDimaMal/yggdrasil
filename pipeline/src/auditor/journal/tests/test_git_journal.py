@@ -9,12 +9,12 @@ from threading import Barrier
 from unittest.mock import patch
 
 from auditor.auditor_utils import ValidationError, digest, encode
+from auditor.experiment.experiment_authorization import activation_message, live_activation
+from auditor.experiment.experiment_planning import claim_batch
+from auditor.journal import GitJournal
+from auditor.journal_state import initial_state
 from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.journal import initial_state
-from auditor.services.authorization import activation_message, live_activation
-from auditor.services.owner import observed_claim_candidate, reservation_candidate
-from auditor.services.planning import claim_batch
-from auditor.storage.journal import GitJournal
+from auditor.owner_service import observed_claim_candidate, reservation_candidate
 from auditor.tests.fixtures import (
     EXPERIMENT,
     IDENTITY,
@@ -252,13 +252,13 @@ class TestGitJournal(unittest.TestCase):
     def test_run_git_uses_reviewed_timeout_and_hides_diagnostics(self):
         store = self.reopen(git_timeout_seconds=17)
         with patch(
-            "auditor.storage.journal.subprocess.run",
+            "auditor.journal.git_journal.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b""),
         ) as run:
             self.assertEqual(store._run_git(self.root, "status"), b"ok")
             self.assertEqual(run.call_args.kwargs["timeout"], 17)
         with patch(
-            "auditor.storage.journal.subprocess.run",
+            "auditor.journal.git_journal.subprocess.run",
             side_effect=subprocess.TimeoutExpired("git", 17),
         ):
             with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):

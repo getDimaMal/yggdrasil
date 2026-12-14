@@ -11,8 +11,8 @@ from pathlib import Path
 from auditor.auditor_utils import require
 from auditor.controllers.composition import compose_active_experiment
 from auditor.models.context import ExecutionTrust
+from auditor.owner_service import compose_journal
 from auditor.protocols import academic_alignment
-from auditor.services.owner import compose_journal
 
 
 def validate(*, repository_root, deployment, reviewed_revision):

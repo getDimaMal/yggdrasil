@@ -9,9 +9,9 @@ from auditor.adapters.github import (
     verify_observation_continuity,
 )
 from auditor.auditor_utils import HEX, digest, encode, require, utc
+from auditor.experiment import verify_transition
 from auditor.models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
 from auditor.models.wire import receipt_usage_counts
-from auditor.services.planning import verify_transition
 
 
 def _validate_bundle(bundle, batch, claim_commit, *, experiment, academic_prepared, live=False):

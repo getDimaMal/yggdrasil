@@ -166,7 +166,7 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
 
     def test_derives_single_ref_and_genesis_from_independent_revision(self):
         from auditor import compose_context
-        from auditor.services.owner import compose_journal
+        from auditor.owner_service import compose_journal
 
         trust = self.trust()
         context = compose_context(deployment=trust, reviewed_revision="f" * 64)

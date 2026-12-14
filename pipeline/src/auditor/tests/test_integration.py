@@ -14,12 +14,13 @@ from auditor.auditor_utils import ValidationError, digest, encode, utc
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
 from auditor.experiment import ExperimentManifestService
+from auditor.experiment import experiment_authorization as authorization
+from auditor.experiment import experiment_planning as planning
+from auditor.journal import GitJournal
 from auditor.models.context import ExecutionContext, ExecutionTrust
+from auditor.owner_service import OwnerService, compose_journal, observed_result_candidate
 from auditor.protocols import academic_alignment
-from auditor.services import authorization, planning
-from auditor.services.owner import OwnerService, compose_journal, observed_result_candidate
 from auditor.services.runner import run
-from auditor.storage.journal import GitJournal
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import (
     EXPERIMENT,
@@ -235,7 +236,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             self.assertFalse(any("://" in arg or arg.startswith("git@") for arg in local_args))
             return real_run(local_args, **kwargs, env=git_env)
 
-        stack.enter_context(patch("auditor.storage.journal.subprocess.run", side_effect=local_git))
+        stack.enter_context(patch("auditor.journal.git_journal.subprocess.run", side_effect=local_git))
 
     def _freeze_time(self, stack):
         # Both wall-clock and monotonic time use the same test timeline.
@@ -248,9 +249,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 return value.astimezone(tz) if tz else value.replace(tzinfo=None)
 
         for module in (
-            "auditor.models.journal",
+            "auditor.journal_state",
             "auditor.storage.ledger",
-            "auditor.services.authorization",
+            "auditor.experiment.experiment_authorization",
             "auditor.services.execution",
             "auditor.services.runner",
             "auditor.services.publication",

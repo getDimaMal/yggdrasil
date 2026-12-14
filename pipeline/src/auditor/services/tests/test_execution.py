@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.services import planning
+from auditor.experiment import experiment_planning as planning
 from auditor.services.execution import _execute_batch, verify_plan
 from auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope
 

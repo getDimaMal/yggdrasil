@@ -3,9 +3,9 @@ from dataclasses import replace
 
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
+from auditor.journal import GitJournal
 from auditor.models.context import ExecutionContext
-from auditor.services.owner import compose_journal as configured_store
-from auditor.storage.journal import GitJournal
+from auditor.owner_service import compose_journal as configured_store
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE
 
 
@@ -22,9 +22,20 @@ class TestOwnerController(unittest.TestCase):
                 experiment=EXPERIMENT,
             )
 
+    def test_init_rejects_unreviewed_inventory_finalizer(self):
+        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+        store = configured_store(context=context, experiment=EXPERIMENT)
+        modified = replace(store.checks, finalize_inventory=lambda *args, **kwargs: None)
+        with self.assertRaisesRegex(ValidationError, "controller_store"):
+            OwnerController(
+                GitJournal(checks=modified, configuration=STORAGE),
+                context=context,
+                experiment=EXPERIMENT,
+            )
+
     def test_init_rejects_modified_execution_policy(self):
         from auditor.experiment import ExperimentService
-        from auditor.services.owner import compose_journal
+        from auditor.owner_service import compose_journal
         from auditor.tests.fixtures import EXPERIMENT
 
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)

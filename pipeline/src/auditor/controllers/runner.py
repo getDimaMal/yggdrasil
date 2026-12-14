@@ -10,10 +10,9 @@ from pathlib import Path
 from auditor.adapters.github import read_checkout, read_event
 from auditor.auditor_utils import require
 from auditor.controllers.composition import compose_active_experiment
-from auditor.experiment import ExperimentService, LearningCommonsAdapter
+from auditor.experiment import MAX_CONFIG_BYTES, ExperimentService, LearningCommonsAdapter
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.protocols import academic_alignment
-from auditor.services.authorization import MAX_CONFIG_BYTES
 from auditor.services.runner import admit_activation, run
 
 

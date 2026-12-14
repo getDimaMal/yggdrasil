@@ -22,7 +22,7 @@ class TestComposeJournal(unittest.TestCase):
         from dataclasses import replace
 
         from auditor.models.context import ExecutionContext
-        from auditor.services.owner import compose_journal, journal_checks
+        from auditor.owner_service import compose_journal, journal_checks
         from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
@@ -45,7 +45,7 @@ class TestComposeJournal(unittest.TestCase):
         from auditor.auditor_utils import encode
         from auditor.controllers.owner import OwnerController
         from auditor.models.context import ExecutionContext
-        from auditor.services.owner import compose_journal
+        from auditor.owner_service import compose_journal
         from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
         raw = encode(

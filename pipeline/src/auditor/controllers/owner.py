@@ -3,7 +3,7 @@
 from auditor.auditor_utils import require
 from auditor.experiment import ExperimentService
 from auditor.models.context import ExecutionContext
-from auditor.services.owner import OwnerService
+from auditor.owner_service import OwnerService
 
 
 class OwnerController:

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from auditor.auditor_utils import ValidationError
-from auditor.services import planning
+from auditor.experiment import experiment_planning as planning
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import EXPERIMENT
 

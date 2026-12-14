@@ -9,12 +9,15 @@ A modular monolith with explicit composition:
 | Path | Responsibility |
 |---|---|
 | `auditor_utils.py` | Shared Auditor serialization, hashing and validation utilities; preserves canonical request bytes |
-| `models/` | Pure contracts, validation, identities, wire and journal state |
-| `experiment/` | Pinned input and infrastructure readers, experiment preparation and source acquisition |
+| `models/` | Pure shared contracts, validation, identities and wire |
+| `journal_state.py` | Pure shared reservation journal contract and state transitions |
+| `experiment/` | Pinned input and infrastructure readers, experiment preparation, planning, authorization and transitional source acquisition |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |
 | `adapters/` | GitHub observations and bounded transport |
-| `services/` | Planning, authorization, execution, owner transitions and publication |
-| `storage/` | Append-only Git journal and local SQLite attempt ledger |
+| `services/` | Execution and publication |
+| `owner_service.py` | Owner orchestration and reviewed journal composition |
+| `journal/` | Append-only Git journal with injected verification and inventory finalization |
+| `storage/` | Local SQLite attempt ledger |
 | `controllers/` | Composition, owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
@@ -48,7 +51,7 @@ Profile, protocol and rights documents use SHA-256 Git blob digests (including t
 - `compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)`
 - `compose_context(deployment=..., reviewed_revision=...)` takes an `ExecutionTrust` with the absolute infrastructure path, infrastructure digest, profile blob and credential reference.
 - `compose_active_experiment(repository_root=..., deployment=..., reviewed_revision=..., method=...)` derives the active profile path from the independently pinned infrastructure. The offline candidate CLI `pipeline/src/validate_alignment.py` uses the same composition; it takes `--infrastructure`, `--infrastructure-sha256`, `--profile-blob`, `--credential-ref` and `--revision`, without a separate profile path.
-- `services.owner.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
+- `owner_service.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
 - `OwnerController` delegates to `OwnerService`; `controllers.runner.main(experiment=..., context=...)` requires explicit inputs.
 
 Admission re-resolves pinned inputs and checks resolved values. Do not derive trust anchors from activation metadata or the event itself. These are consistency checks inside trusted code; they do not authenticate an arbitrary caller or protect against malicious workflow code.
@@ -139,7 +142,7 @@ From the repository root, with Python 3.12 and Git supporting SHA-256:
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pytest pipeline/src/auditor
-python -m pytest pipeline/src/auditor/models/tests/test_journal.py
+python -m pytest pipeline/src/auditor/tests/test_journal_state.py
 ```
 
 Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.
