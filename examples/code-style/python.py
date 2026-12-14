@@ -242,12 +242,33 @@ def build_node(row, *, source_ids, edges):
 
 # A06 — SQL, byte literals, raw strings, f-strings and adjacent literals.
 # Adapted from auditor/storage/ledger.py. No actual database is opened here.
-SQL = """CREATE TABLE attempts (
-    request_hash TEXT PRIMARY KEY, identity TEXT NOT NULL,
-    provider TEXT NOT NULL, reserved_tokens INTEGER NOT NULL,
-    status TEXT NOT NULL CHECK(status IN ('pending','reserved','finished','unknown')),
-    reserved_at TEXT, finished_at TEXT, receipt TEXT
-)"""
+SQL = """
+CREATE TABLE attempts (
+    request_hash TEXT PRIMARY KEY,
+    identity TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    reserved_tokens INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (
+        status IN ('pending', 'reserved', 'finished', 'unknown')
+    ),
+    reserved_at TEXT,
+    finished_at TEXT,
+    receipt TEXT
+)
+"""
+
+SQL_SELECT = """
+SELECT
+    request_hash,
+    identity,
+    reserved_tokens
+FROM attempts
+WHERE
+    provider = ?
+    AND status = 'pending'
+ORDER BY reserved_at
+"""
+
 FIXTURE_BYTES = b'{"scope":"synthetic","paid_budget":0}'
 FIXTURE_REGEX = r"^[A-Za-z0-9_-]+$"
 ESCAPED_QUOTE = 'The validator said "ready".'

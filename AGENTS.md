@@ -102,6 +102,8 @@ Avoid duplicating information across documents. Reference its authoritative sour
 - Follow the configured naming, linting and formatting conventions. Treat tool configuration as authoritative for automated rules; examples illustrate their application.
 - Use one blank line between distinct logical groups within a function, including validation, initialization, processing, loops and final result construction where appropriate. Keep closely related operations together; avoid arbitrary or excessive spacing.
 - Prefer compact single-line calls and collections when they fit the configured line width; let the formatter determine multiline layout. Preserve semantic blank lines between logical groups.
+- For embedded SQL, use uppercase keywords, snake_case identifiers, four-space indentation, one column declaration per line and nested multiline layout for complex constraints. Keep simple queries on one line when they fit the configured width. Follow the language reference example.
+- Place the opening and closing delimiters of multiline string literals on separate lines where safe. Never reflow byte-sensitive strings, serialized payloads, pinned inputs or other content whose exact representation is contractual. Review SQL whitespace changes for semantic equivalence.
 - Run the applicable formatter and linter on changed code before review, without modifying protected or unrelated files.
 - Run relevant tests and validation checks.
 - Report actual results, limitations and unverified assumptions.
