@@ -1,6 +1,7 @@
 import unittest
 from dataclasses import replace
 
+import pytest
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
 from auditor.journal import GitJournal
@@ -15,17 +16,6 @@ class TestOwnerController(unittest.TestCase):
         store = configured_store(context=context, experiment=EXPERIMENT)
         self.assertIs(OwnerController(store, context=context, experiment=EXPERIMENT).store, store)
         modified = replace(store.checks, activation=lambda *args, **kwargs: {})
-        with self.assertRaisesRegex(ValidationError, "controller_store"):
-            OwnerController(
-                GitJournal(checks=modified, configuration=STORAGE),
-                context=context,
-                experiment=EXPERIMENT,
-            )
-
-    def test_init_rejects_unreviewed_inventory_finalizer(self):
-        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
-        store = configured_store(context=context, experiment=EXPERIMENT)
-        modified = replace(store.checks, finalize_inventory=lambda *args, **kwargs: None)
         with self.assertRaisesRegex(ValidationError, "controller_store"):
             OwnerController(
                 GitJournal(checks=modified, configuration=STORAGE),
@@ -54,3 +44,20 @@ class TestOwnerController(unittest.TestCase):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
             OwnerController(None, context=context)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"finalize_inventory": lambda *args, **kwargs: None}, {"max_artifact_bytes": 1}],
+)
+def test_owner_rejects_unreviewed_inventory_dependencies(changes):
+    context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+    store = configured_store(context=context, experiment=EXPERIMENT)
+    modified = replace(store.checks, **changes)
+
+    with pytest.raises(ValidationError, match="controller_store"):
+        OwnerController(
+            GitJournal(checks=modified, configuration=STORAGE),
+            context=context,
+            experiment=EXPERIMENT,
+        )

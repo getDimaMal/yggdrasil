@@ -18,11 +18,11 @@ from auditor.auditor_utils import ValidationError, encode, require, utc
 from auditor.experiment import (
     MAX_CONFIG_BYTES,
     plan_from_approval,
+    reconstruct,
     require_reviewed_profile,
     verify_activation,
     verify_claim_readback,
 )
-from auditor.experiment import reconstruct
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
 from auditor.models.receipts import result_envelope

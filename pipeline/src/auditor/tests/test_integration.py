@@ -236,7 +236,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             self.assertFalse(any("://" in arg or arg.startswith("git@") for arg in local_args))
             return real_run(local_args, **kwargs, env=git_env)
 
-        stack.enter_context(patch("auditor.journal.git_journal.subprocess.run", side_effect=local_git))
+        stack.enter_context(
+            patch("auditor.journal.git_journal.subprocess.run", side_effect=local_git)
+        )
 
     def _freeze_time(self, stack):
         # Both wall-clock and monotonic time use the same test timeline.

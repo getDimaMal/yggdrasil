@@ -341,7 +341,9 @@ class GitJournal:
             artifacts = {}
 
             def add(name, data, role):
-                require(0 < len(data) <= self.checks.max_artifact_bytes, "store_finalization_artifact")
+                require(
+                    0 < len(data) <= self.checks.max_artifact_bytes, "store_finalization_artifact"
+                )
                 target = root / owner / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as stream:
