@@ -9,9 +9,7 @@ export default {
     meta: {
         type: "suggestion",
         schema: [],
-        messages: {
-            braces: "Use braces except for standalone, single-line return, continue, break or throw guards.",
-        },
+        messages: {braces: "Use braces except for standalone, single-line flow-control guards."},
     },
     create(context) {
         function requireBlock(statement) {
@@ -20,9 +18,14 @@ export default {
             }
         }
 
+        function checkLoop(node) {
+            requireBlock(node.body);
+        }
+
         return {
             IfStatement(node) {
-                const isElseIf = node.parent.type === "IfStatement" && node.parent.alternate === node;
+                const parent = node.parent;
+                const isElseIf = parent.type === "IfStatement" && parent.alternate === node;
                 const isGuard =
                     !isElseIf &&
                     !node.alternate &&
@@ -36,11 +39,11 @@ export default {
                     requireBlock(node.alternate);
                 }
             },
-            ":matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement)"(
-                node,
-            ) {
-                requireBlock(node.body);
-            },
+            ForStatement: checkLoop,
+            ForInStatement: checkLoop,
+            ForOfStatement: checkLoop,
+            WhileStatement: checkLoop,
+            DoWhileStatement: checkLoop,
         };
     },
 };
