@@ -18,7 +18,7 @@ A modular monolith with explicit composition:
 | `controllers/` | Composition, owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
-Models and protocols are pure. Experiment preparation receives the scientific method, source operations and repository inventory explicitly; storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
+Models and protocols are pure. Experiment preparation receives the scientific method and source operations explicitly; the profile reader receives a repository-bound inventory from composition. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
 
 The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are not supported by the current implementation.
 

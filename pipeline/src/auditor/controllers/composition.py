@@ -16,10 +16,15 @@ def compose_experiment(
     *, profile_path, expected_blob, repository_root, method, active_directory=None
 ):
     """Read independently reviewed inputs; composition grants no live authority."""
+    try:
+        inventory = DataInventoryService(Path(repository_root).resolve())
+    except (OSError, ValueError, TypeError, RuntimeError):
+        raise ValidationError("profile_schema") from None
+
     profile = load_profile(
         profile_path,
         expected_blob=expected_blob,
-        inventory=DataInventoryService(Path(repository_root).resolve()),
+        inventory=inventory,
         active_directory=active_directory,
     )
     return Experiment(profile, method)

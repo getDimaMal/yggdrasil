@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import Mock
 
 from auditor.auditor_utils import ValidationError, digest
 from auditor.experiment.manifests import _resolve_validators, load_infrastructure, load_profile
@@ -414,9 +415,7 @@ class TestLoadProfile(unittest.TestCase):
                 raw = json.dumps(dict(self.fixture.document, **changes)).encode()
                 (root / self.entry["profile"]).write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_profile(
-                        self.entry["profile"], expected_blob=blob(raw), inventory=inventory
-                    )
+                    load_profile(self.entry["profile"], expected_blob=blob(raw), inventory=inventory)
 
 
 class TestResolveValidators(unittest.TestCase):
@@ -442,3 +441,15 @@ class TestResolveValidators(unittest.TestCase):
                 self.assertRaisesRegex(ValidationError, "profile_validator_binding"),
             ):
                 load(dict(profile_document(), validators=invalid))
+
+
+def test_profile_reads_use_injected_inventory(tmp_path):
+    root = profile_checkout(tmp_path)
+    inventory = Mock(spec=DataInventoryService, wraps=DataInventoryService(root))
+
+    profile = load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB, inventory=inventory)
+
+    assert profile == EXPERIMENT.profile
+    inventory.resolve_path.assert_any_call(PROFILE_PATH, index=None)
+    for reference in profile_document()["inputs"].values():
+        inventory.resolve_path.assert_any_call(reference["path"], index=None)

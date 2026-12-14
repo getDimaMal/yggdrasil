@@ -81,6 +81,10 @@ class TestArchitecture(unittest.TestCase):
                     self.assertTrue(node.module)
                     base = name + "." + base
                     self.assertIn(base, modules)
+                if base == "auditor.experiment":
+                    from auditor.experiment import __all__ as experiment_api
+
+                    self.assertTrue(all(alias.name in experiment_api for alias in node.names))
                 if base.startswith("auditor.experiment."):
                     self.assertTrue(
                         name == "auditor.experiment" or name.startswith("auditor.experiment."),
@@ -104,7 +108,8 @@ class TestArchitecture(unittest.TestCase):
                     self.assertFalse(alias.name.startswith("auditor.experiment."), (name, alias.name))
                     if name.startswith("auditor.protocols."):
                         self.assertFalse(
-                            alias.name.startswith(("auditor.manifests", "auditor.experiment")), (name, alias.name)
+                            alias.name.startswith(("auditor.manifests", "auditor.experiment")),
+                            (name, alias.name),
                         )
                 deps.update(a.name for a in node.names if a.name.startswith("auditor."))
         return deps
