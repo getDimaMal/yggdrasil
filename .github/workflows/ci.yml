@@ -24,6 +24,112 @@ jobs:
           python-version: '3.13'
       - name: Install Python test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Prepare and verify Python cleanup on the CI checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/pipeline/src"
+          python - <<'PY'
+          import ast
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          def run(*args, codes=(0,)):
+              result = subprocess.run(args, text=True, capture_output=True)
+              assert result.returncode in codes, (args, result.stderr, result.stdout)
+              return result.stdout
+
+          files = sorted(Path(p) for p in run("git", "ls-files", "*.py").splitlines() if not p.startswith("examples/"))
+          old = {p: p.read_bytes() for p in files}
+          protected = [Path(p) for p in run("git", "ls-files").splitlines() if not p.endswith(".py")]
+          protected_hashes = {p: hashlib.sha256(p.read_bytes()).digest() for p in protected}
+          cli = ["scripts/build_graph.py", "pipeline/src/prepare_alignment.py", "pipeline/src/validate_alignment.py", "pipeline/src/auditor/tests/readiness_cli.py"]
+          help_before = {p: run(sys.executable, p, "--help") for p in cli}
+          # Capture tests before changing the checkout. Compare exact IDs after.
+          ids_before = [l for l in run(sys.executable, "-m", "pytest", "--collect-only", "-q").splitlines() if "::" in l]
+          print("BASELINE_IDS", len(ids_before))
+          # Apply only the agreed fixes; preserve CLI help text for multiline docstrings.
+          print(run("ruff", "check", "--fix", "--no-unsafe-fixes", ".", codes=(0, 1)))
+          for name in cli:
+              p = Path(name)
+              before = ast.get_docstring(ast.parse(old[p]), clean=False)
+              after = ast.get_docstring(ast.parse(p.read_bytes()), clean=False)
+              if before != after:
+                  assert after == "\n" + before, (name, before, after)
+                  source = p.read_text()
+                  assert source.count("description=__doc__") == 1
+                  p.write_text(source.replace("description=__doc__", 'description=__doc__.removeprefix("\\n")'))
+          print(run("ruff", "format", "."))
+          # Inspect actual changed imports and docstring values. Non-doc literal constants must remain identical.
+          def values(tree):
+              doc_ids = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant) and isinstance(n.body[0].value.value, str)}
+              return sorted(repr(n.value) for n in ast.walk(tree) if isinstance(n, ast.Constant) and id(n) not in doc_ids)
+
+          def imports(tree):
+              result = []
+              for n in ast.walk(tree):
+                  if isinstance(n, (ast.Import, ast.ImportFrom)):
+                      result.extend((getattr(n, "module", None), getattr(n, "level", 0), a.name, a.asname) for a in n.names)
+              return sorted(result, key=repr)
+
+          def normalized(tree):
+              class Normalize(ast.NodeTransformer):
+                  def visit_Import(self, node):
+                      return None
+                  def visit_ImportFrom(self, node):
+                      return None
+                  def visit_Expr(self, node):
+                      return node
+                  def generic_visit(self, node):
+                      if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant) and isinstance(node.body[0].value.value, str):
+                          node.body = node.body[1:]
+                      return super().generic_visit(node)
+              return ast.dump(Normalize().visit(tree), include_attributes=False)
+
+          for p, original in old.items():
+              new = p.read_bytes()
+              if new == original:
+                  continue
+              t1, t2 = ast.parse(original, feature_version=(3, 10)), ast.parse(new, feature_version=(3, 10))
+              before, after = imports(t1), imports(t2)
+              if before != after:
+                  from collections import Counter
+                  print("IMPORT_REMOVED", str(p), list((Counter(before) - Counter(after)).elements()))
+                  print("IMPORT_ADDED", str(p), list((Counter(after) - Counter(before)).elements()))
+              if str(p) not in cli:
+                  assert values(t1) == values(t2), ("literal change", p)
+                  assert normalized(t1) == normalized(t2), ("non-import/docstring AST change", p)
+              else:
+                  assert run(sys.executable, str(p), "--help") == help_before[str(p)], ("CLI help changed", p)
+              print("FORMAT_FILE", str(p), hashlib.sha256(new).hexdigest())
+          assert all(hashlib.sha256(p.read_bytes()).digest() == h for p, h in protected_hashes.items())
+          ids_after = [l for l in run(sys.executable, "-m", "pytest", "--collect-only", "-q").splitlines() if "::" in l]
+          assert ids_before == ids_after, (set(ids_before) - set(ids_after), set(ids_after) - set(ids_before))
+          print("VERIFIED_IDS", len(ids_after))
+          print(run("ruff", "check", "."))
+          print(run("ruff", "format", "--check", "."))
+          print(run("ruff", "check", "--no-force-exclude", "examples/code-style/python.py"))
+          print(run("ruff", "format", "--no-force-exclude", "--check", "examples/code-style/python.py"))
+          print("PREVIEW_READY")
+          PY
+          python -m pytest -q
+          python - <<'PY'
+          import base64
+          import hashlib
+          import subprocess
+          from pathlib import Path
+          for name in subprocess.check_output(["git", "diff", "--name-only", "--", "*.py"], text=True).splitlines():
+              data = Path(name).read_bytes()
+              print("FORMAT_BEGIN", name, hashlib.sha256(data).hexdigest())
+              encoded = base64.b64encode(data).decode("ascii")
+              for offset in range(0, len(encoded), 1200):
+                  print("FORMAT_B64:" + encoded[offset:offset+1200])
+              print("FORMAT_END")
+          PY
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
       - uses: ./.github/actions/build-atlas

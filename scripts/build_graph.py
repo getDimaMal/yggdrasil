@@ -24,6 +24,29 @@ class InvalidMap(ValueError):
     pass
 
 
+def _record_row(values, header, line, rows, is_mock):
+    if len(values) != len(header):
+        raise InvalidMap(f"line {line}: expected {len(header)} fields, got {len(values)}")
+    row = dict(zip(header, (value.strip() for value in values)))
+    node_id = row["id"]
+    location = f"line {line} ({node_id!r})"
+    for field in REQUIRED_VALUES:
+        if not row[field]:
+            raise InvalidMap(f"{location}: {field} is required")
+    if node_id in rows:
+        first_line, _ = rows[node_id]
+        raise InvalidMap(f"{location}: duplicate ID, first seen on line {first_line}")
+    if is_mock and not node_id.startswith("MOCK-"):
+        raise InvalidMap(f"{location}: mock IDs must start with MOCK-")
+    if ";" in node_id:
+        raise InvalidMap(f"{location}: ID cannot contain the list delimiter ';'")
+    if row["level"] not in LEVELS:
+        raise InvalidMap(f"{location}: unknown level {row['level']!r}")
+    if row["type"] not in TYPES:
+        raise InvalidMap(f"{location}: unknown type {row['type']!r}")
+    rows[node_id] = (line, row)
+
+
 def read_rows(path, is_mock):
     rows = {}
     with path.open(encoding="utf-8-sig", newline="") as source:
@@ -39,26 +62,7 @@ def read_rows(path, is_mock):
             line = reader.line_num + 1
             for values in reader:
                 if values:
-                    if len(values) != len(header):
-                        raise InvalidMap(f"line {line}: expected {len(header)} fields, got {len(values)}")
-                    row = dict(zip(header, (value.strip() for value in values)))
-                    node_id = row["id"]
-                    location = f"line {line} ({node_id!r})"
-                    for field in REQUIRED_VALUES:
-                        if not row[field]:
-                            raise InvalidMap(f"{location}: {field} is required")
-                    if node_id in rows:
-                        first_line, _ = rows[node_id]
-                        raise InvalidMap(f"{location}: duplicate ID, first seen on line {first_line}")
-                    if is_mock and not node_id.startswith("MOCK-"):
-                        raise InvalidMap(f"{location}: mock IDs must start with MOCK-")
-                    if ";" in node_id:
-                        raise InvalidMap(f"{location}: ID cannot contain the list delimiter ';'")
-                    if row["level"] not in LEVELS:
-                        raise InvalidMap(f"{location}: unknown level {row['level']!r}")
-                    if row["type"] not in TYPES:
-                        raise InvalidMap(f"{location}: unknown type {row['type']!r}")
-                    rows[node_id] = (line, row)
+                    _record_row(values, header, line, rows, is_mock)
                 line = reader.line_num + 1
         except (csv.Error, UnicodeError) as error:
             raise InvalidMap(f"near line {reader.line_num + 1}: {error}") from error

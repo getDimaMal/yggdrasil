@@ -38,25 +38,7 @@ class TestArchitecture(unittest.TestCase):
             elif isinstance(node, ast.Import):
                 self.assertTrue(all("tests" not in a.name.split(".") for a in node.names))
         for name, path in modules.items():
-            deps = set()
-            for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
-                if isinstance(node, ast.ImportFrom):
-                    self.assertEqual(node.level, 0, "Use explicit absolute subsystem dependencies")
-                    base = node.module or ""
-                    if base == "auditor" or base.startswith("auditor."):
-                        self.assertNotIn("tests", base.split("."), (name, base))
-                        for alias in node.names:
-                            self.assertNotIn("tests", alias.name.split("."), (name, base, alias.name))
-                    if base.startswith("auditor."):
-                        deps.update(base + "." + alias.name if base + "." + alias.name in modules
-                                    else base for alias in node.names)
-                elif isinstance(node, ast.Import):
-                    for alias in node.names:
-                        if alias.name.startswith("auditor."):
-                            self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
-                            if name.startswith("auditor.protocols."):
-                                self.assertFalse(alias.name.startswith("auditor.manifests"), (name, alias.name))
-                    deps.update(a.name for a in node.names if a.name.startswith("auditor."))
+            deps = self._module_dependencies(name, path, modules)
             owner = name.split(".")[1]
             for dep in deps:
                 self.assertIn(dep.split(".")[1], allowed[owner], (name, dep))
@@ -75,6 +57,28 @@ class TestArchitecture(unittest.TestCase):
 
         for name in graph:
             visit(name)
+
+    def _module_dependencies(self, name, path, modules):
+        deps = set()
+        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+            if isinstance(node, ast.ImportFrom):
+                self.assertEqual(node.level, 0, "Use explicit absolute subsystem dependencies")
+                base = node.module or ""
+                if base == "auditor" or base.startswith("auditor."):
+                    self.assertNotIn("tests", base.split("."), (name, base))
+                    for alias in node.names:
+                        self.assertNotIn("tests", alias.name.split("."), (name, base, alias.name))
+                if base.startswith("auditor."):
+                    deps.update(base + "." + alias.name if base + "." + alias.name in modules
+                                else base for alias in node.names)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.startswith("auditor."):
+                        self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
+                        if name.startswith("auditor.protocols."):
+                            self.assertFalse(alias.name.startswith("auditor.manifests"), (name, alias.name))
+                deps.update(a.name for a in node.names if a.name.startswith("auditor."))
+        return deps
 
     def test_scientific_method_has_no_io_or_experiment_selection(self):
         for name, path in production_modules().items():
