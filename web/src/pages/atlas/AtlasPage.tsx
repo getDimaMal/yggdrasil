@@ -5,7 +5,7 @@ import mapUrl from '../../../../knowledge/graph.json?url&no-inline';
 
 import {DetailsView} from '@/features/details-view';
 import {
-    NodeFilters, defaultFilters, filterGraph, getFilterOptions, getGraphFocus, getNodeDetails,
+    GraphFilters, defaultFilters, filterGraph, getFilterOptions, getGraphFocus, getNodeDetails,
     indexNodes, loadGraph,
 } from '@/features/knowledge-graph';
 import type {MapData} from '@/features/knowledge-graph';
@@ -64,7 +64,7 @@ function AtlasContent({map}: {map: MapData}) {
                         {value: 'table', content: 'Таблица'},
                     ]} />
             </div>
-            <NodeFilters filters={filters} {...filterOptions} onChange={setFilters} />
+            <GraphFilters filters={filters} {...filterOptions} onChange={setFilters} />
             <div className={styles.layout}>
                 <section className={styles.mapView} aria-label={view === 'graph' ? 'Граф' : 'Таблица'}>
                     {visible.nodes.length === 0 ? (

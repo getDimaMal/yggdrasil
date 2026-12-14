@@ -4,16 +4,16 @@ import {Button, Select, TextInput} from '@gravity-ui/uikit';
 import {defaultFilters} from './filterGraph';
 import type {Filters} from './model';
 
-import styles from './NodeFilters.module.scss';
+import styles from './GraphFilters.module.scss';
 
-interface NodeFiltersProps {
+interface GraphFiltersProps {
     filters: Filters;
     domains: string[];
     levels: string[];
     onChange: Dispatch<SetStateAction<Filters>>;
 }
 
-export function NodeFilters({filters, domains, levels, onChange}: NodeFiltersProps) {
+export function GraphFilters({filters, domains, levels, onChange}: GraphFiltersProps) {
     const hasFilters = Boolean(filters.search || filters.domain !== null || filters.level !== null);
 
     return (

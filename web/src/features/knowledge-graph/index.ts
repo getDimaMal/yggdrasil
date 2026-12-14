@@ -1,4 +1,4 @@
-export {NodeFilters} from './NodeFilters';
+export {GraphFilters} from './GraphFilters';
 export {defaultFilters, filterGraph, getFilterOptions} from './filterGraph';
 export {getGraphFocus, getNodeDetails, indexNodes} from './graphQueries';
 export type {NodeRelation} from './graphQueries';
