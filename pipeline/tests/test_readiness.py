@@ -40,7 +40,7 @@ class TestRegisteredProfile(unittest.TestCase):
             tempfile.TemporaryDirectory() as directory,
             patch(
                 "auditor.experiment.LearningCommonsAdapter.stream_source",
-                side_effect=AssertionError("network")
+                side_effect=AssertionError("network"),
             ) as stream,
         ):
             root = Path(directory)

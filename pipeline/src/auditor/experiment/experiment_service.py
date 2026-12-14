@@ -47,10 +47,7 @@ class ExperimentService:
             "profile_digest",
         )
         for raw, pin in pins:
-            require(
-                git_blob_digest(raw) == pin,
-                "profile_evidence_digest",
-            )
+            require(git_blob_digest(raw) == pin, "profile_evidence_digest")
         selected = self.tasks()
         all_tasks = {t["task_id"]: t for t in json.loads(profile.tasks_bytes)}
         require(

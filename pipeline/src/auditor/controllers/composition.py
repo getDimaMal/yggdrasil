@@ -22,9 +22,7 @@ def compose_experiment(
         raise ValidationError("profile_schema") from None
 
     profile = ExperimentManifestService(inventory).load_profile(
-        profile_path,
-        expected_blob=expected_blob,
-        active_directory=active_directory,
+        profile_path, expected_blob=expected_blob, active_directory=active_directory
     )
     return ExperimentService(profile, method)
 
