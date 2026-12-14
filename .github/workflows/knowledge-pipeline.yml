@@ -71,6 +71,9 @@ jobs:
             echo 'CI candidate contains active execution metadata.'
             exit 1
           fi
+      - name: Verify default Python test discovery
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
+        run: python -m pytest --collect-only -q
       - name: Verify standalone snapshot
         working-directory: ${{ runner.temp }}/knowledge-snapshot
         run: |
