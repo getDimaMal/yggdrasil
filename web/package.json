@@ -18,8 +18,8 @@
     "lint:code": "eslint . --max-warnings 0",
     "lint:styles": "stylelint \"src/**/*.{scss,css}\" --max-warnings 0",
     "lint:fix": "npm run lint:code -- --fix && npm run lint:styles -- --fix",
-    "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \"*.config.json\"",
-    "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \"*.config.json\""
+    "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \".prettierrc.json\"",
+    "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \".prettierrc.json\""
   },
   "dependencies": {
     "@gravity-ui/graph": "1.13.1",
