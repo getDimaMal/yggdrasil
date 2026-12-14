@@ -1,12 +1,10 @@
 import {useState} from 'react';
 import {Provider} from '@gravity-ui/uikit';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {afterEach, describe, expect, it} from 'vitest';
+import {fireEvent, render, screen} from '@testing-library/react';
+import {describe, expect, it} from 'vitest';
 
 import {defaultFilters} from '../filterGraph';
 import {GraphFilters} from '../GraphFilters';
-
-afterEach(cleanup);
 
 function ControlledFilters() {
     const [filters, setFilters] = useState(defaultFilters);

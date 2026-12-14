@@ -20,6 +20,7 @@ export default mergeConfig(viteConfig, defineConfig({
                     name: 'jsdom',
                     include: ['src/**/*.test.{tsx,jsx}'],
                     environment: 'jsdom',
+                    setupFiles: ['./vitest.setup.ts'],
                 },
             },
         ],
