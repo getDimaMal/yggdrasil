@@ -116,28 +116,19 @@ def build_plan(
     totals = {}
 
     for p in prepared:
-        require(
-            0 < len(p.body) <= min(REQUEST_LIMIT, policy.max_request_bytes),
-            "request_size",
-        )
+        require(0 < len(p.body) <= min(REQUEST_LIMIT, policy.max_request_bytes), "request_size")
 
         identity = p.identity
         token_bound = reservations[identity["request_sha256"]]
 
-        attempts.append(
-            {
-                "identity": identity,
-                "reserved_tokens": token_bound,
-            },
-        )
+        attempts.append({"identity": identity, "reserved_tokens": token_bound})
 
         counter = totals.setdefault(p.provider, {"requests": 0, "tokens": 0})
         counter["requests"] += 1
         counter["tokens"] += token_bound
 
     require(
-        set(reservations) == {a["identity"]["request_sha256"] for a in attempts},
-        "reservation_set",
+        set(reservations) == {a["identity"]["request_sha256"] for a in attempts}, "reservation_set"
     )
 
     for name, total in totals.items():
@@ -150,10 +141,7 @@ def build_plan(
             "invalid_budget",
         )
 
-        require(
-            all(total[k] <= cap[k] for k in total),
-            "provider_budget",
-        )
+        require(all(total[k] <= cap[k] for k in total), "provider_budget")
 
     return {
         "schema": "fixture-plan",
@@ -204,7 +192,14 @@ BUDGET = {"requests": 3, "tokens": 30000}
 
 def compare_calls(consume):
     consume("fixture", 3, True)
-    consume("fixture", requests=3, tokens=30000, validator="fixture-validator", provider="fixture-provider", offline=True)
+    consume(
+        "fixture",
+        requests=3,
+        tokens=30000,
+        validator="fixture-validator",
+        provider="fixture-provider",
+        offline=True,
+    )
 
 
 # A05 — nested dicts, comprehensions, generators, slicing, ternary, f-strings.
@@ -341,10 +336,7 @@ def indentation_probe(value):
     return {"active": False, "value": None}
 
 
-FORMAT_CONTROL = {
-    "first": 1,
-    "second": 2,
-}
+FORMAT_CONTROL = {"first": 1, "second": 2}
 
 
 # A10 — line-width samples (roughly 88/100/120 boundaries).
