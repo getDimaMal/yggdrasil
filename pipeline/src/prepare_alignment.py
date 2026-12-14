@@ -9,8 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
-from auditor.auditor_utils import HEX, digest, require
-from auditor.protocols.academic_alignment import build_task, descriptors
+from features.auditor import HEX, build_task, descriptors, digest, require
 
 
 def project_tasks(rows, *, left_key, right_key):

@@ -8,10 +8,8 @@ import argparse
 import json
 from pathlib import Path
 
-from auditor.auditor_composition import compose_active_experiment, compose_journal
-from auditor.auditor_utils import require
-from auditor.models.context import ExecutionTrust
-from auditor.protocols import academic_alignment
+from features.auditor import ExecutionTrust, academic_alignment, require
+from pipeline_composition import compose_active_experiment, compose_journal
 
 
 def validate(*, repository_root, deployment, reviewed_revision):
