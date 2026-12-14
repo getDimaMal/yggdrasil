@@ -6,7 +6,7 @@ from pathlib import Path
 
 from features.inventory import MANIFEST, DataInventoryService, ExperimentInventoryService
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[5]
 
 
 def sha(raw):
