@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 from features.inventory import encode_stored_json, object_sha256
 
 
