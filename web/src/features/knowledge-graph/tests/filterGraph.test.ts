@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {defaultFilters, filterGraph, getFilterOptions} from './filterGraph';
+import {defaultFilters, filterGraph, getFilterOptions} from '../filterGraph';
 import {createGraphFixture} from './knowledgeGraph.fixture';
 
 describe('filterGraph', () => {

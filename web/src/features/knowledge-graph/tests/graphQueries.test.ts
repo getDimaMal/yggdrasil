@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {getGraphFocus, getNodeDetails, indexNodes} from './graphQueries';
+import {getGraphFocus, getNodeDetails, indexNodes} from '../graphQueries';
 import {createGraphFixture} from './knowledgeGraph.fixture';
 
 describe('indexNodes', () => {

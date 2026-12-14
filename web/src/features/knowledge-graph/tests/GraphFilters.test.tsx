@@ -4,8 +4,8 @@ import {Provider} from '@gravity-ui/uikit';
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, describe, expect, it} from 'vitest';
 
-import {defaultFilters} from './filterGraph';
-import {GraphFilters} from './GraphFilters';
+import {defaultFilters} from '../filterGraph';
+import {GraphFilters} from '../GraphFilters';
 
 afterEach(cleanup);
 

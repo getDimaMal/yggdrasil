@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {createGraphFixture} from './knowledgeGraph.fixture';
-import {loadGraph} from './loadGraph';
+import {loadGraph} from '../loadGraph';
 
 const url = '/test-map.json';
 

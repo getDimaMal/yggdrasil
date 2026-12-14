@@ -103,7 +103,7 @@ function checkPublicApi(file) {
 }
 
 function isTestOnly(path) {
-    return /\.(?:test|spec|fixture|mock)\.[jt]sx?$/.test(path);
+    return relative(src, path).split(sep).includes('tests') || /\.(?:test|spec|fixture|mock)\.[jt]sx?$/.test(path);
 }
 
 function importViolation(from, to, resolved, specifier) {

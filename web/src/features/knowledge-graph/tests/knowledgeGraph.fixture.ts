@@ -1,4 +1,4 @@
-import type {MapData, MapEdge, MapNode} from './knowledgeGraph.model';
+import type {MapData, MapEdge, MapNode} from '../knowledgeGraph.model';
 
 function node(id: string, name: string, domain: string, level: string, type = 'topic'): MapNode {
     return {id, name, domain, level, type, description: '', externalCodes: []};
