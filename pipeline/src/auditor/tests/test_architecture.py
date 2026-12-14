@@ -149,7 +149,7 @@ class TestArchitecture(unittest.TestCase):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
                         self.assertNotIn("load_wa_va_profile", {a.name for a in node.names})
-        adapter = ROOT / "experiment" / "learning_commons.py"
+        adapter = ROOT / "experiment" / "learning_commons_adapter.py"
         self.assertNotIn("from common import RELEASE", adapter.read_text())
         self.assertNotIn("from common import URL", adapter.read_text())
 

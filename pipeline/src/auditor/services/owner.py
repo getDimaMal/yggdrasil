@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.auditor_utils import require
-from auditor.experiment import Experiment, load_infrastructure
+from auditor.experiment import ExperimentManifestService, ExperimentService
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.journal import close_batch
@@ -41,7 +41,7 @@ from auditor.storage.journal import GitJournal, JournalChecks
 
 @dataclass(frozen=True)
 class _ResultCheck:
-    experiment: Experiment
+    experiment: ExperimentService
     identity: WorkflowIdentity | None = None
 
     def __call__(self, bundle, batch, claim_commit):
@@ -60,7 +60,7 @@ class _ResultCheck:
 @dataclass(frozen=True)
 class _BoundCheck:
     callback: object
-    experiment: Experiment
+    experiment: ExperimentService
 
     def __call__(self, *args, **kwargs):
         return self.callback(*args, experiment=self.experiment, **kwargs)
@@ -68,7 +68,7 @@ class _BoundCheck:
 
 @dataclass(frozen=True)
 class _ActivationCheck:
-    experiment: Experiment
+    experiment: ExperimentService
     identity: WorkflowIdentity
 
     def __call__(self, config, reservation, batch):
@@ -103,7 +103,7 @@ def require_profile_storage(configuration, experiment):
 def compose_journal(*, experiment, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require_profile_storage(context.journal, experiment)
-    identity, journal, runtime = load_infrastructure(
+    identity, journal, runtime = ExperimentManifestService.load_infrastructure(
         context.deployment, reviewed_revision=context.reviewed_revision
     )
     require(context.journal == journal, "execution_storage_binding")
@@ -217,7 +217,7 @@ class OwnerService:
         require(type(store) is GitJournal and not store.read_only, "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context = require_execution_context(context, store)
-        identity, journal, runtime = load_infrastructure(
+        identity, journal, runtime = ExperimentManifestService.load_infrastructure(
             context.deployment, reviewed_revision=context.reviewed_revision
         )
         require(store.configuration == journal, "execution_storage_binding")

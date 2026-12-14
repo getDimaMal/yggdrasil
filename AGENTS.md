@@ -57,7 +57,9 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Name functions and methods by their behavior; name types and entities by the concepts they represent.
 - Avoid names tied to temporary implementations, tickets, refactoring history or incidental technical details.
 - Use technical and architectural suffixes only when they accurately describe a component's role.
-- Follow language and ecosystem naming conventions consistently.
+- Follow language and ecosystem naming conventions consistently. In Python, use `snake_case` for directories, modules, functions and methods; `PascalCase` for classes; and a leading underscore for private helpers.
+- Match primary class names to module names (`experiment_service.py` → `ExperimentService`). Use descriptive verb-based operation names; avoid repeating the owning component's name in each method.
+- Prefer classes when a component owns dependencies, state or a coherent interface. Keep pure local helpers in their owning module; extract `<owner>_utils.py` only for genuinely shared utility functions.
 - Name test files after their corresponding production modules and test cases after the behavior being verified.
 
 ## 2. Documentation

@@ -10,7 +10,7 @@ from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.tests.fixtures import EXPERIMENT, RESERVED_TOKENS, ExecutionFixture, reviewed_journal
 
 
-class TestExperiment(unittest.TestCase):
+class TestExperimentService(unittest.TestCase):
     def _setup_current_profile(self):
         from auditor.tests.profile_fixture import ProfileFixture
 
@@ -77,7 +77,7 @@ class TestExperiment(unittest.TestCase):
             self.assertFalse(hasattr(context, "body"))
 
     def test_init_rejects_mismatched_inputs_and_policy(self):
-        from auditor.experiment.experiment_service import Experiment
+        from auditor.experiment import ExperimentService
 
         experiment = EXPERIMENT
         p = experiment.profile
@@ -95,7 +95,7 @@ class TestExperiment(unittest.TestCase):
                 self.subTest(changes=list(changes)),
                 self.assertRaisesRegex(ValidationError, error),
             ):
-                Experiment(replace(p, **changes), experiment.method)
+                ExperimentService(replace(p, **changes), experiment.method)
 
     def test_reconstruct_uses_pinned_version_and_url(self):
         experiment = EXPERIMENT
@@ -133,7 +133,7 @@ class TestExperiment(unittest.TestCase):
     def test_init_rejects_invalid_policy_and_request_metadata(self):
         self._setup_current_profile()
         from auditor.auditor_utils import encode
-        from auditor.experiment.experiment_service import Experiment
+        from auditor.experiment.experiment_service import ExperimentService
 
         p = self.profile
         for changes in (
@@ -145,7 +145,7 @@ class TestExperiment(unittest.TestCase):
             dict(paid_budget=1),
         ):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
-                Experiment(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
+                ExperimentService(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
         for field, value in (
             ("reserved_tokens", True),
             ("request_bytes", 0),
@@ -157,14 +157,14 @@ class TestExperiment(unittest.TestCase):
             raw = encode(report)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.subTest(field=field), self.assertRaises(ValidationError):
-                Experiment(
+                ExperimentService(
                     replace(p, preparation_bytes=raw, preparation_blob=pin), self.experiment.method
                 )
 
     def test_validate_plan_binds_order_coverage_and_source(self):
         self._setup_current_profile()
         from auditor.auditor_utils import encode
-        from auditor.experiment.experiment_service import Experiment
+        from auditor.experiment.experiment_service import ExperimentService
 
         profile = self.profile
         report = self.experiment.validate_plan()
@@ -198,12 +198,12 @@ class TestExperiment(unittest.TestCase):
                 self.subTest(error=error, changed=changed),
                 self.assertRaisesRegex(ValidationError, error),
             ):
-                Experiment(
+                ExperimentService(
                     replace(profile, preparation_bytes=raw, preparation_blob=pin),
                     self.experiment.method,
                 )
         with self.assertRaisesRegex(ValidationError, "academic_request_set"):
-            Experiment(
+            ExperimentService(
                 replace(profile, validators=tuple(reversed(profile.validators))),
                 self.experiment.method,
             )
@@ -289,7 +289,7 @@ class TestExperiment(unittest.TestCase):
             tasks = copy.deepcopy(self.tasks)
             tasks[0]["left"]["node"][key] = value
             with patch(
-                "auditor.experiment.experiment_service.Experiment.tasks", return_value=tasks
+                "auditor.experiment.experiment_service.ExperimentService.tasks", return_value=tasks
             ):
                 with self.assertRaisesRegex(ValidationError, "public_training_provider"):
                     EXPERIMENT.prepare_review("validator-a", self.tid, {}, public_training=True)

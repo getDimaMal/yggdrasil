@@ -23,7 +23,7 @@ class TestOwnerController(unittest.TestCase):
             )
 
     def test_init_rejects_modified_execution_policy(self):
-        from auditor.services.experiment import Experiment
+        from auditor.experiment import ExperimentService
         from auditor.services.owner import compose_journal
         from auditor.tests.fixtures import EXPERIMENT
 
@@ -32,7 +32,7 @@ class TestOwnerController(unittest.TestCase):
         changed = replace(
             reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62)
         )
-        unreviewed = Experiment(changed, reviewed.method)
+        unreviewed = ExperimentService(changed, reviewed.method)
         with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
             compose_journal(context=context, experiment=unreviewed)
         store = compose_journal(context=context, experiment=reviewed)

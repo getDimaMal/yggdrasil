@@ -18,6 +18,10 @@ def digest(value):
     return hashlib.sha256(value).hexdigest()
 
 
+def git_blob_digest(raw):
+    return digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+
+
 HEX = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[A-Za-z0-9_.:-]{1,160}")
 

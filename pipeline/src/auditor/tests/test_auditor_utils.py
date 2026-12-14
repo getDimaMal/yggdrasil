@@ -2,7 +2,7 @@ import hashlib
 from datetime import datetime, timezone
 
 import pytest
-from auditor.auditor_utils import ValidationError, digest, encode, positive, require, utc
+from auditor.auditor_utils import ValidationError, digest, encode, git_blob_digest, positive, require, utc
 
 
 def test_canonical_encoding_preserves_exact_utf8_bytes():
@@ -37,3 +37,10 @@ def test_utc_requires_timezone_and_normalizes_offset():
     for value in ("2026-01-02T03:04:05", "invalid", None):
         with pytest.raises(ValidationError, match="^invalid_expiry$"):
             utc(value)
+
+
+def test_git_blob_digest_includes_exact_byte_length_and_header():
+    raw = "λ".encode("utf-8")
+
+    assert git_blob_digest(raw) == hashlib.sha256(b"blob 2\0" + raw).hexdigest()
+    assert git_blob_digest(b"") == hashlib.sha256(b"blob 0\0").hexdigest()

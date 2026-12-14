@@ -6,7 +6,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 from auditor.auditor_utils import ValidationError
-from auditor.experiment import learning_commons as source
+from auditor.experiment import learning_commons_adapter as source
 
 
 class Response(BytesIO):
@@ -14,14 +14,14 @@ class Response(BytesIO):
         return "https://example.invalid/export"
 
 
-class TestLearningCommons(unittest.TestCase):
+class TestLearningCommonsAdapter(unittest.TestCase):
     def test_stream_checks_exact_digest_and_line_limit(self):
         raw = b'{"identifier":"node"}\n'
         url = "https://example.invalid/export"
         rows = []
         with patch.object(source.urllib.request, "urlopen", return_value=Response(raw)):
             self.assertEqual(
-                source.stream_frozen_source(rows.append, sha256(raw).hexdigest(), url=url)[
+                source.LearningCommonsAdapter().stream_source(rows.append, sha256(raw).hexdigest(), url=url)[
                     "size_bytes"
                 ],
                 len(raw),
@@ -29,19 +29,19 @@ class TestLearningCommons(unittest.TestCase):
         self.assertEqual(rows, [{"identifier": "node"}])
         with patch.object(source.urllib.request, "urlopen", return_value=Response(raw)):
             with self.assertRaisesRegex(ValueError, "Pinned source digest mismatch"):
-                source.stream_frozen_source(rows.append, "0" * 64, url=url)
+                source.LearningCommonsAdapter().stream_source(rows.append, "0" * 64, url=url)
         with (
             patch.object(source, "MAX_LINE", 4),
             patch.object(source.urllib.request, "urlopen", return_value=Response(raw)),
         ):
             with self.assertRaisesRegex(ValueError, "Download exceeds"):
-                source.stream_frozen_source(rows.append, sha256(raw).hexdigest(), url=url)
+                source.LearningCommonsAdapter().stream_source(rows.append, sha256(raw).hexdigest(), url=url)
 
     def test_rejects_redirect_and_unreviewed_metadata(self):
         raw = b"{}\n"
         with patch.object(source.urllib.request, "urlopen", return_value=Response(raw)):
             with self.assertRaisesRegex(ValueError, "Unexpected redirect"):
-                source.stream_frozen_source(
+                source.LearningCommonsAdapter().stream_source(
                     lambda row: None, sha256(raw).hexdigest(), url="https://example.invalid/other"
                 )
         props = {
@@ -63,7 +63,7 @@ class TestLearningCommons(unittest.TestCase):
             "case_uri": "uri",
             "description_sha256": sha256(props["description"].encode()).hexdigest(),
         }
-        self.assertEqual(source.verify_node(node, props, source_version="v1"), props["description"])
+        self.assertEqual(source.LearningCommonsAdapter.verify_node(node, props, source_version="v1"), props["description"])
         for changes in (
             {"license": "restricted"},
             {"attributionStatement": "Other"},
@@ -71,4 +71,4 @@ class TestLearningCommons(unittest.TestCase):
             {"gradeLevel": ["8"]},
         ):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
-                source.verify_node(node, dict(props, **changes), source_version="v1")
+                source.LearningCommonsAdapter.verify_node(node, dict(props, **changes), source_version="v1")

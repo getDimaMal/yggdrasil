@@ -18,7 +18,7 @@ A modular monolith with explicit composition:
 | `controllers/` | Composition, owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
-Models and protocols are pure. Experiment preparation receives the scientific method and source operations explicitly; the profile reader receives a repository-bound inventory from composition. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
+Models and protocols are pure. `ExperimentService` receives the scientific method and source operations explicitly; `ExperimentManifestService` receives a repository-bound inventory from composition. `LearningCommonsAdapter` owns bounded source acquisition and accepts an injected opener. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
 
 The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are not supported by the current implementation.
 
@@ -126,7 +126,7 @@ Current hard bounds (not default deployment quotas):
 | Checkout / journal Git | 30 / 45 s max |
 | Paid budget | Exactly zero |
 
-See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/manifests.py) and [transport](adapters/transport.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
+See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/experiment_manifest_service.py) and [transport](adapters/transport.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
 
 Curl 8.4+ is required. HTTPS, TLS 1.2 minimum, bounded private files; no redirects, retries, proxies or automatic decompression. Diagnostic markers and allowlisted error codes do not expose raw exception text. Activation/event readers are bounded and reject symlinks.
 

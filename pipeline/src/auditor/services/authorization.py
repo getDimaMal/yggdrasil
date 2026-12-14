@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from auditor.adapters.github import validate_observation, verify_runner_context
 from auditor.auditor_utils import HEX, ID, digest, encode, require, utc
-from auditor.experiment import verify_profile
+from auditor.experiment import ExperimentManifestService
 from auditor.models.approval import validate_owner_approval_schema
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import WorkflowIdentity
@@ -249,7 +249,7 @@ def require_reviewed_profile(experiment, deployment):
     """Match externally supplied anchors, never infer authority from a manifest."""
     require(type(deployment) is ExecutionTrust, "deployment_trust")
     require(experiment.profile.profile_blob == deployment.profile_blob, "execution_profile_pin")
-    verify_profile(experiment.profile, deployment.profile_blob)
+    ExperimentManifestService.verify_profile(experiment.profile, deployment.profile_blob)
     require(
         {v.provider.credential_ref for v in experiment.profile.validators}
         == {deployment.credential_ref},

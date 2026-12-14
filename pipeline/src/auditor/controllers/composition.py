@@ -4,7 +4,7 @@ from pathlib import Path
 
 from auditor.adapters.github import validate_observation, verify_observation_continuity
 from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
-from auditor.experiment import Experiment, load_infrastructure, load_profile
+from auditor.experiment import ExperimentManifestService, ExperimentService
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
@@ -21,18 +21,17 @@ def compose_experiment(
     except (OSError, ValueError, TypeError, RuntimeError):
         raise ValidationError("profile_schema") from None
 
-    profile = load_profile(
+    profile = ExperimentManifestService(inventory).load_profile(
         profile_path,
         expected_blob=expected_blob,
-        inventory=inventory,
         active_directory=active_directory,
     )
-    return Experiment(profile, method)
+    return ExperimentService(profile, method)
 
 
 def compose_context(*, deployment, reviewed_revision):
     """Resolve the independently reviewed infrastructure for one code revision."""
-    identity, journal, runtime = load_infrastructure(
+    identity, journal, runtime = ExperimentManifestService.load_infrastructure(
         deployment, reviewed_revision=reviewed_revision
     )
     return ExecutionContext(identity, journal, reviewed_revision, deployment, runtime)
@@ -135,7 +134,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
         experiment.profile.profile_blob,
         experiment.profile.validators[0].provider.credential_ref,
     )
-    identity, configuration, _ = load_infrastructure(
+    identity, configuration, _ = ExperimentManifestService.load_infrastructure(
         trust, reviewed_revision=provenance["reviewed_revision"]
     )
     require(
