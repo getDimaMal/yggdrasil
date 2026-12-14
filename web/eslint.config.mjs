@@ -8,6 +8,8 @@ import simpleImportSort from "eslint-plugin-simple-import-sort";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+import controlFlowBraces from "./scripts/eslint/control-flow-braces.mjs";
+
 const reactVersion = createRequire(import.meta.url)("react/package.json").version;
 
 const sourceFiles = ["src/**/*.{js,jsx,ts,tsx}"];
@@ -54,9 +56,13 @@ export default tseslint.config(
     {
         files: ["**/*.{js,mjs,cjs,jsx,ts,tsx}"],
         languageOptions: {globals: globals.node},
-        plugins: {"simple-import-sort": simpleImportSort},
+        plugins: {
+            "simple-import-sort": simpleImportSort,
+            local: {rules: {"control-flow-braces": controlFlowBraces}},
+        },
         rules: {
             "max-depth": ["error", 4],
+            "local/control-flow-braces": "error",
             "simple-import-sort/imports": [
                 "error",
                 {

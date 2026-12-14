@@ -12,14 +12,10 @@ export function getNodeDetails(
     edges: MapEdge[],
     visibleIds: Set<string>,
 ) {
-    if (!node) {
-        return undefined;
-    }
+    if (!node) return undefined;
 
     const related = edges.flatMap((edge) => {
-        if (edge.source !== node.id && edge.target !== node.id) {
-            return [];
-        }
+        if (edge.source !== node.id && edge.target !== node.id) return [];
 
         const outgoing = edge.source === node.id;
         const other = nodesById.get(outgoing ? edge.target : edge.source);

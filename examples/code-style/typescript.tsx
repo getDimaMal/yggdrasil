@@ -103,14 +103,10 @@ export function getNodeDetails(
     edges: MapEdge[],
     visibleIds: Set<string>,
 ) {
-    if (!node) {
-        return undefined;
-    }
+    if (!node) return undefined;
 
     const related = edges.flatMap((edge) => {
-        if (edge.source !== node.id && edge.target !== node.id) {
-            return [];
-        }
+        if (edge.source !== node.id && edge.target !== node.id) return [];
 
         const outgoing = edge.source === node.id;
         const other = nodesById.get(outgoing ? edge.target : edge.source);
@@ -295,9 +291,7 @@ const relationLabels: Record<NodeRelation, string> = {
 export function toDetailsViewData(
     data: ReturnType<typeof getNodeDetails>,
 ): DetailsViewData | undefined {
-    if (!data) {
-        return undefined;
-    }
+    if (!data) return undefined;
 
     const {node, related, outsideSelection} = data;
     return {
@@ -500,9 +494,7 @@ export function AtlasExample({mapUrl}: {mapUrl: string}) {
         loadGraph(mapUrl, controller.signal).then(
             (map) => setState({status: "ready", map}),
             (error: unknown) => {
-                if (controller.signal.aborted) {
-                    return;
-                }
+                if (controller.signal.aborted) return;
 
                 const message = error instanceof Error ? error.message : "Повторите загрузку.";
                 setState({status: "error", message});

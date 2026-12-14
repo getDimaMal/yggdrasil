@@ -92,9 +92,7 @@ const relationLabels: Record<NodeRelation, string> = {
 export function toDetailsViewData(
     data: ReturnType<typeof getNodeDetails>,
 ): DetailsViewData | undefined {
-    if (!data) {
-        return undefined;
-    }
+    if (!data) return undefined;
 
     const {node, related, outsideSelection} = data;
     return {

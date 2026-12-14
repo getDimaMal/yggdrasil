@@ -20,12 +20,8 @@ function* sourceFiles(directory) {
 
 function owner(path) {
     const parts = relative(src, path).split(sep);
-    if (parts[0] === "..") {
-        return null;
-    }
-    if (parts[0] === "core") {
-        return "core";
-    }
+    if (parts[0] === "..") return null;
+    if (parts[0] === "core") return "core";
     if (parts[0] === "features" || parts[0] === "pages") {
         return parts.slice(0, 2).join("/");
     }
@@ -33,12 +29,8 @@ function owner(path) {
 }
 
 function permitted(from, to) {
-    if (from === to || to === "core") {
-        return true;
-    }
-    if (from === "app") {
-        return to?.startsWith("pages/");
-    }
+    if (from === to || to === "core") return true;
+    if (from === "app") return to?.startsWith("pages/");
     return from?.startsWith("pages/") && to?.startsWith("features/");
 }
 
@@ -111,9 +103,7 @@ function importViolation(from, to, resolved, specifier) {
         }
         return specifier.startsWith(".") ? null : "use a relative import within the owner";
     }
-    if (!specifier.startsWith("@/")) {
-        return "use the @/ alias between owners";
-    }
+    if (!specifier.startsWith("@/")) return "use the @/ alias between owners";
     if (isModule(to) && (resolved !== publicIndex(to) || specifier !== "@/" + to)) {
         return "import the public module API, not an internal file";
     }
@@ -157,15 +147,11 @@ for (const path of paths) {
             );
             continue;
         }
-        if (!aliased && !local) {
-            continue;
-        }
+        if (!aliased && !local) continue;
 
         const request = specifier.split("?")[0];
         const target = aliased ? resolve(src, request.slice(2)) : resolve(dirname(path), request);
-        if (local && target === graphAsset && from?.startsWith("pages/")) {
-            continue;
-        }
+        if (local && target === graphAsset && from?.startsWith("pages/")) continue;
 
         checked += 1;
         const resolved = resolveSource(target);
@@ -191,9 +177,7 @@ function checkCycles(path, trail) {
         errors.push("Circular dependency: " + cycle.join(" -> "));
         return;
     }
-    if (visited.has(path)) {
-        return;
-    }
+    if (visited.has(path)) return;
 
     active.add(path);
     for (const dependency of dependencies.get(path)) {

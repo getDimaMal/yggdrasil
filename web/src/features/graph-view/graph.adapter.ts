@@ -104,13 +104,9 @@ export function toGraphEntities(
             ];
             while (stack.length) {
                 const next = stack.pop();
-                if (!next || placed.has(next.id)) {
-                    continue;
-                }
+                if (!next || placed.has(next.id)) continue;
                 const node = byId.get(next.id);
-                if (!node) {
-                    continue;
-                }
+                if (!node) continue;
                 const branchId = node.kind === "branch" ? node.id : next.branchId;
                 const previous = lastRowByBand.get(node.band);
                 const gap = previous && previous.branchId !== branchId ? BRANCH_GAP : 0;
@@ -147,9 +143,7 @@ export function toGraphEntities(
     let y = 0;
     for (const band of new Set([...bandOrder, ...maxHeightByBand.keys()])) {
         const contentHeight = maxHeightByBand.get(band);
-        if (contentHeight === undefined) {
-            continue;
-        }
+        if (contentHeight === undefined) continue;
         const height = contentHeight + 2 * BAND_PADDING;
         bands.set(band, {band, rect: {x: BAND_LEFT, y, width, height}});
         y += height + BAND_GAP;

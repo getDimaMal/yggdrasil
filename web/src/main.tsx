@@ -8,9 +8,7 @@ import "@/core/styles/global.scss";
 import {App} from "./App";
 
 const root = document.getElementById("root");
-if (!root) {
-    throw new Error("Missing application root");
-}
+if (!root) throw new Error("Missing application root");
 
 createRoot(root).render(
     <Provider theme="light" lang="ru">
