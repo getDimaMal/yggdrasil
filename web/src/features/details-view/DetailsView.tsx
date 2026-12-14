@@ -1,8 +1,8 @@
 import {Button, Label, Text} from '@gravity-ui/uikit';
 
-import styles from './NodeDetails.module.scss';
+import styles from './DetailsView.module.scss';
 
-export interface NodeDetailsData {
+export interface DetailsViewData {
     id: string;
     name: string;
     description: string;
@@ -11,12 +11,12 @@ export interface NodeDetailsData {
     related: {edgeId: string; id: string; name: string; relation: string}[];
 }
 
-interface NodeDetailsProps {
-    data: NodeDetailsData | undefined;
+interface DetailsViewProps {
+    data: DetailsViewData | undefined;
     onSelect: (id: string | null) => void;
 }
 
-export function NodeDetails({data, onSelect}: NodeDetailsProps) {
+export function DetailsView({data, onSelect}: DetailsViewProps) {
     return (
         <aside className={styles.details} aria-labelledby="details-title">
             <div className={styles.detailsHeader}>

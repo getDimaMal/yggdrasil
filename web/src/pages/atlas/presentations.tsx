@@ -4,7 +4,7 @@ import type {ColumnDef} from '@gravity-ui/table/tanstack';
 import type {GraphEdge, GraphNode, GraphPresentation} from '../../features/graph-view/model';
 import type {MapEdge, MapNode} from '../../features/knowledge-graph/model';
 import type {getNodeDetails, NodeRelation} from '../../features/knowledge-graph/graphQueries';
-import type {NodeDetailsData} from '../../features/node-details/NodeDetails';
+import type {DetailsViewData} from '../../features/details-view/DetailsView';
 
 export const graphPresentation: GraphPresentation = {
     ariaLabel: 'Граф академической карты',
@@ -80,7 +80,7 @@ const relationLabels: Record<NodeRelation, string> = {
     prerequisite: 'Предварительное знание',
 };
 
-export function toNodeDetails(data: ReturnType<typeof getNodeDetails>): NodeDetailsData | undefined {
+export function toDetailsViewData(data: ReturnType<typeof getNodeDetails>): DetailsViewData | undefined {
     if (!data) {
         return undefined;
     }

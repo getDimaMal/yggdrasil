@@ -8,10 +8,10 @@ import {defaultFilters, filterGraph, getFilterOptions} from '../../features/know
 import {getGraphFocus, getNodeDetails, indexNodes} from '../../features/knowledge-graph/graphQueries';
 import {loadGraph} from '../../features/knowledge-graph/loadGraph';
 import type {MapData} from '../../features/knowledge-graph/model';
-import {NodeDetails} from '../../features/node-details/NodeDetails';
+import {DetailsView} from '../../features/details-view/DetailsView';
 import {TableView} from '../../features/table-view/TableView';
 
-import {createNodeColumns, defaultNodeColumn, getNodeId, graphPresentation, toGraphData, toNodeDetails} from './presentations';
+import {createNodeColumns, defaultNodeColumn, getNodeId, graphPresentation, toGraphData, toDetailsViewData} from './presentations';
 
 import styles from './AtlasPage.module.scss';
 
@@ -41,7 +41,7 @@ function AtlasContent({map}: {map: MapData}) {
     );
     const columns = useMemo(() => createNodeColumns(selectedId, setSelectedId), [selectedId]);
     const details = useMemo(
-        () => toNodeDetails(getNodeDetails(
+        () => toDetailsViewData(getNodeDetails(
             selectedId === null ? undefined : nodesById.get(selectedId),
             nodesById, map.edges, visible.visibleIds,
         )),
@@ -83,7 +83,7 @@ function AtlasContent({map}: {map: MapData}) {
                             selectedId={selectedId} onSelect={setSelectedId} />
                     )}
                 </section>
-                <NodeDetails data={details} onSelect={setSelectedId} />
+                <DetailsView data={details} onSelect={setSelectedId} />
             </div>
         </>
     );
