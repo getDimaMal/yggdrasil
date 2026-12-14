@@ -10,16 +10,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from pipeline_composition import (
-    compose_authorization,
-    compose_github,
-    compose_journal,
-    compose_owner,
-    compose_planning,
-    compose_publication,
-    compose_runner,
-    verify_finalized_experiment,
-)
 from features.auditor.auditor_utils import ValidationError, digest, encode, utc
 from features.auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
 from features.auditor.experiment import ExperimentManifestService, activation_message
@@ -28,7 +18,6 @@ from features.auditor.models.context import ExecutionContext, ExecutionTrust
 from features.auditor.owner_service import observed_result_candidate
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import (
-from runner_controller import compose_workflow, workflow_preflight
     EXPERIMENT,
     GENESIS,
     IDENTITY,
@@ -43,6 +32,17 @@ from runner_controller import compose_workflow, workflow_preflight
 )
 from features.auditor.tests.profile_fixture import ProfileFixture
 from features.auditor.tests.rehearsal import rehearsal_store, reserve_frozen_local
+from pipeline_composition import (
+    compose_authorization,
+    compose_github,
+    compose_journal,
+    compose_owner,
+    compose_planning,
+    compose_publication,
+    compose_runner,
+    verify_finalized_experiment,
+)
+from runner_controller import compose_workflow, workflow_preflight
 
 
 class TestMockTransport(unittest.TestCase):

@@ -9,12 +9,6 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
-from pipeline_composition import (
-    compose_authorization,
-    compose_journal,
-    compose_publication,
-    journal_checks,
-)
 from features.auditor.auditor_utils import digest, encode, require
 from features.auditor.execution import execution_publication_service as publication
 from features.auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
@@ -25,6 +19,12 @@ from features.auditor.models.infrastructure import JournalConfiguration, Workflo
 from features.auditor.tests.profile_fixture import digest as fixture_digest
 from features.auditor.tests.profile_fixture import encode as fixture_encode
 from features.auditor.tests.profile_fixture import ProfileFixture
+from pipeline_composition import (
+    compose_authorization,
+    compose_journal,
+    compose_publication,
+    journal_checks,
+)
 
 # All shared execution tests use fabricated data, never a repository experiment.
 _PROFILE_DIRECTORY = tempfile.TemporaryDirectory()

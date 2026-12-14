@@ -14,7 +14,6 @@ from features.auditor.journal import JournalStorage, initial_state
 from features.auditor.models.infrastructure import JournalConfiguration
 from features.auditor.owner_service import observed_claim_candidate, reservation_candidate
 from features.auditor.tests.fixtures import (
-from pipeline_composition import compose_authorization, compose_github, compose_planning
     EXPERIMENT,
     IDENTITY,
     RUNTIME,
@@ -22,6 +21,7 @@ from pipeline_composition import compose_authorization, compose_github, compose_
     init_experiment_journal,
     workflow_records,
 )
+from pipeline_composition import compose_authorization, compose_github, compose_planning
 
 
 class TestJournalStorage(unittest.TestCase):

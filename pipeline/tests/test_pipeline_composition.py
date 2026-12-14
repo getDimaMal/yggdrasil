@@ -10,9 +10,6 @@ from features.auditor.models.context import ExecutionContext
 from features.auditor.models.experiment import ExperimentProfile
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import (
-from owner_controller import OwnerController
-from pipeline_composition import compose_context, compose_experiment
-from pipeline_composition import compose_journal as configured_store
     DEPLOYMENT,
     EXPERIMENT,
     IDENTITY,
@@ -23,6 +20,9 @@ from pipeline_composition import compose_journal as configured_store
     STORAGE,
 )
 from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode
+from owner_controller import OwnerController
+from pipeline_composition import compose_context, compose_experiment
+from pipeline_composition import compose_journal as configured_store
 
 
 class TestComposeContext(unittest.TestCase):

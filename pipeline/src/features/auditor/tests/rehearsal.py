@@ -17,7 +17,6 @@ from features.auditor.execution.execution_transport_adapter import ExecutionTran
 from features.auditor.journal import JournalStorage
 from features.auditor.models.receipts import BINDING, result_envelope
 from features.auditor.tests.fixtures import (
-from pipeline_composition import compose_authorization, compose_planning, compose_runner
     DEPLOYMENT,
     EXPERIMENT,
     IDENTITY,
@@ -26,6 +25,7 @@ from pipeline_composition import compose_authorization, compose_planning, compos
     approval_record,
     init_experiment_journal,
 )
+from pipeline_composition import compose_authorization, compose_planning, compose_runner
 
 
 def rehearse_transport(
