@@ -98,6 +98,7 @@ Avoid duplicating information across documents. Reference its authoritative sour
 - Place integration and cross-module tests at the appropriate common ownership level.
 - Keep production code independent of tests and test infrastructure.
 - Prefer deterministic and isolated tests.
+- Use native pytest conventions for Python tests: plain test functions, assertions, fixtures and parametrization. Use test classes only when justified.
 - Before writing or modifying code, read the current effective linting, formatting and editor configuration for the affected language and directory, including applicable nested configurations. Read the corresponding reference in [examples/code-style](examples/code-style/README.md) when available. Do not rely on memorized settings or tool defaults.
 - Follow the configured naming, linting and formatting conventions. Treat tool configuration as authoritative for automated rules; examples illustrate their application.
 - Use one blank line between distinct logical groups within a function, including validation, initialization, processing, loops and final result construction where appropriate. Keep closely related operations together; avoid arbitrary or excessive spacing.

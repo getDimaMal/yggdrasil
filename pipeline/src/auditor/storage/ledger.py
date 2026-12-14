@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from auditor.models.integrity import HEX, digest, encode, require, utc
+from auditor.auditor_utils import HEX, digest, encode, require, utc
 from auditor.models.journal import validate_batch_plan_schema
 from auditor.models.wire import FAILURES
 

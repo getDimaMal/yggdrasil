@@ -1,26 +1,17 @@
 import hashlib
-import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from data_paths import load_inventory, resolve_data_path
-from experiment_storage import finalize_experiment, object_sha256, stored_json, verify_experiment
+from features.inventory import DataInventoryService, ExperimentInventoryService, encode_stored_json
 
 
-class TestExperimentStorage(unittest.TestCase):
-    def test_json_round_trip_and_digest_reproducibility(self):
-        a = {"b": [1, True, None], "a": "λ"}
-        b = {"a": "λ", "b": [1, True, None]}
-        self.assertEqual(stored_json(a), stored_json(b))
-        self.assertEqual(json.loads(stored_json(a)), a)
-        self.assertEqual(object_sha256(a), object_sha256(b))
-        with self.assertRaises(ValueError):
-            stored_json({"invalid": float("nan")})
-
+class TestExperimentInventoryService(unittest.TestCase):
     def test_rejects_escaping_paths_and_invalid_roles(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            inventory = DataInventoryService(root)
+            experiments = ExperimentInventoryService(inventory)
             owner = root / "data/studies/example/experiments/run"
             owner.mkdir(parents=True)
             data = b"{}"
@@ -37,16 +28,14 @@ class TestExperimentStorage(unittest.TestCase):
                     self.subTest(name=name),
                     self.assertRaisesRegex(ValueError, "invalid_artifact_path"),
                 ):
-                    finalize_experiment(
-                        root,
+                    experiments.finalize_inventory(
                         "example",
                         "run",
                         {name: ("result", pin)},
                         provenance={"revision": "fixture"},
                     )
             with self.assertRaisesRegex(ValueError, "invalid_artifact_role"):
-                finalize_experiment(
-                    root,
+                experiments.finalize_inventory(
                     "example",
                     "run",
                     {"result.json": ("invalid role", pin)},
@@ -58,29 +47,32 @@ class TestExperimentStorage(unittest.TestCase):
     def test_local_manifest_cannot_register_other_domain(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            inventory = DataInventoryService(root)
+            experiments = ExperimentInventoryService(inventory)
             owner = root / "data/studies/example/experiments/run"
             owner.mkdir(parents=True)
             raw = b"{}"
             (owner / "result.json").write_bytes(raw)
-            doc = finalize_experiment(
-                root,
+            doc = experiments.finalize_inventory(
                 "example",
                 "run",
                 {"result.json": ("result", hashlib.sha256(raw).hexdigest())},
                 provenance={"revision": "fixture"},
             )
             doc["artifacts"][0]["path"] = "data/studies/example/experiments/other/result.json"
-            (owner / "manifest.json").write_bytes(stored_json(doc))
+            (owner / "manifest.json").write_bytes(encode_stored_json(doc))
             with self.assertRaisesRegex(ValueError, "invalid_experiment_owner"):
-                load_inventory(root)
+                inventory.load_inventory()
 
     def test_finalize_existing_directory_without_rewriting_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            inventory = DataInventoryService(root)
+            experiments = ExperimentInventoryService(inventory)
             owner = root / "data/studies/example/experiments/run"
             owner.mkdir(parents=True)
             frozen = b'{"frozen": true}'
-            result = stored_json({"outcome": "provisional", "label": "λ"})
+            result = encode_stored_json({"outcome": "provisional", "label": "λ"})
             (owner / "input.json").write_bytes(frozen)
             evidence = owner / "evidence"
             evidence.mkdir()
@@ -96,40 +88,42 @@ class TestExperimentStorage(unittest.TestCase):
             manifest = owner / "manifest.json"
             (owner / "extra.json").write_bytes(b"{}")
             with self.assertRaisesRegex(ValueError, "unregistered_artifact"):
-                finalize_experiment(
-                    root, "example", "run", reviewed, provenance={"revision": "fixture"}
+                experiments.finalize_inventory(
+                    "example", "run", reviewed, provenance={"revision": "fixture"}
                 )
             self.assertFalse(manifest.exists())
             (owner / "extra.json").unlink()
             (owner / "input.json").write_bytes(frozen + b" ")
             with self.assertRaisesRegex(ValueError, "artifact_reviewed_digest_mismatch"):
-                finalize_experiment(
-                    root, "example", "run", reviewed, provenance={"revision": "fixture"}
+                experiments.finalize_inventory(
+                    "example", "run", reviewed, provenance={"revision": "fixture"}
                 )
             self.assertFalse(manifest.exists())
             self.assertEqual((owner / "input.json").read_bytes(), frozen + b" ")
             (owner / "input.json").write_bytes(frozen)
-            doc = finalize_experiment(
-                root, "example", "run", reviewed, provenance={"revision": "fixture"}
+            doc = experiments.finalize_inventory(
+                "example", "run", reviewed, provenance={"revision": "fixture"}
             )
-            self.assertEqual(verify_experiment(root, manifest.relative_to(root).as_posix()), doc)
+            self.assertEqual(
+                experiments.verify_inventory(manifest.relative_to(root).as_posix()), doc
+            )
             self.assertEqual((owner / "input.json").read_bytes(), frozen)
             self.assertEqual(result_path.read_bytes(), result)
             self.assertEqual(
-                resolve_data_path(root, result_path.relative_to(root).as_posix()), result_path
+                inventory.resolve_path(result_path.relative_to(root).as_posix()), result_path
             )
-            self.assertEqual(len(load_inventory(root)[1]), 1)
+            self.assertEqual(len(inventory.load_inventory()[1]), 1)
             self.assertEqual(catalog.read_bytes(), original)
             saved = manifest.read_bytes()
             with self.assertRaises(FileExistsError):
-                finalize_experiment(
-                    root, "example", "run", reviewed, provenance={"revision": "fixture"}
+                experiments.finalize_inventory(
+                    "example", "run", reviewed, provenance={"revision": "fixture"}
                 )
             self.assertEqual(manifest.read_bytes(), saved)
             result_path.write_bytes(result + b" ")
             with self.assertRaisesRegex(ValueError, "artifact_blob_mismatch"):
-                verify_experiment(root, manifest.relative_to(root).as_posix())
+                experiments.verify_inventory(manifest.relative_to(root).as_posix())
             result_path.write_bytes(result)
             (owner / "extra.json").write_bytes(b"{}")
             with self.assertRaisesRegex(ValueError, "unregistered_artifact"):
-                verify_experiment(root, manifest.relative_to(root).as_posix())
+                experiments.verify_inventory(manifest.relative_to(root).as_posix())

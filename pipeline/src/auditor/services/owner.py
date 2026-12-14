@@ -11,10 +11,10 @@ import secrets
 from dataclasses import dataclass
 
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
+from auditor.auditor_utils import require
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.integrity import require
 from auditor.models.journal import close_batch
 from auditor.models.receipts import RESULT_SCHEMA
 from auditor.services.authorization import (

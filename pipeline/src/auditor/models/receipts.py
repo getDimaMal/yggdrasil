@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
+from auditor.auditor_utils import HEX, encode, require, utc
 from auditor.models.catalog import Validator
-from auditor.models.integrity import HEX, encode, require, utc
 from auditor.models.wire import FAILURES
 
 

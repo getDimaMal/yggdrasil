@@ -8,10 +8,11 @@ Supports preparation of research inputs, provisional scientific review and bound
 |---|---|
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
 | [`src/auditor/`](src/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
-| [`src/experiment_storage.py`](src/experiment_storage.py) | Finalize reviewed experiment data and verify local inventories |
-| `src/data_paths.py` | Resolve registered data locations |
+| [`src/features/inventory/`](src/features/inventory/) | Registered data paths, local inventories and reviewed artifact finalization |
 | `src/validate_alignment.py` | Offline candidate verification |
 | `tests/` | Pipeline tests |
+
+The inventory feature is independent of Auditor. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests and repository inventory integrity checks live with the inventory owner; cross-module retained evidence checks remain in `pipeline/tests/`.
 
 ## Verify (offline)
 

@@ -10,13 +10,14 @@ of production or the test suite.
 # Based on auditor/models/requests.py and scripts/build_graph.py.
 import hashlib
 import json
-import unittest
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import TypedDict
 from unittest.mock import MagicMock, call, patch
 from urllib.parse import quote
+
+import pytest
 
 # A02 — immutable models, annotations, decorator spacing and exact type checks.
 # Adapted from auditor/models/experiment.py and auditor/models/requests.py.
@@ -312,42 +313,41 @@ def parse_fixture(text, node_id):
         raise ValueError(f"Invalid fixture for node {node_id!r}: {error}") from error
 
 
-# A08 — unit-test structure, mocks and with/raises; adapted from test_planning.py.
-class PlanningFixture(unittest.TestCase):
-    def setUp(self):
-        self.now = datetime.now(timezone.utc)
-        self.policy = ExecutionPolicy(1024, 2048, 4096)
-        self.prepared = [
-            PreparedRequest("fixture-task", "fixture-validator", "fixture-provider", FIXTURE_BYTES)
+# A08 — native pytest functions, fixtures, parametrization and mocks.
+@pytest.fixture
+def prepared():
+    return [PreparedRequest("fixture-task", "fixture-validator", "fixture-provider", FIXTURE_BYTES)]
+
+
+@pytest.mark.parametrize("requests", [[], ()])
+def test_rejects_empty_plan(requests):
+    with pytest.raises(ValueError, match="batch_size"):
+        sample_calls(requests, ExecutionPolicy(1024, 2048, 4096))
+
+
+def test_identity(prepared):
+    result = prepared[0].identity
+
+    assert result["request_sha256"] == hashlib.sha256(FIXTURE_BYTES).hexdigest()
+
+
+def test_mock_transaction():
+    db = MagicMock()
+
+    with patch.object(db, "execute") as execute:
+        now = datetime(2099, 1, 1, tzinfo=timezone.utc)
+        reserve(db, "fixture-hash", now)
+
+    execute.assert_has_calls(
+        [
+            call(
+                "UPDATE attempts SET status='reserved', reserved_at=? WHERE request_hash=?",
+                (now.isoformat(), "fixture-hash"),
+            ),
+            call("SELECT identity, status FROM attempts WHERE request_hash=?", ("fixture-hash",)),
+            call().fetchone(),
         ]
-
-    def test_rejects_empty_plan(self):
-        with self.assertRaisesRegex(ValueError, "batch_size"):
-            sample_calls([], self.policy)
-
-    def test_identity(self):
-        result = self.prepared[0].identity
-
-        self.assertEqual(result["request_sha256"], hashlib.sha256(FIXTURE_BYTES).hexdigest())
-
-    def test_mock_transaction(self):
-        db = MagicMock()
-
-        with patch.object(db, "execute") as execute:
-            reserve(db, "fixture-hash", self.now)
-
-        execute.assert_has_calls(
-            [
-                call(
-                    "UPDATE attempts SET status='reserved', reserved_at=? WHERE request_hash=?",
-                    (self.now.isoformat(), "fixture-hash"),
-                ),
-                call(
-                    "SELECT identity, status FROM attempts WHERE request_hash=?", ("fixture-hash",)
-                ),
-                call().fetchone(),
-            ]
-        )
+    )
 
 
 # A09 — indentation and explicit multiline layout.

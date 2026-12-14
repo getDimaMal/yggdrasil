@@ -1,8 +1,8 @@
 import unittest
 from types import SimpleNamespace
 
+from auditor.auditor_utils import ValidationError
 from auditor.models.infrastructure import RuntimePolicy, TransportPolicy
-from auditor.models.integrity import ValidationError
 from auditor.services.runner import _phase, wait_for_claim
 
 

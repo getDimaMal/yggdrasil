@@ -7,7 +7,7 @@ adapter and the versioned scientific protocol share these exact encodings.
 
 import json
 
-from auditor.models.integrity import ValidationError, digest, encode, require
+from auditor.auditor_utils import ValidationError, digest, encode, require
 
 REASONING_WIRE = "chat-completions-reasoning-v1"
 ZERO_COST_WIRE = "chat-completions-zero-cost-v1"

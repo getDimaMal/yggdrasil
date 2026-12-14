@@ -4,7 +4,7 @@ import hashlib
 import json
 import urllib.request
 
-from auditor.models.integrity import digest, require
+from auditor.auditor_utils import digest, require
 
 CC_BY = "https://creativecommons.org/licenses/by/4.0/"
 MAX_LINE = 2 * 1024 * 1024

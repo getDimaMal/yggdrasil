@@ -2,8 +2,8 @@ import json
 import unittest
 from dataclasses import replace
 
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.models.integrity import ValidationError, digest, encode
 from auditor.tests.fixtures import (
     DECISION,
     EXPERIMENT,
@@ -66,7 +66,7 @@ class TestBuildRequest(unittest.TestCase):
             EXPERIMENT.prepare_synthetic(p.validator.id)
 
     def test_wire_contract_is_independent_of_provider_id(self):
-        from auditor.models.integrity import encode
+        from auditor.auditor_utils import encode
         from auditor.models.wire import build_request, normalize, receipt_usage_counts
         from auditor.tests.fixtures import envelope
 

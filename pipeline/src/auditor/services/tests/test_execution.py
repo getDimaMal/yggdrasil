@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from auditor.models.integrity import ValidationError, digest, encode
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.services import planning
 from auditor.services.execution import _execute_batch, verify_plan
 from auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope

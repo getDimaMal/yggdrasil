@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from auditor.models.integrity import require
+from auditor.auditor_utils import require
 from auditor.models.receipts import MAX_RESULT_BYTES
 from auditor.models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
 

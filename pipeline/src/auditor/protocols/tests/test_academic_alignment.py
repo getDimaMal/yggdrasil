@@ -2,7 +2,7 @@ import copy
 import unittest
 from dataclasses import replace
 
-from auditor.models.integrity import ValidationError, digest, encode
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.models.wire import failure
 from auditor.protocols import academic_alignment
 from auditor.tests.fixtures import DECISION, EXPERIMENT, envelope

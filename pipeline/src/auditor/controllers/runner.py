@@ -9,9 +9,9 @@ from pathlib import Path
 
 from auditor.adapters.github import read_checkout, read_event
 from auditor.adapters.learning_commons import stream_frozen_source, verify_node
+from auditor.auditor_utils import require
 from auditor.controllers.composition import compose_active_experiment
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.integrity import require
 from auditor.protocols import academic_alignment
 from auditor.services.authorization import MAX_CONFIG_BYTES
 from auditor.services.experiment import Experiment

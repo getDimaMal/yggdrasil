@@ -9,8 +9,8 @@ No network, GitHub secrets, live execution or automatic retries here.
 import json
 from datetime import datetime, timezone
 
+from auditor.auditor_utils import HEX, ID, digest, encode, positive, require, utc
 from auditor.models.experiment import MAX_BATCH_REQUESTS
-from auditor.models.integrity import HEX, ID, digest, encode, positive, require, utc
 
 SCHEMA = "reservation-journal"
 VERSION = 2

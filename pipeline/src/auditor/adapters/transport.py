@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from auditor.auditor_utils import ValidationError, require
 from auditor.models.catalog import parse_catalog
 from auditor.models.experiment import ExecutionPolicy
 from auditor.models.infrastructure import (
@@ -17,7 +18,6 @@ from auditor.models.infrastructure import (
     PROCESS_EXIT_GRACE_SECONDS,
     TransportPolicy,
 )
-from auditor.models.integrity import ValidationError, require
 from auditor.models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
 
 CURL = "/usr/bin/curl"

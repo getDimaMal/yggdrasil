@@ -14,9 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from auditor.adapters.transport import KEY_PATTERN, _bounded_post, _curl_version
+from auditor.auditor_utils import ValidationError, encode, require, utc
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
-from auditor.models.integrity import ValidationError, encode, require, utc
 from auditor.models.receipts import result_envelope
 from auditor.services.authorization import (
     MAX_CONFIG_BYTES,

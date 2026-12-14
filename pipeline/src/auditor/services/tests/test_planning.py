@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from auditor.models.integrity import ValidationError
+from auditor.auditor_utils import ValidationError
 from auditor.models.journal import initial_state
 from auditor.services import planning
 from auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT

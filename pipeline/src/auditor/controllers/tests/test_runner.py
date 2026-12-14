@@ -1,7 +1,7 @@
 import unittest
 
+from auditor.auditor_utils import ValidationError
 from auditor.models.context import ExecutionContext
-from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
 

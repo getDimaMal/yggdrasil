@@ -5,14 +5,14 @@ from pathlib import Path
 
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.protocols import academic_alignment
-from data_paths import load_inventory
+from features.inventory import DataInventoryService
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class TestExperimentEvidence(unittest.TestCase):
     def test_retained_execution_evidence(self):
-        _, local = load_inventory(ROOT)
+        _, local = DataInventoryService(ROOT).load_inventory()
         for manifest_path in local:
             with self.subTest(manifest=manifest_path):
                 verify_finalized_experiment(ROOT, manifest_path, method=academic_alignment)

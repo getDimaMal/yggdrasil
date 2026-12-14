@@ -4,8 +4,8 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+from auditor.auditor_utils import ValidationError, digest
 from auditor.manifests import _resolve_validators, load_infrastructure, load_profile
-from auditor.models.integrity import ValidationError, digest
 from auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,

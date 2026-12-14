@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from auditor.models.integrity import ValidationError
+from auditor.auditor_utils import ValidationError
 from auditor.tests.fixtures import EXPERIMENT
 
 

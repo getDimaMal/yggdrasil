@@ -10,10 +10,10 @@ from shutil import copyfile
 from types import SimpleNamespace
 
 from auditor.adapters.transport import _bounded_post
+from auditor.auditor_utils import digest, encode, require
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.integrity import digest, encode, require
 from auditor.models.journal import initial_state
 from auditor.services import authorization, publication
 from auditor.services.experiment import Experiment

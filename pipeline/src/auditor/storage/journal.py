@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from auditor.auditor_utils import HEX, ValidationError, digest, encode, require, utc
 from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.integrity import HEX, ValidationError, digest, encode, require, utc
 from auditor.models.journal import (
     close_batch,
     index_state,
@@ -24,7 +24,7 @@ from auditor.models.journal import (
     verify_transition,
 )
 from auditor.models.receipts import MAX_RESULT_BYTES
-from experiment_storage import MAX_ARTIFACT_BYTES, finalize_experiment
+from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
 
 FILE = "reservations.json"
 PROFILE_FILE = "profile.json"
@@ -366,7 +366,8 @@ class GitJournal:
                 )
             add("authorization.json", raw, "authorization")
             try:
-                finalize_experiment(root, study, experiment, artifacts, provenance=provenance)
+                inventory = ExperimentInventoryService(DataInventoryService(root))
+                inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
             except (OSError, ValueError, TypeError) as exc:
                 raise ValidationError("store_finalization_inventory") from exc
             manifest = (root / owner / "manifest.json").read_bytes()

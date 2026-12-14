@@ -3,9 +3,10 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
-# Fabricated launch metadata, not execution authority.
 from auditor.adapters import github
-from auditor.models.integrity import ValidationError
+
+# Fabricated launch metadata, not execution authority.
+from auditor.auditor_utils import ValidationError
 from auditor.services import publication
 from auditor.tests.fixtures import (
     ACTOR,

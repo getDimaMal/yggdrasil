@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 
-from auditor.models.integrity import ValidationError, digest
+from auditor.auditor_utils import ValidationError, digest
 
 
 class TestComposeJournal(unittest.TestCase):
@@ -42,9 +42,9 @@ class TestComposeJournal(unittest.TestCase):
     def test_binds_profile_and_independent_review(self):
         from dataclasses import asdict, replace
 
+        from auditor.auditor_utils import encode
         from auditor.controllers.owner import OwnerController
         from auditor.models.context import ExecutionContext
-        from auditor.models.integrity import encode
         from auditor.services.owner import compose_journal
         from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 

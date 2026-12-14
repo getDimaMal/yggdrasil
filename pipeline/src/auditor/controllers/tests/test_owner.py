@@ -1,9 +1,9 @@
 import unittest
 from dataclasses import replace
 
+from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
 from auditor.models.context import ExecutionContext
-from auditor.models.integrity import ValidationError
 from auditor.services.owner import compose_journal as configured_store
 from auditor.storage.journal import GitJournal
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE

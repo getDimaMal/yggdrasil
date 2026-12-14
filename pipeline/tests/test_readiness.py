@@ -6,9 +6,9 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.models.integrity import ValidationError
+from auditor.auditor_utils import ValidationError
 from auditor.tests.readiness_cli import registered_profile, verify_profile
-from experiment_storage import finalize_experiment
+from features.inventory import DataInventoryService, ExperimentInventoryService
 
 
 class TestRegisteredProfile(unittest.TestCase):
@@ -17,8 +17,8 @@ class TestRegisteredProfile(unittest.TestCase):
         owner.mkdir(parents=True)
         raw = b"{}"
         (owner / "profile.json").write_bytes(raw)
-        finalize_experiment(
-            root,
+        inventory = ExperimentInventoryService(DataInventoryService(root))
+        inventory.finalize_inventory(
             study,
             name,
             {"profile.json": (role, sha256(raw).hexdigest())},

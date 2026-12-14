@@ -3,15 +3,14 @@
 from pathlib import Path
 
 from auditor.adapters.github import validate_observation, verify_observation_continuity
+from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
 from auditor.manifests import load_infrastructure, load_profile
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.integrity import HEX, ValidationError, digest, require, utc
 from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
 from auditor.services.experiment import Experiment
 from auditor.services.publication import validate_live_bundle
-from data_paths import resolve_data_path
-from experiment_storage import parse_json, verify_experiment
+from features.inventory import DataInventoryService, ExperimentInventoryService, parse_json
 
 
 def compose_experiment(
@@ -41,7 +40,8 @@ def compose_active_experiment(*, repository_root, deployment, reviewed_revision,
     try:
         path = deployment.infrastructure_path.relative_to(root).as_posix()
         require(
-            resolve_data_path(root, path, index={path: path}).is_file(), "execution_storage_binding"
+            DataInventoryService(root).resolve_path(path, index={path: path}).is_file(),
+            "execution_storage_binding",
         )
     except (OSError, ValueError, AttributeError) as exc:
         raise ValidationError("execution_storage_binding") from exc
@@ -69,7 +69,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     are retained for provenance; this function cannot authenticate deleted refs.
     """
     root = Path(root).resolve()
-    doc = verify_experiment(root, manifest_path)
+    doc = ExperimentInventoryService(DataInventoryService(root)).verify_inventory(manifest_path)
     owner = manifest_path.rsplit("/", 1)[0]
     provenance = doc.get("provenance")
     require(
