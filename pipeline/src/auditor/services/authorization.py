@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from auditor.adapters.github import validate_observation, verify_runner_context
 from auditor.auditor_utils import HEX, ID, digest, encode, require, utc
-from auditor.manifests import verify_profile
+from auditor.experiment import verify_profile
 from auditor.models.approval import validate_owner_approval_schema
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import WorkflowIdentity

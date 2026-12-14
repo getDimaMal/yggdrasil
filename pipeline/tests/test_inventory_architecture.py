@@ -38,7 +38,6 @@ def test_production_uses_public_registry_api():
     # Existing direct consumers until Pipeline composition is separated.
     auditor_consumers = {
         "auditor/controllers/composition.py",
-        "auditor/manifests.py",
         "auditor/storage/journal.py",
     }
 

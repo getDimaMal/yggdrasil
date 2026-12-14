@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.auditor_utils import require
-from auditor.manifests import load_infrastructure
+from auditor.experiment import Experiment, load_infrastructure
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.journal import close_batch
@@ -25,7 +25,6 @@ from auditor.services.authorization import (
     validate_activation_record,
     validate_reservation_binding,
 )
-from auditor.services.experiment import Experiment
 from auditor.services.planning import (
     append_validated_plan,
     claim_batch,

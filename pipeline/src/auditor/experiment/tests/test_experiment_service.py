@@ -77,7 +77,7 @@ class TestExperiment(unittest.TestCase):
             self.assertFalse(hasattr(context, "body"))
 
     def test_init_rejects_mismatched_inputs_and_policy(self):
-        from auditor.services.experiment import Experiment
+        from auditor.experiment.experiment_service import Experiment
 
         experiment = EXPERIMENT
         p = experiment.profile
@@ -133,7 +133,7 @@ class TestExperiment(unittest.TestCase):
     def test_init_rejects_invalid_policy_and_request_metadata(self):
         self._setup_current_profile()
         from auditor.auditor_utils import encode
-        from auditor.services.experiment import Experiment
+        from auditor.experiment.experiment_service import Experiment
 
         p = self.profile
         for changes in (
@@ -164,7 +164,7 @@ class TestExperiment(unittest.TestCase):
     def test_validate_plan_binds_order_coverage_and_source(self):
         self._setup_current_profile()
         from auditor.auditor_utils import encode
-        from auditor.services.experiment import Experiment
+        from auditor.experiment.experiment_service import Experiment
 
         profile = self.profile
         report = self.experiment.validate_plan()
@@ -288,7 +288,7 @@ class TestExperiment(unittest.TestCase):
         ):
             tasks = copy.deepcopy(self.tasks)
             tasks[0]["left"]["node"][key] = value
-            with patch("auditor.services.experiment.Experiment.tasks", return_value=tasks):
+            with patch("auditor.experiment.experiment_service.Experiment.tasks", return_value=tasks):
                 with self.assertRaisesRegex(ValidationError, "public_training_provider"):
                     EXPERIMENT.prepare_review("validator-a", self.tid, {}, public_training=True)
         self.render_mock.assert_not_called()

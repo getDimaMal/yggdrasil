@@ -2,9 +2,7 @@
 
 import json
 import re
-from pathlib import Path, PurePosixPath
-
-from features.inventory import DataInventoryService
+from pathlib import PurePosixPath
 
 from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, require
 from auditor.models.catalog import parse_catalog, resolve_validator
@@ -191,12 +189,10 @@ def _resolve_validators(doc, protocol_id, provider_id):
     return tuple(validators)
 
 
-def load_profile(path, *, expected_blob, repository_root, active_directory=None):
+def load_profile(path, *, expected_blob, inventory, active_directory=None):
     """Read independently pinned inputs; a profile never grants execution authority."""
     try:
         require(isinstance(expected_blob, str) and HEX.fullmatch(expected_blob), "profile_digest")
-        root = Path(repository_root).resolve()
-        inventory = DataInventoryService(root)
         index = None
         if active_directory is not None:
             require(

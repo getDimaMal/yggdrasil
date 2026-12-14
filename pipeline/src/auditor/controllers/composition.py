@@ -4,11 +4,10 @@ from pathlib import Path
 
 from auditor.adapters.github import validate_observation, verify_observation_continuity
 from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
-from auditor.manifests import load_infrastructure, load_profile
+from auditor.experiment import Experiment, load_infrastructure, load_profile
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
-from auditor.services.experiment import Experiment
 from auditor.services.publication import validate_live_bundle
 from features.inventory import DataInventoryService, ExperimentInventoryService, parse_json
 
@@ -20,7 +19,7 @@ def compose_experiment(
     profile = load_profile(
         profile_path,
         expected_blob=expected_blob,
-        repository_root=repository_root,
+        inventory=DataInventoryService(Path(repository_root).resolve()),
         active_directory=active_directory,
     )
     return Experiment(profile, method)

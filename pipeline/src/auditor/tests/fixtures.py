@@ -11,12 +11,11 @@ from types import SimpleNamespace
 
 from auditor.adapters.transport import _bounded_post
 from auditor.auditor_utils import digest, encode, require
-from auditor.manifests import load_infrastructure
+from auditor.experiment import Experiment, load_infrastructure
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.journal import initial_state
 from auditor.services import authorization, publication
-from auditor.services.experiment import Experiment
 from auditor.services.owner import compose_journal, journal_checks
 from auditor.storage.journal import GitJournal
 from auditor.tests.profile_fixture import ProfileFixture

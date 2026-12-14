@@ -70,7 +70,7 @@ class TestComposeJournal(unittest.TestCase):
             profile_blob=self.profile.profile_blob,
             credential_ref=self.profile.validators[0].provider.credential_ref,
         )
-        from auditor.manifests import load_infrastructure
+        from auditor.experiment import load_infrastructure
 
         _, configuration, _ = load_infrastructure(deployment, reviewed_revision="a" * 64)
         context = ExecutionContext(IDENTITY, configuration, "a" * 64, deployment, RUNTIME)

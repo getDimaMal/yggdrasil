@@ -10,15 +10,15 @@ A modular monolith with explicit composition:
 |---|---|
 | `auditor_utils.py` | Shared Auditor serialization, hashing and validation utilities; preserves canonical request bytes |
 | `models/` | Pure contracts, validation, identities, wire and journal state |
-| `manifests.py` | Load and verify pinned inputs and infrastructure |
+| `experiment/` | Pinned input and infrastructure readers, experiment preparation and source acquisition |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |
-| `adapters/` | GitHub observations, bounded transport and source acquisition |
-| `services/` | Experiment preparation, planning, authorization, execution, owner transitions and publication |
+| `adapters/` | GitHub observations and bounded transport |
+| `services/` | Planning, authorization, execution, owner transitions and publication |
 | `storage/` | Append-only Git journal and local SQLite attempt ledger |
 | `controllers/` | Composition, owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
-Models and protocols are pure. Services receive dependencies explicitly; storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
+Models and protocols are pure. Experiment preparation receives the scientific method, source operations and repository inventory explicitly; storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
 
 The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are not supported by the current implementation.
 
@@ -126,7 +126,7 @@ Current hard bounds (not default deployment quotas):
 | Checkout / journal Git | 30 / 45 s max |
 | Paid budget | Exactly zero |
 
-See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](manifests.py) and [transport](adapters/transport.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
+See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/manifests.py) and [transport](adapters/transport.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
 
 Curl 8.4+ is required. HTTPS, TLS 1.2 minimum, bounded private files; no redirects, retries, proxies or automatic decompression. Diagnostic markers and allowlisted error codes do not expose raw exception text. Activation/event readers are bounded and reject symlinks.
 

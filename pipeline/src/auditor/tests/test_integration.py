@@ -13,7 +13,7 @@ from unittest.mock import patch
 from auditor.auditor_utils import ValidationError, digest, encode, utc
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
-from auditor.manifests import load_infrastructure
+from auditor.experiment import load_infrastructure
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.protocols import academic_alignment
 from auditor.services import authorization, planning

@@ -26,14 +26,14 @@ class TestArchitecture(unittest.TestCase):
         allowed = {
             "auditor_utils": set(),
             "models": {"models"},
-            "manifests": {"models", "manifests"},
-            "adapters": {"models", "manifests", "adapters"},
+            "experiment": {"models", "experiment"},
+            "adapters": {"models", "adapters"},
             "protocols": {"models", "protocols"},
             "storage": {"models", "storage"},
-            "services": {"models", "manifests", "adapters", "storage", "services"},
+            "services": {"models", "experiment", "adapters", "storage", "services"},
             "controllers": {
                 "models",
-                "manifests",
+                "experiment",
                 "protocols",
                 "adapters",
                 "services",
@@ -74,8 +74,18 @@ class TestArchitecture(unittest.TestCase):
         deps = set()
         for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
             if isinstance(node, ast.ImportFrom):
-                self.assertEqual(node.level, 0, "Use explicit absolute subsystem dependencies")
                 base = node.module or ""
+                if node.level:
+                    self.assertEqual(name, "auditor.experiment")
+                    self.assertEqual(node.level, 1)
+                    self.assertTrue(node.module)
+                    base = name + "." + base
+                    self.assertIn(base, modules)
+                if base.startswith("auditor.experiment."):
+                    self.assertTrue(
+                        name == "auditor.experiment" or name.startswith("auditor.experiment."),
+                        (name, base),
+                    )
                 if base == "auditor" or base.startswith("auditor."):
                     self.assertNotIn("tests", base.split("."), (name, base))
                     for alias in node.names:
@@ -91,9 +101,10 @@ class TestArchitecture(unittest.TestCase):
                         continue
 
                     self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
+                    self.assertFalse(alias.name.startswith("auditor.experiment."), (name, alias.name))
                     if name.startswith("auditor.protocols."):
                         self.assertFalse(
-                            alias.name.startswith("auditor.manifests"), (name, alias.name)
+                            alias.name.startswith(("auditor.manifests", "auditor.experiment")), (name, alias.name)
                         )
                 deps.update(a.name for a in node.names if a.name.startswith("auditor."))
         return deps
@@ -127,11 +138,11 @@ class TestArchitecture(unittest.TestCase):
                                 "run",
                             },
                         )
-            if name.startswith("auditor.services."):
+            if name.startswith(("auditor.services.", "auditor.experiment.")):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
                         self.assertNotIn("load_wa_va_profile", {a.name for a in node.names})
-        adapter = ROOT / "adapters" / "learning_commons.py"
+        adapter = ROOT / "experiment" / "learning_commons.py"
         self.assertNotIn("from common import RELEASE", adapter.read_text())
         self.assertNotIn("from common import URL", adapter.read_text())
 
@@ -139,7 +150,7 @@ class TestArchitecture(unittest.TestCase):
         wire = (ROOT / "models" / "wire.py").read_text()
         self.assertNotIn(".provider.id", wire)
         self.assertFalse((ROOT / "services" / "research.py").exists())
-        experiment = (ROOT / "services" / "experiment.py").read_text()
+        experiment = (ROOT / "experiment" / "experiment_service.py").read_text()
         self.assertNotIn("def reconstruct_historical", experiment)
         self.assertNotIn("def historical_validators", experiment)
         self.assertNotIn("def pilot_validators", experiment)
