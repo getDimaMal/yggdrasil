@@ -21,9 +21,8 @@ def test_core_depends_only_on_standard_library_and_its_own_owner():
     for path in production_files(CORE):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
-                assert all(
-                    alias.name.split(".")[0] in sys.stdlib_module_names for alias in node.names
-                ), (path, node.names)
+                names = [alias.name.split(".")[0] for alias in node.names]
+                assert all(name in sys.stdlib_module_names for name in names), (path, names)
             elif isinstance(node, ast.ImportFrom):
                 if node.level:
                     assert node.level == 1 and node.module, (path, node.module)

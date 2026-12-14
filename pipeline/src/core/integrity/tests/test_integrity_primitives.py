@@ -2,7 +2,6 @@ import hashlib
 from datetime import datetime, timezone
 
 import pytest
-
 from core.integrity import ValidationError, digest, encode, positive, require, utc
 
 
