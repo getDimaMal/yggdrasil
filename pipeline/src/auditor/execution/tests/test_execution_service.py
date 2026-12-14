@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.services.execution import _execute_batch, verify_plan
+from auditor.execution.execution_service import _execute_batch, verify_plan
 from auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope
 
 

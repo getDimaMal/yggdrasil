@@ -88,7 +88,8 @@ class PublicationService:
             batch["claim"], {k: v for k, v in o.items() if k != "receipt_sha256"}, identity=identity
         )
         require(
-            len(encode(bundle)) <= min(MAX_RESULT_BYTES, experiment.profile.policy.max_result_bytes),
+            len(encode(bundle))
+            <= min(MAX_RESULT_BYTES, experiment.profile.policy.max_result_bytes),
             "result_size",
         )
         return validate_runner_bundle(runner, batch, claim_commit, experiment=experiment)
@@ -97,7 +98,8 @@ class PublicationService:
         self, previous, head, bundle, *, identity, experiment, planning, now=None
     ):
         require(
-            bool(previous["batches"]) and isinstance(head, str) and HEX.fullmatch(head), "result_claim"
+            bool(previous["batches"]) and isinstance(head, str) and HEX.fullmatch(head),
+            "result_claim",
         )
         batch = previous["batches"][-1]
         require(

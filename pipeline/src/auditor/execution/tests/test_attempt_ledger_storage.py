@@ -6,11 +6,18 @@ from pathlib import Path
 
 from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError
-from auditor.storage.ledger import AttemptLedger
+from auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
+from auditor.journal import validate_batch_plan_schema
 from auditor.tests.fixtures import EXPERIMENT
 
 
-class TestAttemptLedger(unittest.TestCase):
+def open_ledger(path, plan, *, initialize=False):
+    return AttemptLedgerStorage(
+        path, plan, validate_plan=validate_batch_plan_schema, initialize=initialize
+    )
+
+
+class TestAttemptLedgerStorage(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -30,9 +37,9 @@ class TestAttemptLedger(unittest.TestCase):
         self.plan = compose_planning(EXPERIMENT).build_plan(**self.args)
 
     def test_reserve_rejects_reopened_or_unknown_attempt(self):
-        ledger = AttemptLedger(self.path, self.plan, initialize=True)
+        ledger = open_ledger(self.path, self.plan, initialize=True)
         h = ledger.reserve(self.prepared[0])
-        reopened = AttemptLedger(self.path, self.plan)
+        reopened = open_ledger(self.path, self.plan)
         with self.assertRaisesRegex(ValidationError, "already_reserved"):
             reopened.reserve(self.prepared[0])
         reopened.finish(h, status="transport_unknown_outcome")
@@ -40,14 +47,14 @@ class TestAttemptLedger(unittest.TestCase):
             next(r for r in reopened.snapshot() if r["request_sha256"] == h)["status"], "unknown"
         )
         with self.assertRaisesRegex(ValidationError, "already_reserved"):
-            AttemptLedger(self.path, self.plan).reserve(self.prepared[0])
+            open_ledger(self.path, self.plan).reserve(self.prepared[0])
 
     def test_reserve_allows_one_concurrent_winner(self):
-        AttemptLedger(self.path, self.plan, initialize=True)
+        open_ledger(self.path, self.plan, initialize=True)
 
         def reserve():
             try:
-                AttemptLedger(self.path, self.plan).reserve(self.prepared[1])
+                open_ledger(self.path, self.plan).reserve(self.prepared[1])
                 return True
             except ValidationError:
                 return False
@@ -57,24 +64,24 @@ class TestAttemptLedger(unittest.TestCase):
 
     def test_init_rejects_reset_or_changed_plan(self):
         with self.assertRaises(Exception):
-            AttemptLedger(self.path, self.plan)
+            open_ledger(self.path, self.plan)
         self.assertFalse(self.path.exists())
-        AttemptLedger(self.path, self.plan, initialize=True)
+        open_ledger(self.path, self.plan, initialize=True)
         with self.assertRaises(FileExistsError):
-            AttemptLedger(self.path, self.plan, initialize=True)
+            open_ledger(self.path, self.plan, initialize=True)
         with self.assertRaisesRegex(ValidationError, "plan_binding"):
-            AttemptLedger(self.path, dict(self.plan, activation_id="different"))
+            open_ledger(self.path, dict(self.plan, activation_id="different"))
 
     def test_reserve_rejects_expired_plan(self):
         expired = compose_planning(EXPERIMENT).build_plan(
             **dict(self.args, expires_at="2000-01-01T00:00:00+00:00")
         )
-        ledger = AttemptLedger(self.path, expired, initialize=True)
+        ledger = open_ledger(self.path, expired, initialize=True)
         with self.assertRaisesRegex(ValidationError, "approval_expired"):
             ledger.reserve(self.prepared[0])
 
     def test_finish_preserves_overrun_and_stops_remaining(self):
-        ledger = AttemptLedger(self.path, self.plan, initialize=True)
+        ledger = open_ledger(self.path, self.plan, initialize=True)
         h = ledger.reserve(self.prepared[0])
         ledger.finish(
             h,
@@ -102,17 +109,17 @@ class TestAttemptLedger(unittest.TestCase):
                 self.subTest(candidate=candidate),
                 self.assertRaisesRegex(ValidationError, "invalid_plan"),
             ):
-                AttemptLedger(self.path, candidate, initialize=True)
+                open_ledger(self.path, candidate, initialize=True)
             self.assertFalse(self.path.exists())
-        AttemptLedger(self.path, self.plan, initialize=True)
+        open_ledger(self.path, self.plan, initialize=True)
         for candidate in invalid:
             with (
                 self.subTest(candidate=candidate),
                 self.assertRaisesRegex(ValidationError, "invalid_plan"),
             ):
-                AttemptLedger(self.path, candidate)
+                open_ledger(self.path, candidate)
         self.assertTrue(
             all(
-                row["status"] == "pending" for row in AttemptLedger(self.path, self.plan).snapshot()
+                row["status"] == "pending" for row in open_ledger(self.path, self.plan).snapshot()
             )
         )

@@ -9,14 +9,19 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
-from auditor.adapters.transport import _bounded_post
-from auditor.auditor_composition import compose_authorization, compose_journal, journal_checks
+from auditor.auditor_composition import (
+    compose_authorization,
+    compose_journal,
+    compose_publication,
+    journal_checks,
+)
 from auditor.auditor_utils import digest, encode, require
+from auditor.execution import publication_service as publication
+from auditor.execution.transport_adapter import _bounded_post
 from auditor.experiment import ExperimentManifestService, ExperimentService
 from auditor.journal import JournalStorage, initial_state
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.services import publication
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.profile_fixture import digest as fixture_digest
 from auditor.tests.profile_fixture import encode as fixture_encode
@@ -465,7 +470,7 @@ class ExecutionFixture:
         """Explicitly exercise receipt framing and observed publication."""
         lines = publication.receipt_lines(runner, self.batch, self.head, experiment=EXPERIMENT)
         logs = "\n".join("2026-01-01T00:10:00.000Z " + line for line in lines)
-        return publication.attach_observed_receipt(
+        return compose_publication().attach_observed_receipt(
             logs,
             batch=self.batch,
             claim_commit=self.head,

@@ -66,7 +66,9 @@ class GitHubAdapter:
         if phase == "close":
             self._journal.validate_terminal_observation(o)
         else:
-            status, conclusion = ("in_progress", None) if phase == "claim" else ("completed", "success")
+            status, conclusion = (
+                ("in_progress", None) if phase == "claim" else ("completed", "success")
+            )
             require(
                 o["workflow_status"] == o["job_status"] == status
                 and o["workflow_conclusion"] == o["job_conclusion"] == conclusion,
@@ -82,7 +84,9 @@ class GitHubAdapter:
         require(
             isinstance(repository, dict)
             and isinstance(head_repository, dict)
-            and repository.get("full_name") == head_repository.get("full_name") == identity.repository,
+            and repository.get("full_name")
+            == head_repository.get("full_name")
+            == identity.repository,
             "controller_observed_repository",
         )
         observed_run, observed_job = _observed_id(run.get("id")), _observed_id(job.get("id"))
@@ -148,6 +152,7 @@ class GitHubAdapter:
             "controller_observed_job_changed",
         )
         return final
+
 
 GIT_SECRET_NAMES = ("GH_TOKEN", "GITHUB_TOKEN")
 MAX_EVENT_BYTES = 2_000_000

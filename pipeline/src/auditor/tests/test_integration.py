@@ -12,20 +12,22 @@ from unittest.mock import patch
 
 from auditor.auditor_composition import (
     compose_authorization,
+    compose_github,
     compose_journal,
     compose_owner,
     compose_planning,
+    compose_publication,
+    compose_runner,
     verify_finalized_experiment,
 )
 from auditor.auditor_utils import ValidationError, digest, encode, utc
 from auditor.controllers.runner import compose_workflow, workflow_preflight
+from auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
 from auditor.experiment import ExperimentManifestService, activation_message
-from auditor.journal import JournalStorage
+from auditor.journal import JournalStorage, validate_batch_plan_schema
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.owner_service import observed_result_candidate
 from auditor.protocols import academic_alignment
-from auditor.services.runner import run
-from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import (
     EXPERIMENT,
     GENESIS,
@@ -102,7 +104,12 @@ class TestPlanLedgerIntegration(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
             self.plan([a, b], {provider: {"requests": 1, "tokens": 10000}})
         plan = self.plan([a, b])
-        ledger = AttemptLedger(Path(self.tmp.name) / "replay.sqlite3", plan, initialize=True)
+        ledger = AttemptLedgerStorage(
+            Path(self.tmp.name) / "replay.sqlite3",
+            plan,
+            validate_plan=validate_batch_plan_schema,
+            initialize=True,
+        )
         ledger.reserve(a)
         with self.assertRaisesRegex(ValidationError, "attempt_already_reserved"):
             ledger.reserve(a)
@@ -255,11 +262,11 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
         for module in (
             "auditor.journal.journal_model",
-            "auditor.storage.ledger",
+            "auditor.execution.attempt_ledger_storage",
             "auditor.experiment.experiment_authorization_service",
-            "auditor.services.execution",
-            "auditor.services.runner",
-            "auditor.services.publication",
+            "auditor.execution.execution_service",
+            "auditor.execution.runner_service",
+            "auditor.execution.publication_service",
         ):
             stack.enter_context(patch(module + ".datetime", WallClock))
 
@@ -452,10 +459,6 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         experiment, context = compose_workflow(root=self.root, env=self.env)
         args = dict(
             context=context,
-            experiment=experiment,
-            planning=compose_planning(experiment),
-            authorization=compose_authorization(experiment),
-            compose_store=compose_journal,
             source_stream=self.profile.source_stream,
             verify_node=self.profile.verify_node,
             env=self.env,
@@ -474,7 +477,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             sleep=self.sleep,
             diagnose=self.diagnostics.append,
         )
-        run(**{**args, **changes})
+        compose_runner(experiment)(**{**args, **changes})
 
     def finalize(self, **changes):
         def read_logs(repository, job_id):
@@ -780,6 +783,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             identity=self.identity,
             experiment=self.experiment,
             planning=compose_planning(self.experiment),
+            github=compose_github(),
+            publication=compose_publication(),
         )
         invalid = dict(bundle, canonical_changes=1)
         original = self.store._run_git

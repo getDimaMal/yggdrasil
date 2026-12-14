@@ -10,13 +10,15 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
-from auditor.adapters.transport import _bounded_post
 from auditor.auditor_composition import compose_authorization, compose_planning
 from auditor.auditor_utils import HEX, ValidationError, digest, encode, require, utc
+from auditor.execution import execution_service as execution
+from auditor.execution import publication_service as publication
+from auditor.execution.runner_service import preflight
+from auditor.execution.transport_adapter import _bounded_post
+from auditor.experiment import require_reviewed_profile
 from auditor.journal import JournalStorage
 from auditor.models.receipts import BINDING, result_envelope
-from auditor.services import execution, publication
-from auditor.services.runner import preflight
 from auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,
@@ -52,6 +54,7 @@ def rehearse_transport(
             planning=compose_planning(experiment),
             transport_run=fixture,
             deployment=deployment,
+            review_profile=require_reviewed_profile,
         )
     result = execution._execute_batch(
         plan,

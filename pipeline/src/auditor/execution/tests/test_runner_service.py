@@ -2,8 +2,8 @@ import unittest
 from types import SimpleNamespace
 
 from auditor.auditor_utils import ValidationError
+from auditor.execution.runner_service import _phase, wait_for_claim
 from auditor.models.infrastructure import RuntimePolicy, TransportPolicy
-from auditor.services.runner import _phase, wait_for_claim
 
 
 class TestWaitForClaim(unittest.TestCase):
