@@ -1,5 +1,8 @@
 {
   "recommendations": [
-    "c75.quick-css-modules"
+    "c75.quick-css-modules",
+    "dbaeumer.vscode-eslint",
+    "stylelint.vscode-stylelint",
+    "esbenp.prettier-vscode"
   ]
 }
