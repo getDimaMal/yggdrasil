@@ -7,18 +7,12 @@ import sys
 import time
 from pathlib import Path
 
-from auditor.adapters.github import read_checkout, read_event
-from auditor.auditor_composition import (
-    compose_active_experiment,
-    compose_authorization,
-    compose_experiment_services,
-    compose_journal,
-)
+from auditor.auditor_composition import compose_active_experiment, compose_runner
 from auditor.auditor_utils import require
+from auditor.execution import read_checkout, read_event
 from auditor.experiment import MAX_CONFIG_BYTES, ExperimentService, LearningCommonsAdapter
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.protocols import academic_alignment
-from auditor.services.runner import admit_activation, run
 
 
 def read_activation(path):
@@ -76,11 +70,8 @@ def compose_workflow(*, root, env):
 
 def workflow_preflight(*, experiment, context, env):
     """Credential-free admission using actual checkout and remote reservation."""
-    store, _, before, binding = admit_activation(
+    store, _, before, binding = compose_runner(experiment).admit_activation(
         context=context,
-        experiment=experiment,
-        authorization=compose_authorization(experiment),
-        compose_store=compose_journal,
         env=env,
         read_checkout=lambda: read_checkout(
             timeout_seconds=context.runtime.checkout_git_timeout_seconds
@@ -95,13 +86,8 @@ def main(*, experiment=None, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(type(experiment) is ExperimentService, "execution_experiment_missing")
     source = LearningCommonsAdapter()
-    planning, authorization = compose_experiment_services(experiment)
-    return run(
+    return compose_runner(experiment).run(
         context=context,
-        experiment=experiment,
-        planning=planning,
-        authorization=authorization,
-        compose_store=compose_journal,
         source_stream=source.stream_source,
         verify_node=source.verify_node,
         env=os.environ,

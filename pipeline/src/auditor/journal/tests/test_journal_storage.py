@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-from auditor.auditor_composition import compose_authorization, compose_planning
+from auditor.auditor_composition import compose_authorization, compose_github, compose_planning
 from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.experiment import activation_message
 from auditor.journal import JournalStorage, initial_state
@@ -138,6 +138,7 @@ class TestJournalStorage(unittest.TestCase):
                 identity=self.identity,
                 planning=compose_planning(self.experiment),
                 authorization=compose_authorization(self.experiment),
+                github=compose_github(),
             )
             return state, None, binding
 

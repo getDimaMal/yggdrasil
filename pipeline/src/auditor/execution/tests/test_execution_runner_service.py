@@ -2,8 +2,8 @@ import unittest
 from types import SimpleNamespace
 
 from auditor.auditor_utils import ValidationError
+from auditor.execution.execution_runner_service import _phase, _wait_for_claim
 from auditor.models.infrastructure import RuntimePolicy, TransportPolicy
-from auditor.services.runner import _phase, wait_for_claim
 
 
 class TestWaitForClaim(unittest.TestCase):
@@ -28,7 +28,7 @@ class TestWaitForClaim(unittest.TestCase):
                     return before
 
                 with self.assertRaisesRegex(ValidationError, "academic_claim_timeout"):
-                    wait_for_claim(
+                    _wait_for_claim(
                         SimpleNamespace(read=read),
                         before,
                         {"activation_sha": before[0]},
@@ -51,7 +51,7 @@ class TestWaitForClaim(unittest.TestCase):
             return ("new", {"batches": []})
 
         with self.assertRaisesRegex(ValidationError, "academic_claim_timeout"):
-            wait_for_claim(
+            _wait_for_claim(
                 SimpleNamespace(read=read),
                 ("old", {}),
                 {"activation_sha": "activation"},
@@ -77,7 +77,7 @@ class TestWaitForClaim(unittest.TestCase):
             now += delay
 
         with self.assertRaisesRegex(ValidationError, "^academic_claim_timeout$"):
-            wait_for_claim(
+            _wait_for_claim(
                 SimpleNamespace(read=read),
                 ("old", {}),
                 {"activation_sha": "activation"},
@@ -106,7 +106,7 @@ class TestWaitForClaim(unittest.TestCase):
                     raise ValidationError(code)
 
                 with self.assertRaisesRegex(ValidationError, "^" + code + "$"):
-                    wait_for_claim(
+                    _wait_for_claim(
                         SimpleNamespace(read=read),
                         ("old", {}),
                         {"activation_sha": "activation"},

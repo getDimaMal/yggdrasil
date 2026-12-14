@@ -11,11 +11,6 @@ import subprocess
 from pathlib import Path
 
 from auditor.auditor_utils import HEX, ValidationError, digest, encode, require
-from auditor.journal import (
-    OBSERVATION_FIELDS,
-    OBSERVATION_STATUS_FIELDS,
-    validate_terminal_observation,
-)
 from auditor.models.context import ExecutionTrust
 from auditor.models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS, WorkflowIdentity
 from auditor.models.receipts import MAX_RESULT_BYTES
@@ -26,126 +21,137 @@ def _observed_id(value):
     return str(value)
 
 
-def validate_observation(observation, *, run_id, activation_sha, phase, identity):
-    """Check persisted or freshly observed metadata, not cryptographic attestation."""
-    require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    require(phase in ("claim", "finalize", "close"), "controller_phase")
-    require(
-        isinstance(observation, dict) and set(observation) == OBSERVATION_FIELDS,
-        "controller_observation",
-    )
-    o = observation
-    require(
-        o["repository"] == identity.repository
-        and o["workflow"] == identity.workflow
-        and type(o["workflow_id"]) is int
-        and o["workflow_id"] == identity.workflow_id
-        and o["workflow_name"] == identity.workflow_name
-        and o["job"] == identity.job_name
-        and o["run_id"] == run_id
-        and o["event"] == "push"
-        and o["branch"] == identity.ref
-        and o["head_sha"] == o["activation_sha"] == activation_sha
-        and isinstance(activation_sha, str)
-        and HEX.fullmatch(activation_sha)
-        and type(o["run_attempt"]) is int
-        and o["run_attempt"] == 1,
-        "controller_observed_identity",
-    )
-    for k in ("run_id", "job_id"):
-        ident = o[k]
+class GitHubAdapter:
+    """Bind GitHub observations to the reviewed journal contract."""
+
+    def __init__(self, journal):
+        self._journal = journal
+
+    def validate_observation(self, observation, *, run_id, activation_sha, phase, identity):
+        """Check persisted or freshly observed metadata, not cryptographic attestation."""
+        require(type(identity) is WorkflowIdentity, "execution_identity_missing")
+        require(phase in ("claim", "finalize", "close"), "controller_phase")
         require(
-            isinstance(ident, str)
-            and ident.isascii()
-            and ident.isdigit()
-            and 0 < len(ident) <= 24
-            and ident[0] != "0",
-            "controller_observed_id",
+            isinstance(observation, dict) and set(observation) == self._journal.OBSERVATION_FIELDS,
+            "controller_observation",
         )
-    if phase == "close":
-        validate_terminal_observation(o)
-    else:
-        status, conclusion = ("in_progress", None) if phase == "claim" else ("completed", "success")
+        o = observation
         require(
-            o["workflow_status"] == o["job_status"] == status
-            and o["workflow_conclusion"] == o["job_conclusion"] == conclusion,
-            "controller_observed_status",
+            o["repository"] == identity.repository
+            and o["workflow"] == identity.workflow
+            and type(o["workflow_id"]) is int
+            and o["workflow_id"] == identity.workflow_id
+            and o["workflow_name"] == identity.workflow_name
+            and o["job"] == identity.job_name
+            and o["run_id"] == run_id
+            and o["event"] == "push"
+            and o["branch"] == identity.ref
+            and o["head_sha"] == o["activation_sha"] == activation_sha
+            and isinstance(activation_sha, str)
+            and HEX.fullmatch(activation_sha)
+            and type(o["run_attempt"]) is int
+            and o["run_attempt"] == 1,
+            "controller_observed_identity",
         )
-    return o
+        for k in ("run_id", "job_id"):
+            ident = o[k]
+            require(
+                isinstance(ident, str)
+                and ident.isascii()
+                and ident.isdigit()
+                and 0 < len(ident) <= 24
+                and ident[0] != "0",
+                "controller_observed_id",
+            )
+        if phase == "close":
+            self._journal.validate_terminal_observation(o)
+        else:
+            status, conclusion = (
+                ("in_progress", None) if phase == "claim" else ("completed", "success")
+            )
+            require(
+                o["workflow_status"] == o["job_status"] == status
+                and o["workflow_conclusion"] == o["job_conclusion"] == conclusion,
+                "controller_observed_status",
+            )
+        return o
 
+    def observe_workflow(self, run, job, *, run_id, activation_sha, phase, identity):
+        """Bind trusted GitHub run and job API records to the actual activation."""
+        require(type(identity) is WorkflowIdentity, "execution_identity_missing")
+        require(isinstance(run, dict) and isinstance(job, dict), "controller_observation")
+        repository, head_repository = run.get("repository"), run.get("head_repository")
+        require(
+            isinstance(repository, dict)
+            and isinstance(head_repository, dict)
+            and repository.get("full_name")
+            == head_repository.get("full_name")
+            == identity.repository,
+            "controller_observed_repository",
+        )
+        observed_run, observed_job = _observed_id(run.get("id")), _observed_id(job.get("id"))
+        api = "https://api.github.com/repos/" + repository["full_name"] + "/actions/"
+        require(
+            _observed_id(job.get("run_id")) == observed_run
+            and job.get("run_url") == api + "runs/" + observed_run
+            and job.get("url") == api + "jobs/" + observed_job
+            and run.get("path") == identity.workflow_path
+            and job.get("workflow_name") == run.get("name")
+            and job.get("head_branch") == run.get("head_branch")
+            and job.get("head_sha") == run.get("head_sha")
+            and type(job.get("run_attempt")) is int
+            and job["run_attempt"] == run.get("run_attempt"),
+            "controller_observed_job",
+        )
+        require(isinstance(run.get("head_branch"), str), "controller_observed_branch")
+        branch = "refs/heads/" + run["head_branch"]
+        observed = {
+            "repository": repository["full_name"],
+            "workflow": repository["full_name"] + "/" + run["path"] + "@" + branch,
+            "workflow_id": run.get("workflow_id"),
+            "workflow_name": run.get("name"),
+            "run_id": observed_run,
+            "job_id": observed_job,
+            "job": job.get("name"),
+            "run_attempt": run.get("run_attempt"),
+            "event": run.get("event"),
+            "branch": branch,
+            "head_sha": run.get("head_sha"),
+            "activation_sha": job.get("head_sha"),
+            "workflow_status": run.get("status"),
+            "job_status": job.get("status"),
+            "workflow_conclusion": run.get("conclusion"),
+            "job_conclusion": job.get("conclusion"),
+        }
+        return self.validate_observation(
+            observed, run_id=run_id, activation_sha=activation_sha, phase=phase, identity=identity
+        )
 
-def observe_workflow(run, job, *, run_id, activation_sha, phase, identity):
-    """Bind trusted GitHub run and job API records to the actual activation."""
-    require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    require(isinstance(run, dict) and isinstance(job, dict), "controller_observation")
-    repository, head_repository = run.get("repository"), run.get("head_repository")
-    require(
-        isinstance(repository, dict)
-        and isinstance(head_repository, dict)
-        and repository.get("full_name") == head_repository.get("full_name") == identity.repository,
-        "controller_observed_repository",
-    )
-    observed_run, observed_job = _observed_id(run.get("id")), _observed_id(job.get("id"))
-    api = "https://api.github.com/repos/" + repository["full_name"] + "/actions/"
-    require(
-        _observed_id(job.get("run_id")) == observed_run
-        and job.get("run_url") == api + "runs/" + observed_run
-        and job.get("url") == api + "jobs/" + observed_job
-        and run.get("path") == identity.workflow_path
-        and job.get("workflow_name") == run.get("name")
-        and job.get("head_branch") == run.get("head_branch")
-        and job.get("head_sha") == run.get("head_sha")
-        and type(job.get("run_attempt")) is int
-        and job["run_attempt"] == run.get("run_attempt"),
-        "controller_observed_job",
-    )
-    require(isinstance(run.get("head_branch"), str), "controller_observed_branch")
-    branch = "refs/heads/" + run["head_branch"]
-    observed = {
-        "repository": repository["full_name"],
-        "workflow": repository["full_name"] + "/" + run["path"] + "@" + branch,
-        "workflow_id": run.get("workflow_id"),
-        "workflow_name": run.get("name"),
-        "run_id": observed_run,
-        "job_id": observed_job,
-        "job": job.get("name"),
-        "run_attempt": run.get("run_attempt"),
-        "event": run.get("event"),
-        "branch": branch,
-        "head_sha": run.get("head_sha"),
-        "activation_sha": job.get("head_sha"),
-        "workflow_status": run.get("status"),
-        "job_status": job.get("status"),
-        "workflow_conclusion": run.get("conclusion"),
-        "job_conclusion": job.get("conclusion"),
-    }
-    return validate_observation(
-        observed, run_id=run_id, activation_sha=activation_sha, phase=phase, identity=identity
-    )
-
-
-def verify_observation_continuity(claim, final, *, identity, phase="finalize"):
-    """A receipt or terminal observation must come from the claimed job."""
-    require(phase in ("finalize", "close"), "controller_phase")
-    initial = validate_observation(
-        claim.get("observation"),
-        run_id=claim["run_id"],
-        activation_sha=claim["activation_sha"],
-        phase="claim",
-        identity=identity,
-    )
-    validate_observation(
-        final,
-        run_id=claim["run_id"],
-        activation_sha=claim["activation_sha"],
-        phase=phase,
-        identity=identity,
-    )
-    require(
-        all(initial[k] == final[k] for k in OBSERVATION_FIELDS - OBSERVATION_STATUS_FIELDS),
-        "controller_observed_job_changed",
-    )
-    return final
+    def verify_observation_continuity(self, claim, final, *, identity, phase="finalize"):
+        """A receipt or terminal observation must come from the claimed job."""
+        require(phase in ("finalize", "close"), "controller_phase")
+        initial = self.validate_observation(
+            claim.get("observation"),
+            run_id=claim["run_id"],
+            activation_sha=claim["activation_sha"],
+            phase="claim",
+            identity=identity,
+        )
+        self.validate_observation(
+            final,
+            run_id=claim["run_id"],
+            activation_sha=claim["activation_sha"],
+            phase=phase,
+            identity=identity,
+        )
+        require(
+            all(
+                initial[k] == final[k]
+                for k in self._journal.OBSERVATION_FIELDS - self._journal.OBSERVATION_STATUS_FIELDS
+            ),
+            "controller_observed_job_changed",
+        )
+        return final
 
 
 GIT_SECRET_NAMES = ("GH_TOKEN", "GITHUB_TOKEN")

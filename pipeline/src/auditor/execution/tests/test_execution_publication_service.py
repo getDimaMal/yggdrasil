@@ -2,16 +2,16 @@ import unittest
 from copy import deepcopy
 from functools import partial
 
-from auditor.adapters import github
-from auditor.auditor_composition import compose_planning
+from auditor.auditor_composition import compose_github, compose_planning, compose_publication
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.services import publication
+from auditor.execution import execution_publication_service as publication
 from auditor.tests.fixtures import EXPERIMENT, IDENTITY, ExecutionFixture, reviewed_journal
 
 
 class TestBuildPublication(unittest.TestCase):
     def setUp(self):
         self.fixture = ExecutionFixture()
+        self.publication = compose_publication()
 
     def test_binds_authenticated_delivery_and_pointer(self):
         bundle = self.fixture.observe_runner(self.fixture.runner)
@@ -21,7 +21,7 @@ class TestBuildPublication(unittest.TestCase):
         self.assertTrue(
             all(
                 line.startswith("AUDITOR-LIVE-RECEIPT ")
-                for line in publication.receipt_lines(
+                for line in publication.encode_runner_receipt(
                     self.fixture.runner,
                     self.fixture.batch,
                     self.fixture.head,
@@ -29,11 +29,11 @@ class TestBuildPublication(unittest.TestCase):
                 )
             )
         )
-        totals = publication.validate_live_bundle(
+        totals = self.publication.validate_live_bundle(
             bundle, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT, identity=IDENTITY
         )
         self.assertEqual((totals["provisional"], totals["not_run"]), (2, 10))
-        state, pointer = publication.build_publication(
+        state, pointer = self.publication.build_publication(
             self.fixture.claimed,
             self.fixture.head,
             bundle,
@@ -52,11 +52,12 @@ class TestBuildPublication(unittest.TestCase):
 class TestValidateLiveBundle(unittest.TestCase):
     def setUp(self):
         self.fixture = ExecutionFixture()
+        self.publication = compose_publication()
 
     def test_enforces_runner_and_observed_result_limits(self):
         from dataclasses import replace
 
-        from auditor.services.publication import validate_live_bundle, validate_runner_bundle
+        from auditor.execution.execution_publication_service import validate_runner_bundle
         from auditor.tests.fixtures import EXPERIMENT, IDENTITY
 
         runner = self.fixture.runner
@@ -79,7 +80,7 @@ class TestValidateLiveBundle(unittest.TestCase):
                 experiment=limited(len(encode(runner)) - 1),
             )
         with self.assertRaisesRegex(ValidationError, "result_size"):
-            validate_live_bundle(
+            self.publication.validate_live_bundle(
                 bundle,
                 self.fixture.batch,
                 self.fixture.head,
@@ -128,7 +129,7 @@ class TestValidateLiveBundle(unittest.TestCase):
         valid = deepcopy(self.fixture.runner)
         valid["ledger"][1]["finished_at"] = "2026-01-01T00:59:59.999999+00:00"
         self.assertEqual(
-            publication.validate_live_bundle(
+            self.publication.validate_live_bundle(
                 self.fixture.observe_runner(valid),
                 self.fixture.batch,
                 self.fixture.head,
@@ -151,7 +152,7 @@ class TestValidateLiveBundle(unittest.TestCase):
             bundle = self.fixture.observed()
             bundle["origin"][key] = value
             with self.subTest(field=key, value=value), self.assertRaises(ValidationError):
-                publication.validate_live_bundle(
+                self.publication.validate_live_bundle(
                     bundle,
                     self.fixture.batch,
                     self.fixture.head,
@@ -165,13 +166,15 @@ class TestValidateLiveBundle(unittest.TestCase):
         del batch["claim"]["observation"]
         bundle = self.fixture.observed()
         for validate in (
-            partial(publication.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY),
+            partial(
+                self.publication.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY
+            ),
             reviewed_journal().checks.result,
         ):
             with self.assertRaisesRegex(ValidationError, "controller_observation"):
                 validate(bundle, batch, self.fixture.head)
         with self.assertRaisesRegex(ValidationError, "controller_observation"):
-            publication.build_publication(
+            self.publication.build_publication(
                 state,
                 self.fixture.head,
                 bundle,
@@ -194,7 +197,7 @@ class TestValidateLiveBundle(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "result_schema"):
             reviewed_journal().checks.result(invalid, self.fixture.batch, self.fixture.head)
         with self.assertRaisesRegex(ValidationError, "result_schema"):
-            publication.build_publication(
+            self.publication.build_publication(
                 self.fixture.claimed,
                 self.fixture.head,
                 invalid,
@@ -204,13 +207,13 @@ class TestValidateLiveBundle(unittest.TestCase):
                 identity=IDENTITY,
             )
         with self.assertRaisesRegex(ValidationError, "result_schema"):
-            publication.receipt_lines(
+            publication.encode_runner_receipt(
                 runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
             )
-        from auditor.adapters.github import encode_receipt_lines
+        from auditor.execution.github_adapter import encode_receipt_lines
 
         with self.assertRaisesRegex(ValidationError, "result_schema"):
-            publication.attach_observed_receipt(
+            self.publication.attach_observed_receipt(
                 "\n".join(encode_receipt_lines(runner)),
                 batch=self.fixture.batch,
                 claim_commit=self.fixture.head,
@@ -223,7 +226,7 @@ class TestValidateLiveBundle(unittest.TestCase):
         bundle = self.fixture.observed()
         bundle["origin"]["run_id"] = "124"
         with self.assertRaises(ValidationError):
-            publication.validate_live_bundle(
+            self.publication.validate_live_bundle(
                 bundle,
                 self.fixture.batch,
                 self.fixture.head,
@@ -235,6 +238,7 @@ class TestValidateLiveBundle(unittest.TestCase):
 class TestAttachObservedReceipt(unittest.TestCase):
     def setUp(self):
         self.fixture = ExecutionFixture()
+        self.publication = compose_publication()
 
     def test_rejects_changed_job(self):
         job = dict(
@@ -242,7 +246,7 @@ class TestAttachObservedReceipt(unittest.TestCase):
             id=457,
             url=self.fixture.final_job["url"].replace("/456", "/457"),
         )
-        other = github.observe_workflow(
+        other = compose_github().observe_workflow(
             self.fixture.final_run,
             job,
             run_id=self.fixture.binding["run_id"],
@@ -251,9 +255,9 @@ class TestAttachObservedReceipt(unittest.TestCase):
             identity=IDENTITY,
         )
         with self.assertRaisesRegex(ValidationError, "controller_observed_job_changed"):
-            publication.attach_observed_receipt(
+            self.publication.attach_observed_receipt(
                 "\n".join(
-                    publication.receipt_lines(
+                    publication.encode_runner_receipt(
                         self.fixture.runner,
                         self.fixture.batch,
                         self.fixture.head,
@@ -271,6 +275,7 @@ class TestAttachObservedReceipt(unittest.TestCase):
 class TestReceiptLines(unittest.TestCase):
     def setUp(self):
         self.fixture = ExecutionFixture()
+        self.publication = compose_publication()
 
     def test_requires_current_schema_and_modes(self):
         missing = dict(self.fixture.runner)
@@ -286,7 +291,7 @@ class TestReceiptLines(unittest.TestCase):
                 self.subTest(version=runner.get("version")),
                 self.assertRaisesRegex(ValidationError, "result_schema"),
             ):
-                publication.receipt_lines(
+                publication.encode_runner_receipt(
                     runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
                 )
         for mode in ("offline_mock", "academic_offline_rehearsal", "academic_live"):
@@ -294,7 +299,7 @@ class TestReceiptLines(unittest.TestCase):
                 self.subTest(mode=mode),
                 self.assertRaisesRegex(ValidationError, "result_mock_only"),
             ):
-                publication.receipt_lines(
+                publication.encode_runner_receipt(
                     dict(self.fixture.runner, mode=mode),
                     self.fixture.batch,
                     self.fixture.head,

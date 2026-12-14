@@ -13,7 +13,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from auditor.auditor_utils import HEX, digest, encode, require, utc
-from auditor.journal import validate_batch_plan_schema
 from auditor.models.wire import FAILURES
 
 # Internal fail-closed contention bound for the exclusive local ledger.
@@ -21,11 +20,11 @@ from auditor.models.wire import FAILURES
 SQLITE_LOCK_TIMEOUT_SECONDS = 5
 
 
-class AttemptLedger:
+class AttemptLedgerStorage:
     """One batch, one private persistent file; never recreate on recovery."""
 
-    def __init__(self, path, approved_plan, *, initialize=False):
-        validate_batch_plan_schema(approved_plan)
+    def __init__(self, path, approved_plan, *, validate_plan, initialize=False):
+        validate_plan(approved_plan)
         self.path = Path(path).resolve()
         self.plan_sha256 = digest(encode(approved_plan))
         self.plan = encode(approved_plan).decode()

@@ -30,23 +30,19 @@ class TestArchitecture(unittest.TestCase):
             "auditor_composition": {
                 "experiment",
                 "journal",
-                "adapters",
                 "models",
-                "services",
+                "execution",
                 "owner_service",
             },
             "journal": {"journal", "models"},
-            "owner_service": {"models", "adapters", "experiment", "journal", "services"},
-            "adapters": {"models", "adapters", "journal"},
+            "owner_service": {"models", "experiment", "journal"},
             "protocols": {"models", "protocols"},
-            "storage": {"models", "storage", "journal"},
-            "services": {"models", "experiment", "adapters", "storage", "services"},
+            "execution": {"models", "execution"},
             "controllers": {
                 "models",
                 "experiment",
                 "protocols",
-                "adapters",
-                "services",
+                "execution",
                 "controllers",
                 "journal",
                 "auditor_composition",
@@ -83,11 +79,25 @@ class TestArchitecture(unittest.TestCase):
             visit(name)
 
     def _module_dependencies(self, name, path, modules):
+        from auditor.execution import __all__ as execution_api
         from auditor.experiment import __all__ as experiment_api
         from auditor.journal import __all__ as journal_api
 
-        apis = {"auditor.experiment": experiment_api, "auditor.journal": journal_api}
+        apis = {
+            "auditor.execution": execution_api,
+            "auditor.experiment": experiment_api,
+            "auditor.journal": journal_api,
+        }
         legacy = {
+            "auditor.adapters.github",
+            "auditor.adapters.transport",
+            "auditor.services.execution",
+            "auditor.services.publication",
+            "auditor.services.runner",
+            "auditor.storage.ledger",
+            "auditor.execution.runner_service",
+            "auditor.execution.publication_service",
+            "auditor.execution.transport_adapter",
             "auditor.models.journal",
             "auditor.models.approval",
             "auditor.services.planning",
@@ -112,7 +122,7 @@ class TestArchitecture(unittest.TestCase):
             if isinstance(node, ast.ImportFrom):
                 base = node.module or ""
                 if node.level:
-                    self.assertIn(owner, {"experiment", "journal"})
+                    self.assertIn(owner, {"execution", "experiment", "journal"})
                     self.assertEqual(node.level, 1)
                     self.assertTrue(node.module)
                     base = "auditor." + owner + "." + base
@@ -156,10 +166,6 @@ class TestArchitecture(unittest.TestCase):
                         )
                     deps.add(alias.name)
 
-        # Existing execution consumers use the journal public contract until execution is composed.
-        if owner in {"adapters", "storage"} and "auditor.journal" in deps:
-            self.assertIn(name, {"auditor.adapters.github", "auditor.storage.ledger"})
-
         return deps
 
     def test_scientific_method_has_no_io_or_experiment_selection(self):
@@ -191,7 +197,7 @@ class TestArchitecture(unittest.TestCase):
                                 "run",
                             },
                         )
-            if name.startswith(("auditor.services.", "auditor.experiment.")):
+            if name.startswith(("auditor.execution.", "auditor.experiment.")):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
                         self.assertNotIn("load_wa_va_profile", {a.name for a in node.names})
@@ -202,7 +208,8 @@ class TestArchitecture(unittest.TestCase):
     def test_provider_wire_and_trial_reconstruction_boundaries(self):
         wire = (ROOT / "models" / "wire.py").read_text()
         self.assertNotIn(".provider.id", wire)
-        self.assertFalse((ROOT / "services" / "research.py").exists())
+        for legacy_directory in ("adapters", "services", "storage"):
+            self.assertFalse((ROOT / legacy_directory).exists())
         experiment = (ROOT / "experiment" / "experiment_service.py").read_text()
         self.assertNotIn("def reconstruct_historical", experiment)
         self.assertNotIn("def historical_validators", experiment)

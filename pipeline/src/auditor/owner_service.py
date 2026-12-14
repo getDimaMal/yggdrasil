@@ -9,7 +9,6 @@ No CLI accepts an arbitrary log file as an execution authorization.
 
 import secrets
 
-from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.auditor_utils import require
 from auditor.experiment import (
     ExperimentManifestService,
@@ -18,7 +17,6 @@ from auditor.experiment import (
     require_reviewed_profile,
 )
 from auditor.journal import JournalStorage, close_batch
-from auditor.services.publication import attach_observed_receipt, build_publication
 
 
 def reservation_candidate(previous, approval, *, identity, planning, authorization):
@@ -27,12 +25,23 @@ def reservation_candidate(previous, approval, *, identity, planning, authorizati
 
 
 def observed_claim_candidate(
-    snapshot, plan, *, event, activation_sha, run, job, nonce, identity, planning, authorization
+    snapshot,
+    plan,
+    *,
+    event,
+    activation_sha,
+    run,
+    job,
+    nonce,
+    identity,
+    planning,
+    authorization,
+    github,
 ):
     binding = authorization.validate_reservation_binding(
         plan, snapshot, snapshot[0], activation_sha, event, identity=identity
     )
-    observation = observe_workflow(
+    observation = github.observe_workflow(
         run,
         job,
         run_id=binding["run_id"],
@@ -47,7 +56,7 @@ def observed_claim_candidate(
     return binding, candidate
 
 
-def observed_closure_candidate(snapshot, *, run, job, identity, experiment, planning):
+def observed_closure_candidate(snapshot, *, run, job, identity, experiment, planning, github):
     """Close with unknown usage only after observing the exact terminal run/job."""
     head, previous = snapshot
     require(bool(previous["batches"]), "journal_batch_terminal")
@@ -57,7 +66,7 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment, plan
         "journal_batch_terminal",
     )
     claim = batch["claim"]
-    observation = observe_workflow(
+    observation = github.observe_workflow(
         run,
         job,
         run_id=claim["run_id"],
@@ -65,7 +74,7 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment, plan
         phase="close",
         identity=identity,
     )
-    verify_observation_continuity(claim, observation, identity=identity, phase="close")
+    github.verify_observation_continuity(claim, observation, identity=identity, phase="close")
     candidate = close_batch(
         previous,
         reason="unknown_outcome",
@@ -76,7 +85,9 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment, plan
     return candidate
 
 
-def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, experiment, planning):
+def observed_result_candidate(
+    snapshot, *, run, job, read_job_logs, identity, experiment, planning, github, publication
+):
     head, previous = snapshot
     require(bool(previous["batches"]), "result_claim")
     batch = previous["batches"][-1]
@@ -85,7 +96,7 @@ def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, ex
         "result_already_finalized",
     )
     claim = batch["claim"]
-    observation = observe_workflow(
+    observation = github.observe_workflow(
         run,
         job,
         run_id=claim["run_id"],
@@ -93,12 +104,12 @@ def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, ex
         phase="finalize",
         identity=identity,
     )
-    verify_observation_continuity(claim, observation, identity=identity)
+    github.verify_observation_continuity(claim, observation, identity=identity)
     # The trusted owner reader must fetch the logs endpoint for this exact
     # repository/job ID. Never accept an unbound log string as publication input.
     require(callable(read_job_logs), "controller_job_log_reader")
     logs = read_job_logs(observation["repository"], observation["job_id"])
-    bundle = attach_observed_receipt(
+    bundle = publication.attach_observed_receipt(
         logs,
         batch=batch,
         claim_commit=head,
@@ -106,7 +117,7 @@ def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, ex
         identity=identity,
         experiment=experiment,
     )
-    candidate, pointer = build_publication(
+    candidate, pointer = publication.build_publication(
         previous, head, bundle, identity=identity, experiment=experiment, planning=planning
     )
     return candidate, bundle, pointer
@@ -124,7 +135,18 @@ class OwnerService:
     writes. A claim belongs only to the observed run, not to a later runner.
     """
 
-    def __init__(self, store, *, experiment, context, planning, authorization, expected_checks):
+    def __init__(
+        self,
+        store,
+        *,
+        experiment,
+        context,
+        planning,
+        authorization,
+        expected_checks,
+        github,
+        publication,
+    ):
         require(type(store) is JournalStorage and not store.read_only, "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context = require_execution_context(context, store)
@@ -140,6 +162,8 @@ class OwnerService:
         self.store = store
         self.planning = planning
         self.authorization = authorization
+        self.github = github
+        self.publication = publication
 
     def reserve(self, approval, *, expected_head, publication_approved=False):
         require_execution_context(self.context, self.store)
@@ -196,6 +220,7 @@ class OwnerService:
                 identity=self.context.identity,
                 planning=self.planning,
                 authorization=self.authorization,
+                github=self.github,
             )
             return candidate, None, binding
 
@@ -234,6 +259,7 @@ class OwnerService:
                 identity=self.context.identity,
                 experiment=self.experiment,
                 planning=self.planning,
+                github=self.github,
             )
             return candidate, None, None
 
@@ -262,6 +288,8 @@ class OwnerService:
                 identity=self.context.identity,
                 experiment=self.experiment,
                 planning=self.planning,
+                github=self.github,
+                publication=self.publication,
             )
             return candidate, bundle, pointer
 

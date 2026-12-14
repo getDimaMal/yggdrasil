@@ -12,12 +12,10 @@ A modular monolith with explicit composition:
 | `models/` | Pure shared contracts, validation, identities and wire |
 | `experiment/` | Pinned input and infrastructure readers, experiment preparation, planning, authorization and transitional source acquisition |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |
-| `adapters/` | GitHub observations and bounded transport |
-| `services/` | Execution and publication |
+| `execution/` | Bounded transport, local attempt ledger, runner admission, GitHub observations and receipt publication |
 | `owner_service.py` | Owner lifecycle orchestration |
 | `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
-| `auditor_composition.py` | Composes experiment inputs, planning, authorization, reviewed journal, owner service and evidence verification |
-| `storage/` | Local SQLite attempt ledger |
+| `auditor_composition.py` | Composes experiment inputs, planning, authorization, reviewed journal, execution, owner service and evidence verification |
 | `controllers/` | Owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
@@ -53,7 +51,8 @@ Profile, protocol and rights documents use SHA-256 Git blob digests (including t
 - `compose_active_experiment(repository_root=..., deployment=..., reviewed_revision=..., method=...)` derives the active profile path from the independently pinned infrastructure. The offline candidate CLI `pipeline/src/validate_alignment.py` uses the same composition; it takes `--infrastructure`, `--infrastructure-sha256`, `--profile-blob`, `--credential-ref` and `--revision`, without a separate profile path.
 - `auditor_composition.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
 - `compose_owner(store, experiment=..., context=...)` constructs `OwnerService` with shared planning and authorization instances and independently reviewed journal checks. `OwnerController` delegates through this composition boundary. Functional services do not import composition.
-- `controllers.runner.main(experiment=..., context=...)` requires explicit inputs and shares one planning instance with authorization.
+- `compose_runner(experiment)` constructs `ExecutionRunnerService` with shared planning, authorization and execution dependencies, including profile checks and journal composition. The protected `controllers.runner` entry point retains its interface.
+- Execution owns the local ledger, transport and receipt processing. Its journal plan validator and observation rules are injected from the common Auditor composition; execution does not import experiment or journal implementations.
 
 Admission re-resolves pinned inputs and checks resolved values. Do not derive trust anchors from activation metadata or the event itself. These are consistency checks inside trusted code; they do not authenticate an arbitrary caller or protect against malicious workflow code.
 
@@ -90,7 +89,7 @@ Live execution requires fresh experiment-specific authorization. The following i
 2. **Reserve:** `OwnerService.reserve` atomically appends the full approved plan before activation.
 3. **Activate:** `OwnerService.activate` adds only canonical activation metadata to the reservation commit via CAS. The protected environment requires owner approval. Credential-free checks verify the revision, plan and reservation.
 4. **Claim:** runner verifies admission, reconstructs the exact requests, emits `AUDITOR-CLAIM-READY` and waits within the reviewed bound. Owner independently observes the exact run/job and publishes a one-use claim; runner verifies the durable transition and head before reading the key.
-5. **Execute:** sequential requests; `AttemptLedger` reserves each attempt before transport. Stop on failure, uncertain outcome, overrun or inadequate time. No automatic retry or fallback.
+5. **Execute:** sequential requests; `AttemptLedgerStorage` reserves each attempt before transport. Stop on failure, uncertain outcome, overrun or inadequate time. No automatic retry or fallback.
 6. **Record result:** `OwnerService.finalize` validates observed provenance, receipt, identities, evidence, accounting and timestamps, then publishes pointer and bundle atomically.
 7. **Finalize inventory:** `OwnerService.finalize_inventory` requires a terminal journal and explicit publication approval. It registers the existing owning files, retains authorization as evidence, removes the active marker, and publishes the local manifest in one CAS commit. For a closed unactivated reservation, supply the original approval for validation at reservation time. The finalized branch cannot accept further transitions.
 
@@ -130,7 +129,7 @@ Current hard bounds (not default deployment quotas):
 | Checkout / journal Git | 30 / 45 s max |
 | Paid budget | Exactly zero |
 
-See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/experiment_manifest_service.py) and [transport](adapters/transport.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
+See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/experiment_manifest_service.py) and [transport](execution/execution_transport_adapter.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
 
 Curl 8.4+ is required. HTTPS, TLS 1.2 minimum, bounded private files; no redirects, retries, proxies or automatic decompression. Diagnostic markers and allowlisted error codes do not expose raw exception text. Activation/event readers are bounded and reject symlinks.
 
