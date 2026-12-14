@@ -11,8 +11,8 @@ from auditor.adapters.github import read_checkout, read_event
 from auditor.auditor_composition import (
     compose_active_experiment,
     compose_authorization,
+    compose_experiment_services,
     compose_journal,
-    compose_planning,
 )
 from auditor.auditor_utils import require
 from auditor.experiment import MAX_CONFIG_BYTES, ExperimentService, LearningCommonsAdapter
@@ -95,11 +95,12 @@ def main(*, experiment=None, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(type(experiment) is ExperimentService, "execution_experiment_missing")
     source = LearningCommonsAdapter()
+    planning, authorization = compose_experiment_services(experiment)
     return run(
         context=context,
         experiment=experiment,
-        planning=compose_planning(experiment),
-        authorization=compose_authorization(experiment),
+        planning=planning,
+        authorization=authorization,
         compose_store=compose_journal,
         source_stream=source.stream_source,
         verify_node=source.verify_node,

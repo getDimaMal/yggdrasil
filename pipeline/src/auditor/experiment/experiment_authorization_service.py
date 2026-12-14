@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from auditor.auditor_utils import HEX, ID, digest, encode, require, utc
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.infrastructure import WorkflowIdentity
+from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 
 from .experiment_manifest_service import ExperimentManifestService
 
@@ -93,6 +93,19 @@ def require_reviewed_profile(experiment, deployment):
         == {deployment.credential_ref},
         "execution_credential_binding",
     )
+
+
+def require_profile_storage(configuration, experiment):
+    """The independently reviewed current journal belongs to exactly one profile."""
+    require(type(configuration) is JournalConfiguration, "store_configuration")
+    expected = experiment.profile.profile_blob
+    require(configuration.profile_blob == expected, "execution_storage_profile")
+    if configuration.experiment_directory is not None:
+        require(
+            configuration.experiment_directory.rsplit("/", 1)[-1]
+            == experiment.profile.experiment_id,
+            "execution_storage_experiment",
+        )
 
 
 def require_execution_context(context, store):

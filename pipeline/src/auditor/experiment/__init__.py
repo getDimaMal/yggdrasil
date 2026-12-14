@@ -5,6 +5,7 @@ from .experiment_authorization_service import (
     ExperimentAuthorizationService,
     activation_message,
     require_execution_context,
+    require_profile_storage,
     require_reviewed_profile,
 )
 from .experiment_manifest_service import ExperimentManifestService
@@ -21,5 +22,6 @@ __all__ = [
     "MAX_CONFIG_BYTES",
     "activation_message",
     "require_execution_context",
+    "require_profile_storage",
     "require_reviewed_profile",
 ]

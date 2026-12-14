@@ -82,7 +82,11 @@ class TestJournalStorage(unittest.TestCase):
 
         def build(_, previous):
             plan, state = reservation_candidate(
-                previous, approval, identity=self.identity, experiment=self.experiment
+                previous,
+                approval,
+                identity=self.identity,
+                planning=compose_planning(self.experiment),
+                authorization=compose_authorization(self.experiment),
             )
             return state, None, plan
 
@@ -132,7 +136,8 @@ class TestJournalStorage(unittest.TestCase):
                 job=job,
                 nonce="d" * 64,
                 identity=self.identity,
-                experiment=self.experiment,
+                planning=compose_planning(self.experiment),
+                authorization=compose_authorization(self.experiment),
             )
             return state, None, binding
 

@@ -27,16 +27,11 @@ class TestArchitecture(unittest.TestCase):
             "auditor_utils": set(),
             "models": {"models"},
             "experiment": {"models", "experiment"},
-            "auditor_composition": {"experiment", "journal", "adapters", "models", "services"},
-            "journal": {"journal", "models"},
-            "owner_service": {
-                "models",
-                "adapters",
-                "experiment",
-                "auditor_composition",
-                "journal",
-                "services",
+            "auditor_composition": {
+                "experiment", "journal", "adapters", "models", "services", "owner_service"
             },
+            "journal": {"journal", "models"},
+            "owner_service": {"models", "adapters", "experiment", "journal", "services"},
             "adapters": {"models", "adapters", "journal"},
             "protocols": {"models", "protocols"},
             "storage": {"models", "storage", "journal"},
@@ -50,7 +45,6 @@ class TestArchitecture(unittest.TestCase):
                 "controllers",
                 "journal",
                 "auditor_composition",
-                "owner_service",
             },
         }
         # Include the public package boundary in the test-import prohibition,
@@ -132,7 +126,12 @@ class TestArchitecture(unittest.TestCase):
                             for alias in node.names
                         )
                     else:
-                        targets = {"auditor." + alias.name for alias in node.names}
+                        targets = {
+                            "auditor.auditor_composition"
+                            if alias.name in {"compose_context", "compose_experiment"}
+                            else "auditor." + alias.name
+                            for alias in node.names
+                        }
                         deps.update(targets & modules.keys())
             elif isinstance(node, ast.Import):
                 for alias in node.names:

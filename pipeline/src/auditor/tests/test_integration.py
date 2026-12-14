@@ -13,6 +13,7 @@ from unittest.mock import patch
 from auditor.auditor_composition import (
     compose_authorization,
     compose_journal,
+    compose_owner,
     compose_planning,
     verify_finalized_experiment,
 )
@@ -21,7 +22,7 @@ from auditor.controllers.runner import compose_workflow, workflow_preflight
 from auditor.experiment import ExperimentManifestService, activation_message
 from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.owner_service import OwnerService, observed_result_candidate
+from auditor.owner_service import observed_result_candidate
 from auditor.protocols import academic_alignment
 from auditor.services.runner import run
 from auditor.storage.ledger import AttemptLedger
@@ -316,7 +317,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         )
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(experiment=self.experiment, context=self.context)
-        self.owner = OwnerService(self.store, experiment=self.experiment, context=self.context)
+        self.owner = compose_owner(self.store, experiment=self.experiment, context=self.context)
         self.genesis = self.revision
 
     def _reserve_batch(self):
@@ -778,6 +779,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             read_job_logs=lambda *_: "\n".join(self.lines),
             identity=self.identity,
             experiment=self.experiment,
+            planning=compose_planning(self.experiment),
         )
         invalid = dict(bundle, canonical_changes=1)
         original = self.store._run_git

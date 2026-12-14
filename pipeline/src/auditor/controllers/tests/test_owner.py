@@ -1,8 +1,10 @@
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 from auditor.auditor_composition import compose_journal as configured_store
+from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
 from auditor.journal import JournalStorage
@@ -22,6 +24,15 @@ class TestOwnerController(unittest.TestCase):
                 context=context,
                 experiment=EXPERIMENT,
             )
+
+    def test_init_reuses_composed_planning_for_authorization(self):
+        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+        store = configured_store(context=context, experiment=EXPERIMENT)
+        with patch("auditor.auditor_composition.compose_planning", wraps=compose_planning) as build:
+            controller = OwnerController(store, context=context, experiment=EXPERIMENT)
+        build.assert_called_once_with(EXPERIMENT)
+        service = controller._service
+        self.assertIs(service.authorization._planning, service.planning)
 
     def test_init_rejects_modified_execution_policy(self):
         from auditor.auditor_composition import compose_journal

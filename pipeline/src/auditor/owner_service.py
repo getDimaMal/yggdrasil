@@ -10,31 +10,26 @@ No CLI accepts an arbitrary log file as an execution authorization.
 import secrets
 
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
-from auditor.auditor_composition import (
-    compose_authorization,
-    compose_planning,
-    journal_checks,
-    require_profile_storage,
-)
 from auditor.auditor_utils import require
 from auditor.experiment import (
     ExperimentManifestService,
     require_execution_context,
+    require_profile_storage,
     require_reviewed_profile,
 )
 from auditor.journal import JournalStorage, close_batch
 from auditor.services.publication import attach_observed_receipt, build_publication
 
 
-def reservation_candidate(previous, approval, *, identity, experiment):
-    plan = compose_authorization(experiment).plan_from_approval(approval, identity=identity)
-    return plan, compose_planning(experiment).append_validated_plan(previous, plan)
+def reservation_candidate(previous, approval, *, identity, planning, authorization):
+    plan = authorization.plan_from_approval(approval, identity=identity)
+    return plan, planning.append_validated_plan(previous, plan)
 
 
 def observed_claim_candidate(
-    snapshot, plan, *, event, activation_sha, run, job, nonce, identity, experiment
+    snapshot, plan, *, event, activation_sha, run, job, nonce, identity, planning, authorization
 ):
-    binding = compose_authorization(experiment).validate_reservation_binding(
+    binding = authorization.validate_reservation_binding(
         plan, snapshot, snapshot[0], activation_sha, event, identity=identity
     )
     observation = observe_workflow(
@@ -45,16 +40,14 @@ def observed_claim_candidate(
         phase="claim",
         identity=identity,
     )
-    candidate = compose_planning(experiment).claim_batch(
+    candidate = planning.claim_batch(
         snapshot[1], binding=binding, nonce=nonce, observation=observation
     )
-    compose_planning(experiment).verify_transition(
-        snapshot[1], candidate, previous_commit=snapshot[0]
-    )
+    planning.verify_transition(snapshot[1], candidate, previous_commit=snapshot[0])
     return binding, candidate
 
 
-def observed_closure_candidate(snapshot, *, run, job, identity, experiment):
+def observed_closure_candidate(snapshot, *, run, job, identity, experiment, planning):
     """Close with unknown usage only after observing the exact terminal run/job."""
     head, previous = snapshot
     require(bool(previous["batches"]), "journal_batch_terminal")
@@ -79,11 +72,11 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment):
         identity_check=experiment.validate_identity,
         observation=observation,
     )
-    compose_planning(experiment).verify_transition(previous, candidate, previous_commit=head)
+    planning.verify_transition(previous, candidate, previous_commit=head)
     return candidate
 
 
-def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, experiment):
+def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, experiment, planning):
     head, previous = snapshot
     require(bool(previous["batches"]), "result_claim")
     batch = previous["batches"][-1]
@@ -114,12 +107,7 @@ def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, ex
         experiment=experiment,
     )
     candidate, pointer = build_publication(
-        previous,
-        head,
-        bundle,
-        identity=identity,
-        experiment=experiment,
-        planning=compose_planning(experiment),
+        previous, head, bundle, identity=identity, experiment=experiment, planning=planning
     )
     return candidate, bundle, pointer
 
@@ -128,12 +116,15 @@ class OwnerService:
     """
     Explicit transitions for an externally authenticated owner Git client.
 
+    Construct through the reviewed Auditor composition. Injected services and
+    expected journal checks are trusted wiring, not caller-supplied metadata.
+
     The Git client's credentials must not enter Actions. Only reviewed
     metadata and normalized results may be published. Do not retry ambiguous
     writes. A claim belongs only to the observed run, not to a later runner.
     """
 
-    def __init__(self, store, *, experiment, context=None):
+    def __init__(self, store, *, experiment, context, planning, authorization, expected_checks):
         require(type(store) is JournalStorage and not store.read_only, "controller_store")
         require_profile_storage(store.configuration, experiment)
         self.context = require_execution_context(context, store)
@@ -144,9 +135,11 @@ class OwnerService:
         require(context.identity == identity, "execution_workflow_binding")
         require(context.runtime == runtime, "execution_runtime_binding")
         require_reviewed_profile(experiment, context.deployment)
-        require(store.checks == journal_checks(experiment, context.identity), "controller_store")
+        require(store.checks == expected_checks, "controller_store")
         self.experiment = experiment
         self.store = store
+        self.planning = planning
+        self.authorization = authorization
 
     def reserve(self, approval, *, expected_head, publication_approved=False):
         require_execution_context(self.context, self.store)
@@ -156,7 +149,11 @@ class OwnerService:
                 approval.get("revision") == self.context.reviewed_revision, "execution_revision"
             )
             plan, candidate = reservation_candidate(
-                previous, approval, identity=self.context.identity, experiment=self.experiment
+                previous,
+                approval,
+                identity=self.context.identity,
+                planning=self.planning,
+                authorization=self.authorization,
             )
             return candidate, None, plan
 
@@ -171,7 +168,7 @@ class OwnerService:
     def activate(self, approval, *, expected_head, publication_approved=False):
         require_execution_context(self.context, self.store)
         require(approval.get("revision") == self.context.reviewed_revision, "execution_revision")
-        config = compose_authorization(self.experiment).live_activation(
+        config = self.authorization.live_activation(
             approval, expected_head, identity=self.context.identity
         )
         return self.store.activate(
@@ -197,7 +194,8 @@ class OwnerService:
                 job=job,
                 nonce=secrets.token_hex(32),
                 identity=self.context.identity,
-                experiment=self.experiment,
+                planning=self.planning,
+                authorization=self.authorization,
             )
             return candidate, None, binding
 
@@ -235,6 +233,7 @@ class OwnerService:
                 job=job,
                 identity=self.context.identity,
                 experiment=self.experiment,
+                planning=self.planning,
             )
             return candidate, None, None
 
@@ -262,6 +261,7 @@ class OwnerService:
                 read_job_logs=read_job_logs,
                 identity=self.context.identity,
                 experiment=self.experiment,
+                planning=self.planning,
             )
             return candidate, bundle, pointer
 
@@ -283,7 +283,7 @@ class OwnerService:
             require(len(state["batches"]) == 1, "store_finalization_terminal")
             # An unactivated reservation has no persisted approval bytes yet.
             # Reconstruct the approved plan at its original reservation time.
-            plan = compose_authorization(self.experiment).plan_from_approval(
+            plan = self.authorization.plan_from_approval(
                 approval, identity=self.context.identity, now=state["batches"][0]["reserved_at"]
             )
             record = {"approval": approval, "plan": plan}

@@ -22,12 +22,14 @@ from auditor.experiment import (
     ExperimentManifestService,
     ExperimentPlanningService,
     ExperimentService,
+    require_profile_storage,
     require_reviewed_profile,
 )
 from auditor.journal import JournalChecks, JournalStorage, index_state, is_terminal
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
+from auditor.models.infrastructure import WorkflowIdentity
 from auditor.models.receipts import RESULT_SCHEMA
+from auditor.owner_service import OwnerService
 from auditor.services.publication import validate_live_bundle
 
 
@@ -35,12 +37,18 @@ def compose_planning(experiment):
     return ExperimentPlanningService(experiment, journal)
 
 
-def compose_authorization(experiment):
-    return ExperimentAuthorizationService(
-        compose_planning(experiment),
+def compose_experiment_services(experiment):
+    planning = compose_planning(experiment)
+    authorization = ExperimentAuthorizationService(
+        planning,
         validate_observation=validate_observation,
         verify_runner_context=verify_runner_context,
     )
+    return planning, authorization
+
+
+def compose_authorization(experiment):
+    return compose_experiment_services(experiment)[1]
 
 
 @dataclass(frozen=True)
@@ -97,19 +105,6 @@ def journal_checks(experiment, identity=None):
     )
 
 
-def require_profile_storage(configuration, experiment):
-    """The independently reviewed current journal belongs to exactly one profile."""
-    require(type(configuration) is JournalConfiguration, "store_configuration")
-    expected = experiment.profile.profile_blob
-    require(configuration.profile_blob == expected, "execution_storage_profile")
-    if configuration.experiment_directory is not None:
-        require(
-            configuration.experiment_directory.rsplit("/", 1)[-1]
-            == experiment.profile.experiment_id,
-            "execution_storage_experiment",
-        )
-
-
 def compose_journal(*, experiment, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     require_profile_storage(context.journal, experiment)
@@ -122,6 +117,20 @@ def compose_journal(*, experiment, context=None):
     require_reviewed_profile(experiment, context.deployment)
     return JournalStorage(
         checks=journal_checks(experiment, context.identity), configuration=journal
+    )
+
+
+def compose_owner(store, *, experiment, context):
+    require(type(context) is ExecutionContext, "execution_context_missing")
+    require(type(experiment) is ExperimentService, "execution_experiment_missing")
+    planning, authorization = compose_experiment_services(experiment)
+    return OwnerService(
+        store,
+        experiment=experiment,
+        context=context,
+        planning=planning,
+        authorization=authorization,
+        expected_checks=journal_checks(experiment, context.identity),
     )
 
 
