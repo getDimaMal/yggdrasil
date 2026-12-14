@@ -1,33 +1,24 @@
 # Code style examples
 
-Representative, deliberately unformatted source and negative lint probes for evaluating tool configuration. Examples are not production code, runtime fixtures or executable tests. Never import or execute them. Preserve intentional violations and do not apply automated fixes to the reference files.
+Representative examples of the current code style, adapted from the project's code. The authoritative settings are in the repository's tool configuration files. Keep the examples formatted and lint-clean when those settings change. Add other languages when their tools are adopted.
 
-The authoritative configuration lives in the repository's tool configuration files. Examples illustrate the selected rules and candidates; they do not define policy. Update probes when rules change, and check that each selected lint rule has a representative negative case. Add other languages when their tools are adopted.
+Examples are not production code or executable test suites. Ordinary automated checks exclude this directory; inspect it explicitly when changing style settings.
 
 ## Python
 
-[python.py](python.py) contains adapted project constructs and synthetic negative probes. Ruff excludes this directory from ordinary linting and formatting, including explicitly passed paths, unless the exclusion is deliberately overridden. Pytest uses the repository's normal test paths and filename pattern.
-
-From the repository root, with Ruff installed, inspect the current configuration without modifying the example:
+[python.py](python.py) illustrates the configured Ruff formatter and linting conventions. From the repository root, install the pinned development tools and check the example:
 
 ```sh
+python -m pip install -r requirements-dev.txt
 ruff check --no-force-exclude examples/code-style/python.py
-ruff format --no-force-exclude --diff examples/code-style/python.py
+ruff format --no-force-exclude --check examples/code-style/python.py
 ```
 
-A nonzero lint or format-check exit status is expected for this example. Do not use `--fix` or in-place formatting on the reference file. For side-by-side previews with candidate widths:
+To update the reference after an approved configuration change:
 
 ```sh
-for width in 88 100 120; do
-    ruff format --line-length "$width" - < examples/code-style/python.py > "/tmp/yggdrasil-style-$width.py"
-done
+ruff check --no-force-exclude --fix examples/code-style/python.py
+ruff format --no-force-exclude examples/code-style/python.py
 ```
 
-For isolated evaluation of candidate rules (not project policy):
-
-```sh
-ruff check --isolated --target-version py310 --select E401,E402,E711,E712,E713,E714,E722,E731,E741,F401,F811,F821,F841,I001 examples/code-style/python.py
-ruff check --isolated --target-version py310 --select B006,B007,B008,B904,UP006,UP007,SIM101,SIM103,SIM108,C400,E501 examples/code-style/python.py
-```
-
-Keep candidate outputs outside the repository. Review unsafe lint fixes separately from formatting.
+Review lint fixes before committing.

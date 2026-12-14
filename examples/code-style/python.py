@@ -1,31 +1,21 @@
-"""Yggdrasil: Ruff style and lint reference (Python 3.10+).
+"""Representative Python code style for Yggdrasil.
 
-Source: dev at c1c51fc0bbfb7238afa1cb23a839d0154601ca0acd08491dc9f57d032bcf217f.
-Section A contains project-derived excerpts, shortened or adapted for isolation.
-Section B contains intentionally bad, synthetic lint probes. Do NOT execute or
-import this module; inspect it with Ruff only. Keep the intentional violations.
-No network calls, real requests, secrets or experiment data are required.
-
-See README.md for preview and diagnostic commands.
-Expected rule codes are comments next to each probe, not noqa suppressions.
-This is not a comprehensive test suite for all Ruff rules or rule interactions.
+Adapted from the project's models, planning, graph builder, storage and tests.
+The examples illustrate the configuration in pyproject.toml and are not part
+of production or the test suite.
 """
 
 # A01 — imports: ordering, grouping, aliases and multiline wrapping.
 # Based on auditor/models/requests.py and scripts/build_graph.py.
-from typing import TypedDict, Optional, List
+from typing import TypedDict
 from dataclasses import dataclass, field
 import hashlib
-from pathlib import Path
 import unittest
 import json
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from contextlib import contextmanager
-import sqlite3
-from graphlib import CycleError, TopologicalSorter
 from unittest.mock import patch, MagicMock, call
 from urllib.parse import quote
-import os, re  # E401; re intentionally unused (F401).
 
 # A02 — immutable models, annotations, decorator spacing and exact type checks.
 # Adapted from auditor/models/experiment.py and auditor/models/requests.py.
@@ -86,8 +76,8 @@ def build_plan(*, activation_id, approval_ref, revision, expires_at, prepared,
 
     Example (docstring formatting probe)::
 
-        budgets={'fixture-provider':{'requests':2,'tokens':20000}}
-        result = sorted( [3,1,2] )
+        budgets = {"fixture-provider": {"requests": 2, "tokens": 20000}}
+        result = sorted([3, 1, 2])
 
     The example contains no real request or activation metadata.
     """
@@ -216,120 +206,18 @@ class PlanningFixture(unittest.TestCase):
         execute.assert_has_calls([call("UPDATE attempts SET status='reserved', reserved_at=? WHERE request_hash=?",(self.now.isoformat(),'fixture-hash')),call('SELECT identity, status FROM attempts WHERE request_hash=?',('fixture-hash',)),call().fetchone()])
 
 
-# A09 — formatting controls and indentation. The actual tab is intentional.
+# A09 — indentation and explicit multiline layout.
 def indentation_probe(value):
 	if value:
 		return {'active':True,'value':value}
 	return {'active':False,'value':None}
 
 
-# fmt: off
-FORMAT_CONTROL = {"first":1,     "second":2}
-# fmt: on
+FORMAT_CONTROL = {"first": 1, "second": 2,}
 
 # A10 — line-width samples (roughly 88/100/120 boundaries).
 def width_probe(profile, experiment, validator, repository, configuration):
-    result = profile.validate(experiment, validator, strict=True, offline=True)
-    result = profile.validate(experiment, validator, repository=repository, strict=True, offline=True)
+    compact = profile.validate(experiment, validator, strict=True, offline=True)
+    extended = profile.validate(experiment, validator, repository=repository, strict=True, offline=True)
     result = profile.validate(experiment, validator, repository=repository, configuration=configuration, strict=True, offline=True)
-    return result
-
-
-# B — Synthetic negative lint probes. Never execute. Each comment identifies
-# a candidate diagnostic, not an instruction to enable or automatically fix it.
-# E402: module-level import after code; F401: unused imports.
-import decimal
-
-
-def lint_comparisons(value, values):
-    if value == None:  # E711
-        return None
-    if value == True:  # E712
-        return True
-    if not value in values:  # E713
-        return False
-    if not value is False:  # E714
-        return False
-    return value
-
-
-def lint_bare_except(callback):
-    try:
-        callback()
-    except:  # E722 — choose an explicit exception only after semantic review.
-        return None
-
-
-lint_lambda = lambda value: value + 1  # E731
-
-
-def lint_ambiguous_name(l):  # E741
-    return l
-
-
-def lint_redefined():  # F811: original definition unused before redefinition.
-    return 1
-
-
-def lint_redefined():
-    return 2
-
-
-def lint_undefined():
-    return missing_fixture_variable  # F821
-
-
-def lint_unused_local():
-    unused_result = 1  # F841
-    return 0
-
-
-# Optional safety / modernization candidates. Not part of baseline agreement.
-def lint_mutable_default(items=[]):  # B006
-    return items
-
-
-def lint_call_default(now=datetime.now(timezone.utc)):  # B008
-    return now
-
-
-def lint_unused_loop(values):
-    for index, value in enumerate(values):  # B007: index unused
-        print(value)
-
-
-def lint_exception_chain(callback):
-    try:
-        callback()
-    except ValueError:
-        raise RuntimeError('fixture failure')  # B904
-
-
-def lint_old_annotations(values: List[str], source: Optional[str]) -> Optional[str]:  # UP006, UP007
-    return source if source else next(iter(values), None)
-
-
-def lint_repeated_isinstance(value):
-    return isinstance(value, str) or isinstance(value, bytes)  # SIM101
-
-
-def lint_boolean_return(value):
-    if value > 0:  # SIM103
-        return True
-    else:
-        return False
-
-
-def lint_ternary(flag):
-    if flag:  # SIM108
-        label = 'ready'
-    else:
-        label = 'pending'
-    return label
-
-
-def lint_comprehension(values):
-    return list(value for value in values)  # C400
-
-
-# E501: intentionally long comment that a formatter cannot necessarily split automatically, illustrating why line length for formatting is not equivalent to a hard lint maximum even when they use the same nominal threshold.
+    return compact, extended, result
