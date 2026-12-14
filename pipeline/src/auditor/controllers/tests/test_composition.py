@@ -4,8 +4,8 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from auditor.auditor_utils import ValidationError
 from auditor import compose_context, compose_experiment
+from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
 from auditor.models.context import ExecutionContext
 from auditor.models.experiment import ExperimentProfile

@@ -7,9 +7,9 @@ import sys
 import time
 from pathlib import Path
 
-from auditor.auditor_utils import require
 from auditor.adapters.github import read_checkout, read_event
 from auditor.adapters.learning_commons import stream_frozen_source, verify_node
+from auditor.auditor_utils import require
 from auditor.controllers.composition import compose_active_experiment
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.protocols import academic_alignment

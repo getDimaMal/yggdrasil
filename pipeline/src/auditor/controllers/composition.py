@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
 from auditor.adapters.github import validate_observation, verify_observation_continuity
+from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
 from auditor.manifests import load_infrastructure, load_profile
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.journal import index_state, is_terminal

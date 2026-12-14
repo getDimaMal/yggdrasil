@@ -7,8 +7,8 @@ Metadata checks are not independent attestation or execution authority.
 import json
 from datetime import datetime, timezone
 
-from auditor.auditor_utils import HEX, ID, digest, encode, require, utc
 from auditor.adapters.github import validate_observation, verify_runner_context
+from auditor.auditor_utils import HEX, ID, digest, encode, require, utc
 from auditor.manifests import verify_profile
 from auditor.models.approval import validate_owner_approval_schema
 from auditor.models.context import ExecutionContext, ExecutionTrust

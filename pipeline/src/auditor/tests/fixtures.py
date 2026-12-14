@@ -9,8 +9,8 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
-from auditor.auditor_utils import digest, encode, require
 from auditor.adapters.transport import _bounded_post
+from auditor.auditor_utils import digest, encode, require
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity

@@ -3,12 +3,12 @@
 import json
 from datetime import datetime, timezone
 
-from auditor.auditor_utils import HEX, digest, encode, require, utc
 from auditor.adapters.github import (
     decode_receipt_lines,
     encode_receipt_lines,
     verify_observation_continuity,
 )
+from auditor.auditor_utils import HEX, digest, encode, require, utc
 from auditor.models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
 from auditor.models.wire import receipt_usage_counts
 from auditor.services.planning import verify_transition

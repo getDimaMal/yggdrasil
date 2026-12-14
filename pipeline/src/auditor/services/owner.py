@@ -10,8 +10,8 @@ No CLI accepts an arbitrary log file as an execution authorization.
 import secrets
 from dataclasses import dataclass
 
-from auditor.auditor_utils import require
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
+from auditor.auditor_utils import require
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
