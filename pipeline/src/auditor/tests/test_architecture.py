@@ -193,14 +193,7 @@ with ExitStack() as stack:
         importlib.import_module(name)
 """
         proc = subprocess.run(
-            [
-                sys.executable,
-                "-B",
-                "-c",
-                code,
-                *sorted(production_modules()),
-                "features.inventory",
-            ],
+            [sys.executable, "-B", "-c", code, *sorted(production_modules()), "features.inventory"],
             env={**os.environ, "PYTHONPATH": str(ROOT.parent)},
             capture_output=True,
             text=True,
