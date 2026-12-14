@@ -19,10 +19,12 @@
     "lint:code": "eslint . --max-warnings 0",
     "lint:styles": "stylelint \"src/**/*.{scss,css}\" --max-warnings 0",
     "lint:fix": "npm run lint:code -- --fix && npm run lint:styles -- --fix",
-    "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \".prettierrc.json\"",
-    "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \".prettierrc.json\"",
+    "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" && npm run format:json",
+    "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" && npm run format:json:check",
     "setup:examples": "node scripts/link-code-style-dependencies.mjs",
-    "typecheck:examples": "tsc --project ../examples/code-style/tsconfig.json --noEmit"
+    "typecheck:examples": "tsc --project ../examples/code-style/tsconfig.json --noEmit",
+    "format:json": "prettier --config .prettierrc.json --ignore-path ../.prettierignore --write ../.vscode/extensions.json ../.vscode/settings.json ../examples/code-style/tsconfig.json .prettierrc.json package.json tsconfig.json",
+    "format:json:check": "prettier --config .prettierrc.json --ignore-path ../.prettierignore --check ../.vscode/extensions.json ../.vscode/settings.json ../examples/code-style/tsconfig.json .prettierrc.json package.json tsconfig.json"
   },
   "dependencies": {
     "@gravity-ui/graph": "1.13.1",

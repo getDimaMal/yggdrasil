@@ -57,7 +57,7 @@ From the repository root:
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-python -m pytest tests
+python -m pytest tests scripts/tests
 python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
 cd web
 npm ci
@@ -84,6 +84,14 @@ The browser tests use a separate fixture and verify the graph, table, view switc
 The [Application CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python lint and formatting checks, tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
 
 See the [Atlas frontend README](web/README.md) for module ownership, dependency boundaries and SCSS Modules.
+
+### JSON and editor configuration
+
+From the repository root, run `python scripts/check_json.py` for strict UTF-8 JSON syntax and duplicate-key validation (including nested objects and non-standard numeric constants). It reads root JSON, maintained configuration under `.vscode/`, `web/` and `examples/code-style/`, plus the root data manifest, committed demo graph and auditor protocol. Dependencies, generated local outputs, historical research datasets and execution/wire artifacts are excluded from discovery; their owning semantic and integrity validators remain authoritative.
+
+After `npm ci --prefix web`, use `npm run format:json:check --prefix web` for the read-only Prettier check or `npm run format:json --prefix web` to format explicitly allowed configuration. Only the six named editable configuration files in the root `.prettierignore` may be formatted; the lockfile, generated graph, data manifests, protocol, raw/source data, wire payloads, and byte-pinned research and execution evidence must not be reformatted. New editable JSON requires an explicit allowlist update; never add a pinned file. Do not use a repository-wide formatter or editor Force Format on protected artifacts.
+
+The root `.editorconfig` defines indentation and line endings for maintained code and editable JSON. VS Code uses Ruff for Python and the installed web Prettier for JavaScript, TypeScript, CSS, SCSS and editable JSON. Install the recommended extensions; keep automatic format-on-save disabled for JSON/JSONC. Use the pinned CLI tools as the authoritative checks. Both existing CI verification workflows check syntax without writes; Application CI also checks editable JSON formatting. Existing scientific, graph, manifest and request integrity checks remain in place.
 
 ### Map Contract
 

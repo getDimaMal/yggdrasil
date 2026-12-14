@@ -8,6 +8,8 @@ on:
       - 'data/**'
       - 'pyproject.toml'
       - 'requirements-dev.txt'
+      - 'scripts/check_json.py'
+      - 'scripts/tests/test_check_json.py'
       - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
   pull_request:
@@ -17,6 +19,8 @@ on:
       - 'data/**'
       - 'pyproject.toml'
       - 'requirements-dev.txt'
+      - 'scripts/check_json.py'
+      - 'scripts/tests/test_check_json.py'
       - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
   workflow_dispatch:
@@ -76,6 +80,9 @@ jobs:
         run: |
           ruff check pipeline
           ruff format --check pipeline
+      - name: Validate maintained JSON
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
+        run: python scripts/check_json.py
       - name: Verify standalone snapshot
         working-directory: ${{ runner.temp }}/knowledge-snapshot
         run: |
