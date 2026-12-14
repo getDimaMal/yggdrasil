@@ -31,10 +31,10 @@ jobs:
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
       - uses: ./.github/actions/build-atlas
-      - name: Check web lint and formatting
+      - name: Check web styles and formatting
         working-directory: web
         run: |
-          npm run lint
+          npm run lint:styles
           npm run format:check
       - name: Check web code style examples
         run: |

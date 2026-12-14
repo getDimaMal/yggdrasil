@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "typecheck": "node scripts/check-architecture.mjs && tsc --noEmit",
+    "typecheck": "npm run lint:code && node scripts/check-architecture.mjs && tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "test": "vitest run",
     "test:watch": "vitest",

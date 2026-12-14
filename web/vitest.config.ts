@@ -12,7 +12,7 @@ export default mergeConfig(
                     extends: true,
                     test: {
                         name: 'node',
-                        include: ['src/**/*.test.{ts,js}'],
+                        include: ['src/**/*.test.{ts,js}', 'scripts/**/*.test.mjs'],
                         environment: 'node',
                     },
                 },

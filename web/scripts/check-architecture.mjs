@@ -90,22 +90,6 @@ function publicIndex(ownerName) {
     return resolve(src, ownerName, 'index.ts');
 }
 
-function checkPublicApi(file) {
-    return file.statements.every(
-        (statement) =>
-            ts.isExportDeclaration(statement) &&
-            statement.moduleSpecifier &&
-            ts.isStringLiteralLike(statement.moduleSpecifier) &&
-            statement.moduleSpecifier.text.startsWith('./') &&
-            statement.exportClause &&
-            ts.isNamedExports(statement.exportClause) &&
-            statement.exportClause.elements.length > 0 &&
-            statement.exportClause.elements.every(
-                (element) => element.name.text !== 'default' && element.propertyName?.text !== 'default',
-            ),
-    );
-}
-
 function isTestOnly(path) {
     return relative(src, path).split(sep).includes('tests') || /\.(?:test|spec|fixture|mock)\.[jt]sx?$/.test(path);
 }
@@ -141,13 +125,11 @@ for (const path of paths) {
     const source = readFileSync(path, 'utf8');
     const from = owner(path);
     const file = path.endsWith('.scss') ? null : ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-    if (file && isModule(from) && path === publicIndex(from) && !checkPublicApi(file)) {
-        errors.push(relative(src, path) + ': public API must contain only explicit named local re-exports');
-    }
 
     const imports = file ? scriptImports(file) : styleImports(source);
     for (const specifier of imports) {
         if (
+            !file &&
             !isTestOnly(path) &&
             /^(?:vitest|@vitest\/[^/]+|@testing-library\/[^/]+|@playwright\/test|playwright|jsdom)(?:\/|$)/.test(
                 specifier,
@@ -158,7 +140,7 @@ for (const path of paths) {
         }
         const aliased = specifier.startsWith('@/');
         const local = specifier.startsWith('.');
-        if (specifier.startsWith('/')) {
+        if (!file && specifier.startsWith('/')) {
             errors.push(`${relative(src, path)} -> ${specifier}: use a relative import or the @/ alias`);
             continue;
         }
