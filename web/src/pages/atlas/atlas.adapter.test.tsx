@@ -27,7 +27,7 @@ function createMap(): MapData {
     };
 }
 
-describe('Atlas domain and presentation integration', () => {
+describe('toGraphData', () => {
     it('converts the filtered domain graph into presentation-only nodes and edges', () => {
         const map = createMap();
         const index = indexNodes(map.nodes);
@@ -44,7 +44,9 @@ describe('Atlas domain and presentation integration', () => {
         const all = toGraphData(map.nodes, map.edges, index);
         expect(all.edges.find(({id}) => id === 'prerequisite-motion')?.kind).toBe('crossGroupDependency');
     });
+});
 
+describe('toDetailsViewData', () => {
     it('retains details for a filtered-out selection and labels relations from the full map', () => {
         const map = createMap();
         const index = indexNodes(map.nodes);
