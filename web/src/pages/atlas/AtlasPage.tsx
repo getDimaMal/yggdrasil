@@ -11,7 +11,7 @@ import {
 import type {MapData} from '@/features/knowledge-graph';
 import {TableView} from '@/features/table-view';
 
-import {createNodeColumns, defaultNodeColumn, getNodeId, graphPresentation, toGraphData, toDetailsViewData} from './presentations';
+import {createNodeColumns, defaultNodeColumn, getNodeId, graphPresentation, toGraphData, toDetailsViewData} from './atlas.adapter';
 
 import styles from './AtlasPage.module.scss';
 

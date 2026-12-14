@@ -1,4 +1,4 @@
-import type {MapEdge, MapNode} from './model';
+import type {MapEdge, MapNode} from './knowledgeGraph.model';
 
 export function indexNodes(nodes: MapNode[]) {
     return new Map(nodes.map((node) => [node.id, node]));

@@ -1,4 +1,4 @@
-import type {Filters, MapData} from './model';
+import type {Filters, MapData} from './knowledgeGraph.model';
 
 export const defaultFilters: Filters = {search: '', domain: null, level: null};
 

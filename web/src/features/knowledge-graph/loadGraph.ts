@@ -1,4 +1,4 @@
-import type {MapData, MapEdge, MapNode} from './model';
+import type {MapData, MapEdge, MapNode} from './knowledgeGraph.model';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -8,8 +8,8 @@ import type {TBlock, TGraphConfig} from '@gravity-ui/graph';
 import {GraphCanvas, GraphPortal, useGraph, useGraphEvent} from '@gravity-ui/graph/react';
 import {Button, Text} from '@gravity-ui/uikit';
 
-import {blockConnectionPoint, EDGE_COLORS, toGraphEntities} from './graphAdapter';
-import type {GraphEdge, GraphFocus, GraphNode, GraphPresentation} from './model';
+import {blockConnectionPoint, EDGE_COLORS, toGraphEntities} from './graph.adapter';
+import type {GraphEdge, GraphFocus, GraphNode, GraphPresentation} from './graphView.model';
 
 import styles from './GraphView.module.scss';
 

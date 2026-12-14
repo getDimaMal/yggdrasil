@@ -16,6 +16,12 @@ Each feature and page exposes its public API through a root `index.ts`. Import i
 
 The architecture check in `npm run typecheck` verifies resolved relative and alias imports/exports, literal dynamic imports, type imports, SCSS imports, public API boundaries, and cycles among internal source files. It does not replace review of runtime dependencies or detect arbitrary computed import paths.
 
+## File naming
+
+Use kebab-case for functional module directories, camelCase for TypeScript implementation files and operations, and PascalCase for React component files and their colocated styles.
+
+Use descriptive `name.role.ts` (or `name.role.tsx` when JSX is needed) filenames for files with a distinct architectural or technical responsibility, such as `knowledgeGraph.model.ts`, `graphView.types.ts`, `graph.adapter.ts`, `atlas.adapter.tsx`, `preferences.storage.ts`, or `graphLayout.config.ts`. Roles such as model, types, service, adapter, storage, config and controller must reflect actual responsibilities; do not introduce layers merely to use a suffix. Avoid anonymous `model.ts`, `types.ts`, `utils.ts`, and `helpers.ts` files. Named operations such as `filterGraph.ts` and `loadGraph.ts` need no role suffix. Use `useName.ts` for hooks, `Name.tsx` for components, `Name.module.scss` for their styles, and append `.test` before the extension of the corresponding implementation filename (for example, `graph.adapter.test.ts`). Keep public `index.ts` entry points as an intentional exception. Prefer informative names over globally unique filenames.
+
 ## Styles
 
 Use colocated `ComponentName.module.scss` files for component and page styles. Apply BEM principles (independent components, explicit elements and state modifiers, composition, and low specificity) without mandatory BEM class-name syntax: CSS Modules provide local scope.

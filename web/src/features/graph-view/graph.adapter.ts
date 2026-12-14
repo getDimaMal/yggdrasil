@@ -1,6 +1,6 @@
 import type {TBlock, TMultipointConnection, TRect} from '@gravity-ui/graph';
 
-import type {GraphEdge, GraphNode} from './model';
+import type {GraphEdge, GraphNode} from './graphView.model';
 
 const BLOCK_WIDTH = 235;
 const BLOCK_HEIGHT = 32;
