@@ -10,6 +10,8 @@ No CLI accepts an arbitrary log file as an execution authorization.
 import secrets
 from dataclasses import dataclass
 
+from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
+
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.auditor_utils import require
 from auditor.experiment import (
@@ -36,7 +38,6 @@ from auditor.services.publication import (
     build_publication,
     validate_live_bundle,
 )
-from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
 
 
 @dataclass(frozen=True)
