@@ -30,7 +30,28 @@ jobs:
           ruff format --check .
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Generate pinned test dependency lock
+        working-directory: web
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --engine-strict
+          echo "YGG084_LOCK_BLOB $(git hash-object package-lock.json)"
+          python - <<'PY'
+          import base64
+          import hashlib
+          from pathlib import Path
+          data = Path("package-lock.json").read_bytes()
+          encoded = base64.b64encode(data).decode("ascii")
+          print("YGG084_LOCK_SHA256", hashlib.sha256(data).hexdigest(), len(data))
+          for offset in range(0, len(encoded), 12000):
+              print("YGG084_LOCK", offset, encoded[offset:offset+12000])
+          PY
       - uses: ./.github/actions/build-atlas
+      - name: Run TypeScript and JavaScript tests
+        working-directory: web
+        run: npm test
       - name: Install Chromium and its dependencies
         working-directory: web
         run: npx playwright install --with-deps chromium

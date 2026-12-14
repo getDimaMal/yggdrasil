@@ -36,6 +36,12 @@ For VS Code, open the repository root and run `npm ci` in `web/`. The workspace 
 
 The workspace setting points to the installed TypeScript SDK at `web/node_modules/typescript/lib`. In a TSX file, select **TypeScript: Select TypeScript Version → Use Workspace Version** if needed. If an older VS Code release does not recognize `js/ts.tsdk.path`, set `typescript.tsdk` to the same path in local workspace settings.
 
+## Testing
+
+Run `npm test` from `web/` for the deterministic Vitest unit and integration suite, or `npm run test:watch` during development. Vitest reuses Vite's aliases and React transform, with a Node environment by default. Component tests opt into jsdom with `// @vitest-environment jsdom`, use React Testing Library, and explicitly clean up rendered components. Import test APIs from Vitest rather than relying on globals.
+
+Colocate `*.test.ts` and `*.test.tsx` with the owning implementation; use `*.integration.test.ts` or `*.integration.test.tsx` for cross-module integration at the common owner. Keep synthetic fixtures and mocks in the owning test scope. Do not expose test-only files through public APIs or import them or test libraries from production code. Stub network requests and restore mocks after each test. Browser-specific canvas, layout and interaction behavior remains covered by Playwright in `e2e/`; Vitest discovers only tests within `src/`. Coverage gates are a separate concern.
+
 ## Verification
 
-From `web/`, run `npm ci`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` with the installed Playwright browser. Browser E2E scenarios (`*.e2e.spec.ts`) and their fixtures live in `e2e/`, separate from production code. Colocate unit tests with their owning modules; do not import test-only files into production code. See the [root README](../README.md) for the map contract, offline verification and Pages artifact checks.
+From `web/`, run `npm ci`, `npm test`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` with the installed Playwright browser. Browser E2E scenarios (`*.e2e.spec.ts`) and their fixtures live in `e2e/`, separate from production code. Colocate unit tests with their owning modules; do not import test-only files into production code. See the [root README](../README.md) for the map contract, offline verification and Pages artifact checks.
