@@ -12,7 +12,7 @@ Supports preparation of research inputs, provisional scientific review and bound
 | `src/validate_alignment.py` | Offline candidate verification |
 | `tests/` | Pipeline tests |
 
-The inventory feature is independent of Auditor. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. The original top-level modules delegate to these services for compatibility. Unit tests live with their owner; inventory and retained evidence integration tests remain in `tests/`.
+The inventory feature is independent of Auditor. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests live with their owner; inventory and retained evidence integration tests remain in `tests/`.
 
 ## Verify (offline)
 
