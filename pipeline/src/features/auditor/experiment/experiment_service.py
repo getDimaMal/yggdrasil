@@ -4,15 +4,7 @@ import json
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from ..auditor_utils import (
-    HEX,
-    ValidationError,
-    digest,
-    encode,
-    git_blob_digest,
-    positive,
-    require,
-)
+from ..auditor_utils import HEX, ValidationError, digest, encode, git_blob_digest, positive, require
 from ..models.experiment import (
     MAX_BATCH_REQUESTS,
     MIN_REQUEST_SPACING_SECONDS,

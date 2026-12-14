@@ -61,8 +61,7 @@ def check_edge(name, target, *, relative, alias, apis):
         assert alias in apis[target], (name, target, alias)
     if source_feature == "inventory":
         assert target.startswith("features.inventory.") and len(target.split(".")) == 3, (
-            name,
-            target,
+            name, target
         )
     if source_feature == "auditor":
         source, dest = auditor_owner(name), auditor_owner(target)
@@ -80,9 +79,8 @@ def check_edge(name, target, *, relative, alias, apis):
             assert dest in {"experiment", "journal", "models", "auditor_utils"}, (name, target)
         if dest in {"execution", "experiment", "journal"} and dest != source:
             assert target == PREFIX + "." + dest, (name, target)
-            assert alias in apis[target] or (
-                name == PREFIX + ".auditor_composition" and alias == dest
-            ), (name, target, alias)
+            module_binding = name == PREFIX + ".auditor_composition" and alias == dest
+            assert alias in apis[target] or module_binding, (name, target, alias)
 
 
 def resolve_from(node, name, path):
@@ -170,7 +168,7 @@ def test_production_import_graph():
     [
         ("features.auditor.experiment.impl", "features.inventory", False, "DataInventoryService"),
         ("features.inventory.storage", PREFIX, False, "compose_owner"),
-        ("features.auditor.execution.impl", PREFIX + ".auditor_composition", True, "compose_runner"),
+        (PREFIX + ".execution.impl", PREFIX + ".auditor_composition", True, "compose_runner"),
         ("features.auditor.execution.impl", PREFIX + ".journal", True, "JournalStorage"),
         ("features.auditor.experiment.impl", PREFIX + ".experiment", True, "ExperimentService"),
         ("pipeline_composition", PREFIX + ".models.context", False, "ExecutionContext"),
