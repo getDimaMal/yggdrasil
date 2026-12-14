@@ -2,4 +2,4 @@
 testpaths = ["tests", "pipeline/tests", "pipeline/src/auditor"]
 pythonpath = [".", "pipeline/src"]
 python_files = ["test_*.py"]
-addopts = "--import-mode=importlib --ignore=pipeline/tests/test_auditor.py"
+addopts = "--import-mode=importlib"
