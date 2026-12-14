@@ -1,4 +1,5 @@
 """Temporary bounded source reader/verifier; version and URL are explicit."""
+
 import hashlib
 import json
 import urllib.request
@@ -18,7 +19,7 @@ def stream_frozen_source(consume, sha, *, url):
             raise ValueError("Unexpected redirect")
         while line := response.readline(MAX_LINE + 1):
             size += len(line)
-            if size > 512*1024*1024 or len(line) > MAX_LINE:
+            if size > 512 * 1024 * 1024 or len(line) > MAX_LINE:
                 raise ValueError("Download exceeds configured limits")
             hasher.update(line)
             if line.strip():
@@ -47,15 +48,21 @@ def rights(p):
     return p.get("license") == CC_BY and bool(p.get("attributionStatement"))
 
 
-def verify_node(node,props,*,source_version):
-    require(rights(props) and node["license"]==props["license"]
-        and node["attribution"]==props["attributionStatement"]
-        and node["source_version"]==source_version
-        and node["statement_code"]==strval(props,"statementCode")
-        and node["grades"]==grades(props)
-        and node["case_uuid"]==strval(props,"caseIdentifierUUID")
-        and node["case_uri"]==strval(props,"caseIdentifierURI"),"source_metadata")
-    text=strval(props,"description").strip()
-    require((digest(text.encode()) if text else "")==node["description_sha256"],
-            "source_description_digest")
+def verify_node(node, props, *, source_version):
+    require(
+        rights(props)
+        and node["license"] == props["license"]
+        and node["attribution"] == props["attributionStatement"]
+        and node["source_version"] == source_version
+        and node["statement_code"] == strval(props, "statementCode")
+        and node["grades"] == grades(props)
+        and node["case_uuid"] == strval(props, "caseIdentifierUUID")
+        and node["case_uri"] == strval(props, "caseIdentifierURI"),
+        "source_metadata",
+    )
+    text = strval(props, "description").strip()
+    require(
+        (digest(text.encode()) if text else "") == node["description_sha256"],
+        "source_description_digest",
+    )
     return text

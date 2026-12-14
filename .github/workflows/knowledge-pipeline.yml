@@ -71,6 +71,11 @@ jobs:
             echo 'CI candidate contains active execution metadata.'
             exit 1
           fi
+      - name: Check pipeline Python lint and formatting
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
+        run: |
+          ruff check pipeline
+          ruff format --check pipeline
       - name: Verify standalone snapshot
         working-directory: ${{ runner.temp }}/knowledge-snapshot
         run: |

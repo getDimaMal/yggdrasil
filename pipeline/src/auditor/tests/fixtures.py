@@ -1,26 +1,27 @@
 """Shared current-format synthetic experiment and isolated external dependencies."""
-from auditor.adapters import github
-from auditor.adapters.transport import _bounded_post
-from auditor.manifests import load_infrastructure
-from auditor.tests.profile_fixture import ProfileFixture, digest as fixture_digest, encode as fixture_encode
-from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.context import ExecutionTrust, ExecutionContext
-from auditor.models.integrity import digest, encode, require
-from auditor.models.journal import initial_state
-from auditor.services import planning, publication, authorization
-from auditor.services.experiment import Experiment
-from auditor.services.owner import compose_journal
-from auditor.services.owner import journal_checks
-from auditor.storage.journal import GitJournal
-from copy import deepcopy
-from dataclasses import asdict, dataclass, replace
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from shutil import copyfile
-from types import SimpleNamespace
+
 import json
 import subprocess
 import tempfile
+from copy import deepcopy
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from shutil import copyfile
+from types import SimpleNamespace
+
+from auditor.adapters.transport import _bounded_post
+from auditor.manifests import load_infrastructure
+from auditor.models.context import ExecutionContext, ExecutionTrust
+from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
+from auditor.models.integrity import digest, encode, require
+from auditor.models.journal import initial_state
+from auditor.services import authorization, publication
+from auditor.services.experiment import Experiment
+from auditor.services.owner import compose_journal, journal_checks
+from auditor.storage.journal import GitJournal
+from auditor.tests.profile_fixture import ProfileFixture
+from auditor.tests.profile_fixture import digest as fixture_digest
+from auditor.tests.profile_fixture import encode as fixture_encode
 
 # All shared execution tests use fabricated data, never a repository experiment.
 _PROFILE_DIRECTORY = tempfile.TemporaryDirectory()
@@ -31,10 +32,17 @@ PROFILE_PATH = _PROFILE_FIXTURE.entry["profile"]
 PROFILE_BLOB = _PROFILE_FIXTURE.entry["git_blob_sha256"]
 PROTOCOL = EXPERIMENT.profile.protocol_id
 
-IDENTITY = WorkflowIdentity(repository="fixture/auditor", ref="refs/heads/experiment/"+EXPERIMENT.profile.experiment_id,
-    actor="fixture-owner", workflow_path=".github/workflows/test-fixture.yml",
-    workflow_id=1, workflow_name="Fixture workflow", job_key="fixture-job",
-    job_name="Fixture job", activation_path="pipeline/.auditor-activation.json")
+IDENTITY = WorkflowIdentity(
+    repository="fixture/auditor",
+    ref="refs/heads/experiment/" + EXPERIMENT.profile.experiment_id,
+    actor="fixture-owner",
+    workflow_path=".github/workflows/test-fixture.yml",
+    workflow_id=1,
+    workflow_name="Fixture workflow",
+    job_key="fixture-job",
+    job_name="Fixture job",
+    activation_path="pipeline/.auditor-activation.json",
+)
 
 
 def profile_document():
@@ -54,10 +62,12 @@ def profile_checkout(directory):
 
 @dataclass(frozen=True)
 class SyntheticIdentityFixture:
-    """Only local unit tests allow synthetic requests or altered request bytes.
+    """
+    Only local unit tests allow synthetic requests or altered request bytes.
 
     Production Experiment.validate_identity remains exact and profile-bound.
     """
+
     experiment: Experiment
 
     @property
@@ -74,12 +84,17 @@ class SyntheticIdentityFixture:
         if identity["scope"] != "synthetic":
             return self.experiment.validate_identity(identity)
         validator = self.experiment.validators().get(identity["validator_id"])
-        require(validator is not None
-                and (identity["provider"], identity["model"]) == (validator.provider.id, validator.model.name),
-                "journal_model")
+        require(
+            validator is not None
+            and (identity["provider"], identity["model"])
+            == (validator.provider.id, validator.model.name),
+            "journal_model",
+        )
         expected = self.experiment.prepare_synthetic(validator.id).identity
-        require(all(identity[k] == v for k, v in expected.items() if k != "request_sha256"),
-                "journal_identity")
+        require(
+            all(identity[k] == v for k, v in expected.items() if k != "request_sha256"),
+            "journal_identity",
+        )
 
 
 MOCK_EXPERIMENT = SyntheticIdentityFixture(EXPERIMENT)
@@ -91,32 +106,63 @@ SPACING_SECONDS = EXPERIMENT.profile.policy.spacing_seconds
 REVIEWED_JOURNAL_CHECKS = journal_checks(EXPERIMENT, IDENTITY)
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
-WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = IDENTITY.workflow_id, IDENTITY.workflow_name, IDENTITY.job_name
+WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = (
+    IDENTITY.workflow_id,
+    IDENTITY.workflow_name,
+    IDENTITY.job_name,
+)
 # Test-only, non-existent remote; no test may fetch or write this journal.
 INFRASTRUCTURE_FIXTURE = PROFILE_ROOT / "infrastructure.json"
-INFRASTRUCTURE_FIXTURE.write_bytes(encode({"schema": "experiment-infrastructure", "version": 3,
-    "profile_blob": PROFILE_BLOB, "workflow": asdict(IDENTITY),
-    "runtime": {"claim_wait_seconds": 150, "claim_poll_seconds": 3,
-        "checkout_git_timeout_seconds": 30,
-        "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60}},
-    "journal": {"experiment_directory": "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id,
-        "git_timeout_seconds": 45}}))
-DEPLOYMENT = ExecutionTrust(INFRASTRUCTURE_FIXTURE, digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
-    PROFILE_BLOB, EXPERIMENT.profile.validators[0].provider.credential_ref)
-_, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT, reviewed_revision="a"*64)
+INFRASTRUCTURE_FIXTURE.write_bytes(
+    encode(
+        {
+            "schema": "experiment-infrastructure",
+            "version": 3,
+            "profile_blob": PROFILE_BLOB,
+            "workflow": asdict(IDENTITY),
+            "runtime": {
+                "claim_wait_seconds": 150,
+                "claim_poll_seconds": 3,
+                "checkout_git_timeout_seconds": 30,
+                "transport": {"connect_timeout_seconds": 10, "request_timeout_seconds": 60},
+            },
+            "journal": {
+                "experiment_directory": "data/studies/example/experiments/"
+                + EXPERIMENT.profile.experiment_id,
+                "git_timeout_seconds": 45,
+            },
+        }
+    )
+)
+DEPLOYMENT = ExecutionTrust(
+    INFRASTRUCTURE_FIXTURE,
+    digest(INFRASTRUCTURE_FIXTURE.read_bytes()),
+    PROFILE_BLOB,
+    EXPERIMENT.profile.validators[0].provider.credential_ref,
+)
+_, STORAGE, RUNTIME = load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
+
 
 def reviewed_journal():
     """Fabricated remote configuration for rejection/metadata checks only."""
-    return compose_journal(experiment=EXPERIMENT,
-        context=ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME))
+    return compose_journal(
+        experiment=EXPERIMENT,
+        context=ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME),
+    )
 
 
 PROVIDERS = {
-    "provider-a": {"endpoint": "https://provider-a.example/v1/chat",
-                   "credential_ref": "PROVIDER_A_API_KEY", "wire_protocol": "chat-completions-reasoning-v1"},
-    "provider-b": {"endpoint": "https://provider-b.example/v2/chat",
-                   "credential_ref": "PROVIDER_B_SECRET", "wire_protocol": "chat-completions-zero-cost-v1"},
+    "provider-a": {
+        "endpoint": "https://provider-a.example/v1/chat",
+        "credential_ref": "PROVIDER_A_API_KEY",
+        "wire_protocol": "chat-completions-reasoning-v1",
+    },
+    "provider-b": {
+        "endpoint": "https://provider-b.example/v2/chat",
+        "credential_ref": "PROVIDER_B_SECRET",
+        "wire_protocol": "chat-completions-zero-cost-v1",
+    },
 }
 MODELS = {
     "model-a": {"provider_id": "provider-a", "model_name": "fixture/model-a"},
@@ -124,54 +170,98 @@ MODELS = {
 }
 
 
-DECISION = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
-            "rationale": "Both require integer addition.", "left_components": ["addition"],
-            "right_components": ["addition"], "evidence_ids": ["A", "B"]}
+DECISION = {
+    "relation": "equivalent",
+    "grade_comparison": "same_or_overlapping",
+    "rationale": "Both require integer addition.",
+    "left_components": ["addition"],
+    "right_components": ["addition"],
+    "evidence_ids": ["A", "B"],
+}
+
 
 def envelope(p, decision=None):
-    return {"model": p.validator.model.name, "choices": [{"finish_reason": "stop",
-            "message": {"content": json.dumps(DECISION if decision is None else decision)}}],
-            "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30,
-                      **({"cost": 0} if p.validator.provider.wire_protocol == "chat-completions-zero-cost-v1" else {})}}
+    return {
+        "model": p.validator.model.name,
+        "choices": [
+            {
+                "finish_reason": "stop",
+                "message": {"content": json.dumps(DECISION if decision is None else decision)},
+            }
+        ],
+        "usage": {
+            "prompt_tokens": 10,
+            "completion_tokens": 20,
+            "total_tokens": 30,
+            **(
+                {"cost": 0}
+                if p.validator.provider.wire_protocol == "chat-completions-zero-cost-v1"
+                else {}
+            ),
+        },
+    }
 
 
 def provider_wire_fixture(prepared):
     """Fabricate an offline alternate-provider wire contract, never a pilot model."""
-    from dataclasses import replace
     import json
-    from auditor.models.catalog import Provider, Model
+    from dataclasses import replace
+
+    from auditor.models.catalog import Model, Provider
     from auditor.models.wire import build_request
 
-    provider = Provider("wire-fixture-provider", "https://example.invalid/chat", "FIXTURE_API_KEY", "chat-completions-zero-cost-v1")
+    provider = Provider(
+        "wire-fixture-provider",
+        "https://example.invalid/chat",
+        "FIXTURE_API_KEY",
+        "chat-completions-zero-cost-v1",
+    )
     model = Model("wire-fixture", provider.id, "fixture/not-a-real-model")
-    validator = replace(prepared.validator, id="wire-fixture", model=model, provider=provider,
-                        reasoning_effort=None)
+    validator = replace(
+        prepared.validator, id="wire-fixture", model=model, provider=provider, reasoning_effort=None
+    )
     original = json.loads(prepared.body)
-    raw = build_request(validator, original["messages"][0]["content"],
-        original["response_format"], json.loads(original["messages"][1]["content"]),
-        strict_privacy=True)
+    raw = build_request(
+        validator,
+        original["messages"][0]["content"],
+        original["response_format"],
+        json.loads(original["messages"][1]["content"]),
+        strict_privacy=True,
+    )
     return replace(prepared, validator=validator, body=raw)
 
 
-def init_experiment_journal(root, *, experiment, identity, infrastructure,
-                            experiment_directory, files=None):
+def init_experiment_journal(
+    root, *, experiment, identity, infrastructure, experiment_directory, files=None
+):
     """Freeze a parented current-format experiment in a disposable local repository."""
-    require(isinstance(root, Path) and root.is_absolute() and root.is_dir()
-            and not any(root.iterdir()), "local_fixture_repository")
+    require(
+        isinstance(root, Path) and root.is_absolute() and root.is_dir() and not any(root.iterdir()),
+        "local_fixture_repository",
+    )
     profile = experiment.profile
     checks = journal_checks(experiment, identity)
-    configuration = JournalConfiguration(root, identity.ref, "a"*64, 45,
-        profile_blob=profile.profile_blob, experiment_directory=experiment_directory,
-        activation_path=identity.activation_path, infrastructure_sha256=digest(infrastructure))
+    configuration = JournalConfiguration(
+        root,
+        identity.ref,
+        "a" * 64,
+        45,
+        profile_blob=profile.profile_blob,
+        experiment_directory=experiment_directory,
+        activation_path=identity.activation_path,
+        infrastructure_sha256=digest(infrastructure),
+    )
     seed = GitJournal(checks=checks, configuration=configuration)
 
     def git(*args, **kwargs):
         return seed._run_git(root, *args, **kwargs).decode().strip()
 
     git("init", "--bare", "--object-format=sha256")
-    managed = {experiment_directory + "/profile.json": profile.manifest_bytes,
-               experiment_directory + "/infrastructure.json": infrastructure,
-               experiment_directory + "/reservations.json": encode(initial_state())}
+    managed = {
+        experiment_directory + "/profile.json": profile.manifest_bytes,
+        experiment_directory + "/infrastructure.json": infrastructure,
+        experiment_directory + "/reservations.json": encode(initial_state()),
+    }
     files = dict(files or {})
     require(not set(files) & set(managed), "local_fixture_repository")
     files.update(managed)
@@ -188,22 +278,32 @@ def approval_record(profile, *, owner=ACTOR):
     """Plain approval input. Creating it does not invoke authorization."""
     policy = profile.policy
     return {
-        "schema": "owner-approval", "version": 2, "profile_blob": profile.profile_blob,
-        "activation_id": "unit-test-only", "revision": "a" * 64,
+        "schema": "owner-approval",
+        "version": 2,
+        "profile_blob": profile.profile_blob,
+        "activation_id": "unit-test-only",
+        "revision": "a" * 64,
         "approved_at": "2026-01-01T00:00:00+00:00",
-        "expires_at": "2026-01-01T01:00:00+00:00", "owner": owner,
-        "rights_ref": "test-rights", "account_ref": "test-account",
-        "environment_ref": "test-env", "paid_budget": 0,
-        "requests": policy.max_requests, "reserved_tokens": policy.reserved_tokens,
-        "minute_tokens": policy.minute_tokens, "daily_tokens_available": policy.reserved_tokens,
+        "expires_at": "2026-01-01T01:00:00+00:00",
+        "owner": owner,
+        "rights_ref": "test-rights",
+        "account_ref": "test-account",
+        "environment_ref": "test-env",
+        "paid_budget": 0,
+        "requests": policy.max_requests,
+        "reserved_tokens": policy.reserved_tokens,
+        "minute_tokens": policy.minute_tokens,
+        "daily_tokens_available": policy.reserved_tokens,
         "daily_requests_available": policy.max_requests,
-        "exclusive_account_window": True, "public_subset_only": True,
+        "exclusive_account_window": True,
+        "public_subset_only": True,
         "publish_normalized_results": True,
     }
 
 
 class ExecutionFixture:
-    """Known input snapshots for authorization and publication unit tests.
+    """
+    Known input snapshots for authorization and publication unit tests.
 
     Do not execute planning, claim, observation or publication validators to
     construct their own inputs. Live-shaped integration tests separately
@@ -214,53 +314,76 @@ class ExecutionFixture:
         self.approval = approval_record(EXPERIMENT.profile)
         self.now = "2026-01-01T00:01:00+00:00"
         self.plan = {
-            "schema": "batch-plan", "version": 1,
+            "schema": "batch-plan",
+            "version": 1,
             "activation_id": "unit-test-only",
             "approval_ref": "owner-approval-" + fixture_digest(fixture_encode(self.approval)),
-            "rights_ref": "test-rights", "revision": "a" * 64,
-            "expires_at": "2026-01-01T01:00:00+00:00", "paid_budget": 0,
+            "rights_ref": "test-rights",
+            "revision": "a" * 64,
+            "expires_at": "2026-01-01T01:00:00+00:00",
+            "paid_budget": 0,
             "scope": "fixture_alignment",
             "provider_budgets": {"fixture-provider": {"requests": 12, "tokens": 37848}},
             "attempts": _PROFILE_FIXTURE.expected_attempts(),
         }
         self.binding = {
-            "run_id": "123", "activation_sha": "b" * 64,
+            "run_id": "123",
+            "activation_sha": "b" * 64,
             "reservation_commit": "c" * 64,
             "plan_sha256": fixture_digest(fixture_encode(self.plan)),
         }
         self.reserved = {
-            "schema": "reservation-journal", "version": 2,
-            "batches": [{
-                "plan_sha256": self.binding["plan_sha256"],
-                "activation_id": self.plan["activation_id"],
-                "revision": self.plan["revision"],
-                "reserved_at": self.now, "expires_at": self.plan["expires_at"],
-                "attempts": deepcopy(self.plan["attempts"]),
-            }],
+            "schema": "reservation-journal",
+            "version": 2,
+            "batches": [
+                {
+                    "plan_sha256": self.binding["plan_sha256"],
+                    "activation_id": self.plan["activation_id"],
+                    "revision": self.plan["revision"],
+                    "reserved_at": self.now,
+                    "expires_at": self.plan["expires_at"],
+                    "attempts": deepcopy(self.plan["attempts"]),
+                }
+            ],
         }
         self.run, self.job = workflow_records(IDENTITY, self.binding["activation_sha"])
         self.final_run, self.final_job = workflow_records(
             IDENTITY, self.binding["activation_sha"], completed=True
         )
         observation = {
-            "repository": IDENTITY.repository, "workflow": IDENTITY.workflow,
-            "workflow_id": 1, "workflow_name": IDENTITY.workflow_name,
-            "run_id": "123", "job_id": "456", "job": IDENTITY.job_name,
-            "run_attempt": 1, "event": "push", "branch": IDENTITY.ref,
-            "head_sha": "b" * 64, "activation_sha": "b" * 64,
-            "workflow_status": "in_progress", "job_status": "in_progress",
-            "workflow_conclusion": None, "job_conclusion": None,
+            "repository": IDENTITY.repository,
+            "workflow": IDENTITY.workflow,
+            "workflow_id": 1,
+            "workflow_name": IDENTITY.workflow_name,
+            "run_id": "123",
+            "job_id": "456",
+            "job": IDENTITY.job_name,
+            "run_attempt": 1,
+            "event": "push",
+            "branch": IDENTITY.ref,
+            "head_sha": "b" * 64,
+            "activation_sha": "b" * 64,
+            "workflow_status": "in_progress",
+            "job_status": "in_progress",
+            "workflow_conclusion": None,
+            "job_conclusion": None,
         }
         self.claimed = deepcopy(self.reserved)
         self.batch = self.claimed["batches"][0]
         self.batch["claim"] = {
-            "run_id": "123", "activation_sha": "b" * 64,
-            "reservation_commit": "c" * 64, "nonce": "d" * 64,
-            "claimed_at": "2026-01-01T00:02:00+00:00", "observation": observation,
+            "run_id": "123",
+            "activation_sha": "b" * 64,
+            "reservation_commit": "c" * 64,
+            "nonce": "d" * 64,
+            "claimed_at": "2026-01-01T00:02:00+00:00",
+            "observation": observation,
         }
         self.final_observation = dict(
-            observation, workflow_status="completed", job_status="completed",
-            workflow_conclusion="success", job_conclusion="success",
+            observation,
+            workflow_status="completed",
+            job_status="completed",
+            workflow_conclusion="success",
+            job_conclusion="success",
         )
         self.head = "e" * 64
         self.runner = self._runner_receipt()
@@ -275,38 +398,57 @@ class ExecutionFixture:
         for attempt in self.plan["attempts"]:
             identity = deepcopy(attempt["identity"])
             records.append({"identity": identity, "status": "not_run"})
-            ledger.append({
-                "request_sha256": identity["request_sha256"],
-                "provider": identity["provider"], "reserved_tokens": attempt["reserved_tokens"],
-                "status": "pending", "reserved_at": None, "finished_at": None, "receipt": None,
-            })
-        for index, (reserved_at, finished_at) in enumerate((
-            ("2026-01-01T00:03:00+00:00", "2026-01-01T00:03:02+00:00"),
-            ("2026-01-01T00:04:03+00:00", "2026-01-01T00:04:05+00:00"),
-        )):
+            ledger.append(
+                {
+                    "request_sha256": identity["request_sha256"],
+                    "provider": identity["provider"],
+                    "reserved_tokens": attempt["reserved_tokens"],
+                    "status": "pending",
+                    "reserved_at": None,
+                    "finished_at": None,
+                    "receipt": None,
+                }
+            )
+        for index, (reserved_at, finished_at) in enumerate(
+            (
+                ("2026-01-01T00:03:00+00:00", "2026-01-01T00:03:02+00:00"),
+                ("2026-01-01T00:04:03+00:00", "2026-01-01T00:04:05+00:00"),
+            )
+        ):
             record = records[index]
             usage = {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
             record.update(
                 status="provisional",
                 decision={
-                    "relation": "equivalent", "grade_comparison": "same_or_overlapping",
+                    "relation": "equivalent",
+                    "grade_comparison": "same_or_overlapping",
                     "rationale": "Unit test data only.",
-                    "left_components": ["test"], "right_components": ["test"],
+                    "left_components": ["test"],
+                    "right_components": ["test"],
                     "evidence_ids": evidence[record["identity"]["task_id"]],
                 },
-                usage=usage, response_sha256="f" * 64,
+                usage=usage,
+                response_sha256="f" * 64,
             )
             ledger[index].update(
-                status="finished", reserved_at=reserved_at, finished_at=finished_at,
+                status="finished",
+                reserved_at=reserved_at,
+                finished_at=finished_at,
                 receipt={
-                    "status": "provisional", "usage": dict(usage),
-                    "response_sha256": "f" * 64, "reservation_exceeded": False,
+                    "status": "provisional",
+                    "usage": dict(usage),
+                    "response_sha256": "f" * 64,
+                    "reservation_exceeded": False,
                 },
             )
         return {
-            "schema": "execution-results", "version": 2, "mode": "live",
+            "schema": "execution-results",
+            "version": 2,
+            "mode": "live",
             "binding": {**self.binding, "claim_commit": self.head},
-            "records": records, "ledger": ledger, "canonical_changes": 0,
+            "records": records,
+            "ledger": ledger,
+            "canonical_changes": 0,
         }
 
     def observed(self):
@@ -321,20 +463,25 @@ class ExecutionFixture:
 
     def observe_runner(self, runner):
         """Explicitly exercise receipt framing and observed publication."""
-        lines = publication.receipt_lines(
-            runner, self.batch, self.head, experiment=EXPERIMENT
-        )
+        lines = publication.receipt_lines(runner, self.batch, self.head, experiment=EXPERIMENT)
         logs = "\n".join("2026-01-01T00:10:00.000Z " + line for line in lines)
         return publication.attach_observed_receipt(
-            logs, batch=self.batch, claim_commit=self.head,
-            observation=self.final_observation, experiment=EXPERIMENT, identity=IDENTITY,
+            logs,
+            batch=self.batch,
+            claim_commit=self.head,
+            observation=self.final_observation,
+            experiment=EXPERIMENT,
+            identity=IDENTITY,
         )
 
     def check_claim_readback(self, **changes):
         args = dict(
             before=(self.binding["reservation_commit"], self.reserved),
-            after=(self.head, self.claimed), binding=self.binding,
-            nonce="d" * 64, now="2026-01-01T00:02:01+00:00", observed_required=True,
+            after=(self.head, self.claimed),
+            binding=self.binding,
+            nonce="d" * 64,
+            now="2026-01-01T00:02:01+00:00",
+            observed_required=True,
         )
         return authorization.verify_claim_readback(
             **{**args, **changes}, experiment=EXPERIMENT, identity=IDENTITY
@@ -342,65 +489,100 @@ class ExecutionFixture:
 
 
 def post_synthetic(prepared, key, *, run):
-    """One bounded POST; never returns raw error text or logs the key.
+    """
+    One bounded POST; never returns raw error text or logs the key.
 
     No environment lookup or default runner. The trusted caller must
     independently authorize the actual execution context; a test fixture
     callback is not that authority.
     """
-    require(prepared.validator == EXPERIMENT.validators().get(prepared.validator.id)
-            and prepared == EXPERIMENT.prepare_synthetic(prepared.validator.id),
-            "transport_synthetic_only")
-    return _bounded_post(prepared,key,run=run,approved_validator=EXPERIMENT.validators()[prepared.validator.id], transport=RUNTIME.transport, policy=EXPERIMENT.profile.policy)
+    require(
+        prepared.validator == EXPERIMENT.validators().get(prepared.validator.id)
+        and prepared == EXPERIMENT.prepare_synthetic(prepared.validator.id),
+        "transport_synthetic_only",
+    )
+    return _bounded_post(
+        prepared,
+        key,
+        run=run,
+        approved_validator=EXPERIMENT.validators()[prepared.validator.id],
+        transport=RUNTIME.transport,
+        policy=EXPERIMENT.profile.policy,
+    )
+
 
 class CurlFixture:
-    def __init__(self,p,*,status=b"200",returncode=0,body=None,version=b"curl 8.4.0",timeout=False):
-        self.p=p
-        self.status=status
-        self.returncode=returncode
-        self.body=encode(envelope(p)) if body is None else body
-        self.version=version
-        self.timeout=timeout
-        self.calls=[]
-    def __call__(self,args,**kw):
+    def __init__(
+        self, p, *, status=b"200", returncode=0, body=None, version=b"curl 8.4.0", timeout=False
+    ):
+        self.p = p
+        self.status = status
+        self.returncode = returncode
+        self.body = encode(envelope(p)) if body is None else body
+        self.version = version
+        self.timeout = timeout
+        self.calls = []
+
+    def __call__(self, args, **kw):
         if "--version" in args:
-            return SimpleNamespace(returncode=0,stdout=self.version)
-        self.calls.append((args,kw))
+            return SimpleNamespace(returncode=0, stdout=self.version)
+        self.calls.append((args, kw))
         if self.timeout:
-            raise subprocess.TimeoutExpired(args,1)
-        request=Path(args[args.index("--data-binary")+1][1:])
-        self.request=request.read_bytes()
-        self.request_mode=request.stat().st_mode & 0o777
-        self.response=Path(args[args.index("--output")+1])
+            raise subprocess.TimeoutExpired(args, 1)
+        request = Path(args[args.index("--data-binary") + 1][1:])
+        self.request = request.read_bytes()
+        self.request_mode = request.stat().st_mode & 0o777
+        self.response = Path(args[args.index("--output") + 1])
         self.response.write_bytes(self.body)
-        return SimpleNamespace(returncode=self.returncode,stdout=self.status)
+        return SimpleNamespace(returncode=self.returncode, stdout=self.status)
 
 
 def workflow_records(identity, activation_sha, *, completed=False):
     """Fabricated GitHub records; no API call or authority."""
     status, conclusion = ("completed", "success") if completed else ("in_progress", None)
     api = "https://api.github.com/repos/" + identity.repository + "/actions/"
-    common = {"head_branch": identity.ref.removeprefix("refs/heads/"),
-        "head_sha": activation_sha, "run_attempt": 1,
-        "status": status, "conclusion": conclusion}
-    run = {**common, "id": 123, "repository": {"full_name": identity.repository},
-        "head_repository": {"full_name": identity.repository}, "event": "push",
-        "path": identity.workflow_path, "workflow_id": identity.workflow_id,
-        "name": identity.workflow_name}
-    job = {**common, "id": 456, "run_id": 123, "run_url": api + "runs/123",
-        "url": api + "jobs/456", "name": identity.job_name, "workflow_name": identity.workflow_name}
+    common = {
+        "head_branch": identity.ref.removeprefix("refs/heads/"),
+        "head_sha": activation_sha,
+        "run_attempt": 1,
+        "status": status,
+        "conclusion": conclusion,
+    }
+    run = {
+        **common,
+        "id": 123,
+        "repository": {"full_name": identity.repository},
+        "head_repository": {"full_name": identity.repository},
+        "event": "push",
+        "path": identity.workflow_path,
+        "workflow_id": identity.workflow_id,
+        "name": identity.workflow_name,
+    }
+    job = {
+        **common,
+        "id": 456,
+        "run_id": 123,
+        "run_url": api + "runs/123",
+        "url": api + "jobs/456",
+        "name": identity.job_name,
+        "workflow_name": identity.workflow_name,
+    }
     return run, job
 
 
 class BatchCurlFixture:
-    """One deterministic fake subprocess for synthetic and offline rehearsal batches.
+    """
+    One deterministic fake subprocess for synthetic and offline rehearsal batches.
 
     Matches the exact wire body and endpoint and delegates file handling to
     CurlFixture. It has no real subprocess callback or credential reader.
     """
+
     def __init__(self, prepared, *, fault=None, rehearsal=False):
-        require(fault in (None, "unavailable", "unknown", "invalid_response", "overrun", "short_wait"),
-                "academic_fixture_fault")
+        require(
+            fault in (None, "unavailable", "unknown", "invalid_response", "overrun", "short_wait"),
+            "academic_fixture_fault",
+        )
         self.prepared = tuple(prepared)
         self.fault = fault
         self.rehearsal = rehearsal
@@ -418,9 +600,10 @@ class BatchCurlFixture:
     def __call__(self, args, **kwargs):
         if "--version" in args:
             return SimpleNamespace(returncode=0, stdout=b"curl 8.4.0")
-        raw = Path(args[args.index("--data-binary")+1][1:]).read_bytes()
-        matches = [p for p in self.prepared if p.body == raw
-                   and p.validator.provider.endpoint == args[-1]]
+        raw = Path(args[args.index("--data-binary") + 1][1:]).read_bytes()
+        matches = [
+            p for p in self.prepared if p.body == raw and p.validator.provider.endpoint == args[-1]
+        ]
         require(len(matches) == 1, "academic_fixture_endpoint")
         p = matches[0]
         self.requests.append(p)
@@ -433,10 +616,14 @@ class BatchCurlFixture:
             return CurlFixture(p, body=b"invalid")(args, **kwargs)
         decision = None
         if self.rehearsal:
-            decision = {"relation": "equivalent", "grade_comparison": "same_or_overlapping",
+            decision = {
+                "relation": "equivalent",
+                "grade_comparison": "same_or_overlapping",
                 "rationale": "OFFLINE FIXTURE ONLY; not a scientific conclusion.",
-                "left_components": ["fixture"], "right_components": ["fixture"],
-                "evidence_ids": list(p.primary_ids)}
+                "left_components": ["fixture"],
+                "right_components": ["fixture"],
+                "evidence_ids": list(p.primary_ids),
+            }
         response = envelope(p, decision)
         if self.fault == "overrun":
             response["usage"].update(prompt_tokens=100000, total_tokens=100020)

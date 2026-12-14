@@ -1,28 +1,37 @@
 """Compose an explicitly supplied profile and scientific method."""
-from auditor.manifests import load_profile, load_infrastructure
+
 from pathlib import Path
-from experiment_storage import verify_experiment, parse_json
-from data_paths import resolve_data_path
+
+from auditor.adapters.github import validate_observation, verify_observation_continuity
+from auditor.manifests import load_infrastructure, load_profile
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.integrity import ValidationError, require, digest, HEX, utc
+from auditor.models.integrity import HEX, ValidationError, digest, require, utc
 from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
-from auditor.services.publication import validate_live_bundle
-from auditor.adapters.github import validate_observation, verify_observation_continuity
 from auditor.services.experiment import Experiment
+from auditor.services.publication import validate_live_bundle
+from data_paths import resolve_data_path
+from experiment_storage import parse_json, verify_experiment
 
 
-def compose_experiment(*, profile_path, expected_blob, repository_root, method, active_directory=None):
+def compose_experiment(
+    *, profile_path, expected_blob, repository_root, method, active_directory=None
+):
     """Read independently reviewed inputs; composition grants no live authority."""
-    profile = load_profile(profile_path, expected_blob=expected_blob,
-                                      repository_root=repository_root,
-                                      active_directory=active_directory)
+    profile = load_profile(
+        profile_path,
+        expected_blob=expected_blob,
+        repository_root=repository_root,
+        active_directory=active_directory,
+    )
     return Experiment(profile, method)
 
 
 def compose_context(*, deployment, reviewed_revision):
     """Resolve the independently reviewed infrastructure for one code revision."""
-    identity, journal, runtime = load_infrastructure(deployment, reviewed_revision=reviewed_revision)
+    identity, journal, runtime = load_infrastructure(
+        deployment, reviewed_revision=reviewed_revision
+    )
     return ExecutionContext(identity, journal, reviewed_revision, deployment, runtime)
 
 
@@ -31,22 +40,30 @@ def compose_active_experiment(*, repository_root, deployment, reviewed_revision,
     root = Path(repository_root).resolve()
     try:
         path = deployment.infrastructure_path.relative_to(root).as_posix()
-        require(resolve_data_path(root, path, index={path: path}).is_file(),
-                "execution_storage_binding")
+        require(
+            resolve_data_path(root, path, index={path: path}).is_file(), "execution_storage_binding"
+        )
     except (OSError, ValueError, AttributeError) as exc:
         raise ValidationError("execution_storage_binding") from exc
     context = compose_context(deployment=deployment, reviewed_revision=reviewed_revision)
     owner = context.journal.experiment_directory
-    require(deployment.infrastructure_path == root / owner / "infrastructure.json",
-            "execution_storage_binding")
-    experiment = compose_experiment(profile_path=owner+"/profile.json",
-        expected_blob=deployment.profile_blob, repository_root=root, method=method,
-        active_directory=owner)
+    require(
+        deployment.infrastructure_path == root / owner / "infrastructure.json",
+        "execution_storage_binding",
+    )
+    experiment = compose_experiment(
+        profile_path=owner + "/profile.json",
+        expected_blob=deployment.profile_blob,
+        repository_root=root,
+        method=method,
+        active_directory=owner,
+    )
     return experiment, context
 
 
 def verify_finalized_experiment(root, manifest_path, *, method):
-    """Check persisted evidence without Git history or independent live trust.
+    """
+    Check persisted evidence without Git history or independent live trust.
 
     Inventory pins are evidence, not authorization. Original commit identities
     are retained for provenance; this function cannot authenticate deleted refs.
@@ -55,64 +72,122 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     doc = verify_experiment(root, manifest_path)
     owner = manifest_path.rsplit("/", 1)[0]
     provenance = doc.get("provenance")
-    require(isinstance(provenance, dict) and set(provenance) == {
-        "reviewed_revision", "reservation_commit", "activation_sha", "terminal_commit",
-        "experiment_ref", "execution_authorized"} and provenance["execution_authorized"] is False,
-        "finalized_provenance")
-    commits = [provenance[k] for k in ("reviewed_revision", "reservation_commit", "terminal_commit")]
+    require(
+        isinstance(provenance, dict)
+        and set(provenance)
+        == {
+            "reviewed_revision",
+            "reservation_commit",
+            "activation_sha",
+            "terminal_commit",
+            "experiment_ref",
+            "execution_authorized",
+        }
+        and provenance["execution_authorized"] is False,
+        "finalized_provenance",
+    )
+    commits = [
+        provenance[k] for k in ("reviewed_revision", "reservation_commit", "terminal_commit")
+    ]
     if provenance["activation_sha"] is not None:
         commits.append(provenance["activation_sha"])
-    require(all(isinstance(sha, str) and HEX.fullmatch(sha) for sha in commits)
-            and len(set(commits)) == len(commits), "finalized_provenance")
+    require(
+        all(isinstance(sha, str) and HEX.fullmatch(sha) for sha in commits)
+        and len(set(commits)) == len(commits),
+        "finalized_provenance",
+    )
     roles = {}
     for row in doc["artifacts"]:
         roles.setdefault(row["role"], []).append(row)
-    require(set(roles) <= {"profile", "infrastructure", "journal-state",
-                           "authorization", "result", "frozen-input"}, "finalized_inventory")
+    require(
+        set(roles)
+        <= {
+            "profile",
+            "infrastructure",
+            "journal-state",
+            "authorization",
+            "result",
+            "frozen-input",
+        },
+        "finalized_inventory",
+    )
+
     def artifact(role, name):
         rows = roles.get(role, [])
-        require(len(rows) == 1 and rows[0]["path"] == owner+"/"+name, "finalized_inventory")
+        require(len(rows) == 1 and rows[0]["path"] == owner + "/" + name, "finalized_inventory")
         return (root / rows[0]["path"]).read_bytes(), rows[0]
+
     _, profile_row = artifact("profile", "profile.json")
-    experiment = compose_experiment(profile_path=profile_row["path"],
-        expected_blob=profile_row["git_blob_sha256"], repository_root=root, method=method)
+    experiment = compose_experiment(
+        profile_path=profile_row["path"],
+        expected_blob=profile_row["git_blob_sha256"],
+        repository_root=root,
+        method=method,
+    )
     raw, infra = artifact("infrastructure", "infrastructure.json")
-    trust = ExecutionTrust(root / infra["path"], digest(raw), experiment.profile.profile_blob,
-                           experiment.profile.validators[0].provider.credential_ref)
-    identity, configuration, _ = load_infrastructure(trust,
-        reviewed_revision=provenance["reviewed_revision"])
-    require(configuration.experiment_directory == owner
-            and experiment.profile.experiment_id == owner.rsplit("/", 1)[-1]
-            and identity.ref == provenance["experiment_ref"], "finalized_provenance")
+    trust = ExecutionTrust(
+        root / infra["path"],
+        digest(raw),
+        experiment.profile.profile_blob,
+        experiment.profile.validators[0].provider.credential_ref,
+    )
+    identity, configuration, _ = load_infrastructure(
+        trust, reviewed_revision=provenance["reviewed_revision"]
+    )
+    require(
+        configuration.experiment_directory == owner
+        and experiment.profile.experiment_id == owner.rsplit("/", 1)[-1]
+        and identity.ref == provenance["experiment_ref"],
+        "finalized_provenance",
+    )
     state = parse_json(artifact("journal-state", "reservations.json")[0])
     index_state(state, identity_check=experiment.validate_identity)
-    require(len(state["batches"]) == 1 and is_terminal(state["batches"][0]),
-            "finalized_terminal")
+    require(len(state["batches"]) == 1 and is_terminal(state["batches"][0]), "finalized_terminal")
     batch = state["batches"][0]
     require(batch["revision"] == provenance["reviewed_revision"], "finalized_provenance")
     authorization = artifact("authorization", "authorization.json")[0]
-    validate_activation_record(authorization, provenance["reservation_commit"], batch,
-                               identity=identity, experiment=experiment)
+    validate_activation_record(
+        authorization,
+        provenance["reservation_commit"],
+        batch,
+        identity=identity,
+        experiment=experiment,
+    )
     if "claim" in batch:
         claim = batch["claim"]
-        require(claim["activation_sha"] == provenance["activation_sha"]
-                and claim["reservation_commit"] == provenance["reservation_commit"],
-                "finalized_claim")
-        validate_observation(claim.get("observation"), run_id=claim["run_id"],
-            activation_sha=claim["activation_sha"], phase="claim", identity=identity)
+        require(
+            claim["activation_sha"] == provenance["activation_sha"]
+            and claim["reservation_commit"] == provenance["reservation_commit"],
+            "finalized_claim",
+        )
+        validate_observation(
+            claim.get("observation"),
+            run_id=claim["run_id"],
+            activation_sha=claim["activation_sha"],
+            phase="claim",
+            identity=identity,
+        )
         if "observation" in batch.get("closure", {}):
-            verify_observation_continuity(claim, batch["closure"]["observation"],
-                                          identity=identity, phase="close")
+            verify_observation_continuity(
+                claim, batch["closure"]["observation"], identity=identity, phase="close"
+            )
     if "result" in batch:
         pointer = batch["result"]
-        data, _ = artifact("result", "result-"+pointer["bundle_sha256"]+".json")
+        data, _ = artifact("result", "result-" + pointer["bundle_sha256"] + ".json")
         bundle = parse_json(data)
-        require(digest(data) == pointer["bundle_sha256"]
-                and pointer["claim_commit"] not in commits
-                and validate_live_bundle(bundle, batch, pointer["claim_commit"],
-                    experiment=experiment, identity=identity) == pointer["totals"]
-                and all(row["finished_at"] is None or utc(row["finished_at"]) <= utc(pointer["recorded_at"])
-                        for row in bundle["ledger"]), "finalized_result")
+        require(
+            digest(data) == pointer["bundle_sha256"]
+            and pointer["claim_commit"] not in commits
+            and validate_live_bundle(
+                bundle, batch, pointer["claim_commit"], experiment=experiment, identity=identity
+            )
+            == pointer["totals"]
+            and all(
+                row["finished_at"] is None or utc(row["finished_at"]) <= utc(pointer["recorded_at"])
+                for row in bundle["ledger"]
+            ),
+            "finalized_result",
+        )
     else:
         require("result" not in roles, "finalized_inventory")
     return doc

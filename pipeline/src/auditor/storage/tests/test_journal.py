@@ -1,22 +1,28 @@
+import subprocess
+import tempfile
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
-import subprocess
-import tempfile
-import unittest
 
 from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.integrity import ValidationError, encode, digest
+from auditor.models.integrity import ValidationError, digest, encode
 from auditor.models.journal import initial_state
 from auditor.services.authorization import activation_message, live_activation
-from auditor.services.owner import reservation_candidate, observed_claim_candidate
+from auditor.services.owner import observed_claim_candidate, reservation_candidate
 from auditor.services.planning import claim_batch
 from auditor.storage.journal import GitJournal
-from auditor.tests.fixtures import (EXPERIMENT, IDENTITY, RUNTIME, approval_record,
-    init_experiment_journal, workflow_records)
+from auditor.tests.fixtures import (
+    EXPERIMENT,
+    IDENTITY,
+    RUNTIME,
+    approval_record,
+    init_experiment_journal,
+    workflow_records,
+)
 
 
 class TestGitJournal(unittest.TestCase):
@@ -30,67 +36,113 @@ class TestGitJournal(unittest.TestCase):
         self.identity = IDENTITY
         self.owner = "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id
         self.journal_path = self.owner + "/reservations.json"
-        self.infrastructure = encode({"schema": "experiment-infrastructure", "version": 3,
-            "profile_blob": self.experiment.profile.profile_blob, "workflow": asdict(self.identity),
-            "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
-            "runtime": asdict(RUNTIME)})
-        self.store = init_experiment_journal(self.root, experiment=self.experiment,
-            identity=self.identity, infrastructure=self.infrastructure, experiment_directory=self.owner,
-            files={"pipeline/src/runner.py": b"reviewed code",
-                   ".github/workflows/review.yml": b"reviewed workflow",
-                   self.owner + "/tasks.json": self.experiment.profile.tasks_bytes,
-                   "README.md": b"project readme"})
+        self.infrastructure = encode(
+            {
+                "schema": "experiment-infrastructure",
+                "version": 3,
+                "profile_blob": self.experiment.profile.profile_blob,
+                "workflow": asdict(self.identity),
+                "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
+                "runtime": asdict(RUNTIME),
+            }
+        )
+        self.store = init_experiment_journal(
+            self.root,
+            experiment=self.experiment,
+            identity=self.identity,
+            infrastructure=self.infrastructure,
+            experiment_directory=self.owner,
+            files={
+                "pipeline/src/runner.py": b"reviewed code",
+                ".github/workflows/review.yml": b"reviewed workflow",
+                self.owner + "/tasks.json": self.experiment.profile.tasks_bytes,
+                "README.md": b"project readme",
+            },
+        )
         self.genesis = self.store.genesis
         self.ref = self.store.ref
         now = datetime.now(timezone.utc)
-        self.approval = dict(approval_record(self.experiment.profile, owner=self.identity.actor),
-            revision=self.genesis, approved_at=(now-timedelta(seconds=5)).isoformat(),
-            expires_at=(now+timedelta(minutes=30)).isoformat())
+        self.approval = dict(
+            approval_record(self.experiment.profile, owner=self.identity.actor),
+            revision=self.genesis,
+            approved_at=(now - timedelta(seconds=5)).isoformat(),
+            expires_at=(now + timedelta(minutes=30)).isoformat(),
+        )
 
     def git(self, *args, **kwargs):
         return self.store._run_git(self.root, *args, **kwargs).decode().strip()
 
     def reopen(self, **changes):
-        return GitJournal(checks=self.store.checks, configuration=replace(
-            self.store.configuration, **changes))
+        return GitJournal(
+            checks=self.store.checks, configuration=replace(self.store.configuration, **changes)
+        )
 
     def reserve(self, store=None, *, expected_head=None, approval=None, publication_approved=True):
         store = store or self.store
         approval = approval or self.approval
+
         def build(_, previous):
-            plan, state = reservation_candidate(previous, approval,
-                identity=self.identity, experiment=self.experiment)
+            plan, state = reservation_candidate(
+                previous, approval, identity=self.identity, experiment=self.experiment
+            )
             return state, None, plan
+
         plan, sha, _ = store._publish_transition(
-            expected_head=expected_head or self.genesis, publication_approved=publication_approved,
-            build=build, message="Reserve fixture")
+            expected_head=expected_head or self.genesis,
+            publication_approved=publication_approved,
+            build=build,
+            message="Reserve fixture",
+        )
         return plan, sha
 
     def prepare(self):
         self.plan, self.reservation = self.reserve()
-        self.config = live_activation(self.approval, self.reservation,
-            identity=self.identity, experiment=self.experiment)
-        self.activation = self.store.activate(self.config, expected_head=self.reservation,
-            publication_approved=True)["activation_sha"]
+        self.config = live_activation(
+            self.approval, self.reservation, identity=self.identity, experiment=self.experiment
+        )
+        self.activation = self.store.activate(
+            self.config, expected_head=self.reservation, publication_approved=True
+        )["activation_sha"]
 
     def claim(self, store=None, *, publication_approved=True, event_changes=None, job_changes=None):
         store = store or self.store
         run, job = workflow_records(self.identity, self.activation)
-        event = dict(repository=self.identity.repository, ref=self.identity.ref,
-            actor=self.identity.actor, event_name="push", run_attempt=1,
-            before=self.reservation, after=self.activation, run_id="123",
-            message=activation_message(self.plan, self.reservation))
+        event = dict(
+            repository=self.identity.repository,
+            ref=self.identity.ref,
+            actor=self.identity.actor,
+            event_name="push",
+            run_attempt=1,
+            before=self.reservation,
+            after=self.activation,
+            run_id="123",
+            message=activation_message(self.plan, self.reservation),
+        )
         event.update(event_changes or {})
         job.update(job_changes or {})
         snapshot = store.read_reservation(self.reservation, activation_sha=self.activation)
+
         def build(head, previous):
             self.assertEqual((head, previous), (self.activation, snapshot[1]))
-            binding, state = observed_claim_candidate(snapshot, self.plan, event=event,
-                activation_sha=self.activation, run=run, job=job, nonce="d"*64,
-                identity=self.identity, experiment=self.experiment)
+            binding, state = observed_claim_candidate(
+                snapshot,
+                self.plan,
+                event=event,
+                activation_sha=self.activation,
+                run=run,
+                job=job,
+                nonce="d" * 64,
+                identity=self.identity,
+                experiment=self.experiment,
+            )
             return state, None, binding
-        binding, head, _ = store._publish_transition(expected_head=self.activation,
-            publication_approved=publication_approved, build=build, message="Claim fixture")
+
+        binding, head, _ = store._publish_transition(
+            expected_head=self.activation,
+            publication_approved=publication_approved,
+            build=build,
+            message="Claim fixture",
+        )
         return head, binding
 
     def tamper(self, head, replacements, error):
@@ -108,25 +160,34 @@ class TestGitJournal(unittest.TestCase):
         self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", self.genesis).split()), 2)
         _, head = self.reserve()
         self.assertEqual(self.reopen().read()[0], head)
-        self.assertEqual(self.git("diff-tree", "--no-commit-id", "--name-only",
-                                  "-r", self.genesis, head), self.journal_path)
+        self.assertEqual(
+            self.git("diff-tree", "--no-commit-id", "--name-only", "-r", self.genesis, head),
+            self.journal_path,
+        )
         self.assertEqual(self.git("show", head + ":pipeline/src/runner.py"), "reviewed code")
 
     def test_rejects_mutated_frozen_files_and_independent_pins(self):
         _, head = self.reserve()
-        for path in ("pipeline/src/runner.py", ".github/workflows/review.yml",
-                     self.owner+"/profile.json", self.owner+"/infrastructure.json",
-                     self.owner+"/tasks.json", "README.md"):
+        for path in (
+            "pipeline/src/runner.py",
+            ".github/workflows/review.yml",
+            self.owner + "/profile.json",
+            self.owner + "/infrastructure.json",
+            self.owner + "/tasks.json",
+            "README.md",
+        ):
             with self.subTest(path=path):
                 self.tamper(head, {path: b"tampered"}, "store_frozen_tree")
-        for field, error in (("profile_blob","store_profile_binding"),
-                             ("infrastructure_sha256","store_infrastructure_binding")):
+        for field, error in (
+            ("profile_blob", "store_profile_binding"),
+            ("infrastructure_sha256", "store_infrastructure_binding"),
+        ):
             with self.subTest(field=field), self.assertRaisesRegex(ValidationError, error):
-                self.reopen(**{field:"0"*64}).read()
+                self.reopen(**{field: "0" * 64}).read()
 
     def test_rejects_unregistered_paths_and_empty_subtrees(self):
         _, head = self.reserve()
-        self.tamper(head, {self.owner+"/unexpected.json": b"{}"}, "store_tree")
+        self.tamper(head, {self.owner + "/unexpected.json": b"{}"}, "store_tree")
         empty = self.git("mktree", input_bytes=b"")
         entries = self.git("ls-tree", head) + "\n040000 tree " + empty + "\tunexpected\n"
         tree = self.git("mktree", input_bytes=entries.encode())
@@ -136,11 +197,12 @@ class TestGitJournal(unittest.TestCase):
             self.store.read()
 
     def test_rejects_rollback_sibling_and_merge_of_reviewed_genesis(self):
-        parent = self.git("rev-parse", self.genesis+"^")
-        tree = self.git("rev-parse", self.genesis+"^{tree}")
+        parent = self.git("rev-parse", self.genesis + "^")
+        tree = self.git("rev-parse", self.genesis + "^{tree}")
         sibling = self.git("commit-tree", tree, "-p", parent, "-m", "Unreviewed start")
-        merge = self.git("commit-tree", tree, "-p", self.genesis, "-p", sibling,
-                         "-m", "Invalid merge")
+        merge = self.git(
+            "commit-tree", tree, "-p", self.genesis, "-p", sibling, "-m", "Invalid merge"
+        )
         for head in (parent, sibling, merge):
             with self.subTest(head=head):
                 self.git("update-ref", self.ref, head, self.genesis)
@@ -160,27 +222,45 @@ class TestGitJournal(unittest.TestCase):
     def test_rejects_reset_and_unsupported_journal_schema(self):
         _, head = self.reserve()
         self.tamper(head, {self.journal_path: encode(initial_state())}, "journal_not_append_only")
-        self.tamper(head, {self.journal_path: encode({"schema":"unknown","batches":[]})},
-                    "journal_schema")
+        self.tamper(
+            head,
+            {self.journal_path: encode({"schema": "unknown", "batches": []})},
+            "journal_schema",
+        )
 
     def test_requires_flat_ref_complete_configuration_and_current_contract(self):
-        for changes in ({"ref":"refs/heads/experiment/nested/name"}, {"ref":"refs/heads/dev"},
-                        {"experiment_directory":"data/../elsewhere"}, {"profile_blob":None},
-                        {"activation_path":None}, {"infrastructure_sha256":None}):
+        for changes in (
+            {"ref": "refs/heads/experiment/nested/name"},
+            {"ref": "refs/heads/dev"},
+            {"experiment_directory": "data/../elsewhere"},
+            {"profile_blob": None},
+            {"activation_path": None},
+            {"infrastructure_sha256": None},
+        ):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
                 self.reopen(**changes)
         with self.assertRaisesRegex(ValidationError, "store_experiment_directory"):
-            JournalConfiguration(self.root, "refs/heads/historical", self.genesis, 45,
-                read_only=True, profile_blob=self.experiment.profile.profile_blob)
+            JournalConfiguration(
+                self.root,
+                "refs/heads/historical",
+                self.genesis,
+                45,
+                read_only=True,
+                profile_blob=self.experiment.profile.profile_blob,
+            )
 
     def test_run_git_uses_reviewed_timeout_and_hides_diagnostics(self):
         store = self.reopen(git_timeout_seconds=17)
-        with patch("auditor.storage.journal.subprocess.run",
-                   return_value=subprocess.CompletedProcess([],0,stdout=b"ok",stderr=b"")) as run:
+        with patch(
+            "auditor.storage.journal.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b""),
+        ) as run:
             self.assertEqual(store._run_git(self.root, "status"), b"ok")
-            self.assertEqual(run.call_args.kwargs["timeout"],17)
-        with patch("auditor.storage.journal.subprocess.run",
-                   side_effect=subprocess.TimeoutExpired("git",17)):
+            self.assertEqual(run.call_args.kwargs["timeout"], 17)
+        with patch(
+            "auditor.storage.journal.subprocess.run",
+            side_effect=subprocess.TimeoutExpired("git", 17),
+        ):
             with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
                 store._run_git(self.root, "status")
 
@@ -188,13 +268,13 @@ class TestGitJournal(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "publication_approval"):
             self.reserve(publication_approved=False)
         with self.assertRaisesRegex(ValidationError, "store_reservation_revision"):
-            self.reserve(approval=dict(self.approval,revision="f"*64))
+            self.reserve(approval=dict(self.approval, revision="f" * 64))
         _, head = self.reserve()
         with self.assertRaisesRegex(ValidationError, "store_stale_head"):
             self.reserve()
         with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
-            self.reserve(expected_head=head, approval=dict(self.approval,activation_id="replay"))
-        self.assertEqual(self.store.read()[0],head)
+            self.reserve(expected_head=head, approval=dict(self.approval, activation_id="replay"))
+        self.assertEqual(self.store.read()[0], head)
 
     def test_read_only_store_rejects_publication(self):
         readonly = self.reopen(read_only=True)
@@ -202,86 +282,125 @@ class TestGitJournal(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "store_probe_read_only"):
             self.reserve(readonly)
         with self.assertRaisesRegex(ValidationError, "store_probe_read_only"):
-            readonly.close(expected_head=self.genesis,reason="interrupted",publication_approved=True)
+            readonly.close(
+                expected_head=self.genesis, reason="interrupted", publication_approved=True
+            )
         self.prepare()
         with self.assertRaisesRegex(ValidationError, "store_probe_read_only"):
-            readonly.activate(self.config,expected_head=self.reservation,publication_approved=True)
+            readonly.activate(
+                self.config, expected_head=self.reservation, publication_approved=True
+            )
         with self.assertRaisesRegex(ValidationError, "store_probe_read_only"):
             self.claim(readonly)
-        self.assertEqual(self.store.read()[0],self.activation)
+        self.assertEqual(self.store.read()[0], self.activation)
 
     def test_exact_reserve_activate_claim_history_and_no_replay(self):
         self.prepare()
-        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", self.activation),
-                         self.activation + " " + self.reservation)
+        self.assertEqual(
+            self.git("rev-list", "--parents", "-n", "1", self.activation),
+            self.activation + " " + self.reservation,
+        )
         claim, binding = self.claim()
-        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", claim),
-                         claim + " " + self.activation)
+        self.assertEqual(
+            self.git("rev-list", "--parents", "-n", "1", claim), claim + " " + self.activation
+        )
         self.assertEqual(binding["reservation_commit"], self.reservation)
-        self.assertEqual(self.reopen().read()[1]["batches"][-1]["claim"]["activation_sha"],self.activation)
-        self.assertEqual(self.store.read_reservation(self.reservation,activation_sha=self.activation)[0],
-                         self.reservation)
+        self.assertEqual(
+            self.reopen().read()[1]["batches"][-1]["claim"]["activation_sha"], self.activation
+        )
+        self.assertEqual(
+            self.store.read_reservation(self.reservation, activation_sha=self.activation)[0],
+            self.reservation,
+        )
         with self.assertRaises(ValidationError):
             self.claim(self.reopen())
-        self.tamper(claim, {self.journal_path:encode(initial_state())},"journal_not_append_only")
+        self.tamper(claim, {self.journal_path: encode(initial_state())}, "journal_not_append_only")
 
     def test_rejects_wrong_activation_and_unauthorized_claim(self):
         self.plan, self.reservation = self.reserve()
-        raw = live_activation(self.approval, "b"*64, identity=self.identity,
-                              experiment=self.experiment)
+        raw = live_activation(
+            self.approval, "b" * 64, identity=self.identity, experiment=self.experiment
+        )
         with self.assertRaises(ValidationError):
-            self.store.activate(raw,expected_head=self.reservation,publication_approved=True)
-        self.config = live_activation(self.approval,self.reservation,identity=self.identity,
-                                      experiment=self.experiment)
-        self.activation = self.store.activate(self.config,expected_head=self.reservation,
-            publication_approved=True)["activation_sha"]
+            self.store.activate(raw, expected_head=self.reservation, publication_approved=True)
+        self.config = live_activation(
+            self.approval, self.reservation, identity=self.identity, experiment=self.experiment
+        )
+        self.activation = self.store.activate(
+            self.config, expected_head=self.reservation, publication_approved=True
+        )["activation_sha"]
         with self.assertRaises(ValidationError):
-            self.store.activate(self.config,expected_head=self.activation,publication_approved=True)
-        self.tamper(self.activation,{self.identity.activation_path:self.config+b" "},
-                    "store_activation_transition")
-        for changes in ({"publication_approved":False},{"event_changes":{"run_attempt":2}},
-                        {"event_changes":{"before":self.genesis}},{"job_changes":{"name":"other"}}):
+            self.store.activate(
+                self.config, expected_head=self.activation, publication_approved=True
+            )
+        self.tamper(
+            self.activation,
+            {self.identity.activation_path: self.config + b" "},
+            "store_activation_transition",
+        )
+        for changes in (
+            {"publication_approved": False},
+            {"event_changes": {"run_attempt": 2}},
+            {"event_changes": {"before": self.genesis}},
+            {"job_changes": {"name": "other"}},
+        ):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
                 self.claim(**changes)
-        self.assertEqual(self.store.read()[0],self.activation)
+        self.assertEqual(self.store.read()[0], self.activation)
 
     def test_rejects_claim_without_activation(self):
-        self.plan,self.reservation=self.reserve()
+        self.plan, self.reservation = self.reserve()
+
         def build(_, previous):
-            binding={"run_id":"123","activation_sha":"b"*64,
-                     "reservation_commit":self.reservation,"plan_sha256":digest(encode(self.plan))}
-            state=claim_batch(previous,binding=binding,nonce="d"*64,experiment=self.experiment)
-            return state,None,binding
-        with self.assertRaisesRegex(ValidationError,"store_claim_activation"):
-            self.store._publish_transition(expected_head=self.reservation,
-                publication_approved=True,build=build,message="Invalid claim")
-        self.assertEqual(self.store.read()[0],self.reservation)
+            binding = {
+                "run_id": "123",
+                "activation_sha": "b" * 64,
+                "reservation_commit": self.reservation,
+                "plan_sha256": digest(encode(self.plan)),
+            }
+            state = claim_batch(
+                previous, binding=binding, nonce="d" * 64, experiment=self.experiment
+            )
+            return state, None, binding
+
+        with self.assertRaisesRegex(ValidationError, "store_claim_activation"):
+            self.store._publish_transition(
+                expected_head=self.reservation,
+                publication_approved=True,
+                build=build,
+                message="Invalid claim",
+            )
+        self.assertEqual(self.store.read()[0], self.reservation)
 
     def race(self, operation):
-        barrier=Barrier(2,timeout=10)
+        barrier = Barrier(2, timeout=10)
+
         def worker(_):
-            store=self.reopen()
-            original=store._run_git
-            def sync(directory,*args,**kwargs):
-                if args[0]=="push":
+            store = self.reopen()
+            original = store._run_git
+
+            def sync(directory, *args, **kwargs):
+                if args[0] == "push":
                     barrier.wait()
-                return original(directory,*args,**kwargs)
-            store._run_git=sync
+                return original(directory, *args, **kwargs)
+
+            store._run_git = sync
             try:
                 return operation(store)
             except ValidationError:
                 return None
+
         with ThreadPoolExecutor(max_workers=2) as pool:
-            outcomes=list(pool.map(worker,range(2)))
-        winners=[result for result in outcomes if result is not None]
-        self.assertEqual(len(winners),1)
+            outcomes = list(pool.map(worker, range(2)))
+        winners = [result for result in outcomes if result is not None]
+        self.assertEqual(len(winners), 1)
         return winners[0]
 
     def test_reservation_allows_only_one_cas_winner(self):
-        _, head=self.race(self.reserve)
-        self.assertEqual(self.store.read()[0],head)
+        _, head = self.race(self.reserve)
+        self.assertEqual(self.store.read()[0], head)
 
     def test_claim_allows_only_one_cas_winner(self):
         self.prepare()
-        head,_=self.race(self.claim)
-        self.assertEqual(self.store.read()[0],head)
+        head, _ = self.race(self.claim)
+        self.assertEqual(self.store.read()[0], head)

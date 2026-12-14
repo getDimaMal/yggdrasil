@@ -1,9 +1,9 @@
 """Verify the public data inventory, independently of experiment execution."""
-import json
-import unittest
 
-from pathlib import Path
+import unittest
 from hashlib import sha256
+from pathlib import Path
+
 from data_paths import MANIFEST, load_inventory, path_index, resolve_data_path
 from experiment_storage import verify_experiment
 
@@ -46,7 +46,9 @@ class TestDataInventory(unittest.TestCase):
                     self.assertEqual(sha(raw), row["sha256"])
                 if "size_bytes" in row:
                     self.assertEqual(len(raw), row["size_bytes"])
-                for alias in row.get("previous_paths", []) + ([row["original_path"]] if "original_path" in row else []):
+                for alias in row.get("previous_paths", []) + (
+                    [row["original_path"]] if "original_path" in row else []
+                ):
                     self.assertEqual(resolve_data_path(ROOT, alias, index=index), path)
         self.assertEqual(set(index.values()), expected - metadata)
         self.assertEqual(len({row["git_blob_sha256"] for row in records}), len(records))

@@ -1,27 +1,17 @@
+import copy
 import json
 import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from auditor.models.integrity import digest
-from auditor.models.integrity import ValidationError
-
-
-from auditor.tests.fixtures import reviewed_journal
-from auditor.tests.fixtures import ExecutionFixture
-from auditor.tests.fixtures import EXPERIMENT
-import copy
 from unittest.mock import patch
 
-from auditor.tests.fixtures import RESERVED_TOKENS
-
-
-from auditor.models.integrity import encode
+from auditor.models.integrity import ValidationError, digest, encode
+from auditor.tests.fixtures import EXPERIMENT, RESERVED_TOKENS, ExecutionFixture, reviewed_journal
 
 
 class TestExperiment(unittest.TestCase):
     def _setup_current_profile(self):
-        from pathlib import Path
         from auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
@@ -37,11 +27,13 @@ class TestExperiment(unittest.TestCase):
         self.all = [self.g, self.q, self.s]
 
     def _setup_public_training_policy(self):
-        self.tasks=EXPERIMENT.tasks()
-        self.tid=self.tasks[0]["task_id"]
-        self.render=patch("auditor.protocols.academic_alignment.render_payload",
-            return_value=({"fixture":True},("A","B"),("A","B")))
-        self.render_mock=self.render.start()
+        self.tasks = EXPERIMENT.tasks()
+        self.tid = self.tasks[0]["task_id"]
+        self.render = patch(
+            "auditor.protocols.academic_alignment.render_payload",
+            return_value=({"fixture": True}, ("A", "B"), ("A", "B")),
+        )
+        self.render_mock = self.render.start()
         self.addCleanup(self.render.stop)
 
     def test_receipt_contexts_depend_only_on_pinned_inputs(self):
@@ -52,7 +44,9 @@ class TestExperiment(unittest.TestCase):
         expected = reviewed_journal().checks.result(bundle, fixture.batch, fixture.head)
         self.assertEqual(EXPERIMENT.receipt_contexts(), before)
         self.assertEqual(EXPERIMENT.validate_plan(), manifest)
-        self.assertEqual(reviewed_journal().checks.result(bundle, fixture.batch, fixture.head), expected)
+        self.assertEqual(
+            reviewed_journal().checks.result(bundle, fixture.batch, fixture.head), expected
+        )
 
     def test_validate_plan_checks_pinned_coverage(self):
         report = EXPERIMENT.validate_plan()
@@ -83,36 +77,40 @@ class TestExperiment(unittest.TestCase):
             self.assertFalse(hasattr(context, "body"))
 
     def test_init_rejects_mismatched_inputs_and_policy(self):
-        from dataclasses import replace
         from auditor.services.experiment import Experiment
+
         experiment = EXPERIMENT
         p = experiment.profile
         cases = (
             (dict(protocol_id="wrong"), "profile_validator_binding"),
-            (dict(source_sha256="0"*64), "experiment_preparation"),
-            (dict(tasks_sha256="0"*64), "profile_task_digest"),
+            (dict(source_sha256="0" * 64), "experiment_preparation"),
+            (dict(tasks_sha256="0" * 64), "profile_task_digest"),
             (dict(validators=p.validators[:-1]), "academic_request_set"),
             (dict(preparation_bytes=p.preparation_bytes + b" "), "profile_evidence_digest"),
             (dict(policy=replace(p.policy, minute_tokens=1)), "academic_reservation"),
             (dict(source_version="other"), "profile_source_version"),
         )
         for changes, error in cases:
-            with self.subTest(changes=list(changes)), self.assertRaisesRegex(ValidationError, error):
+            with (
+                self.subTest(changes=list(changes)),
+                self.assertRaisesRegex(ValidationError, error),
+            ):
                 Experiment(replace(p, **changes), experiment.method)
 
     def test_reconstruct_uses_pinned_version_and_url(self):
         experiment = EXPERIMENT
         profile = experiment.profile
+
         def reader(consume, sha, *, url):
             self.assertEqual(sha, profile.source_sha256)
             self.assertEqual(url, profile.source_url)
             # Missing source descriptors must fail before any request is built.
+
         with self.assertRaisesRegex(ValidationError, "source_missing"):
             experiment.reconstruct(reader, lambda node, props, **kw: self.fail("unexpected record"))
 
     def test_validate_plan_checks_coverage_and_budget(self):
         self._setup_current_profile()
-        from auditor.models.integrity import encode
         p = self.profile.policy
         report = self.experiment.validate_plan()
         views, attempts = self.experiment.receipt_contexts()
@@ -121,8 +119,10 @@ class TestExperiment(unittest.TestCase):
         count = len(rows)
         self.assertEqual((len(views), len(attempts), p.max_requests), (count, count, count))
         self.assertEqual(sum(r["reserved_tokens"] for r in attempts), p.reserved_tokens)
-        self.assertEqual(max(r["reserved_tokens"] for r in attempts),
-                         max(r["reservation_floor"] for r in rows) + p.reservation_margin)
+        self.assertEqual(
+            max(r["reserved_tokens"] for r in attempts),
+            max(r["reservation_floor"] for r in rows) + p.reservation_margin,
+        )
         self.assertEqual(p.paid_budget, 0)
         self.assertEqual(report["descriptor_count"], 2)
         self.assertIs(report["execution_authorized"], False)
@@ -132,28 +132,37 @@ class TestExperiment(unittest.TestCase):
 
     def test_init_rejects_invalid_policy_and_request_metadata(self):
         self._setup_current_profile()
-        from dataclasses import replace
         from auditor.models.integrity import encode
         from auditor.services.experiment import Experiment
+
         p = self.profile
-        for changes in (dict(max_batch_seconds=1), dict(spacing_seconds=1),
-                        dict(max_requests=p.policy.max_requests+1), dict(reserved_tokens=p.policy.reserved_tokens+1),
-                        dict(minute_tokens=1), dict(paid_budget=1)):
+        for changes in (
+            dict(max_batch_seconds=1),
+            dict(spacing_seconds=1),
+            dict(max_requests=p.policy.max_requests + 1),
+            dict(reserved_tokens=p.policy.reserved_tokens + 1),
+            dict(minute_tokens=1),
+            dict(paid_budget=1),
+        ):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
                 Experiment(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
-        for field, value in (("reserved_tokens", True), ("request_bytes", 0),
-                             ("payload_sha256", "invalid"), ("validator", "wrong")):
+        for field, value in (
+            ("reserved_tokens", True),
+            ("request_bytes", 0),
+            ("payload_sha256", "invalid"),
+            ("validator", "wrong"),
+        ):
             report = self.experiment.validate_plan()
             report["requests"][0][field] = value
             raw = encode(report)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             with self.subTest(field=field), self.assertRaises(ValidationError):
-                Experiment(replace(p, preparation_bytes=raw, preparation_blob=pin),
-                           self.experiment.method)
+                Experiment(
+                    replace(p, preparation_bytes=raw, preparation_blob=pin), self.experiment.method
+                )
 
     def test_validate_plan_binds_order_coverage_and_source(self):
         self._setup_current_profile()
-        from dataclasses import replace
         from auditor.models.integrity import encode
         from auditor.services.experiment import Experiment
 
@@ -162,38 +171,55 @@ class TestExperiment(unittest.TestCase):
         self.assertNotIn("preparation_schema", self.fixture.document)
         self.assertNotIn("request_validators", report)
         self.assertEqual(report["version"], 2)
-        self.assertEqual([(r["task_id"], r["validator"]) for r in report["requests"]],
-                         [(tid, v.id) for tid in report["task_ids"] for v in profile.validators])
+        self.assertEqual(
+            [(r["task_id"], r["validator"]) for r in report["requests"]],
+            [(tid, v.id) for tid in report["task_ids"] for v in profile.validators],
+        )
         candidates = [
             (dict(report, version=1), "experiment_preparation"),
             (dict(report, version=True), "experiment_preparation"),
-            (dict(report, request_validators=[v.id for v in profile.validators]), "experiment_preparation"),
+            (
+                dict(report, request_validators=[v.id for v in profile.validators]),
+                "experiment_preparation",
+            ),
             (dict(report, experiment_id="another-experiment"), "experiment_preparation"),
-            (dict(report, source_sha256="0"*64), "experiment_preparation"),
+            (dict(report, source_sha256="0" * 64), "experiment_preparation"),
             (dict(report, requests=list(reversed(report["requests"]))), "academic_request_set"),
-            (dict(report, requests=[report["requests"][0]] * len(report["requests"])), "academic_request_set"),
+            (
+                dict(report, requests=[report["requests"][0]] * len(report["requests"])),
+                "academic_request_set",
+            ),
             (dict(report, requests=report["requests"][:-1]), "academic_request_set"),
         ]
         for changed, error in candidates:
             raw = encode(changed)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            with self.subTest(error=error, changed=changed), self.assertRaisesRegex(ValidationError, error):
-                Experiment(replace(profile, preparation_bytes=raw, preparation_blob=pin),
-                           self.experiment.method)
+            with (
+                self.subTest(error=error, changed=changed),
+                self.assertRaisesRegex(ValidationError, error),
+            ):
+                Experiment(
+                    replace(profile, preparation_bytes=raw, preparation_blob=pin),
+                    self.experiment.method,
+                )
         with self.assertRaisesRegex(ValidationError, "academic_request_set"):
-            Experiment(replace(profile, validators=tuple(reversed(profile.validators))),
-                       self.experiment.method)
+            Experiment(
+                replace(profile, validators=tuple(reversed(profile.validators))),
+                self.experiment.method,
+            )
 
     def test_reconstruct_rebuilds_complete_profile_without_trial_evidence(self):
         from auditor.tests.profile_fixture import ProfileFixture
+
         with tempfile.TemporaryDirectory() as d:
             fixture = ProfileFixture(d, task_count=4)
             experiment = fixture.experiment
             report, prepared = experiment.reconstruct(fixture.source_stream, fixture.verify_node)
             self.assertEqual(report, fixture.document["preparation"])
             self.assertEqual(len(prepared), 12)
-            self.assertEqual(set(experiment.reservations(prepared)),
-                             {r["request_sha256"] for r in fixture.rows})
+            self.assertEqual(
+                set(experiment.reservations(prepared)), {r["request_sha256"] for r in fixture.rows}
+            )
             self.assertEqual(len(experiment.receipt_contexts()[0]), 12)
             fixture.source_rows[0]["properties"]["description"] = "altered"
             with self.assertRaisesRegex(ValidationError, "fixture_description_binding"):
@@ -239,26 +265,30 @@ class TestExperiment(unittest.TestCase):
     def test_prepare_review_rejects_public_training(self):
         self._setup_public_training_policy()
         for name in EXPERIMENT.validators():
-            p=EXPERIMENT.prepare_review(name,self.tid,{})
-            self.assertNotIn("provider",json.loads(p.body))
-            with self.assertRaisesRegex(ValidationError,"public_training_provider"):
-                EXPERIMENT.prepare_review(name,self.tid,{},public_training=True)
+            p = EXPERIMENT.prepare_review(name, self.tid, {})
+            self.assertNotIn("provider", json.loads(p.body))
+            with self.assertRaisesRegex(ValidationError, "public_training_provider"):
+                EXPERIMENT.prepare_review(name, self.tid, {}, public_training=True)
 
     def test_prepare_review_rejects_invalid_opt_in_and_task(self):
         self._setup_public_training_policy()
-        with self.assertRaisesRegex(ValidationError,"task_outside_experiment"):
-            EXPERIMENT.prepare_review("validator-a","other",{},public_training=True)
-        with self.assertRaisesRegex(ValidationError,"public_training_policy"):
-            EXPERIMENT.prepare_review("validator-a",self.tid,{},public_training="yes")
-        with self.assertRaisesRegex(ValidationError,"unsupported_configuration"):
-            EXPERIMENT.prepare_review("unknown-model",self.tid,{})
+        with self.assertRaisesRegex(ValidationError, "task_outside_experiment"):
+            EXPERIMENT.prepare_review("validator-a", "other", {}, public_training=True)
+        with self.assertRaisesRegex(ValidationError, "public_training_policy"):
+            EXPERIMENT.prepare_review("validator-a", self.tid, {}, public_training="yes")
+        with self.assertRaisesRegex(ValidationError, "unsupported_configuration"):
+            EXPERIMENT.prepare_review("unknown-model", self.tid, {})
 
     def test_prepare_review_rejects_public_training_despite_source_rights(self):
         self._setup_public_training_policy()
-        for key,value in (("license","unknown"),("attribution",""),("source_version","other")):
-            tasks=copy.deepcopy(self.tasks)
-            tasks[0]["left"]["node"][key]=value
-            with patch("auditor.services.experiment.Experiment.tasks",return_value=tasks):
-                with self.assertRaisesRegex(ValidationError,"public_training_provider"):
-                    EXPERIMENT.prepare_review("validator-a",self.tid,{},public_training=True)
+        for key, value in (
+            ("license", "unknown"),
+            ("attribution", ""),
+            ("source_version", "other"),
+        ):
+            tasks = copy.deepcopy(self.tasks)
+            tasks[0]["left"]["node"][key] = value
+            with patch("auditor.services.experiment.Experiment.tasks", return_value=tasks):
+                with self.assertRaisesRegex(ValidationError, "public_training_provider"):
+                    EXPERIMENT.prepare_review("validator-a", self.tid, {}, public_training=True)
         self.render_mock.assert_not_called()

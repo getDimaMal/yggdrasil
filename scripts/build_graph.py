@@ -4,16 +4,21 @@ import argparse
 import csv
 import json
 import os
-import sys
 import tempfile
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from urllib.parse import quote
 
-
 COLUMNS = (
-    "id", "parent_id", "name", "level", "type", "domain",
-    "prerequisite_ids", "external_codes", "description",
+    "id",
+    "parent_id",
+    "name",
+    "level",
+    "type",
+    "domain",
+    "prerequisite_ids",
+    "external_codes",
+    "description",
 )
 REQUIRED_VALUES = ("id", "name", "type", "domain")
 LEVELS = {"", "Foundation", "Bachelor", "Master"}
@@ -22,6 +27,32 @@ TYPES = {"domain", "discipline", "topic"}
 
 class InvalidMap(ValueError):
     pass
+
+
+def _record_row(values, header, line, rows, is_mock):
+    if len(values) != len(header):
+        raise InvalidMap(f"line {line}: expected {len(header)} fields, got {len(values)}")
+
+    row = dict(zip(header, (value.strip() for value in values)))
+    node_id = row["id"]
+    location = f"line {line} ({node_id!r})"
+
+    for field in REQUIRED_VALUES:
+        if not row[field]:
+            raise InvalidMap(f"{location}: {field} is required")
+    if node_id in rows:
+        first_line, _ = rows[node_id]
+        raise InvalidMap(f"{location}: duplicate ID, first seen on line {first_line}")
+    if is_mock and not node_id.startswith("MOCK-"):
+        raise InvalidMap(f"{location}: mock IDs must start with MOCK-")
+    if ";" in node_id:
+        raise InvalidMap(f"{location}: ID cannot contain the list delimiter ';'")
+    if row["level"] not in LEVELS:
+        raise InvalidMap(f"{location}: unknown level {row['level']!r}")
+    if row["type"] not in TYPES:
+        raise InvalidMap(f"{location}: unknown type {row['type']!r}")
+
+    rows[node_id] = (line, row)
 
 
 def read_rows(path, is_mock):
@@ -39,26 +70,7 @@ def read_rows(path, is_mock):
             line = reader.line_num + 1
             for values in reader:
                 if values:
-                    if len(values) != len(header):
-                        raise InvalidMap(f"line {line}: expected {len(header)} fields, got {len(values)}")
-                    row = dict(zip(header, (value.strip() for value in values)))
-                    node_id = row["id"]
-                    location = f"line {line} ({node_id!r})"
-                    for field in REQUIRED_VALUES:
-                        if not row[field]:
-                            raise InvalidMap(f"{location}: {field} is required")
-                    if node_id in rows:
-                        first_line, _ = rows[node_id]
-                        raise InvalidMap(f"{location}: duplicate ID, first seen on line {first_line}")
-                    if is_mock and not node_id.startswith("MOCK-"):
-                        raise InvalidMap(f"{location}: mock IDs must start with MOCK-")
-                    if ";" in node_id:
-                        raise InvalidMap(f"{location}: ID cannot contain the list delimiter ';'")
-                    if row["level"] not in LEVELS:
-                        raise InvalidMap(f"{location}: unknown level {row['level']!r}")
-                    if row["type"] not in TYPES:
-                        raise InvalidMap(f"{location}: unknown type {row['type']!r}")
-                    rows[node_id] = (line, row)
+                    _record_row(values, header, line, rows, is_mock)
                 line = reader.line_num + 1
         except (csv.Error, UnicodeError) as error:
             raise InvalidMap(f"near line {reader.line_num + 1}: {error}") from error
@@ -108,14 +120,13 @@ def build_graph(path, is_mock):
                     raise InvalidMap(f"{location}: {edge_type} self-reference")
                 edge_id = f"{edge_type}:{quote(source_id, safe='')}:{quote(node_id, safe='')}"
                 if edge_id in edge_ids:
-                    raise InvalidMap(f"{location}: duplicate {edge_type} relation from {source_id!r}")
+                    raise InvalidMap(
+                        f"{location}: duplicate {edge_type} relation from {source_id!r}"
+                    )
                 edge_ids.add(edge_id)
-                edges.append({
-                    "id": edge_id,
-                    "source": source_id,
-                    "target": node_id,
-                    "type": edge_type,
-                })
+                edges.append(
+                    {"id": edge_id, "source": source_id, "target": node_id, "type": edge_type}
+                )
                 relations[edge_type].add(node_id, source_id)
 
     for edge_type, graph in relations.items():

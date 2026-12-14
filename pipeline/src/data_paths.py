@@ -1,15 +1,19 @@
 """Resolve registered data locations without changing historical identities."""
+
 import json
 from pathlib import Path, PurePosixPath
-
 
 MANIFEST = "data/manifest.json"
 MAX_MANIFEST_BYTES = 2_000_000
 
 
 def _safe_path(value):
-    if (not isinstance(value, str) or not value or "\\" in value
-            or any(ord(char) < 32 for char in value)):
+    if (
+        not isinstance(value, str)
+        or not value
+        or "\\" in value
+        or any(ord(char) < 32 for char in value)
+    ):
         raise ValueError("unsafe_data_path")
     path = PurePosixPath(value)
     if path.is_absolute() or ".." in path.parts or str(path) != value or value == ".":
@@ -86,21 +90,32 @@ def read_experiment_manifest(root, path):
     """Read an experiment-owned inventory; records cannot escape its domain."""
     path = _data_path(path)
     parts = PurePosixPath(path).parts
-    if (len(parts) != 6 or parts[1] != "studies" or parts[3] != "experiments"
-            or parts[-1] != "manifest.json"):
+    if (
+        len(parts) != 6
+        or parts[1] != "studies"
+        or parts[3] != "experiments"
+        or parts[-1] != "manifest.json"
+    ):
         raise ValueError("invalid_experiment_manifest")
     doc = read_manifest(_without_symlinks(Path(root), path))
-    if (not isinstance(doc, dict)
-            or not {"schema", "version", "artifacts"} <= doc.keys()
-            or set(doc) - {"schema", "version", "artifacts", "provenance"}
-            or doc["schema"] != "experiment-inventory"
-            or type(doc["version"]) is not int or doc["version"] != 1
-            or not isinstance(doc["artifacts"], list) or not doc["artifacts"]):
+    if (
+        not isinstance(doc, dict)
+        or not {"schema", "version", "artifacts"} <= doc.keys()
+        or set(doc) - {"schema", "version", "artifacts", "provenance"}
+        or doc["schema"] != "experiment-inventory"
+        or type(doc["version"]) is not int
+        or doc["version"] != 1
+        or not isinstance(doc["artifacts"], list)
+        or not doc["artifacts"]
+    ):
         raise ValueError("invalid_experiment_manifest")
     owner = "/".join(parts[:-1]) + "/"
     for row in doc["artifacts"]:
-        if (not isinstance(row, dict) or not _data_path(row["path"]).startswith(owner)
-                or row["path"].endswith("/manifest.json")):
+        if (
+            not isinstance(row, dict)
+            or not _data_path(row["path"]).startswith(owner)
+            or row["path"].endswith("/manifest.json")
+        ):
             raise ValueError("invalid_experiment_owner")
     return doc
 
@@ -128,7 +143,8 @@ def load_inventory(root):
 
 
 def resolve_data_path(root, value, *, index=None):
-    """Resolve an exact path; callers still verify independently pinned bytes.
+    """
+    Resolve an exact path; callers still verify independently pinned bytes.
 
     Isolated checkouts without a manifest may use explicit data paths.
     Present inventories are authoritative and unknown paths are rejected.
@@ -138,8 +154,10 @@ def resolve_data_path(root, value, *, index=None):
     if index is None:
         release, local = load_inventory(root)
         if release is not None or local:
-            index = path_index(release or {"generated": [], "evidence_objects": []},
-                               [row for doc in local.values() for row in doc["artifacts"]])
+            index = path_index(
+                release or {"generated": [], "evidence_objects": []},
+                [row for doc in local.values() for row in doc["artifacts"]],
+            )
     if index is None:
         return _without_symlinks(root, _data_path(value))
     if value not in index:

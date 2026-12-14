@@ -1,13 +1,14 @@
 """Offline candidate validation using synthetic inputs only."""
-from dataclasses import asdict, replace
-from pathlib import Path
+
 import json
 import tempfile
 import unittest
+from dataclasses import asdict, replace
+from pathlib import Path
 from unittest.mock import patch
 
-from auditor.models.integrity import ValidationError, digest, encode
 from auditor.models.context import ExecutionTrust
+from auditor.models.integrity import ValidationError, digest, encode
 from auditor.tests.fixtures import IDENTITY, RUNTIME
 from auditor.tests.profile_fixture import ProfileFixture
 from validate_alignment import validate
@@ -24,24 +25,34 @@ class TestValidate(unittest.TestCase):
         workflow = self.root / IDENTITY.workflow_path
         workflow.parent.mkdir(parents=True)
         workflow.write_text("name: Fixture workflow\n")
-        raw = encode({"schema": "experiment-infrastructure", "version": 3,
-            "profile_blob": profile.profile_blob, "workflow": asdict(IDENTITY),
-            "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
-            "runtime": asdict(RUNTIME)})
+        raw = encode(
+            {
+                "schema": "experiment-infrastructure",
+                "version": 3,
+                "profile_blob": profile.profile_blob,
+                "workflow": asdict(IDENTITY),
+                "journal": {"experiment_directory": self.owner, "git_timeout_seconds": 45},
+                "runtime": asdict(RUNTIME),
+            }
+        )
         path = self.root / self.owner / "infrastructure.json"
         path.write_bytes(raw)
-        self.trust = ExecutionTrust(path, digest(raw), profile.profile_blob,
-                                   profile.validators[0].provider.credential_ref)
+        self.trust = ExecutionTrust(
+            path, digest(raw), profile.profile_blob, profile.validators[0].provider.credential_ref
+        )
         # A registered checkout must admit its one new, independently pinned owner.
         (self.root / "data/manifest.json").write_text('{"generated":[],"evidence_objects":[]}')
 
     def validate_candidate(self, trust=None):
-        return validate(repository_root=self.root,
-                        deployment=trust or self.trust, reviewed_revision="b" * 64)
+        return validate(
+            repository_root=self.root, deployment=trust or self.trust, reviewed_revision="b" * 64
+        )
 
     def test_reports_metadata_without_journal_access_or_authority(self):
-        with patch("auditor.storage.journal.GitJournal._run_git",
-                   side_effect=AssertionError("journal access")):
+        with patch(
+            "auditor.storage.journal.GitJournal._run_git",
+            side_effect=AssertionError("journal access"),
+        ):
             result = self.validate_candidate()
         self.assertEqual(result["task_count"], 4)
         self.assertEqual(result["request_count"], 12)
@@ -72,8 +83,9 @@ class TestValidate(unittest.TestCase):
         trust = replace(self.trust, profile_blob=pin, infrastructure_sha256=digest(raw))
         with self.assertRaisesRegex(ValidationError, "profile_path"):
             self.validate_candidate(trust)
-        (self.root / "data/manifest.json").write_bytes(encode(
-            {"generated": [], "evidence_objects": [{"path": shared}]}))
+        (self.root / "data/manifest.json").write_bytes(
+            encode({"generated": [], "evidence_objects": [{"path": shared}]})
+        )
         self.assertEqual(self.validate_candidate(trust)["request_count"], 12)
         # A registered or finalized owner cannot be admitted as a new candidate.
         (self.root / self.owner / "manifest.json").write_text("{}")

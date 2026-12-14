@@ -1,18 +1,22 @@
 """Guard production dependency directions and import-time side effects."""
+
 import ast
 import os
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 
 
 def production_modules():
-    return {"auditor." + ".".join(p.relative_to(ROOT).with_suffix("").parts).removesuffix(".__init__"): p
-            for p in ROOT.rglob("*.py")
-            if "tests" not in p.relative_to(ROOT).parts and p != ROOT / "__init__.py"}
+    return {
+        "auditor."
+        + ".".join(p.relative_to(ROOT).with_suffix("").parts).removesuffix(".__init__"): p
+        for p in ROOT.rglob("*.py")
+        if "tests" not in p.relative_to(ROOT).parts and p != ROOT / "__init__.py"
+    }
 
 
 class TestArchitecture(unittest.TestCase):
@@ -26,7 +30,14 @@ class TestArchitecture(unittest.TestCase):
             "protocols": {"models", "protocols"},
             "storage": {"models", "storage"},
             "services": {"models", "manifests", "adapters", "storage", "services"},
-            "controllers": {"models", "manifests", "protocols", "adapters", "services", "controllers"},
+            "controllers": {
+                "models",
+                "manifests",
+                "protocols",
+                "adapters",
+                "services",
+                "controllers",
+            },
         }
         # Include the public package boundary in the test-import prohibition,
         # without treating its intentional service export as a subsystem edge.
@@ -38,25 +49,7 @@ class TestArchitecture(unittest.TestCase):
             elif isinstance(node, ast.Import):
                 self.assertTrue(all("tests" not in a.name.split(".") for a in node.names))
         for name, path in modules.items():
-            deps = set()
-            for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
-                if isinstance(node, ast.ImportFrom):
-                    self.assertEqual(node.level, 0, "Use explicit absolute subsystem dependencies")
-                    base = node.module or ""
-                    if base == "auditor" or base.startswith("auditor."):
-                        self.assertNotIn("tests", base.split("."), (name, base))
-                        for alias in node.names:
-                            self.assertNotIn("tests", alias.name.split("."), (name, base, alias.name))
-                    if base.startswith("auditor."):
-                        deps.update(base + "." + alias.name if base + "." + alias.name in modules
-                                    else base for alias in node.names)
-                elif isinstance(node, ast.Import):
-                    for alias in node.names:
-                        if alias.name.startswith("auditor."):
-                            self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
-                            if name.startswith("auditor.protocols."):
-                                self.assertFalse(alias.name.startswith("auditor.manifests"), (name, alias.name))
-                    deps.update(a.name for a in node.names if a.name.startswith("auditor."))
+            deps = self._module_dependencies(name, path, modules)
             owner = name.split(".")[1]
             for dep in deps:
                 self.assertIn(dep.split(".")[1], allowed[owner], (name, dep))
@@ -76,20 +69,62 @@ class TestArchitecture(unittest.TestCase):
         for name in graph:
             visit(name)
 
+    def _module_dependencies(self, name, path, modules):
+        deps = set()
+        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+            if isinstance(node, ast.ImportFrom):
+                self.assertEqual(node.level, 0, "Use explicit absolute subsystem dependencies")
+                base = node.module or ""
+                if base == "auditor" or base.startswith("auditor."):
+                    self.assertNotIn("tests", base.split("."), (name, base))
+                    for alias in node.names:
+                        self.assertNotIn("tests", alias.name.split("."), (name, base, alias.name))
+                if base.startswith("auditor."):
+                    deps.update(
+                        base + "." + alias.name if base + "." + alias.name in modules else base
+                        for alias in node.names
+                    )
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if not alias.name.startswith("auditor."):
+                        continue
+
+                    self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
+                    if name.startswith("auditor.protocols."):
+                        self.assertFalse(
+                            alias.name.startswith("auditor.manifests"), (name, alias.name)
+                        )
+                deps.update(a.name for a in node.names if a.name.startswith("auditor."))
+        return deps
+
     def test_scientific_method_has_no_io_or_experiment_selection(self):
         for name, path in production_modules().items():
             parsed = ast.parse(path.read_text())
             if name.startswith("auditor.protocols."):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
-                        self.assertTrue(node.module == "itertools" or
-                                        node.module.startswith("auditor.models."), (name, node.module))
+                        self.assertTrue(
+                            node.module == "itertools" or node.module.startswith("auditor.models."),
+                            (name, node.module),
+                        )
                     elif isinstance(node, ast.Import):
                         self.fail((name, "unexpected scientific module import", node.names))
                     elif isinstance(node, ast.Call):
-                        self.assertNotIn(getattr(node.func, "id", None), {"open", "Path", "eval", "exec"})
-                        self.assertNotIn(getattr(node.func, "attr", None),
-                            {"read_bytes", "read_text", "open", "request", "urlopen", "connect", "run"})
+                        self.assertNotIn(
+                            getattr(node.func, "id", None), {"open", "Path", "eval", "exec"}
+                        )
+                        self.assertNotIn(
+                            getattr(node.func, "attr", None),
+                            {
+                                "read_bytes",
+                                "read_text",
+                                "open",
+                                "request",
+                                "urlopen",
+                                "connect",
+                                "run",
+                            },
+                        )
             if name.startswith("auditor.services."):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
@@ -115,14 +150,19 @@ class TestArchitecture(unittest.TestCase):
             self.assertNotIn("task_outside_pilot", source, path)
 
     def test_no_deployment_pins_in_domain(self):
-        import re
         import json
+        import re
+
         from auditor.protocols import academic_alignment
+
         # Only the reviewed scientific method document may live in the domain.
         # Experiment profiles, infrastructure and activation JSON remain external.
         document = ROOT / "protocols" / "academic_alignment.json"
-        self.assertEqual(set(ROOT.rglob("*.json")), {document},
-                         "Only scientific protocol JSON is allowed in auditor")
+        self.assertEqual(
+            set(ROOT.rglob("*.json")),
+            {document},
+            "Only scientific protocol JSON is allowed in auditor",
+        )
         academic_alignment.validate_protocol(json.loads(document.read_bytes()))
         for path in production_modules().values():
             text = path.read_text()
@@ -150,9 +190,13 @@ with ExitStack() as stack:
     for name in sys.argv[1:]:
         importlib.import_module(name)
 """
-        proc = subprocess.run([sys.executable, "-B", "-c", code, *sorted(production_modules())],
+        proc = subprocess.run(
+            [sys.executable, "-B", "-c", code, *sorted(production_modules())],
             env={**os.environ, "PYTHONPATH": str(ROOT.parent)},
-            capture_output=True, text=True, timeout=30)
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_workflow_names_are_ticket_independent(self):
@@ -167,18 +211,27 @@ with ExitStack() as stack:
             self.assertEqual(parts[-2], "tests", path)
             if len(parts) == 2 and path.name in exceptions:
                 continue
-            self.assertTrue(path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path)
+            self.assertTrue(
+                path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path
+            )
             tree = ast.parse(path.read_text())
             for node in tree.body:
-                if isinstance(node, ast.ClassDef) and any(isinstance(base, ast.Attribute)
-                        and base.attr == "TestCase" for base in node.bases):
+                if isinstance(node, ast.ClassDef) and any(
+                    isinstance(base, ast.Attribute) and base.attr == "TestCase"
+                    for base in node.bases
+                ):
                     self.assertTrue(node.name.startswith("Test"), (path, node.name))
-
-
 
     def test_active_alignment_has_no_regional_field_names(self):
         for path in production_modules().values():
             source = path.read_text().lower()
-            for name in ("washington", "virginia", "wa_components", "va_components",
-                         "wa_broader", "wa_narrower", "wa-va-academic-alignment"):
+            for name in (
+                "washington",
+                "virginia",
+                "wa_components",
+                "va_components",
+                "wa_broader",
+                "wa_narrower",
+                "wa-va-academic-alignment",
+            ):
                 self.assertNotIn(name, source, (path, name))

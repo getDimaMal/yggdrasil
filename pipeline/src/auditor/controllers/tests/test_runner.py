@@ -1,23 +1,27 @@
 import unittest
+
 from auditor.models.context import ExecutionContext
 from auditor.models.integrity import ValidationError
-from auditor.tests.fixtures import IDENTITY, STORAGE, DEPLOYMENT, RUNTIME
+from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
 
 class TestMain(unittest.TestCase):
     def test_requires_explicit_experiment(self):
         from auditor.controllers.runner import main
-        context = ExecutionContext(IDENTITY, STORAGE, "a"*64, DEPLOYMENT, RUNTIME)
+
+        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
             main(context=context)
 
 
 class TestReadActivation(unittest.TestCase):
     def test_rejects_symlink_and_oversized_input(self):
-        from pathlib import Path
         import tempfile
+        from pathlib import Path
+
         from auditor.controllers.runner import read_activation
         from auditor.services.authorization import MAX_CONFIG_BYTES
+
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             path = root / "input.json"

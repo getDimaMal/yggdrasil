@@ -1,12 +1,12 @@
 """Explicit registered-profile reconstruction and local fake-transport rehearsal."""
+
 import argparse
 import json
 from pathlib import Path
 
+from auditor.models.integrity import digest, encode, require
 from data_paths import load_inventory
 from experiment_storage import verify_experiment
-from auditor.models.integrity import digest, encode, require
-
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -14,8 +14,7 @@ ROOT = Path(__file__).resolve().parents[4]
 def registered_profile(root, experiment_id):
     """Select one owning inventory by its directory ID, never by an arbitrary path."""
     _, local = load_inventory(root)
-    matches = [(path, doc) for path, doc in local.items()
-               if path.split("/")[-2] == experiment_id]
+    matches = [(path, doc) for path, doc in local.items() if path.split("/")[-2] == experiment_id]
     require(len(matches) == 1, "registered_experiment_id")
     path, _ = matches[0]
     doc = verify_experiment(root, path)
@@ -30,28 +29,45 @@ def verify_profile(experiment_id, *, root=ROOT):
     manifest_path, row = registered_profile(root, experiment_id)
     before = (root / manifest_path).read_bytes()
     from auditor import compose_experiment
-    from auditor.protocols import academic_alignment
     from auditor.adapters.learning_commons import stream_frozen_source, verify_node
+    from auditor.protocols import academic_alignment
     from auditor.services.planning import experiment_plan
     from auditor.tests.fixtures import DEPLOYMENT
     from auditor.tests.rehearsal import verify_profile_rehearsal
 
-    experiment = compose_experiment(profile_path=row["path"],
-        expected_blob=row["git_blob_sha256"], repository_root=root, method=academic_alignment)
+    experiment = compose_experiment(
+        profile_path=row["path"],
+        expected_blob=row["git_blob_sha256"],
+        repository_root=root,
+        method=academic_alignment,
+    )
     report, prepared = experiment.reconstruct(stream_frozen_source, verify_node)
-    plan = experiment_plan(prepared, experiment=experiment,
-        activation_id="offline-check", approval_ref="not-authorized",
-        revision="0"*64, expires_at="2000-01-01T00:00:00+00:00", rights_ref="not-authorized")
+    plan = experiment_plan(
+        prepared,
+        experiment=experiment,
+        activation_id="offline-check",
+        approval_ref="not-authorized",
+        revision="0" * 64,
+        expires_at="2000-01-01T00:00:00+00:00",
+        rights_ref="not-authorized",
+    )
     rehearsal = verify_profile_rehearsal(experiment, prepared, deployment=DEPLOYMENT)
     verify_experiment(root, manifest_path)
     require((root / manifest_path).read_bytes() == before, "registered_experiment_mutated")
-    return {"experiment_id": experiment_id, "profile_id": experiment.profile.experiment_id,
-        "offline_rehearsal": rehearsal, "verified_descriptors": report["descriptor_count"],
+    return {
+        "experiment_id": experiment_id,
+        "profile_id": experiment.profile.experiment_id,
+        "offline_rehearsal": rehearsal,
+        "verified_descriptors": report["descriptor_count"],
         "request_hashes_verified": len(prepared),
         "reserved_tokens": experiment.profile.policy.reserved_tokens,
-        "candidate_plan_sha256": digest(encode(plan)), "provider_calls": 0,
-        "production_journal_writes": 0, "canonical_changes": 0,
-        "execution_authorized": False, "registered_evidence_unchanged": True}
+        "candidate_plan_sha256": digest(encode(plan)),
+        "provider_calls": 0,
+        "production_journal_writes": 0,
+        "canonical_changes": 0,
+        "execution_authorized": False,
+        "registered_evidence_unchanged": True,
+    }
 
 
 if __name__ == "__main__":

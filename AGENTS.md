@@ -98,7 +98,14 @@ Avoid duplicating information across documents. Reference its authoritative sour
 - Place integration and cross-module tests at the appropriate common ownership level.
 - Keep production code independent of tests and test infrastructure.
 - Prefer deterministic and isolated tests.
-- Follow established naming, linting and formatting conventions.
+- Before writing or modifying code, read the current effective linting, formatting and editor configuration for the affected language and directory, including applicable nested configurations. Read the corresponding reference in [examples/code-style](examples/code-style/README.md) when available. Do not rely on memorized settings or tool defaults.
+- Follow the configured naming, linting and formatting conventions. Treat tool configuration as authoritative for automated rules; examples illustrate their application.
+- Use one blank line between distinct logical groups within a function, including validation, initialization, processing, loops and final result construction where appropriate. Keep closely related operations together; avoid arbitrary or excessive spacing.
+- Avoid deep control-flow nesting. Prefer early returns, guard clauses and early continues to keep the normal path flat. Extract cohesive functions only when justified by their responsibility; do not fragment logic merely to satisfy metrics. Respect the configured nesting limit.
+- Prefer compact single-line calls and collections when they fit the configured line width; let the formatter determine multiline layout. Preserve semantic blank lines between logical groups.
+- For embedded SQL, use uppercase keywords, snake_case identifiers, four-space indentation, one column declaration per line and nested multiline layout for complex constraints. Keep simple queries on one line when they fit the configured width. Follow the language reference example.
+- Place the opening and closing delimiters of multiline string literals on separate lines where safe. Never reflow byte-sensitive strings, serialized payloads, pinned inputs or other content whose exact representation is contractual. Review SQL whitespace changes for semantic equivalence.
+- Run the applicable formatter and linter on changed code before review, without modifying protected or unrelated files.
 - Run relevant tests and validation checks.
 - Report actual results, limitations and unverified assumptions.
 - Distinguish implemented functionality from planned architecture.

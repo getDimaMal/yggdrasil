@@ -22,7 +22,11 @@ class PagesArtifactTest(unittest.TestCase):
 
     def write_graph(self, is_mock):
         graph = {
-            "metadata": {"schemaVersion": 1, "source": "map/mock_academic_map.csv", "isMock": is_mock},
+            "metadata": {
+                "schemaVersion": 1,
+                "source": "map/mock_academic_map.csv",
+                "isMock": is_mock,
+            },
             "nodes": [],
             "edges": [],
         }

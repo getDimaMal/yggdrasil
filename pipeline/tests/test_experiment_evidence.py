@@ -1,10 +1,11 @@
 """Verify every retained finalized experiment using the current contract."""
+
 import unittest
 from pathlib import Path
 
-from data_paths import load_inventory
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.protocols import academic_alignment
+from data_paths import load_inventory
 
 ROOT = Path(__file__).resolve().parents[2]
 
