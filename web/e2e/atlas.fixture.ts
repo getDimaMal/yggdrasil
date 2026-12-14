@@ -1,4 +1,4 @@
-import type {MapData, MapEdge, MapNode} from '../src/model';
+import type {MapData, MapEdge, MapNode} from '@/features/knowledge-graph';
 
 function node(id: string, name: string, domain: string, type: string, level: string): MapNode {
     return {id, name, domain, type, level, description: '', externalCodes: []};

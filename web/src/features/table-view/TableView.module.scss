@@ -1,0 +1,13 @@
+.root {
+    max-height: min(74vh, 780px);
+    overflow: auto;
+}
+
+.root table {
+    width: 100%;
+    min-width: 670px;
+}
+
+.selected > td {
+    background-color: #e8f4ed;
+}

@@ -3,7 +3,7 @@ import {GraphPO} from '@gravity-ui/graph/playwright';
 import {expect, test} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {map} from './graph-fixture';
+import {map} from './atlas.fixture';
 
 test.beforeEach(async ({page}) => {
     await page.route(/\/assets\/graph-[^/]+\.json$/, (route) => route.fulfill({json: map}));
@@ -19,8 +19,8 @@ async function openGraph(page: Page) {
 
 test('arranges nodes in columns and spaced level bands with labels on the left', async ({page}) => {
     const graph = await openGraph(page);
-    const bands = graph.root.locator('.graph-level-band');
-    const labels = graph.root.locator('.graph-level-label');
+    const bands = graph.root.getByTestId('graph-level-band');
+    const labels = graph.root.getByTestId('graph-level-label');
     await expect(labels).toHaveText(['Без уровня', 'Foundation', 'Bachelor', 'Master']);
 
     const [math, matrices, linear, vectors, eigen, analysis, limits, spectral, quantum] = await Promise.all(
@@ -148,7 +148,7 @@ test('keeps the filtered level and safely renders a single node at high zoom', a
     await page.getByRole('combobox', {name: 'Уровень'}).click();
     await page.getByRole('option', {name: 'Master', exact: true}).click();
 
-    await expect(graph.root.locator('.graph-level-label')).toHaveText(['Master']);
+    await expect(graph.root.getByTestId('graph-level-label')).toHaveText(['Master']);
     await expect.poll(() => graph.block('eigen').exists()).toBe(false);
     await expect.poll(() => graph.getSelectedBlockIds()).toEqual([]);
     await expect.poll(() => graph.block('spectral').getState()).toMatchObject({meta: {appearance: 'normal'}});
@@ -182,7 +182,8 @@ test('keeps filters, search, and the selected node when switching between graph 
     await expect(tableOption).toBeChecked();
     await expect(graph.root).toHaveCount(0);
     await expect(table.locator('tbody').getByRole('row')).toHaveCount(1);
-    await expect(table.getByRole('row', {name: /Eigenvalues/})).toHaveClass(/node-row-selected/);
+    await expect(table.getByRole('row', {name: /Eigenvalues/}).getByRole('cell').first())
+        .toHaveCSS('background-color', 'rgb(232, 244, 237)');
     await expect(page.getByRole('heading', {name: 'Eigenvalues', exact: true})).toBeVisible();
     await expect(search).toHaveValue('  EiGeN  ');
     await expect(domain).toContainText('Mathematics');
@@ -235,4 +236,41 @@ test('searches by name and ID, shows an empty result in both views, and resets f
     await graph.waitForReady();
     await expect.poll(() => graph.block('linear').exists()).toBe(true);
     await expect(page.getByText(`Узлы ${map.nodes.length} из ${map.nodes.length}`, {exact: true})).toBeVisible();
+});
+
+test('keeps the Atlas layout usable on a narrow viewport', async ({page}) => {
+    await page.setViewportSize({width: 600, height: 900});
+    await openGraph(page);
+    const filters = page.getByRole('group', {name: 'Фильтры карты'});
+    const graph = page.getByRole('region', {name: 'Граф академической карты'});
+    const details = page.getByRole('complementary', {name: 'Карточка узла'});
+    const search = page.getByRole('searchbox');
+    const domain = page.getByRole('combobox', {name: 'Область'});
+
+    const [filterBox, searchBox, domainBox, graphBox, detailsBox] = await Promise.all(
+        [filters, search, domain, graph, details].map((element) => element.boundingBox()),
+    );
+    expect(searchBox!.width).toBeGreaterThan(domainBox!.width);
+    expect(domainBox!.y).toBeGreaterThan(searchBox!.y);
+    expect(graphBox!.y).toBeGreaterThan(filterBox!.y);
+    expect(detailsBox!.y).toBeGreaterThan(graphBox!.y + graphBox!.height);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(600);
+});
+
+test('allows retrying a failed map load', async ({page}) => {
+    let attempts = 0;
+    await page.route(/\/assets\/graph-[^/]+\.json$/, (route) => {
+        attempts += 1;
+        return attempts === 1 ? route.fulfill({status: 503}) : route.fulfill({json: map});
+    });
+
+    await page.goto('/');
+    await expect(page.getByText('Не удалось загрузить карту')).toBeVisible();
+    await expect(page.getByText('Файл карты недоступен (HTTP 503).')).toBeVisible();
+    await page.getByRole('button', {name: 'Повторить'}).click();
+
+    const graph = new GraphPO(page.getByRole('region', {name: 'Граф академической карты'}));
+    await graph.waitForReady();
+    await expect.poll(() => graph.block('linear').exists()).toBe(true);
+    expect(attempts).toBe(2);
 });
