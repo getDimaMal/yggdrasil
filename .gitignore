@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 *.py[cod]
 /web/node_modules/
+/examples/code-style/node_modules
 /web/dist/
 /web/test-results/
 .DS_Store

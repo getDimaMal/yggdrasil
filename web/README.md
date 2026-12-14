@@ -36,6 +36,8 @@ For VS Code, open the repository root and run `npm ci` in `web/`. The workspace 
 
 The workspace setting points to the installed TypeScript SDK at `web/node_modules/typescript/lib`. In a TSX file, select **TypeScript: Select TypeScript Version → Use Workspace Version** if needed. If an older VS Code release does not recognize `js/ts.tsdk.path`, set `typescript.tsdk` to the same path in local workspace settings.
 
+The installation also links the code style examples to the existing web dependencies for editor diagnostics; see [code style examples](../examples/code-style/README.md).
+
 ## Code quality
 
 Run `npm run lint` for ESLint (TS/JS/React, including tests and tooling) and Stylelint (SCSS/CSS); use `npm run lint:code` or `npm run lint:styles` separately. Use `npm run lint:fix` for supported fixes, `npm run format` to apply Prettier, and `npm run format:check` for a read-only check. Review automatic changes before committing. Tool versions are pinned in `package.json` and `package-lock.json`. Generated outputs, dependencies and the lockfile are excluded from formatting; scientific inputs are outside the web scope.

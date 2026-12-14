@@ -7,6 +7,7 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
+    "postinstall": "npm run setup:examples",
     "dev": "vite",
     "typecheck": "npm run lint:code && node scripts/check-architecture.mjs && tsc --noEmit",
     "build": "npm run typecheck && vite build",
@@ -19,7 +20,9 @@
     "lint:styles": "stylelint \"src/**/*.{scss,css}\" --max-warnings 0",
     "lint:fix": "npm run lint:code -- --fix && npm run lint:styles -- --fix",
     "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \".prettierrc.json\"",
-    "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \".prettierrc.json\""
+    "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,scss,css}\" \"package.json\" \"tsconfig.json\" \".prettierrc.json\"",
+    "setup:examples": "node scripts/link-code-style-dependencies.mjs",
+    "typecheck:examples": "tsc --project ../examples/code-style/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@gravity-ui/graph": "1.13.1",
