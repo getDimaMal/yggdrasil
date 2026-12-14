@@ -1,0 +1,5 @@
+@mixin panel {
+    border: 1px solid var(--atlas-border);
+    border-radius: 12px;
+    background: var(--atlas-surface);
+}

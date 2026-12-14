@@ -1,31 +1,4 @@
-export interface MapNode {
-    id: string;
-    name: string;
-    domain: string;
-    level: string;
-    type: string;
-    description: string;
-    externalCodes: string[];
-}
-
-export interface MapEdge {
-    id: string;
-    source: string;
-    target: string;
-    type: 'contains' | 'prerequisite';
-}
-
-export interface MapData {
-    metadata: {schemaVersion: 1; source: string; isMock: boolean};
-    nodes: MapNode[];
-    edges: MapEdge[];
-}
-
-export interface Filters {
-    search: string;
-    domain: string | null;
-    level: string | null;
-}
+import type {MapData, MapEdge, MapNode} from './model';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -48,7 +21,7 @@ function isEdge(value: unknown): value is MapEdge {
         (value.type === 'contains' || value.type === 'prerequisite');
 }
 
-export async function loadMap(url: string, signal: AbortSignal): Promise<MapData> {
+export async function loadGraph(url: string, signal: AbortSignal): Promise<MapData> {
     const response = await fetch(url, {signal});
     if (!response.ok) {
         throw new Error(`Файл карты недоступен (HTTP ${response.status}).`);
@@ -89,20 +62,4 @@ export async function loadMap(url: string, signal: AbortSignal): Promise<MapData
         nodes: value.nodes,
         edges: value.edges,
     };
-}
-
-export function filterMap({nodes, edges}: MapData, filters: Filters) {
-    const query = filters.search.trim().toLocaleLowerCase('ru');
-    const visibleNodes = nodes.filter((node) =>
-        (filters.domain === null || node.domain === filters.domain) &&
-        (filters.level === null || node.level === filters.level) &&
-        (node.name.toLocaleLowerCase('ru').includes(query) ||
-            node.id.toLocaleLowerCase('ru').includes(query)),
-    );
-    const visibleIds = new Set(visibleNodes.map((node) => node.id));
-    const visibleEdges = edges.filter(
-        (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
-    );
-
-    return {nodes: visibleNodes, edges: visibleEdges, visibleIds};
 }

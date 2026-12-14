@@ -1,0 +1,13 @@
+.tableStage {
+    max-height: min(74vh, 780px);
+    overflow: auto;
+}
+
+.tableStage table {
+    width: 100%;
+    min-width: 670px;
+}
+
+.nodeRowSelected > td {
+    background-color: #e8f4ed;
+}

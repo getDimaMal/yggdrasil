@@ -83,6 +83,8 @@ The browser tests use a separate fixture and verify the graph, table, view switc
 
 The [Application CI workflow](.github/workflows/ci.yml) runs on pull requests into `dev`: Python lint and formatting checks, tests and byte-for-byte demo graph verification, TypeScript checks, production build, Pages artifact validation and Playwright tests.
 
+See the [Atlas frontend README](web/README.md) for module ownership, dependency boundaries and SCSS Modules.
+
 ### Map Contract
 
 The input is UTF-8 CSV with comma delimiters and standard double-quote escaping. Column order is arbitrary. The header includes:
