@@ -36,10 +36,7 @@ class TestReserveBatch(unittest.TestCase):
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
         return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def test_rejects_tampered_plan_and_expiry(self):

@@ -284,9 +284,7 @@ class OwnerService:
             # An unactivated reservation has no persisted approval bytes yet.
             # Reconstruct the approved plan at its original reservation time.
             plan = compose_authorization(self.experiment).plan_from_approval(
-                approval,
-                identity=self.context.identity,
-                now=state["batches"][0]["reserved_at"],
+                approval, identity=self.context.identity, now=state["batches"][0]["reserved_at"]
             )
             record = {"approval": approval, "plan": plan}
         return self.store.finalize_inventory(

@@ -18,10 +18,7 @@ class TestAppendValidatedPlan(unittest.TestCase):
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
         return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def plan(self, activation="a", prepared=None):
@@ -109,10 +106,7 @@ class TestIndexState(unittest.TestCase):
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
         return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def test_rejects_corrupt_history(self):
@@ -165,10 +159,7 @@ class TestCloseBatch(unittest.TestCase):
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
         return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def test_does_not_refund_or_reopen(self):
@@ -225,10 +216,7 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
         return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def test_rejects_old_and_malformed_envelopes_and_identities(self):
@@ -265,14 +253,10 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
         old_batch = old["batches"][0]
         old_batch["plan_hash"] = old_batch.pop("plan_sha256")
         with self.assertRaisesRegex(ValidationError, "journal_batch"):
-            index_state(
-                old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity
-            )
+            index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
         old = copy.deepcopy(state)
         old_identity = old["batches"][0]["attempts"][0]["identity"]
         old_identity["protocol"] = old_identity.pop("protocol_id")
         old_identity["baseline_protocol_sha256"] = old_identity.pop("protocol_sha256")
         with self.assertRaisesRegex(ValidationError, "journal_identity"):
-            index_state(
-                old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity
-            )
+            index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)

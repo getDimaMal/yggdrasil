@@ -178,11 +178,7 @@ def claim_frozen_local(
         message="Consume local academic rehearsal claim",
     )
     result = compose_authorization(experiment).verify_claim_readback(
-        before=before,
-        after=store.read(),
-        binding=binding,
-        nonce=nonce,
-        identity=identity,
+        before=before, after=store.read(), binding=binding, nonce=nonce, identity=identity
     )
     require(
         result["claim_commit"] == sha and result["state_sha256"] == state_hash,

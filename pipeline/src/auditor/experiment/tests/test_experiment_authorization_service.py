@@ -131,9 +131,7 @@ class TestPlanFromApproval(unittest.TestCase):
         ):
             with self.subTest(k=k), self.assertRaises(ValidationError):
                 compose_authorization(EXPERIMENT).plan_from_approval(
-                    dict(self.fixture.approval, **{k: v}),
-                    now=self.fixture.now,
-                    identity=IDENTITY,
+                    dict(self.fixture.approval, **{k: v}), now=self.fixture.now, identity=IDENTITY
                 )
         with self.assertRaises(ValidationError):
             compose_authorization(EXPERIMENT).plan_from_approval(
@@ -174,9 +172,7 @@ class TestPlanFromApproval(unittest.TestCase):
                 )
         with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
             compose_authorization(EXPERIMENT).plan_from_approval(
-                dict(current, profile_blob="0" * 64),
-                now=self.fixture.now,
-                identity=IDENTITY,
+                dict(current, profile_blob="0" * 64), now=self.fixture.now, identity=IDENTITY
             )
 
 
