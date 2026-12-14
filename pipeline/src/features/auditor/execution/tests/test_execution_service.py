@@ -5,10 +5,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from auditor.auditor_composition import compose_planning
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.execution.execution_service import ExecutionService
-from auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.execution.execution_service import ExecutionService
+from features.auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope
+from pipeline_composition import compose_planning
 
 
 class TestVerifyPlan(unittest.TestCase):

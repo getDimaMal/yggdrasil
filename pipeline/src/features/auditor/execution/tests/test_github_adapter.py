@@ -3,13 +3,13 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
-from auditor.auditor_composition import compose_github
+from pipeline_composition import compose_github
 
 # Fabricated launch metadata, not execution authority.
-from auditor.auditor_utils import ValidationError
-from auditor.execution import execution_publication_service as publication
-from auditor.execution import github_adapter as github
-from auditor.tests.fixtures import (
+from features.auditor.auditor_utils import ValidationError
+from features.auditor.execution import execution_publication_service as publication
+from features.auditor.execution import github_adapter as github
+from features.auditor.tests.fixtures import (
     ACTOR,
     BRANCH,
     DEPLOYMENT,
@@ -28,7 +28,7 @@ class TestReadEvent(unittest.TestCase):
     def test_rejects_symlink_and_oversized_input(self):
         import tempfile
 
-        from auditor.execution.github_adapter import MAX_EVENT_BYTES, read_event
+        from features.auditor.execution.github_adapter import MAX_EVENT_BYTES, read_event
 
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -180,10 +180,10 @@ class TestReadCheckout(unittest.TestCase):
         from subprocess import CompletedProcess
         from unittest.mock import patch
 
-        from auditor.execution.github_adapter import read_checkout
+        from features.auditor.execution.github_adapter import read_checkout
 
         with patch(
-            "auditor.execution.github_adapter.subprocess.run",
+            "features.auditor.execution.github_adapter.subprocess.run",
             side_effect=[
                 CompletedProcess([], 0, stdout=b"head parent"),
                 CompletedProcess([], 0, stdout=b""),
@@ -203,7 +203,7 @@ class TestDecodeReceiptLines(unittest.TestCase):
         lines = publication.encode_runner_receipt(
             self.fixture.runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
         )
-        from auditor.execution.github_adapter import decode_receipt_lines
+        from features.auditor.execution.github_adapter import decode_receipt_lines
 
         for rows in (lines[:-1], lines + lines, lines[::-1]):
             with self.assertRaises(ValidationError):
@@ -216,7 +216,7 @@ class TestDecodeReceiptLines(unittest.TestCase):
         old = "\n".join(
             line.replace("AUDITOR-LIVE-RECEIPT", "LEGACY-LIVE-RECEIPT") for line in lines
         )
-        from auditor.execution.github_adapter import decode_receipt_lines
+        from features.auditor.execution.github_adapter import decode_receipt_lines
 
         with self.assertRaisesRegex(ValidationError, "live_log_chunks"):
             decode_receipt_lines(old)

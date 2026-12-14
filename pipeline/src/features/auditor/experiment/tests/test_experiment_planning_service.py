@@ -4,10 +4,10 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from auditor.auditor_composition import compose_planning
-from auditor.auditor_utils import ValidationError
-from auditor.journal import initial_state
-from auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
+from features.auditor.auditor_utils import ValidationError
+from features.auditor.journal import initial_state
+from features.auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
+from pipeline_composition import compose_planning
 
 
 class TestReserveBatch(unittest.TestCase):

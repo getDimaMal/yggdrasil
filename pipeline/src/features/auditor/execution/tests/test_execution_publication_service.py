@@ -2,10 +2,10 @@ import unittest
 from copy import deepcopy
 from functools import partial
 
-from auditor.auditor_composition import compose_github, compose_planning, compose_publication
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.execution import execution_publication_service as publication
-from auditor.tests.fixtures import EXPERIMENT, IDENTITY, ExecutionFixture, reviewed_journal
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.execution import execution_publication_service as publication
+from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, ExecutionFixture, reviewed_journal
+from pipeline_composition import compose_github, compose_planning, compose_publication
 
 
 class TestBuildPublication(unittest.TestCase):
@@ -57,8 +57,8 @@ class TestValidateLiveBundle(unittest.TestCase):
     def test_enforces_runner_and_observed_result_limits(self):
         from dataclasses import replace
 
-        from auditor.execution.execution_publication_service import validate_runner_bundle
-        from auditor.tests.fixtures import EXPERIMENT, IDENTITY
+        from features.auditor.execution.execution_publication_service import validate_runner_bundle
+        from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY
 
         runner = self.fixture.runner
         bundle = self.fixture.observed()
@@ -210,7 +210,7 @@ class TestValidateLiveBundle(unittest.TestCase):
             publication.encode_runner_receipt(
                 runner, self.fixture.batch, self.fixture.head, experiment=EXPERIMENT
             )
-        from auditor.execution.github_adapter import encode_receipt_lines
+        from features.auditor.execution.github_adapter import encode_receipt_lines
 
         with self.assertRaisesRegex(ValidationError, "result_schema"):
             self.publication.attach_observed_receipt(

@@ -3,13 +3,13 @@ from dataclasses import replace
 from unittest.mock import patch
 
 import pytest
-from auditor.auditor_composition import compose_journal as configured_store
-from auditor.auditor_composition import compose_planning
-from auditor.auditor_utils import ValidationError
-from auditor.controllers.owner import OwnerController
-from auditor.journal import JournalStorage
-from auditor.models.context import ExecutionContext
-from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE
+from features.auditor.auditor_utils import ValidationError
+from features.auditor.journal import JournalStorage
+from features.auditor.models.context import ExecutionContext
+from features.auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE
+from owner_controller import OwnerController
+from pipeline_composition import compose_journal as configured_store
+from pipeline_composition import compose_planning
 
 
 class TestOwnerController(unittest.TestCase):
@@ -28,16 +28,16 @@ class TestOwnerController(unittest.TestCase):
     def test_init_reuses_composed_planning_for_authorization(self):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         store = configured_store(context=context, experiment=EXPERIMENT)
-        with patch("auditor.auditor_composition.compose_planning", wraps=compose_planning) as build:
+        with patch("features.auditor.auditor_composition.compose_planning", wraps=compose_planning) as build:
             controller = OwnerController(store, context=context, experiment=EXPERIMENT)
         build.assert_called_once_with(EXPERIMENT)
         service = controller._service
         self.assertIs(service.authorization._planning, service.planning)
 
     def test_init_rejects_modified_execution_policy(self):
-        from auditor.auditor_composition import compose_journal
-        from auditor.experiment import ExperimentService
-        from auditor.tests.fixtures import EXPERIMENT
+        from features.auditor.experiment import ExperimentService
+        from features.auditor.tests.fixtures import EXPERIMENT
+        from pipeline_composition import compose_journal
 
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         reviewed = EXPERIMENT

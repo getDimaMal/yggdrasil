@@ -4,11 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from auditor.auditor_composition import compose_planning
-from auditor.auditor_utils import ValidationError
-from auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
-from auditor.journal import validate_batch_plan_schema
-from auditor.tests.fixtures import EXPERIMENT
+from features.auditor.auditor_utils import ValidationError
+from features.auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
+from features.auditor.journal import validate_batch_plan_schema
+from features.auditor.tests.fixtures import EXPERIMENT
+from pipeline_composition import compose_planning
 
 
 def open_ledger(path, plan, *, initialize=False):

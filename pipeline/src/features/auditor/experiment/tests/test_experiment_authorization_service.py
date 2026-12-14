@@ -5,12 +5,12 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from auditor.auditor_composition import compose_authorization
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.experiment import activation_message, require_reviewed_profile
-from auditor.journal import initial_state
-from auditor.models.context import ExecutionTrust
-from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, PROFILE_BLOB, ExecutionFixture
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.experiment import activation_message, require_reviewed_profile
+from features.auditor.journal import initial_state
+from features.auditor.models.context import ExecutionTrust
+from features.auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, PROFILE_BLOB, ExecutionFixture
+from pipeline_composition import compose_authorization
 
 
 class TestRequireReviewedProfile(unittest.TestCase):
@@ -64,7 +64,7 @@ class TestPlanFromApproval(unittest.TestCase):
     def _setup_current_profile(self):
         from pathlib import Path
 
-        from auditor.tests.profile_fixture import ProfileFixture
+        from features.auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -81,8 +81,8 @@ class TestPlanFromApproval(unittest.TestCase):
         self._setup_current_profile()
         from dataclasses import replace
 
-        from auditor.auditor_utils import encode
-        from auditor.tests.fixtures import IDENTITY, approval_record
+        from features.auditor.auditor_utils import encode
+        from features.auditor.tests.fixtures import IDENTITY, approval_record
 
         policy = self.profile.policy
         identity = replace(

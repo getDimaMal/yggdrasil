@@ -3,16 +3,16 @@ import tempfile
 import unittest
 from dataclasses import replace
 
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.execution.execution_transport_adapter import (
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.execution.execution_transport_adapter import (
     ExecutionTransportAdapter,
     TransportHTTPError,
 )
-from auditor.models.catalog import parse_catalog, resolve_validator
-from auditor.models.infrastructure import TransportPolicy
-from auditor.models.requests import PreparedRequest
-from auditor.models.wire import RESPONSE_LIMIT
-from auditor.tests.fixtures import (
+from features.auditor.models.catalog import parse_catalog, resolve_validator
+from features.auditor.models.infrastructure import TransportPolicy
+from features.auditor.models.requests import PreparedRequest
+from features.auditor.models.wire import RESPONSE_LIMIT
+from features.auditor.tests.fixtures import (
     EXPERIMENT,
     MODELS,
     PROVIDERS,

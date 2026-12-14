@@ -6,13 +6,13 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.tests.fixtures import EXPERIMENT, RESERVED_TOKENS, ExecutionFixture, reviewed_journal
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.tests.fixtures import EXPERIMENT, RESERVED_TOKENS, ExecutionFixture, reviewed_journal
 
 
 class TestExperimentService(unittest.TestCase):
     def _setup_current_profile(self):
-        from auditor.tests.profile_fixture import ProfileFixture
+        from features.auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -30,7 +30,7 @@ class TestExperimentService(unittest.TestCase):
         self.tasks = EXPERIMENT.tasks()
         self.tid = self.tasks[0]["task_id"]
         self.render = patch(
-            "auditor.protocols.academic_alignment.render_payload",
+            "features.auditor.protocols.academic_alignment.render_payload",
             return_value=({"fixture": True}, ("A", "B"), ("A", "B")),
         )
         self.render_mock = self.render.start()
@@ -77,7 +77,7 @@ class TestExperimentService(unittest.TestCase):
             self.assertFalse(hasattr(context, "body"))
 
     def test_init_rejects_mismatched_inputs_and_policy(self):
-        from auditor.experiment import ExperimentService
+        from features.auditor.experiment import ExperimentService
 
         experiment = EXPERIMENT
         p = experiment.profile
@@ -132,8 +132,8 @@ class TestExperimentService(unittest.TestCase):
 
     def test_init_rejects_invalid_policy_and_request_metadata(self):
         self._setup_current_profile()
-        from auditor.auditor_utils import encode
-        from auditor.experiment import ExperimentService
+        from features.auditor.auditor_utils import encode
+        from features.auditor.experiment import ExperimentService
 
         p = self.profile
         for changes in (
@@ -165,8 +165,8 @@ class TestExperimentService(unittest.TestCase):
 
     def test_validate_plan_binds_order_coverage_and_source(self):
         self._setup_current_profile()
-        from auditor.auditor_utils import encode
-        from auditor.experiment import ExperimentService
+        from features.auditor.auditor_utils import encode
+        from features.auditor.experiment import ExperimentService
 
         profile = self.profile
         report = self.experiment.validate_plan()
@@ -211,7 +211,7 @@ class TestExperimentService(unittest.TestCase):
             )
 
     def test_reconstruct_rebuilds_complete_profile_without_trial_evidence(self):
-        from auditor.tests.profile_fixture import ProfileFixture
+        from features.auditor.tests.profile_fixture import ProfileFixture
 
         with tempfile.TemporaryDirectory() as d:
             fixture = ProfileFixture(d, task_count=4)
@@ -291,7 +291,7 @@ class TestExperimentService(unittest.TestCase):
             tasks = copy.deepcopy(self.tasks)
             tasks[0]["left"]["node"][key] = value
             with patch(
-                "auditor.experiment.experiment_service.ExperimentService.tasks", return_value=tasks
+                "features.auditor.experiment.experiment_service.ExperimentService.tasks", return_value=tasks
             ):
                 with self.assertRaisesRegex(ValidationError, "public_training_provider"):
                     EXPERIMENT.prepare_review("validator-a", self.tid, {}, public_training=True)

@@ -5,8 +5,8 @@ from hashlib import sha256
 from io import BytesIO
 from unittest.mock import Mock, patch
 
-from auditor.auditor_utils import ValidationError
-from auditor.experiment import learning_commons_adapter as source
+from features.auditor.auditor_utils import ValidationError
+from features.auditor.experiment import learning_commons_adapter as source
 
 
 class Response(BytesIO):

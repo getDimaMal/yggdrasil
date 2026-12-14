@@ -1,13 +1,13 @@
 import unittest
 
-from auditor.auditor_utils import ValidationError
-from auditor.models.context import ExecutionContext
-from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+from features.auditor.auditor_utils import ValidationError
+from features.auditor.models.context import ExecutionContext
+from features.auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
 
 class TestMain(unittest.TestCase):
     def test_requires_explicit_experiment(self):
-        from auditor.controllers.runner import main
+        from runner_controller import main
 
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
@@ -19,8 +19,8 @@ class TestReadActivation(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from auditor.controllers.runner import read_activation
-        from auditor.experiment import MAX_CONFIG_BYTES
+        from features.auditor.experiment import MAX_CONFIG_BYTES
+        from runner_controller import read_activation
 
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

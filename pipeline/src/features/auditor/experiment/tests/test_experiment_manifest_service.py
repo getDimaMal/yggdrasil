@@ -5,10 +5,10 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock
 
-from auditor.auditor_utils import ValidationError, digest
-from auditor.experiment import ExperimentManifestService
-from auditor.experiment.experiment_manifest_service import _resolve_validators
-from auditor.tests.fixtures import (
+from features.auditor.auditor_utils import ValidationError, digest
+from features.auditor.experiment import ExperimentManifestService
+from features.auditor.experiment.experiment_manifest_service import _resolve_validators
+from features.auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,
     IDENTITY,
@@ -38,7 +38,7 @@ class TestLoadInfrastructure(unittest.TestCase):
                 )
 
     def test_rejects_retired_infrastructure_version(self):
-        from auditor import compose_context
+        from pipeline_composition import compose_context
 
         doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
         doc["version"] = 2
@@ -165,8 +165,8 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
         return replace(DEPLOYMENT, infrastructure_path=self.path, infrastructure_sha256=digest(raw))
 
     def test_derives_single_ref_and_genesis_from_independent_revision(self):
-        from auditor import compose_context
-        from auditor.auditor_composition import compose_journal
+        from pipeline_composition import compose_context
+        from pipeline_composition import compose_journal
 
         trust = self.trust()
         context = compose_context(deployment=trust, reviewed_revision="f" * 64)
@@ -212,7 +212,7 @@ class TestLoadProfile(unittest.TestCase):
     def _setup_current_profile(self):
         from pathlib import Path
 
-        from auditor.tests.profile_fixture import ProfileFixture
+        from features.auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -387,7 +387,7 @@ class TestLoadProfile(unittest.TestCase):
 
     def test_rejects_external_catalog_and_duplicate_validators(self):
         self._setup_current_profile()
-        from auditor.tests.profile_fixture import blob
+        from features.auditor.tests.profile_fixture import blob
 
         for changes, error in (
             ({"preparation_schema": "experiment-preparation"}, "profile_schema"),
