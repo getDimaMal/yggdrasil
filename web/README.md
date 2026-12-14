@@ -34,7 +34,7 @@ Shared theme foundations and the surface mixin live in `core/styles`; use Sass `
 
 The pinned `typescript-plugin-css-modules` TypeScript language-service plugin provides local SCSS class completions and experimental go-to-definition. It uses the project TypeScript configuration, including the `@/` path alias; it is not a Vite plugin or a compiler check.
 
-Open the repository root in VS Code, run `npm ci` in `web/`, open a TSX file, select **TypeScript: Select TypeScript Version → Use Workspace Version**, then run **TypeScript: Restart TS Server**. The repository workspace setting points to `web/node_modules/typescript/lib`. Use Cmd/Ctrl-click or F12 on a class reference such as `styles.zoomControls` in `GraphView.tsx` to navigate to its SCSS definition. If using an older VS Code release that does not recognize `js/ts.tsdk.path`, set `typescript.tsdk` to the same path in local workspace settings. Trust the workspace only if you trust its code and dependencies.
+Open the repository root in VS Code, run `npm ci` in `web/`, open a TSX file, select **TypeScript: Select TypeScript Version → Use Workspace Version**, then run **TypeScript: Restart TS Server**. The repository workspace setting points to `web/node_modules/typescript/lib`. Use Cmd/Ctrl-click or F12 on a class reference such as `styles.zoomControls` in `GraphView.tsx` to navigate to its SCSS file. The experimental navigation in version 5.2.0 can return incorrect line coordinates for default-import property access; exact selector positioning is not verified. If using an older VS Code release that does not recognize `js/ts.tsdk.path`, set `typescript.tsdk` to the same path in local workspace settings. Trust the workspace only if you trust its code and dependencies.
 
 ## Verification
 
