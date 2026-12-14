@@ -50,10 +50,10 @@ function AtlasContent({map}: {map: MapData}) {
 
     return (
         <>
-            <div className={styles.mapHeading}>
+            <div className={styles.heading}>
                 <div>
                     <Text as="h2" variant="header-2">Карта знаний</Text>
-                    <div className={styles.mapCounts} role="status">
+                    <div className={styles.counts} role="status">
                         <span>Узлы {visible.nodes.length} из {map.nodes.length}</span>
                         <span>Связи {visible.edges.length} из {map.edges.length}</span>
                     </div>
@@ -65,7 +65,7 @@ function AtlasContent({map}: {map: MapData}) {
                     ]} />
             </div>
             <NodeFilters filters={filters} {...filterOptions} onChange={setFilters} />
-            <div className={styles.atlasLayout}>
+            <div className={styles.layout}>
                 <section className={styles.mapView} aria-label={view === 'graph' ? 'Граф' : 'Таблица'}>
                     {visible.nodes.length === 0 ? (
                         <div className={styles.emptyState}>
@@ -111,8 +111,8 @@ export function AtlasPage() {
 
     return (
         <>
-            <header className={styles.appHeader}>
-                <div className={[styles.pageWidth, styles.appHeaderContent].join(' ')}>
+            <header className={styles.header}>
+                <div className={[styles.container, styles.headerContent].join(' ')}>
                     <div>
                         <Text as="h1" variant="header-2" className={styles.brand}>Yggdrasil</Text>
                         <Text variant="body-1" color="secondary">Академический атлас</Text>
@@ -122,7 +122,7 @@ export function AtlasPage() {
                     )}
                 </div>
             </header>
-            <main className={[styles.pageWidth, styles.main].join(' ')}>
+            <main className={[styles.container, styles.main].join(' ')}>
                 {state.status === 'loading' && (
                     <div className={styles.loadingState} role="status">
                         <Loader />

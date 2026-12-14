@@ -23,11 +23,11 @@ export function TableView<T>({rows, columns, defaultColumn, getRowId, ariaLabel,
     });
 
     return (
-        <div className={styles.tableStage}>
+        <div className={styles.root}>
             <Table
                 table={table}
                 attributes={{'aria-label': ariaLabel}}
-                rowClassName={(row) => row?.id === selectedId ? styles.nodeRowSelected : ''}
+                rowClassName={(row) => row?.id === selectedId ? styles.selected : ''}
                 onRowClick={(row) => onSelect(row.id)}
             />
         </div>

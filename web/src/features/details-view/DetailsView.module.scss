@@ -1,15 +1,15 @@
 @use '@/core/styles/surface';
 
-.details {
+.root {
     @include surface.panel;
 }
 
-.nodeId {
+.id {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
-.detailsHeader {
+.header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -19,33 +19,33 @@
     border-bottom: 1px solid var(--atlas-border);
 }
 
-.detailsContent, .detailsEmpty {
+.content, .empty {
     padding: 16px;
 }
 
-.detailsContent {
+.content {
     display: grid;
     justify-items: start;
     gap: 9px;
     overflow-wrap: anywhere;
 }
 
-.nodeFacts {
+.facts {
     margin: 3px 0;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 6px 10px;
 }
 
-.nodeFacts dt {
+.facts dt {
     color: var(--g-color-text-secondary);
 }
 
-.nodeFacts dd {
+.facts dd {
     margin: 0;
 }
 
-.nodeDescription {
+.description {
     white-space: pre-wrap;
 }
 

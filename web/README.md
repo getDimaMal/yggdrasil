@@ -18,7 +18,11 @@ The architecture check in `npm run typecheck` verifies resolved relative and ali
 
 ## Styles
 
-Use colocated `ComponentName.module.scss` files for component and page styles. Shared theme foundations and the surface mixin live in `core/styles`; use Sass `@use` for shared style resources. Only global foundations and necessary third-party integration are global. Preserve responsive behavior and keep nested selectors shallow. Do not use generated class names in E2E selectors.
+Use colocated `ComponentName.module.scss` files for component and page styles. Apply BEM principles (independent components, explicit elements and state modifiers, composition, and low specificity) without mandatory BEM class-name syntax: CSS Modules provide local scope.
+
+Use concise semantic camelCase class names within each module, such as `root` for a single root container, `header`, `content`, `relatedLink`, and state classes such as `selected`. Avoid repeating the owning component name in local classes. Keep selectors shallow and avoid coupling styles to external DOM structure. Compose local classes for modifiers where needed; do not add wrapper elements or redundant modifiers merely to follow a naming pattern.
+
+Shared theme foundations and the surface mixin live in `core/styles`; use Sass `@use` for shared style resources. Only global foundations and necessary third-party integration are global. Preserve responsive behavior and do not use generated class names in E2E selectors.
 
 ## Verification
 

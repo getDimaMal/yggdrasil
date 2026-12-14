@@ -186,12 +186,12 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
 
     return (
         <>
-            <div className={styles.graphToolbar}>
-                <div className={styles.graphLegends}>
+            <div className={styles.toolbar}>
+                <div className={styles.legends}>
                     <ul className={styles.legend} aria-label="Типы связей">
                         {legend.map(({label, color, dashed}) => (
                             <li key={label}>
-                                <span aria-hidden="true" className={dashed ? styles.legendDash : ''}
+                                <span aria-hidden="true" className={dashed ? styles.dashed : ''}
                                     style={{borderColor: color}} />
                                 {label}
                             </li>
@@ -218,7 +218,7 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
                     </Button>
                 </div>
             </div>
-            <div className={styles.graphStage} role="region" aria-label={presentation.ariaLabel}>
+            <div className={styles.stage} role="region" aria-label={presentation.ariaLabel}>
                 <GraphCanvas graph={graph} onStateChanged={({state}) => {
                     if (state === GraphState.ATTACHED) {
                         start();
@@ -226,15 +226,15 @@ export function GraphView({nodes, edges, selectedId, selectionFocus, presentatio
                 }}>
                     <GraphPortal zIndex={1} transformByCameraPosition>
                         {entities.bands.map(({band, rect}) => (
-                            <div key={band} className={styles.graphLevelBand} data-level={band} data-testid="graph-level-band"
+                            <div key={band} className={styles.levelBand} data-level={band} data-testid="graph-level-band"
                                 style={{left: rect.x, top: rect.y, width: rect.width, height: rect.height}}>
-                                <span className={styles.graphLevelLabel} data-testid="graph-level-label">{band || presentation.emptyBandLabel}</span>
+                                <span className={styles.levelLabel} data-testid="graph-level-label">{band || presentation.emptyBandLabel}</span>
                             </div>
                         ))}
                     </GraphPortal>
                 </GraphCanvas>
             </div>
-            <div className={styles.graphHint}>
+            <div className={styles.hint}>
                 <Text color="secondary" variant="caption-2">
                     {presentation.hint}
                 </Text>

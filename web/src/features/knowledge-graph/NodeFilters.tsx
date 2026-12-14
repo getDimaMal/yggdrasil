@@ -17,14 +17,14 @@ export function NodeFilters({filters, domains, levels, onChange}: NodeFiltersPro
     const hasFilters = Boolean(filters.search || filters.domain !== null || filters.level !== null);
 
     return (
-        <div className={styles.filters} role="group" aria-label="Фильтры карты">
-            <div className={styles.filter}>
+        <div className={styles.root} role="group" aria-label="Фильтры карты">
+            <div className={styles.field}>
                 <label htmlFor="map-search">Поиск</label>
                 <TextInput id="map-search" size="l" type="search" hasClear
                     placeholder="Название или ID" value={filters.search}
                     onUpdate={(search) => onChange((current) => ({...current, search}))} />
             </div>
-            <div className={styles.filter}>
+            <div className={styles.field}>
                 <label htmlFor="map-domain">Область</label>
                 <Select id="map-domain" aria-label="Область" size="l" width="max" hasClear
                     placeholder="Все области"
@@ -32,7 +32,7 @@ export function NodeFilters({filters, domains, levels, onChange}: NodeFiltersPro
                     value={filters.domain === null ? [] : [filters.domain]}
                     onUpdate={([domain]) => onChange((current) => ({...current, domain: domain ?? null}))} />
             </div>
-            <div className={styles.filter}>
+            <div className={styles.field}>
                 <label htmlFor="map-level">Уровень</label>
                 <Select id="map-level" aria-label="Уровень" size="l" width="max" hasClear
                     placeholder="Все уровни"
