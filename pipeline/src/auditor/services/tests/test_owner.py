@@ -72,7 +72,9 @@ class TestComposeJournal(unittest.TestCase):
         )
         from auditor.experiment import ExperimentManifestService
 
-        _, configuration, _ = ExperimentManifestService.load_infrastructure(deployment, reviewed_revision="a" * 64)
+        _, configuration, _ = ExperimentManifestService.load_infrastructure(
+            deployment, reviewed_revision="a" * 64
+        )
         context = ExecutionContext(IDENTITY, configuration, "a" * 64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
         store = compose_journal(experiment=self.experiment, context=context)

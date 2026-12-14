@@ -139,7 +139,9 @@ DEPLOYMENT = ExecutionTrust(
     PROFILE_BLOB,
     EXPERIMENT.profile.validators[0].provider.credential_ref,
 )
-_, STORAGE, RUNTIME = ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64)
+_, STORAGE, RUNTIME = ExperimentManifestService.load_infrastructure(
+    DEPLOYMENT, reviewed_revision="a" * 64
+)
 REMOTE, REF, GENESIS = STORAGE.remote, STORAGE.ref, STORAGE.genesis
 
 

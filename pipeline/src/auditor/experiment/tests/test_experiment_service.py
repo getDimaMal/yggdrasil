@@ -133,7 +133,7 @@ class TestExperimentService(unittest.TestCase):
     def test_init_rejects_invalid_policy_and_request_metadata(self):
         self._setup_current_profile()
         from auditor.auditor_utils import encode
-        from auditor.experiment.experiment_service import ExperimentService
+        from auditor.experiment import ExperimentService
 
         p = self.profile
         for changes in (
@@ -145,7 +145,9 @@ class TestExperimentService(unittest.TestCase):
             dict(paid_budget=1),
         ):
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
-                ExperimentService(replace(p, policy=replace(p.policy, **changes)), self.experiment.method)
+                ExperimentService(
+                    replace(p, policy=replace(p.policy, **changes)), self.experiment.method
+                )
         for field, value in (
             ("reserved_tokens", True),
             ("request_bytes", 0),
@@ -164,7 +166,7 @@ class TestExperimentService(unittest.TestCase):
     def test_validate_plan_binds_order_coverage_and_source(self):
         self._setup_current_profile()
         from auditor.auditor_utils import encode
-        from auditor.experiment.experiment_service import ExperimentService
+        from auditor.experiment import ExperimentService
 
         profile = self.profile
         report = self.experiment.validate_plan()

@@ -2,7 +2,15 @@ import hashlib
 from datetime import datetime, timezone
 
 import pytest
-from auditor.auditor_utils import ValidationError, digest, encode, git_blob_digest, positive, require, utc
+from auditor.auditor_utils import (
+    ValidationError,
+    digest,
+    encode,
+    git_blob_digest,
+    positive,
+    require,
+    utc,
+)
 
 
 def test_canonical_encoding_preserves_exact_utf8_bytes():

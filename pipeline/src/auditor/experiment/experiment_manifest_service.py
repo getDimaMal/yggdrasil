@@ -258,7 +258,7 @@ class ExperimentManifestService:
                     isinstance(active_directory, str)
                     and re.fullmatch(
                         r"data/studies/[a-z0-9]+(?:-[a-z0-9]+)*/"
-                    r"experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
+                        r"experiments/[a-z0-9]+(?:-[a-z0-9]+)*",
                         active_directory,
                     )
                     and path == active_directory + "/profile.json",

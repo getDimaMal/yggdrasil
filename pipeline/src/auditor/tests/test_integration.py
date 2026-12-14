@@ -306,7 +306,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             files=files,
         )
         self.revision = seed.genesis
-        identity, config, runtime = ExperimentManifestService.load_infrastructure(trust, reviewed_revision=self.revision)
+        identity, config, runtime = ExperimentManifestService.load_infrastructure(
+            trust, reviewed_revision=self.revision
+        )
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(experiment=self.experiment, context=self.context)
         self.owner = OwnerService(self.store, experiment=self.experiment, context=self.context)

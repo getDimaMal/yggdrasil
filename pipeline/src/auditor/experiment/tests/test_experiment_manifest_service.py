@@ -33,7 +33,9 @@ class TestLoadInfrastructure(unittest.TestCase):
             path = Path(d) / "infrastructure.json"
             path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
             with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
-                ExperimentManifestService.load_infrastructure(replace(DEPLOYMENT, infrastructure_path=path))
+                ExperimentManifestService.load_infrastructure(
+                    replace(DEPLOYMENT, infrastructure_path=path)
+                )
 
     def test_rejects_retired_infrastructure_version(self):
         from auditor import compose_context
@@ -188,7 +190,9 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
                 self.subTest(key=key),
                 self.assertRaisesRegex(ValidationError, "infrastructure_schema"),
             ):
-                ExperimentManifestService.load_infrastructure(self.trust(doc), reviewed_revision="a" * 64)
+                ExperimentManifestService.load_infrastructure(
+                    self.trust(doc), reviewed_revision="a" * 64
+                )
 
     def test_rejects_non_experiment_ref_and_unbound_activation(self):
         for changes in (
@@ -199,7 +203,9 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
         ):
             doc = dict(self.doc, workflow=dict(self.doc["workflow"], **changes))
             with self.subTest(changes=changes), self.assertRaises(ValidationError):
-                ExperimentManifestService.load_infrastructure(self.trust(doc), reviewed_revision="a" * 64)
+                ExperimentManifestService.load_infrastructure(
+                    self.trust(doc), reviewed_revision="a" * 64
+                )
 
 
 class TestLoadProfile(unittest.TestCase):
@@ -416,9 +422,7 @@ class TestLoadProfile(unittest.TestCase):
                 raw = json.dumps(dict(self.fixture.document, **changes)).encode()
                 (root / self.entry["profile"]).write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    manifest_service.load_profile(
-                        self.entry["profile"], expected_blob=blob(raw)
-                    )
+                    manifest_service.load_profile(self.entry["profile"], expected_blob=blob(raw))
 
 
 class TestResolveValidators(unittest.TestCase):
