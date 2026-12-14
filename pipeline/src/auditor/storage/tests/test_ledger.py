@@ -4,10 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from auditor.models.integrity import ValidationError
 from auditor.services import planning
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import EXPERIMENT
+from core.integrity import ValidationError
 
 
 class TestAttemptLedger(unittest.TestCase):

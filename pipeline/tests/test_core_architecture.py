@@ -1,0 +1,71 @@
+"""Verify the independent core package boundaries and compatibility exports."""
+
+import ast
+import sys
+from pathlib import Path
+
+import data_paths
+import experiment_storage
+from auditor.models import integrity as legacy_integrity
+from core import data_registry, integrity
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+CORE = SRC / "core"
+
+
+def production_files(root):
+    return [path for path in root.rglob("*.py") if "tests" not in path.relative_to(root).parts]
+
+
+def test_core_depends_only_on_standard_library_and_its_own_owner():
+    for path in production_files(CORE):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                assert all(
+                    alias.name.split(".")[0] in sys.stdlib_module_names for alias in node.names
+                ), (path, node.names)
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    assert node.level == 1 and node.module, (path, node.module)
+                    assert (path.parent / (node.module + ".py")).is_file(), (path, node.module)
+                    assert all(alias.name != "*" for alias in node.names), path
+                else:
+                    assert (node.module or "").split(".")[0] in sys.stdlib_module_names, (
+                        path,
+                        node.module,
+                    )
+
+
+def test_production_uses_public_core_apis():
+    allowed = {"core.integrity": integrity.__all__, "core.data_registry": data_registry.__all__}
+    legacy = {"auditor.models.integrity", "data_paths", "experiment_storage"}
+
+    for path in production_files(SRC):
+        if path.is_relative_to(CORE):
+            continue
+
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and not node.level:
+                base = node.module or ""
+                assert base not in legacy, (path, base)
+
+                if base == "core" or base.startswith("core."):
+                    assert base in allowed, (path, base)
+                    assert all(alias.name in allowed[base] for alias in node.names), (path, base)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert alias.name not in legacy, (path, alias.name)
+                    assert not (alias.name == "core" or alias.name.startswith("core.")), (
+                        path,
+                        alias.name,
+                    )
+
+
+def test_legacy_imports_reference_the_same_implementations():
+    for module, public in (
+        (legacy_integrity, integrity),
+        (data_paths, data_registry),
+        (experiment_storage, data_registry),
+    ):
+        for name in module.__all__:
+            assert getattr(module, name) is getattr(public, name), (module, name)

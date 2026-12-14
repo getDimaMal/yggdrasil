@@ -13,7 +13,6 @@ from auditor.adapters.transport import _bounded_post
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.integrity import digest, encode, require
 from auditor.models.journal import initial_state
 from auditor.services import authorization, publication
 from auditor.services.experiment import Experiment
@@ -22,6 +21,7 @@ from auditor.storage.journal import GitJournal
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.profile_fixture import digest as fixture_digest
 from auditor.tests.profile_fixture import encode as fixture_encode
+from core.integrity import digest, encode, require
 
 # All shared execution tests use fabricated data, never a repository experiment.
 _PROFILE_DIRECTORY = tempfile.TemporaryDirectory()

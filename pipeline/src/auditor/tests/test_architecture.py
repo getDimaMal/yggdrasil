@@ -104,7 +104,8 @@ class TestArchitecture(unittest.TestCase):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
                         self.assertTrue(
-                            node.module == "itertools" or node.module.startswith("auditor.models."),
+                            node.module in {"itertools", "core.integrity"}
+                            or node.module.startswith("auditor.models."),
                             (name, node.module),
                         )
                     elif isinstance(node, ast.Import):
@@ -191,7 +192,15 @@ with ExitStack() as stack:
         importlib.import_module(name)
 """
         proc = subprocess.run(
-            [sys.executable, "-B", "-c", code, *sorted(production_modules())],
+            [
+                sys.executable,
+                "-B",
+                "-c",
+                code,
+                *sorted(production_modules()),
+                "core.integrity",
+                "core.data_registry",
+            ],
             env={**os.environ, "PYTHONPATH": str(ROOT.parent)},
             capture_output=True,
             text=True,

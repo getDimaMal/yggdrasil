@@ -5,7 +5,6 @@ from pathlib import Path
 
 # Fabricated launch metadata, not execution authority.
 from auditor.adapters import github
-from auditor.models.integrity import ValidationError
 from auditor.services import publication
 from auditor.tests.fixtures import (
     ACTOR,
@@ -16,6 +15,7 @@ from auditor.tests.fixtures import (
     REPOSITORY,
     ExecutionFixture,
 )
+from core.integrity import ValidationError
 
 MESSAGE = "test: activate reviewed batch"
 CONTEXT = replace(IDENTITY, workflow_path=".github/workflows/test-fixture.yml")

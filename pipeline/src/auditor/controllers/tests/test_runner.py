@@ -1,8 +1,8 @@
 import unittest
 
 from auditor.models.context import ExecutionContext
-from auditor.models.integrity import ValidationError
 from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+from core.integrity import ValidationError
 
 
 class TestMain(unittest.TestCase):

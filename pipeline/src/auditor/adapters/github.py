@@ -12,13 +12,13 @@ from pathlib import Path
 
 from auditor.models.context import ExecutionTrust
 from auditor.models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS, WorkflowIdentity
-from auditor.models.integrity import HEX, ValidationError, digest, encode, require
 from auditor.models.journal import (
     OBSERVATION_FIELDS,
     OBSERVATION_STATUS_FIELDS,
     validate_terminal_observation,
 )
 from auditor.models.receipts import MAX_RESULT_BYTES
+from core.integrity import HEX, ValidationError, digest, encode, require
 
 
 def _observed_id(value):

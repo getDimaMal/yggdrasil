@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 
-from data_paths import load_inventory, path_index, resolve_data_path
+from core.data_registry import load_inventory, path_index, resolve_data_path
 
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.context import ExecutionTrust
@@ -24,7 +24,7 @@ from auditor.models.infrastructure import (
     TransportPolicy,
     WorkflowIdentity,
 )
-from auditor.models.integrity import HEX, ID, ValidationError, digest, encode, require
+from core.integrity import HEX, ID, ValidationError, digest, encode, require
 
 
 def _unique_object(pairs):

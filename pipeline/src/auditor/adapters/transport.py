@@ -17,8 +17,8 @@ from auditor.models.infrastructure import (
     PROCESS_EXIT_GRACE_SECONDS,
     TransportPolicy,
 )
-from auditor.models.integrity import ValidationError, require
 from auditor.models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
+from core.integrity import ValidationError, require
 
 CURL = "/usr/bin/curl"
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}

@@ -6,7 +6,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 from auditor.adapters import learning_commons as source
-from auditor.models.integrity import ValidationError
+from core.integrity import ValidationError
 
 
 class Response(BytesIO):

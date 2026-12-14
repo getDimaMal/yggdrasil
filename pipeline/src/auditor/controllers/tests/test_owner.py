@@ -3,10 +3,10 @@ from dataclasses import replace
 
 from auditor.controllers.owner import OwnerController
 from auditor.models.context import ExecutionContext
-from auditor.models.integrity import ValidationError
 from auditor.services.owner import compose_journal as configured_store
 from auditor.storage.journal import GitJournal
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE
+from core.integrity import ValidationError
 
 
 class TestOwnerController(unittest.TestCase):

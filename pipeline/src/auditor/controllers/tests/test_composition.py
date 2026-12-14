@@ -8,7 +8,6 @@ from auditor import compose_context, compose_experiment
 from auditor.controllers.owner import OwnerController
 from auditor.models.context import ExecutionContext
 from auditor.models.experiment import ExperimentProfile
-from auditor.models.integrity import ValidationError
 from auditor.protocols import academic_alignment
 from auditor.services.owner import compose_journal as configured_store
 from auditor.tests.fixtures import (
@@ -22,6 +21,7 @@ from auditor.tests.fixtures import (
     STORAGE,
 )
 from auditor.tests.profile_fixture import ProfileFixture, blob, encode
+from core.integrity import ValidationError
 
 
 class TestComposeContext(unittest.TestCase):

@@ -4,8 +4,8 @@ import re
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from auditor.models.integrity import ValidationError
 from auditor.models.wire import REASONING_WIRE, WIRE_PROTOCOLS
+from core.integrity import ValidationError
 
 
 @dataclass(frozen=True)

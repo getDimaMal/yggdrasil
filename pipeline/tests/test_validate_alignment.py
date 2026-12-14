@@ -8,9 +8,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from auditor.models.context import ExecutionTrust
-from auditor.models.integrity import ValidationError, digest, encode
 from auditor.tests.fixtures import IDENTITY, RUNTIME
 from auditor.tests.profile_fixture import ProfileFixture
+from core.integrity import ValidationError, digest, encode
 from validate_alignment import validate
 
 

@@ -10,9 +10,9 @@ from pathlib import Path
 
 from auditor.controllers.composition import compose_active_experiment
 from auditor.models.context import ExecutionTrust
-from auditor.models.integrity import require
 from auditor.protocols import academic_alignment
 from auditor.services.owner import compose_journal
+from core.integrity import require
 
 
 def validate(*, repository_root, deployment, reviewed_revision):

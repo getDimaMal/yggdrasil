@@ -4,8 +4,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from data_paths import load_inventory, resolve_data_path
-from experiment_storage import finalize_experiment, object_sha256, stored_json, verify_experiment
+from core.data_registry import (
+    finalize_experiment,
+    load_inventory,
+    object_sha256,
+    resolve_data_path,
+    stored_json,
+    verify_experiment,
+)
 
 
 class TestExperimentStorage(unittest.TestCase):

@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Callable
 
 from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.integrity import HEX, ValidationError, digest, encode, require, utc
 from auditor.models.journal import (
     close_batch,
     index_state,
@@ -24,7 +23,8 @@ from auditor.models.journal import (
     verify_transition,
 )
 from auditor.models.receipts import MAX_RESULT_BYTES
-from experiment_storage import MAX_ARTIFACT_BYTES, finalize_experiment
+from core.data_registry import MAX_ARTIFACT_BYTES, finalize_experiment
+from core.integrity import HEX, ValidationError, digest, encode, require, utc
 
 FILE = "reservations.json"
 PROFILE_FILE = "profile.json"

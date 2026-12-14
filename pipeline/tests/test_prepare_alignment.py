@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from auditor.models.integrity import ValidationError, digest, encode
+from core.integrity import ValidationError, digest, encode
 from prepare_alignment import prepare, project_tasks
 
 

@@ -6,11 +6,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from auditor.models.context import ExecutionTrust
-from auditor.models.integrity import ValidationError, digest, encode
 from auditor.models.journal import initial_state
 from auditor.services import authorization
 from auditor.services.authorization import require_reviewed_profile
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, PROFILE_BLOB, ExecutionFixture
+from core.integrity import ValidationError, digest, encode
 
 
 class TestRequireReviewedProfile(unittest.TestCase):
@@ -81,9 +81,9 @@ class TestPlanFromApproval(unittest.TestCase):
         self._setup_current_profile()
         from dataclasses import replace
 
-        from auditor.models.integrity import encode
         from auditor.services.authorization import plan_from_approval
         from auditor.tests.fixtures import IDENTITY, approval_record
+        from core.integrity import encode
 
         policy = self.profile.policy
         identity = replace(

@@ -6,7 +6,6 @@ from dataclasses import replace
 from auditor.adapters.transport import TransportHTTPError, _bounded_post
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.infrastructure import TransportPolicy
-from auditor.models.integrity import ValidationError, digest, encode
 from auditor.models.requests import PreparedRequest
 from auditor.models.wire import RESPONSE_LIMIT
 from auditor.tests.fixtures import (
@@ -18,6 +17,7 @@ from auditor.tests.fixtures import (
     envelope,
     post_synthetic,
 )
+from core.integrity import ValidationError, digest, encode
 
 
 def fixture_requests():

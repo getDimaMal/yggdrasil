@@ -6,9 +6,9 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.models.integrity import ValidationError
 from auditor.tests.readiness_cli import registered_profile, verify_profile
-from experiment_storage import finalize_experiment
+from core.data_registry import finalize_experiment
+from core.integrity import ValidationError
 
 
 class TestRegisteredProfile(unittest.TestCase):

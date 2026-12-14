@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 
-from auditor.models.integrity import ValidationError, digest
+from core.integrity import ValidationError, digest
 
 
 class TestComposeJournal(unittest.TestCase):
@@ -44,9 +44,9 @@ class TestComposeJournal(unittest.TestCase):
 
         from auditor.controllers.owner import OwnerController
         from auditor.models.context import ExecutionContext
-        from auditor.models.integrity import encode
         from auditor.services.owner import compose_journal
         from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
+        from core.integrity import encode
 
         raw = encode(
             {

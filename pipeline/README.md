@@ -8,10 +8,12 @@ Supports preparation of research inputs, provisional scientific review and bound
 |---|---|
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
 | [`src/auditor/`](src/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
-| [`src/experiment_storage.py`](src/experiment_storage.py) | Finalize reviewed experiment data and verify local inventories |
-| `src/data_paths.py` | Resolve registered data locations |
+| [`src/core/integrity/`](src/core/integrity/) | Canonical serialization, digest and validation primitives |
+| [`src/core/data_registry/`](src/core/data_registry/) | Registered data paths, local inventories and reviewed artifact finalization |
 | `src/validate_alignment.py` | Offline candidate verification |
 | `tests/` | Pipeline tests |
+
+Core packages are independent of Auditor and expose explicit APIs through `__init__.py`. Import `core.integrity` and `core.data_registry` with `pipeline/src` on the Python path. The existing top-level registry/storage modules and `auditor.models.integrity` are compatibility re-exports only. Canonical request encoding, stored JSON and object digests retain distinct byte contracts. Core unit tests live with their owners; inventory and retained evidence integration tests remain in `tests/`.
 
 ## Verify (offline)
 

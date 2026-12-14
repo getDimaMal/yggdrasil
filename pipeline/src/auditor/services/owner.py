@@ -14,7 +14,6 @@ from auditor.adapters.github import observe_workflow, verify_observation_continu
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.integrity import require
 from auditor.models.journal import close_batch
 from auditor.models.receipts import RESULT_SCHEMA
 from auditor.services.authorization import (
@@ -38,6 +37,7 @@ from auditor.services.publication import (
     validate_live_bundle,
 )
 from auditor.storage.journal import GitJournal, JournalChecks
+from core.integrity import require
 
 
 @dataclass(frozen=True)

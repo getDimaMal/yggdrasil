@@ -5,10 +5,10 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
 
-from auditor.models.integrity import ValidationError
 from auditor.models.journal import append_validated_plan, close_batch, index_state, initial_state
 from auditor.services import planning
 from auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
+from core.integrity import ValidationError
 
 
 class TestAppendValidatedPlan(unittest.TestCase):

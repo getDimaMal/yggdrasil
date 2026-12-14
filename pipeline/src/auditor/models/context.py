@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from auditor.models.infrastructure import JournalConfiguration, RuntimePolicy, WorkflowIdentity
-from auditor.models.integrity import HEX, require
+from core.integrity import HEX, require
 
 
 @dataclass(frozen=True)

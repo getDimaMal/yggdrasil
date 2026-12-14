@@ -9,7 +9,6 @@ from threading import Barrier
 from unittest.mock import patch
 
 from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.integrity import ValidationError, digest, encode
 from auditor.models.journal import initial_state
 from auditor.services.authorization import activation_message, live_activation
 from auditor.services.owner import observed_claim_candidate, reservation_candidate
@@ -23,6 +22,7 @@ from auditor.tests.fixtures import (
     init_experiment_journal,
     workflow_records,
 )
+from core.integrity import ValidationError, digest, encode
 
 
 class TestGitJournal(unittest.TestCase):

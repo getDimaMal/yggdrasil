@@ -8,10 +8,10 @@ from auditor.adapters.github import (
     encode_receipt_lines,
     verify_observation_continuity,
 )
-from auditor.models.integrity import HEX, digest, encode, require, utc
 from auditor.models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
 from auditor.models.wire import receipt_usage_counts
 from auditor.services.planning import verify_transition
+from core.integrity import HEX, digest, encode, require, utc
 
 
 def _validate_bundle(bundle, batch, claim_commit, *, experiment, academic_prepared, live=False):

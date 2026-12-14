@@ -5,7 +5,6 @@ from dataclasses import replace
 from pathlib import Path
 
 from auditor.manifests import _resolve_validators, load_infrastructure, load_profile
-from auditor.models.integrity import ValidationError, digest
 from auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,
@@ -18,6 +17,7 @@ from auditor.tests.fixtures import (
     profile_checkout,
     profile_document,
 )
+from core.integrity import ValidationError, digest
 
 
 class TestLoadInfrastructure(unittest.TestCase):

@@ -1,9 +1,9 @@
 """Public owner commands; all lifecycle decisions belong to the application service."""
 
 from auditor.models.context import ExecutionContext
-from auditor.models.integrity import require
 from auditor.services.experiment import Experiment
 from auditor.services.owner import OwnerService
+from core.integrity import require
 
 
 class OwnerController:

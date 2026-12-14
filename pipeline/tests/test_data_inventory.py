@@ -4,8 +4,13 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 
-from data_paths import MANIFEST, load_inventory, path_index, resolve_data_path
-from experiment_storage import verify_experiment
+from core.data_registry import (
+    MANIFEST,
+    load_inventory,
+    path_index,
+    resolve_data_path,
+    verify_experiment,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 

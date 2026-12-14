@@ -10,7 +10,7 @@ import json
 from datetime import datetime, timezone
 
 from auditor.models.experiment import MAX_BATCH_REQUESTS
-from auditor.models.integrity import HEX, ID, digest, encode, positive, require, utc
+from core.integrity import HEX, ID, digest, encode, positive, require, utc
 
 SCHEMA = "reservation-journal"
 VERSION = 2

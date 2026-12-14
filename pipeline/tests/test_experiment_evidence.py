@@ -5,7 +5,7 @@ from pathlib import Path
 
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.protocols import academic_alignment
-from data_paths import load_inventory
+from core.data_registry import load_inventory
 
 ROOT = Path(__file__).resolve().parents[2]
 
