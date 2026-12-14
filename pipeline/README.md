@@ -7,12 +7,15 @@ Supports preparation of research inputs, provisional scientific review and bound
 | Path | Responsibility |
 |---|---|
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
-| [`src/auditor/`](src/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
+| [`src/features/auditor/`](src/features/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
 | [`src/features/inventory/`](src/features/inventory/) | Registered data paths, local inventories and reviewed artifact finalization |
 | `src/validate_alignment.py` | Offline candidate verification |
+| `src/pipeline_composition.py` | Compose Inventory and Auditor through explicit feature APIs |
+| `src/owner_controller.py`, `src/runner_controller.py` | Pipeline lifecycle entry points |
+| `src/auditor/` | Compatibility entry points and byte-pinned scientific protocol document |
 | `tests/` | Pipeline tests |
 
-The inventory feature is independent of Auditor. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests and repository inventory integrity checks live with the inventory owner; cross-module retained evidence checks remain in `pipeline/tests/`.
+Inventory and Auditor are independent functional features. Pipeline composition owns cross-feature wiring, including inventory-backed manifest access and finalized evidence verification. The existing runner and readiness module paths and pinned protocol path remain compatibility contracts. The inventory feature is independent of Auditor. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests and repository inventory integrity checks live with the inventory owner; cross-module retained evidence checks remain in `pipeline/tests/`.
 
 ## Verify (offline)
 
@@ -55,7 +58,7 @@ Use a new output file. Record input/output hashes and field mapping; pin the tas
 
 ## Auditor verification and execution
 
-See the [Auditor README](src/auditor/README.md) for composition, contracts, safety limits, the execution lifecycle and testing. Live execution requires fresh review and approval; completed experiments cannot be replayed.
+See the [Auditor README](src/features/auditor/README.md) for composition, contracts, safety limits, the execution lifecycle and testing. Live execution requires fresh review and approval; completed experiments cannot be replayed.
 
 ## Data and evidence
 

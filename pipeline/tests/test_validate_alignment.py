@@ -7,10 +7,10 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.models.context import ExecutionTrust
-from auditor.tests.fixtures import IDENTITY, RUNTIME
-from auditor.tests.profile_fixture import ProfileFixture
+from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.models.context import ExecutionTrust
+from features.auditor.tests.fixtures import IDENTITY, RUNTIME
+from features.auditor.tests.profile_fixture import ProfileFixture
 from validate_alignment import validate
 
 
@@ -50,7 +50,7 @@ class TestValidate(unittest.TestCase):
 
     def test_reports_metadata_without_journal_access_or_authority(self):
         with patch(
-            "auditor.journal.journal_storage.JournalStorage._run_git",
+            "features.auditor.journal.journal_storage.JournalStorage._run_git",
             side_effect=AssertionError("journal access"),
         ):
             result = self.validate_candidate()

@@ -21,7 +21,7 @@ These principles describe the intended direction, not a claim that the complete 
 | --- | --- |
 | Atlas | Interactive graph and table for exploring a knowledge map. |
 | [Knowledge Pipeline](pipeline/README.md) | Source acquisition, candidate retrieval and research data preparation. |
-| [Auditor](pipeline/src/auditor/README.md) | Scientific review, bounded execution and evidence verification within the pipeline. |
+| [Auditor](pipeline/src/features/auditor/README.md) | Scientific review, bounded execution and evidence verification within the pipeline. |
 | [Data](data/README.md) | Source metadata, versions, research evidence and checksums. |
 
 The Atlas currently consumes synthetic demonstration data. The pipeline and auditor operate separately; integration of research results into the canonical graph is not implemented. Live experiments require separate owner authorization.
@@ -147,7 +147,7 @@ python3 scripts/check_pages_artifact.py
 
 The pipeline supports preparation of research inputs, provisional scientific review and bounded experiment execution. The auditor compares requirements using multiple models; neither candidates nor review decisions automatically change canonical knowledge.
 
-See the [Pipeline README](pipeline/README.md) for components, offline verification, network reconstruction and task preparation, and the [Auditor README](pipeline/src/auditor/README.md) for architecture, contracts, execution safety and testing.
+See the [Pipeline README](pipeline/README.md) for components, offline verification, network reconstruction and task preparation, and the [Auditor README](pipeline/src/features/auditor/README.md) for architecture, contracts, execution safety and testing.
 
 ## Development and Releases
 
@@ -176,4 +176,4 @@ The permanent `dev` branch is the integration branch; `main` is reserved for app
 | [Publish · Atlas demo](.github/workflows/pages.yml) | Build and deploy the demonstration site from dev |
 | [Auditor experiment execution](.github/workflows/auditor-execution.yml) | Separately authorized execution on a protected experiment ref |
 
-The application CI and Pages publisher share the [Atlas build action](.github/actions/build-atlas/action.yml); publication permissions remain confined to the separate deployment job. Keep workflow files functional rather than experiment-specific. Orchestration calls existing commands; application logic belongs to its owning component. Review triggers, permissions, required checks and protected Environment bindings before replacing a workflow. Preserve unique scientific evidence in its owning inventory before retiring any scenario. See [Auditor execution safety](pipeline/src/auditor/README.md#execution-safety).
+The application CI and Pages publisher share the [Atlas build action](.github/actions/build-atlas/action.yml); publication permissions remain confined to the separate deployment job. Keep workflow files functional rather than experiment-specific. Orchestration calls existing commands; application logic belongs to its owning component. Review triggers, permissions, required checks and protected Environment bindings before replacing a workflow. Preserve unique scientific evidence in its owning inventory before retiring any scenario. See [Auditor execution safety](pipeline/src/features/auditor/README.md#execution-safety).

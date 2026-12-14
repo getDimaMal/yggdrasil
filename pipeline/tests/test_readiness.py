@@ -6,8 +6,8 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.auditor_utils import ValidationError
-from auditor.tests.readiness_cli import registered_profile, verify_profile
+from features.auditor.auditor_utils import ValidationError
+from features.features.auditor.tests.readiness_cli import registered_profile, verify_profile
 from features.inventory import DataInventoryService, ExperimentInventoryService
 
 
@@ -39,7 +39,7 @@ class TestRegisteredProfile(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch(
-                "auditor.experiment.LearningCommonsAdapter.stream_source",
+                "features.auditor.experiment.LearningCommonsAdapter.stream_source",
                 side_effect=AssertionError("network"),
             ) as stream,
         ):

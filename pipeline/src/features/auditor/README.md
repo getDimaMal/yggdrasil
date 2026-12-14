@@ -1,10 +1,10 @@
 # Auditor
 
-The auditor performs scientific review and bounded experiment execution. The current method is [academic alignment v2](protocols/academic_alignment.json): compare ordered requirements in context and produce provisional, evidence-linked decisions. Agreement between models does not establish scientific truth or change the canonical graph.
+The auditor performs scientific review and bounded experiment execution. The current method is [academic alignment v2](../../auditor/protocols/academic_alignment.json): compare ordered requirements in context and produce provisional, evidence-linked decisions. Agreement between models does not establish scientific truth or change the canonical graph.
 
 ## Architecture
 
-A modular monolith with explicit composition:
+A modular monolith with explicit composition. Pipeline composition supplies repository-bound inventory operations; this feature never imports Inventory or Pipeline implementation.
 
 | Path | Responsibility |
 |---|---|
@@ -16,12 +16,14 @@ A modular monolith with explicit composition:
 | `owner_service.py` | Owner lifecycle orchestration |
 | `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
 | `auditor_composition.py` | Composes experiment inputs, planning, authorization, reviewed journal, execution, owner service and evidence verification |
-| `controllers/` | Owner commands and runner entry point |
+| `../../owner_controller.py`, `../../runner_controller.py` | Pipeline-owned owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
 Models and protocols are pure. `ExperimentService` receives the scientific method and source operations explicitly; `ExperimentManifestService` receives a repository-bound inventory from composition. `LearningCommonsAdapter` is a transitional source-specific reader for reconstruction of the existing pinned experiments; it accepts an injected opener. It is not a permanent scientific Auditor responsibility. The current reader and verification safeguards remain required by the existing experiment contracts. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
 
 The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are not supported by the current implementation.
+
+The original `pipeline/src/auditor/protocols/academic_alignment.json` path is retained verbatim for registered input pins. The existing `auditor.controllers.runner`, `auditor.controllers.owner` and `auditor.tests.readiness_cli` entry points delegate to the relocated implementation.
 
 ## Manifests and independent trust
 
@@ -49,7 +51,7 @@ Profile, protocol and rights documents use SHA-256 Git blob digests (including t
 - `compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)`
 - `compose_context(deployment=..., reviewed_revision=...)` takes an `ExecutionTrust` with the absolute infrastructure path, infrastructure digest, profile blob and credential reference.
 - `compose_active_experiment(repository_root=..., deployment=..., reviewed_revision=..., method=...)` derives the active profile path from the independently pinned infrastructure. The offline candidate CLI `pipeline/src/validate_alignment.py` uses the same composition; it takes `--infrastructure`, `--infrastructure-sha256`, `--profile-blob`, `--credential-ref` and `--revision`, without a separate profile path.
-- `auditor_composition.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
+- `pipeline_composition.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
 - `compose_owner(store, experiment=..., context=...)` constructs `OwnerService` with shared planning and authorization instances and independently reviewed journal checks. `OwnerController` delegates through this composition boundary. Functional services do not import composition.
 - `compose_runner(experiment)` constructs `ExecutionRunnerService` with shared planning, authorization and execution dependencies, including profile checks and journal composition. The protected `controllers.runner` entry point retains its interface.
 - Execution owns the local ledger, transport and receipt processing. Its journal plan validator and observation rules are injected from the common Auditor composition; execution does not import experiment or journal implementations.
@@ -100,7 +102,7 @@ A claimed batch without a valid receipt can close at expiry, or earlier as `unkn
 
 ### Protected workflow deployment
 
-The [Auditor execution workflow](../../../.github/workflows/auditor-execution.yml) is triggered only by a first-attempt owner push adding the activation marker to a flat `experiment/*` ref. Ordinary CI remains offline. The `ai-auditor` Environment must restrict deployments to the experiment branch group, require owner approval and deny unauthorized bypass. Before any separately approved live experiment, independently configure these Environment variables:
+The [Auditor execution workflow](../../../../.github/workflows/auditor-execution.yml) is triggered only by a first-attempt owner push adding the activation marker to a flat `experiment/*` ref. Ordinary CI remains offline. The `ai-auditor` Environment must restrict deployments to the experiment branch group, require owner approval and deny unauthorized bypass. Before any separately approved live experiment, independently configure these Environment variables:
 
 | Variable | Required value |
 |---|---|
