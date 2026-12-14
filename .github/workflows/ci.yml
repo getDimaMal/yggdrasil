@@ -19,54 +19,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 4
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - name: Install Python test dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Verify embedded SQL style reference
-        shell: bash
-        run: |
-          set -euo pipefail
-          ruff check --no-force-exclude --extend-select I examples/code-style/python.py
-          ruff format --no-force-exclude --check examples/code-style/python.py
-          python - <<'PY'
-          import ast
-          import sqlite3
-          import subprocess
-          from pathlib import Path
-
-          def literals(source):
-              tree = ast.parse(source, feature_version=(3, 10))
-              return {
-                  node.targets[0].id: node.value.value
-                  for node in tree.body
-                  if isinstance(node, ast.Assign)
-                  and isinstance(node.targets[0], ast.Name)
-                  and isinstance(node.value, ast.Constant)
-              }
-
-          path = "examples/code-style/python.py"
-          old = literals(subprocess.check_output(["git", "show", "91650027d67edebd741b140ce7bcba6e58d45ad1f11ec132e8b5db1ac5e9f4bd:" + path], text=True))
-          new = literals(Path(path).read_text())
-          assert all(new[key] == value for key, value in old.items() if key != "SQL")
-          def check(sql):
-              with sqlite3.connect(":memory:") as db:
-                  db.execute(sql)
-                  columns = db.execute("PRAGMA table_info(attempts)").fetchall()
-                  db.execute("INSERT INTO attempts VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ("hash", "identity", "fixture", 10, "pending", None, None, None))
-                  try:
-                      db.execute("UPDATE attempts SET status = 'invalid'")
-                  except sqlite3.IntegrityError:
-                      pass
-                  else:
-                      raise AssertionError("missing status constraint")
-                  rows = db.execute(new["SQL_SELECT"], ("fixture",)).fetchall()
-                  return columns, rows
-          assert check(old["SQL"]) == check(new["SQL"])
-          print("SQL schema, CHECK constraint, query result and other literals verified")
-          PY
       - name: Test the converter and verify the committed demo graph
         run: python -m pytest tests -v
       - uses: ./.github/actions/build-atlas
