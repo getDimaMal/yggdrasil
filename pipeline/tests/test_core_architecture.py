@@ -6,8 +6,9 @@ from pathlib import Path
 
 import data_paths
 import experiment_storage
+from auditor import auditor_utils
 from auditor.models import integrity as legacy_integrity
-from core import data_registry, integrity
+from core import data_registry
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 CORE = SRC / "core"
@@ -36,7 +37,7 @@ def test_core_depends_only_on_standard_library_and_its_own_owner():
 
 
 def test_production_uses_public_core_apis():
-    allowed = {"core.integrity": integrity.__all__, "core.data_registry": data_registry.__all__}
+    allowed = {"core.data_registry": data_registry.__all__}
     legacy = {"auditor.models.integrity", "data_paths", "experiment_storage"}
 
     for path in production_files(SRC):
@@ -62,7 +63,7 @@ def test_production_uses_public_core_apis():
 
 def test_legacy_imports_reference_the_same_implementations():
     for module, public in (
-        (legacy_integrity, integrity),
+        (legacy_integrity, auditor_utils),
         (data_paths, data_registry),
         (experiment_storage, data_registry),
     ):

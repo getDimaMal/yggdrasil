@@ -5,8 +5,8 @@ import re
 from pathlib import Path, PurePosixPath
 
 from core.data_registry import load_inventory, path_index, resolve_data_path
-from core.integrity import HEX, ID, ValidationError, digest, encode, require
 
+from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, require
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.context import ExecutionTrust
 from auditor.models.experiment import (

@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from auditor.auditor_utils import ValidationError, encode, require, utc
 from auditor.adapters.transport import KEY_PATTERN, _bounded_post, _curl_version
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
@@ -28,7 +29,6 @@ from auditor.services.execution import _execute_batch, verify_plan
 from auditor.services.owner import compose_journal
 from auditor.services.planning import reconstruct
 from auditor.services.publication import receipt_lines
-from core.integrity import ValidationError, encode, require, utc
 
 # Only reviewed, constant diagnostic codes may leave the runner. Never
 # serialize arbitrary exception messages, tracebacks, paths or provider data.

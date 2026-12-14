@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from auditor.auditor_utils import ValidationError, digest, encode, utc
 from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
 from auditor.manifests import load_infrastructure
@@ -35,7 +36,6 @@ from auditor.tests.fixtures import (
 )
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.rehearsal import rehearsal_store, reserve_frozen_local
-from core.integrity import ValidationError, digest, encode, utc
 
 
 class TestMockTransport(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""Canonical serialization and validation primitives shared by Pipeline components."""
+"""Shared Auditor serialization, hashing and validation utilities."""
 
 import hashlib
 import json

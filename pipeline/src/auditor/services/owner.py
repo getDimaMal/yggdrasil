@@ -10,6 +10,7 @@ No CLI accepts an arbitrary log file as an execution authorization.
 import secrets
 from dataclasses import dataclass
 
+from auditor.auditor_utils import require
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext
@@ -37,7 +38,6 @@ from auditor.services.publication import (
     validate_live_bundle,
 )
 from auditor.storage.journal import GitJournal, JournalChecks
-from core.integrity import require
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,8 @@
 import unittest
 
+from auditor.auditor_utils import ValidationError
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.tests.fixtures import EXPERIMENT, MODELS, PROTOCOL, PROVIDERS
-from core.integrity import ValidationError
 
 
 class TestParseCatalog(unittest.TestCase):

@@ -8,6 +8,7 @@ A modular monolith with explicit composition:
 
 | Path | Responsibility |
 |---|---|
+| `auditor_utils.py` | Shared Auditor serialization, hashing and validation utilities; preserves canonical request bytes |
 | `models/` | Pure contracts, validation, identities, wire and journal state |
 | `manifests.py` | Load and verify pinned inputs and infrastructure |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |

@@ -1,5 +1,5 @@
-"""Compatibility exports for the relocated integrity primitives."""
+"""Compatibility exports for the Auditor utilities."""
 
-from core.integrity import HEX, ID, ValidationError, digest, encode, positive, require, utc
+from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, positive, require, utc
 
 __all__ = ["HEX", "ID", "ValidationError", "digest", "encode", "positive", "require", "utc"]

@@ -7,8 +7,8 @@ No file, network, provider selection, resource or experiment dependencies.
 
 from itertools import combinations
 
+from auditor.auditor_utils import ValidationError, digest, encode, require
 from auditor.models.wire import FAILURES
-from core.integrity import ValidationError, digest, encode, require
 
 PROTOCOL_ID = "academic-alignment-v2"
 PROTOCOL_VERSION = 2

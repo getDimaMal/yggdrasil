@@ -24,6 +24,7 @@ class TestArchitecture(unittest.TestCase):
         modules = production_modules()
         graph = {}
         allowed = {
+            "auditor_utils": set(),
             "models": {"models"},
             "manifests": {"models", "manifests"},
             "adapters": {"models", "manifests", "adapters"},
@@ -52,7 +53,7 @@ class TestArchitecture(unittest.TestCase):
             deps = self._module_dependencies(name, path, modules)
             owner = name.split(".")[1]
             for dep in deps:
-                self.assertIn(dep.split(".")[1], allowed[owner], (name, dep))
+                self.assertIn(dep.split(".")[1], allowed[owner] | {"auditor_utils"}, (name, dep))
             graph[name] = deps
         visiting, visited = set(), set()
 
@@ -104,7 +105,7 @@ class TestArchitecture(unittest.TestCase):
                 for node in ast.walk(parsed):
                     if isinstance(node, ast.ImportFrom):
                         self.assertTrue(
-                            node.module in {"itertools", "core.integrity"}
+                            node.module in {"itertools", "auditor.auditor_utils"}
                             or node.module.startswith("auditor.models."),
                             (name, node.module),
                         )
@@ -198,7 +199,6 @@ with ExitStack() as stack:
                 "-c",
                 code,
                 *sorted(production_modules()),
-                "core.integrity",
                 "core.data_registry",
             ],
             env={**os.environ, "PYTHONPATH": str(ROOT.parent)},

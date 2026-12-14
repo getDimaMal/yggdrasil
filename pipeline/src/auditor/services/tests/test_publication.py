@@ -2,10 +2,10 @@ import unittest
 from copy import deepcopy
 from functools import partial
 
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.adapters import github
 from auditor.services import publication
 from auditor.tests.fixtures import EXPERIMENT, IDENTITY, ExecutionFixture, reviewed_journal
-from core.integrity import ValidationError, digest, encode
 
 
 class TestBuildPublication(unittest.TestCase):

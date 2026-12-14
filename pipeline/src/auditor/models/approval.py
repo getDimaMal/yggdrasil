@@ -1,6 +1,6 @@
 """Profile-bound owner approval metadata contract."""
 
-from core.integrity import HEX, require
+from auditor.auditor_utils import HEX, require
 
 OWNER_APPROVAL_SCHEMA = "owner-approval"
 OWNER_APPROVAL_VERSION = 2

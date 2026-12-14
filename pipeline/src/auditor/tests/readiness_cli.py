@@ -4,8 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
+from auditor.auditor_utils import digest, encode, require
 from core.data_registry import load_inventory, verify_experiment
-from core.integrity import digest, encode, require
 
 ROOT = Path(__file__).resolve().parents[4]
 

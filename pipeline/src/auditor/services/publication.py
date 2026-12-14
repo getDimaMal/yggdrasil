@@ -3,6 +3,7 @@
 import json
 from datetime import datetime, timezone
 
+from auditor.auditor_utils import HEX, digest, encode, require, utc
 from auditor.adapters.github import (
     decode_receipt_lines,
     encode_receipt_lines,
@@ -11,7 +12,6 @@ from auditor.adapters.github import (
 from auditor.models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
 from auditor.models.wire import receipt_usage_counts
 from auditor.services.planning import verify_transition
-from core.integrity import HEX, digest, encode, require, utc
 
 
 def _validate_bundle(bundle, batch, claim_commit, *, experiment, academic_prepared, live=False):

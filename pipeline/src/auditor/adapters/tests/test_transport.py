@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.adapters.transport import TransportHTTPError, _bounded_post
 from auditor.models.catalog import parse_catalog, resolve_validator
 from auditor.models.infrastructure import TransportPolicy
@@ -17,7 +18,6 @@ from auditor.tests.fixtures import (
     envelope,
     post_synthetic,
 )
-from core.integrity import ValidationError, digest, encode
 
 
 def fixture_requests():

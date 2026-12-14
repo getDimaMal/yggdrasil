@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from auditor.auditor_utils import HEX, ValidationError, digest, encode, positive, require
 from auditor.models.experiment import (
     MAX_BATCH_REQUESTS,
     MIN_REQUEST_SPACING_SECONDS,
@@ -16,7 +17,6 @@ from auditor.models.receipts import ReceiptContext
 from auditor.models.requests import PreparedRequest
 from auditor.models.wire import build_request
 from auditor.models.wire import normalize as normalize_response
-from core.integrity import HEX, ValidationError, digest, encode, positive, require
 
 
 @dataclass(frozen=True)

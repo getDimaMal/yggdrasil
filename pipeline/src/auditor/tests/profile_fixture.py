@@ -4,9 +4,9 @@ import hashlib
 import json
 from pathlib import Path
 
+from auditor.auditor_utils import require
 from auditor import compose_experiment
 from auditor.protocols import academic_alignment
-from core.integrity import require
 
 # Reviewed control vectors, independently calculated with Python's json and
 # hashlib from the v2 scientific document and explicit fixture request bodies.

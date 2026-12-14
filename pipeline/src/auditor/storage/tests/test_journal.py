@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.models.infrastructure import JournalConfiguration
 from auditor.models.journal import initial_state
 from auditor.services.authorization import activation_message, live_activation
@@ -22,7 +23,6 @@ from auditor.tests.fixtures import (
     init_experiment_journal,
     workflow_records,
 )
-from core.integrity import ValidationError, digest, encode
 
 
 class TestGitJournal(unittest.TestCase):

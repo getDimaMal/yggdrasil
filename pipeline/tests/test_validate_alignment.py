@@ -7,10 +7,10 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.models.context import ExecutionTrust
 from auditor.tests.fixtures import IDENTITY, RUNTIME
 from auditor.tests.profile_fixture import ProfileFixture
-from core.integrity import ValidationError, digest, encode
 from validate_alignment import validate
 
 

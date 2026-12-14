@@ -9,6 +9,7 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
+from auditor.auditor_utils import digest, encode, require
 from auditor.adapters.transport import _bounded_post
 from auditor.manifests import load_infrastructure
 from auditor.models.context import ExecutionContext, ExecutionTrust
@@ -21,7 +22,6 @@ from auditor.storage.journal import GitJournal
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.profile_fixture import digest as fixture_digest
 from auditor.tests.profile_fixture import encode as fixture_encode
-from core.integrity import digest, encode, require
 
 # All shared execution tests use fabricated data, never a repository experiment.
 _PROFILE_DIRECTORY = tempfile.TemporaryDirectory()

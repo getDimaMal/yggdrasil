@@ -6,8 +6,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.tests.fixtures import EXPERIMENT, RESERVED_TOKENS, ExecutionFixture, reviewed_journal
-from core.integrity import ValidationError, digest, encode
 
 
 class TestExperiment(unittest.TestCase):
@@ -132,8 +132,8 @@ class TestExperiment(unittest.TestCase):
 
     def test_init_rejects_invalid_policy_and_request_metadata(self):
         self._setup_current_profile()
+        from auditor.auditor_utils import encode
         from auditor.services.experiment import Experiment
-        from core.integrity import encode
 
         p = self.profile
         for changes in (
@@ -163,8 +163,8 @@ class TestExperiment(unittest.TestCase):
 
     def test_validate_plan_binds_order_coverage_and_source(self):
         self._setup_current_profile()
+        from auditor.auditor_utils import encode
         from auditor.services.experiment import Experiment
-        from core.integrity import encode
 
         profile = self.profile
         report = self.experiment.validate_plan()

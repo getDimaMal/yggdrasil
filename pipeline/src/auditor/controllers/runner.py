@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from auditor.auditor_utils import require
 from auditor.adapters.github import read_checkout, read_event
 from auditor.adapters.learning_commons import stream_frozen_source, verify_node
 from auditor.controllers.composition import compose_active_experiment
@@ -15,7 +16,6 @@ from auditor.protocols import academic_alignment
 from auditor.services.authorization import MAX_CONFIG_BYTES
 from auditor.services.experiment import Experiment
 from auditor.services.runner import admit_activation, run
-from core.integrity import require
 
 
 def read_activation(path):

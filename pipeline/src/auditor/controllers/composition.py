@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
 from auditor.adapters.github import validate_observation, verify_observation_continuity
 from auditor.manifests import load_infrastructure, load_profile
 from auditor.models.context import ExecutionContext, ExecutionTrust
@@ -10,7 +11,6 @@ from auditor.services.authorization import validate_activation_record
 from auditor.services.experiment import Experiment
 from auditor.services.publication import validate_live_bundle
 from core.data_registry import parse_json, resolve_data_path, verify_experiment
-from core.integrity import HEX, ValidationError, digest, require, utc
 
 
 def compose_experiment(

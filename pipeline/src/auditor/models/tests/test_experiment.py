@@ -1,8 +1,8 @@
 import unittest
 from dataclasses import replace
 
+from auditor.auditor_utils import ValidationError
 from auditor.tests.fixtures import EXPERIMENT
-from core.integrity import ValidationError
 
 
 class TestExecutionPolicy(unittest.TestCase):
