@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import {useState} from 'react';
 import {Provider} from '@gravity-ui/uikit';
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';

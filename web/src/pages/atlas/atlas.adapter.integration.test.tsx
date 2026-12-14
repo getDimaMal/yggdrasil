@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import {describe, expect, it} from 'vitest';
 
 import {defaultFilters, filterGraph, getNodeDetails, indexNodes} from '@/features/knowledge-graph';

@@ -38,7 +38,7 @@ The workspace setting points to the installed TypeScript SDK at `web/node_module
 
 ## Testing
 
-Run `npm test` from `web/` for the deterministic Vitest unit and integration suite, or `npm run test:watch` during development. Vitest reuses Vite's aliases and React transform, with a Node environment by default. Component tests opt into jsdom with `// @vitest-environment jsdom`, use React Testing Library, and explicitly clean up rendered components. Import test APIs from Vitest rather than relying on globals.
+Run `npm test` from `web/` for the deterministic Vitest unit and integration suite, or `npm run test:watch` during development. Vitest reuses Vite's aliases and React transform in two projects: `*.test.ts` and `*.test.js` run in Node, while `*.test.tsx` and `*.test.jsx` run in jsdom. Use a file-level `@vitest-environment` directive only for exceptions. Component tests use React Testing Library and explicitly clean up rendered components. Import test APIs from Vitest rather than relying on globals.
 
 Colocate tests with their functional owner. Keep a single test file beside its implementation; when a directory contains two or more test files, group them and their test-only fixtures and mocks in a local `tests/` subdirectory. Retain the `.test.ts`, `.test.tsx`, `.fixture.ts` and corresponding mock suffixes. Use `*.integration.test.ts` or `*.integration.test.tsx` for cross-module integration at the common owner. Do not expose test-only files through public APIs or import them or test libraries from production code. Stub network requests and restore mocks after each test. Browser-specific canvas, layout and interaction behavior remains covered by Playwright in `e2e/`; Vitest discovers only tests within `src/`. Coverage gates are a separate concern.
 
