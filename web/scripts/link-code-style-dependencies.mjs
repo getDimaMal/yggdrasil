@@ -12,5 +12,5 @@ if (!existing) {
 
     symlinkSync(target, link, windows ? "junction" : "dir");
 } else if (!existing.isSymbolicLink() || realpathSync(link) !== realpathSync(dependencies)) {
-    throw new Error("Code style examples: node_modules exists and does not link to web/node_modules.");
+    throw new Error("Code style examples: node_modules does not link to web/node_modules.");
 }
