@@ -39,8 +39,7 @@ class TestRegisteredProfile(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch(
-                "auditor.experiment.stream_frozen_source",
-                side_effect=AssertionError("network"),
+                "auditor.experiment.stream_frozen_source", side_effect=AssertionError("network")
             ) as stream,
         ):
             root = Path(directory)

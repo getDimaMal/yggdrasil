@@ -288,7 +288,9 @@ class TestExperiment(unittest.TestCase):
         ):
             tasks = copy.deepcopy(self.tasks)
             tasks[0]["left"]["node"][key] = value
-            with patch("auditor.experiment.experiment_service.Experiment.tasks", return_value=tasks):
+            with patch(
+                "auditor.experiment.experiment_service.Experiment.tasks", return_value=tasks
+            ):
                 with self.assertRaisesRegex(ValidationError, "public_training_provider"):
                     EXPERIMENT.prepare_review("validator-a", self.tid, {}, public_training=True)
         self.render_mock.assert_not_called()
