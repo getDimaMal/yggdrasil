@@ -3,7 +3,7 @@
 import unittest
 from pathlib import Path
 
-from auditor.controllers.composition import verify_finalized_experiment
+from auditor.auditor_composition import verify_finalized_experiment
 from auditor.protocols import academic_alignment
 from features.inventory import DataInventoryService
 

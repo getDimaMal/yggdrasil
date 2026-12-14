@@ -11,7 +11,6 @@ from auditor.adapters.github import (
 from auditor.auditor_utils import HEX, digest, encode, require, utc
 from auditor.models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
 from auditor.models.wire import receipt_usage_counts
-from auditor.services.planning import verify_transition
 
 
 def _validate_bundle(bundle, batch, claim_commit, *, experiment, academic_prepared, live=False):
@@ -91,7 +90,7 @@ def validate_live_bundle(bundle, batch, claim_commit, *, experiment, identity):
     return validate_runner_bundle(runner, batch, claim_commit, experiment=experiment)
 
 
-def build_publication(previous, head, bundle, *, identity, experiment, now=None):
+def build_publication(previous, head, bundle, *, identity, experiment, planning, now=None):
     require(
         bool(previous["batches"]) and isinstance(head, str) and HEX.fullmatch(head), "result_claim"
     )
@@ -119,5 +118,5 @@ def build_publication(previous, head, bundle, *, identity, experiment, now=None)
     }
     candidate = json.loads(encode(previous))
     candidate["batches"][-1]["result"] = pointer
-    verify_transition(previous, candidate, previous_commit=head, experiment=experiment)
+    planning.verify_transition(previous, candidate, previous_commit=head)
     return candidate, pointer

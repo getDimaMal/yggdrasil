@@ -50,7 +50,7 @@ class TestValidate(unittest.TestCase):
 
     def test_reports_metadata_without_journal_access_or_authority(self):
         with patch(
-            "auditor.storage.journal.GitJournal._run_git",
+            "auditor.journal.journal_storage.JournalStorage._run_git",
             side_effect=AssertionError("journal access"),
         ):
             result = self.validate_candidate()

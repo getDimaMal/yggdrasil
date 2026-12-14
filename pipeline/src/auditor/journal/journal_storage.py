@@ -16,15 +16,9 @@ from typing import Callable
 
 from auditor.auditor_utils import HEX, ValidationError, digest, encode, require, utc
 from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.journal import (
-    close_batch,
-    index_state,
-    initial_state,
-    is_terminal,
-    verify_transition,
-)
 from auditor.models.receipts import MAX_RESULT_BYTES
-from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
+
+from .journal_model import close_batch, index_state, initial_state, is_terminal, verify_transition
 
 FILE = "reservations.json"
 PROFILE_FILE = "profile.json"
@@ -36,9 +30,11 @@ class JournalChecks:
     identity: Callable
     result: Callable
     activation: Callable
+    finalize_inventory: Callable
+    max_artifact_bytes: int
 
 
-class GitJournal:
+class JournalStorage:
     def __init__(self, *, checks: JournalChecks, configuration: JournalConfiguration):
         require(type(configuration) is JournalConfiguration, "store_configuration")
         self.checks = checks
@@ -52,7 +48,10 @@ class GitJournal:
             type(checks) is JournalChecks
             and callable(checks.identity)
             and callable(checks.result)
-            and callable(checks.activation),
+            and callable(checks.activation)
+            and callable(checks.finalize_inventory)
+            and type(checks.max_artifact_bytes) is int
+            and checks.max_artifact_bytes > 0,
             "store_checks",
         )
 
@@ -337,7 +336,9 @@ class GitJournal:
             artifacts = {}
 
             def add(name, data, role):
-                require(0 < len(data) <= MAX_ARTIFACT_BYTES, "store_finalization_artifact")
+                require(
+                    0 < len(data) <= self.checks.max_artifact_bytes, "store_finalization_artifact"
+                )
                 target = root / owner / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as stream:
@@ -357,7 +358,7 @@ class GitJournal:
                 size = int(
                     self._run_git(directory, "cat-file", "-s", head + ":" + path.decode()).decode()
                 )
-                require(0 < size <= MAX_ARTIFACT_BYTES, "store_finalization_artifact")
+                require(0 < size <= self.checks.max_artifact_bytes, "store_finalization_artifact")
                 data = self._run_git(directory, "show", head + ":" + path.decode())
                 add(
                     name,
@@ -366,8 +367,9 @@ class GitJournal:
                 )
             add("authorization.json", raw, "authorization")
             try:
-                inventory = ExperimentInventoryService(DataInventoryService(root))
-                inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
+                self.checks.finalize_inventory(
+                    root, study, experiment, artifacts, provenance=provenance
+                )
             except (OSError, ValueError, TypeError) as exc:
                 raise ValidationError("store_finalization_inventory") from exc
             manifest = (root / owner / "manifest.json").read_bytes()

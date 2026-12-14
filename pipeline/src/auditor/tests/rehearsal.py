@@ -11,11 +11,12 @@ from functools import partial
 from pathlib import Path
 
 from auditor.adapters.transport import _bounded_post
+from auditor.auditor_composition import compose_authorization, compose_planning
 from auditor.auditor_utils import HEX, ValidationError, digest, encode, require, utc
+from auditor.journal import JournalStorage
 from auditor.models.receipts import BINDING, result_envelope
-from auditor.services import authorization, execution, planning, publication
+from auditor.services import execution, publication
 from auditor.services.runner import preflight
-from auditor.storage.journal import GitJournal
 from auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,
@@ -36,14 +37,21 @@ def rehearse_transport(
         "academic_fixture_fault",
     )
     prepared = tuple(prepared)
-    execution.verify_plan(plan, prepared, experiment=experiment)
+    execution.verify_plan(
+        plan, prepared, experiment=experiment, planning=compose_planning(experiment)
+    )
     validators = experiment.validators()
     fixture = BatchCurlFixture(prepared, fault=fault, rehearsal=True)
     # Rehearsals use the frozen manifest; reviewed rehearsals
     # additionally exercise the independently pinned admission context.
     if deployment is not None:
         preflight(
-            plan, prepared, experiment=experiment, transport_run=fixture, deployment=deployment
+            plan,
+            prepared,
+            experiment=experiment,
+            planning=compose_planning(experiment),
+            transport_run=fixture,
+            deployment=deployment,
         )
     result = execution._execute_batch(
         plan,
@@ -51,6 +59,7 @@ def rehearse_transport(
         binding,
         ledger_path,
         experiment=experiment,
+        planning=compose_planning(experiment),
         post=lambda p: _bounded_post(
             p,
             "fixture-only-not-a-real-key",
@@ -75,26 +84,25 @@ def rehearse_transport(
 def reserve_frozen_local(store, plan, prepared, *, expected_head, experiment=EXPERIMENT):
     """Recompute the exact candidate plan before writing to a fixture only."""
     require(
-        type(store) is GitJournal
+        type(store) is JournalStorage
         and Path(store.remote).is_absolute()
         and Path(store.remote).is_dir()
         and not store.read_only,
         "academic_reservation_local_only",
     )
     prepared = tuple(prepared)
-    expected = planning.experiment_plan(
+    expected = compose_planning(experiment).build_experiment_plan(
         prepared,
         activation_id=plan["activation_id"],
         approval_ref=plan["approval_ref"],
         revision=plan["revision"],
         expires_at=plan["expires_at"],
         rights_ref=plan["rights_ref"],
-        experiment=experiment,
     )
     require(encode(expected) == encode(plan), "academic_plan_binding")
 
     def build(head, previous):
-        candidate = planning.reserve_batch(previous, expected, prepared, experiment=experiment)
+        candidate = compose_planning(experiment).reserve_batch(previous, expected, prepared)
         return candidate, None, None
 
     _, sha, state_hash = store._publish_transition(
@@ -124,7 +132,7 @@ def claim_frozen_local(
 ):
     """Exercise the exact claim CAS on a local fixture only."""
     require(
-        type(store) is GitJournal
+        type(store) is JournalStorage
         and Path(store.remote).is_absolute()
         and Path(store.remote).is_dir()
         and not store.read_only,
@@ -139,8 +147,10 @@ def claim_frozen_local(
         "academic_activation_config",
     )
     before = store.read_reservation(record["reservation_commit"], activation_sha=head)
-    execution.verify_plan(plan, prepared, experiment=experiment)
-    binding = authorization.verify_activation(
+    execution.verify_plan(
+        plan, prepared, experiment=experiment, planning=compose_planning(experiment)
+    )
+    binding = compose_authorization(experiment).verify_activation(
         plan=plan,
         snapshot=before,
         config=config,
@@ -150,7 +160,6 @@ def claim_frozen_local(
         parents=parents,
         message=message,
         changes=changes,
-        experiment=experiment,
         identity=identity,
         deployment=deployment,
         approval=record["approval"],
@@ -159,9 +168,7 @@ def claim_frozen_local(
 
     def transition(current, previous):
         require(current == head and previous == before[1], "store_stale_head")
-        candidate = planning.claim_batch(
-            previous, binding=binding, nonce=nonce, experiment=experiment
-        )
+        candidate = compose_planning(experiment).claim_batch(previous, binding=binding, nonce=nonce)
         return candidate, None, None
 
     _, sha, state_hash = store._publish_transition(
@@ -170,13 +177,8 @@ def claim_frozen_local(
         build=transition,
         message="Consume local academic rehearsal claim",
     )
-    result = authorization.verify_claim_readback(
-        before=before,
-        after=store.read(),
-        binding=binding,
-        nonce=nonce,
-        experiment=experiment,
-        identity=identity,
+    result = compose_authorization(experiment).verify_claim_readback(
+        before=before, after=store.read(), binding=binding, nonce=nonce, identity=identity
     )
     require(
         result["claim_commit"] == sha and result["state_sha256"] == state_hash,
@@ -186,7 +188,9 @@ def claim_frozen_local(
 
 
 def validate_rehearsal(bundle, plan, prepared, batch, claim_commit, *, experiment=EXPERIMENT):
-    execution.verify_plan(plan, prepared, experiment=experiment)
+    execution.verify_plan(
+        plan, prepared, experiment=experiment, planning=compose_planning(experiment)
+    )
     require(
         batch["plan_sha256"] == digest(encode(plan)) and batch["attempts"] == plan["attempts"],
         "academic_result_plan",
@@ -307,13 +311,13 @@ def verify_transport_rehearsal(
 
 def rehearsal_store(store, *, experiment):
     require(
-        type(store) is GitJournal
+        type(store) is JournalStorage
         and isinstance(store.configuration.remote, Path)
         and store.configuration.remote.is_dir()
         and not store.read_only,
         "academic_publication_local_only",
     )
-    return GitJournal(
+    return JournalStorage(
         configuration=store.configuration,
         checks=replace(
             store.checks,
@@ -369,7 +373,7 @@ def verify_atomic_publication(
     store, plan, prepared, claim, root, *, experiment=EXPERIMENT, deployment=None
 ):
     require(
-        type(store) is GitJournal
+        type(store) is JournalStorage
         and Path(store.remote).is_absolute()
         and Path(store.remote).is_dir(),
         "academic_publication_local_only",
@@ -518,12 +522,12 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
             approved_at=now.isoformat(),
             expires_at=(now + timedelta(seconds=window)).isoformat(),
         )
-        plan = authorization.plan_from_approval(approval, identity=identity, experiment=experiment)
+        plan = compose_authorization(experiment).plan_from_approval(approval, identity=identity)
         reservation = reserve_frozen_local(
             store, plan, prepared, expected_head=revision, experiment=experiment
         )["reservation_commit"]
-        config_bytes = authorization.live_activation(
-            approval, reservation, identity=identity, experiment=experiment
+        config_bytes = compose_authorization(experiment).live_activation(
+            approval, reservation, identity=identity
         )
         activation = store.activate(
             config_bytes, expected_head=reservation, publication_approved=True
@@ -600,7 +604,7 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
                 raise ValidationError("academic_invalid_activation_accepted")
             require(store.read() == before, "academic_rejection_mutated_state")
         receipt = claim_frozen_local(store, **args)
-        reopened = GitJournal(checks=store.checks, configuration=store.configuration)
+        reopened = JournalStorage(checks=store.checks, configuration=store.configuration)
         after = reopened.read()
         require(
             receipt["claim_commit"] == after[0] and receipt["execution_authorized"] is False,

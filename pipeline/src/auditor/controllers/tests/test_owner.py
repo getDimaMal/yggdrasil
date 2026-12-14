@@ -1,11 +1,14 @@
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
+import pytest
+from auditor.auditor_composition import compose_journal as configured_store
+from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
+from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext
-from auditor.services.owner import compose_journal as configured_store
-from auditor.storage.journal import GitJournal
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE
 
 
@@ -17,14 +20,23 @@ class TestOwnerController(unittest.TestCase):
         modified = replace(store.checks, activation=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
             OwnerController(
-                GitJournal(checks=modified, configuration=STORAGE),
+                JournalStorage(checks=modified, configuration=STORAGE),
                 context=context,
                 experiment=EXPERIMENT,
             )
 
+    def test_init_reuses_composed_planning_for_authorization(self):
+        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+        store = configured_store(context=context, experiment=EXPERIMENT)
+        with patch("auditor.auditor_composition.compose_planning", wraps=compose_planning) as build:
+            controller = OwnerController(store, context=context, experiment=EXPERIMENT)
+        build.assert_called_once_with(EXPERIMENT)
+        service = controller._service
+        self.assertIs(service.authorization._planning, service.planning)
+
     def test_init_rejects_modified_execution_policy(self):
+        from auditor.auditor_composition import compose_journal
         from auditor.experiment import ExperimentService
-        from auditor.services.owner import compose_journal
         from auditor.tests.fixtures import EXPERIMENT
 
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
@@ -43,3 +55,19 @@ class TestOwnerController(unittest.TestCase):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
             OwnerController(None, context=context)
+
+
+@pytest.mark.parametrize(
+    "changes", [{"finalize_inventory": lambda *args, **kwargs: None}, {"max_artifact_bytes": 1}]
+)
+def test_owner_rejects_unreviewed_inventory_dependencies(changes):
+    context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+    store = configured_store(context=context, experiment=EXPERIMENT)
+    modified = replace(store.checks, **changes)
+
+    with pytest.raises(ValidationError, match="controller_store"):
+        OwnerController(
+            JournalStorage(checks=modified, configuration=STORAGE),
+            context=context,
+            experiment=EXPERIMENT,
+        )

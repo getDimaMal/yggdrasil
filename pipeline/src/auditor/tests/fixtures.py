@@ -10,14 +10,13 @@ from shutil import copyfile
 from types import SimpleNamespace
 
 from auditor.adapters.transport import _bounded_post
+from auditor.auditor_composition import compose_authorization, compose_journal, journal_checks
 from auditor.auditor_utils import digest, encode, require
 from auditor.experiment import ExperimentManifestService, ExperimentService
+from auditor.journal import JournalStorage, initial_state
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.journal import initial_state
-from auditor.services import authorization, publication
-from auditor.services.owner import compose_journal, journal_checks
-from auditor.storage.journal import GitJournal
+from auditor.services import publication
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.profile_fixture import digest as fixture_digest
 from auditor.tests.profile_fixture import encode as fixture_encode
@@ -252,7 +251,7 @@ def init_experiment_journal(
         activation_path=identity.activation_path,
         infrastructure_sha256=digest(infrastructure),
     )
-    seed = GitJournal(checks=checks, configuration=configuration)
+    seed = JournalStorage(checks=checks, configuration=configuration)
 
     def git(*args, **kwargs):
         return seed._run_git(root, *args, **kwargs).decode().strip()
@@ -272,7 +271,7 @@ def init_experiment_journal(
     genesis = git("commit-tree", tree, "-p", parent, "-m", "Freeze experiment fixture")
     git("update-ref", "refs/heads/dev", parent)
     git("update-ref", identity.ref, genesis)
-    return GitJournal(checks=checks, configuration=replace(configuration, genesis=genesis))
+    return JournalStorage(checks=checks, configuration=replace(configuration, genesis=genesis))
 
 
 def approval_record(profile, *, owner=ACTOR):
@@ -484,8 +483,8 @@ class ExecutionFixture:
             now="2026-01-01T00:02:01+00:00",
             observed_required=True,
         )
-        return authorization.verify_claim_readback(
-            **{**args, **changes}, experiment=EXPERIMENT, identity=IDENTITY
+        return compose_authorization(EXPERIMENT).verify_claim_readback(
+            **{**args, **changes}, identity=IDENTITY
         )
 
 

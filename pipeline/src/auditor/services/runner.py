@@ -15,19 +15,11 @@ from pathlib import Path
 
 from auditor.adapters.transport import KEY_PATTERN, _bounded_post, _curl_version
 from auditor.auditor_utils import ValidationError, encode, require, utc
+from auditor.experiment import MAX_CONFIG_BYTES, require_reviewed_profile
 from auditor.models.context import ExecutionContext
 from auditor.models.infrastructure import RuntimePolicy
 from auditor.models.receipts import result_envelope
-from auditor.services.authorization import (
-    MAX_CONFIG_BYTES,
-    plan_from_approval,
-    require_reviewed_profile,
-    verify_activation,
-    verify_claim_readback,
-)
 from auditor.services.execution import _execute_batch, verify_plan
-from auditor.services.owner import compose_journal
-from auditor.services.planning import reconstruct
 from auditor.services.publication import receipt_lines
 
 # Only reviewed, constant diagnostic codes may leave the runner. Never
@@ -98,7 +90,15 @@ def _phase(name, diagnose):
 
 
 def wait_for_claim(
-    store, before, binding, *, identity, experiment, runtime, clock=time.monotonic, sleep=time.sleep
+    store,
+    before,
+    binding,
+    *,
+    identity,
+    authorization,
+    runtime,
+    clock=time.monotonic,
+    sleep=time.sleep,
 ):
     require(type(runtime) is RuntimePolicy, "runtime_claim_policy")
     start = clock()
@@ -135,22 +135,21 @@ def wait_for_claim(
         require(bool(after[1]["batches"]), "academic_claim_missing")
         c = after[1]["batches"][-1].get("claim")
         require(isinstance(c, dict), "academic_claim_missing")
-        receipt = verify_claim_readback(
+        receipt = authorization.verify_claim_readback(
             before=before,
             after=after,
             binding=binding,
             nonce=c["nonce"],
             observed_required=True,
             identity=identity,
-            experiment=experiment,
         )
         remaining()
         return after, receipt
 
 
-def preflight(plan, prepared, *, experiment, transport_run, deployment):
+def preflight(plan, prepared, *, experiment, planning, transport_run, deployment):
     """Check deterministic and mutable execution prerequisites without credentials."""
-    verify_plan(plan, prepared, experiment=experiment)
+    verify_plan(plan, prepared, experiment=experiment, planning=planning)
     require(
         (utc(plan["expires_at"]) - datetime.now(timezone.utc)).total_seconds()
         >= experiment.profile.policy.max_batch_seconds,
@@ -172,10 +171,20 @@ def preflight(plan, prepared, *, experiment, transport_run, deployment):
     return approved
 
 
-def admit_activation(*, context, experiment, env, read_checkout, read_activation, read_event):
+def admit_activation(
+    *,
+    context,
+    experiment,
+    authorization,
+    compose_store,
+    env,
+    read_checkout,
+    read_activation,
+    read_event,
+):
     """Verify exact pins, owner event and durable reservation without credentials."""
     require(type(context) is ExecutionContext, "execution_context_missing")
-    store = compose_journal(context=context, experiment=experiment)
+    store = compose_store(context=context, experiment=experiment)
     identity = context.identity
     config = read_activation(identity.activation_path)
     require(0 < len(config) <= MAX_CONFIG_BYTES, "academic_activation_config")
@@ -185,13 +194,13 @@ def admit_activation(*, context, experiment, env, read_checkout, read_activation
         "academic_activation_config",
     )
     approval = obj["approval"]
-    plan = plan_from_approval(approval, identity=identity, experiment=experiment)
+    plan = authorization.plan_from_approval(approval, identity=identity)
     require(plan["revision"] == context.reviewed_revision, "execution_revision")
     require(encode(plan) == encode(obj["plan"]), "owner_approval_plan")
     event = read_event(env["GITHUB_EVENT_PATH"])
     checkout = read_checkout()
     before = store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
-    binding = verify_activation(
+    binding = authorization.verify_activation(
         plan=plan,
         snapshot=before,
         config=config,
@@ -200,7 +209,6 @@ def admit_activation(*, context, experiment, env, read_checkout, read_activation
         **checkout,
         approval=approval,
         identity=identity,
-        experiment=experiment,
         deployment=context.deployment,
     )
     return store, plan, before, binding
@@ -210,6 +218,9 @@ def run(
     *,
     context,
     experiment,
+    planning,
+    authorization,
+    compose_store,
     source_stream,
     verify_node,
     env,
@@ -227,21 +238,22 @@ def run(
         store, plan, before, binding = admit_activation(
             context=context,
             experiment=experiment,
+            authorization=authorization,
+            compose_store=compose_store,
             env=env,
             read_checkout=read_checkout,
             read_activation=read_activation,
             read_event=read_event,
         )
         identity = context.identity
-        report, prepared = reconstruct(
-            experiment=experiment, source_stream=source_stream, verify_node=verify_node
-        )
+        report, prepared = experiment.reconstruct(source_stream, verify_node)
         experiment.verify_reconstruction(report)
         preflight(
             plan,
             prepared,
             transport_run=transport_run,
             experiment=experiment,
+            planning=planning,
             deployment=context.deployment,
         )
         # Exclusive marker for this job; never recover/re-enter even if the
@@ -257,7 +269,7 @@ def run(
             identity=identity,
             clock=clock,
             sleep=sleep,
-            experiment=experiment,
+            authorization=authorization,
             runtime=context.runtime,
         )
     with _phase("claim_verification", diagnose):
@@ -272,6 +284,7 @@ def run(
             prepared,
             transport_run=transport_run,
             experiment=experiment,
+            planning=planning,
             deployment=context.deployment,
         )
         require(store.read() == after, "academic_claim_changed")
@@ -303,6 +316,7 @@ def run(
             sleep=sleep,
             mode="live",
             experiment=experiment,
+            planning=planning,
             transport=context.runtime.transport,
         )
     with _phase("receipt", diagnose):

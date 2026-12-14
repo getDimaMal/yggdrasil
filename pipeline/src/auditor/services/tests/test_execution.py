@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.services import planning
 from auditor.services.execution import _execute_batch, verify_plan
 from auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope
 
@@ -24,7 +24,7 @@ class TestVerifyPlan(unittest.TestCase):
             c = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += tokens
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id="transport-fixture",
             approval_ref="fixture",
             rights_ref="fixture",
@@ -33,7 +33,6 @@ class TestVerifyPlan(unittest.TestCase):
             prepared=ps,
             reservations={p.identity["request_sha256"]: tokens for p in ps},
             provider_budgets=totals if caps is None else caps,
-            experiment=EXPERIMENT,
         )
 
     def test_rejects_request_over_minute_cap(self):
@@ -50,7 +49,7 @@ class TestVerifyPlan(unittest.TestCase):
             reservations=lambda prepared: {p.identity["request_sha256"]: 10000},
         )
         with self.assertRaisesRegex(ValidationError, "academic_transport_budget"):
-            verify_plan(plan, [p], experiment=fixture)
+            verify_plan(plan, [p], experiment=fixture, planning=compose_planning(fixture))
 
 
 class TestExecuteBatch(unittest.TestCase):
@@ -73,7 +72,7 @@ class TestExecuteBatch(unittest.TestCase):
             reservations=lambda _: dict(self.reservations),
             normalize=EXPERIMENT.normalize,
         )
-        self.plan = planning.build_plan(
+        self.plan = compose_planning(EXPERIMENT).build_plan(
             activation_id="batch-unit-test",
             approval_ref="fixture",
             rights_ref="fixture",
@@ -84,7 +83,6 @@ class TestExecuteBatch(unittest.TestCase):
             provider_budgets={
                 policy.provider_id: {"requests": n, "tokens": policy.reserved_tokens}
             },
-            experiment=EXPERIMENT,
         )
         self.binding = {"plan_sha256": digest(encode(self.plan))}
         self.clock = 0.0
@@ -112,6 +110,7 @@ class TestExecuteBatch(unittest.TestCase):
             self.binding,
             Path(self.tmp.name) / "batch.sqlite3",
             experiment=self.experiment,
+            planning=compose_planning(self.experiment),
             post=post,
             clock=lambda: self.clock,
             sleep=sleep,

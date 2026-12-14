@@ -1,15 +1,137 @@
-"""Compose an explicitly supplied profile and scientific method."""
+"""Compose Auditor services and independently reviewed experiment inputs."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
-from auditor.adapters.github import validate_observation, verify_observation_continuity
+from features.inventory import (
+    MAX_ARTIFACT_BYTES,
+    DataInventoryService,
+    ExperimentInventoryService,
+    parse_json,
+)
+
+from auditor import journal
+from auditor.adapters.github import (
+    validate_observation,
+    verify_observation_continuity,
+    verify_runner_context,
+)
 from auditor.auditor_utils import HEX, ValidationError, digest, require, utc
-from auditor.experiment import ExperimentManifestService, ExperimentService
+from auditor.experiment import (
+    ExperimentAuthorizationService,
+    ExperimentManifestService,
+    ExperimentPlanningService,
+    ExperimentService,
+    require_profile_storage,
+    require_reviewed_profile,
+)
+from auditor.journal import JournalChecks, JournalStorage, index_state, is_terminal
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.models.journal import index_state, is_terminal
-from auditor.services.authorization import validate_activation_record
+from auditor.models.infrastructure import WorkflowIdentity
+from auditor.models.receipts import RESULT_SCHEMA
+from auditor.owner_service import OwnerService
 from auditor.services.publication import validate_live_bundle
-from features.inventory import DataInventoryService, ExperimentInventoryService, parse_json
+
+
+def compose_planning(experiment):
+    return ExperimentPlanningService(experiment, journal)
+
+
+def compose_experiment_services(experiment):
+    planning = compose_planning(experiment)
+    authorization = ExperimentAuthorizationService(
+        planning,
+        validate_observation=validate_observation,
+        verify_runner_context=verify_runner_context,
+    )
+    return planning, authorization
+
+
+def compose_authorization(experiment):
+    return compose_experiment_services(experiment)[1]
+
+
+@dataclass(frozen=True)
+class _ResultCheck:
+    experiment: ExperimentService
+    identity: WorkflowIdentity | None = None
+
+    def __call__(self, bundle, batch, claim_commit):
+        require(
+            isinstance(bundle, dict)
+            and bundle.get("schema") == RESULT_SCHEMA
+            and bundle.get("mode") == "live",
+            "result_schema",
+        )
+        require(type(self.identity) is WorkflowIdentity, "execution_identity_missing")
+        return validate_live_bundle(
+            bundle, batch, claim_commit, identity=self.identity, experiment=self.experiment
+        )
+
+
+@dataclass(frozen=True)
+class _IdentityCheck:
+    experiment: ExperimentService
+
+    def __call__(self, identity):
+        return compose_planning(self.experiment).validate_identity(identity)
+
+
+@dataclass(frozen=True)
+class _ActivationCheck:
+    experiment: ExperimentService
+    identity: WorkflowIdentity
+
+    def __call__(self, config, reservation, batch):
+        return compose_authorization(self.experiment).validate_activation_record(
+            config, reservation, batch, identity=self.identity
+        )
+
+
+def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
+    inventory = ExperimentInventoryService(DataInventoryService(root))
+    inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
+
+
+def journal_checks(experiment, identity=None):
+    """Bind immutable, explicitly selected verification dependencies."""
+    require(type(identity) is WorkflowIdentity, "execution_identity_missing")
+    return JournalChecks(
+        _IdentityCheck(experiment),
+        _ResultCheck(experiment, identity),
+        _ActivationCheck(experiment, identity),
+        _finalize_inventory,
+        MAX_ARTIFACT_BYTES,
+    )
+
+
+def compose_journal(*, experiment, context=None):
+    require(type(context) is ExecutionContext, "execution_context_missing")
+    require_profile_storage(context.journal, experiment)
+    identity, journal, runtime = ExperimentManifestService.load_infrastructure(
+        context.deployment, reviewed_revision=context.reviewed_revision
+    )
+    require(context.journal == journal, "execution_storage_binding")
+    require(context.identity == identity, "execution_workflow_binding")
+    require(context.runtime == runtime, "execution_runtime_binding")
+    require_reviewed_profile(experiment, context.deployment)
+    return JournalStorage(
+        checks=journal_checks(experiment, context.identity), configuration=journal
+    )
+
+
+def compose_owner(store, *, experiment, context):
+    require(type(context) is ExecutionContext, "execution_context_missing")
+    require(type(experiment) is ExperimentService, "execution_experiment_missing")
+    planning, authorization = compose_experiment_services(experiment)
+    return OwnerService(
+        store,
+        experiment=experiment,
+        context=context,
+        planning=planning,
+        authorization=authorization,
+        expected_checks=journal_checks(experiment, context.identity),
+    )
 
 
 def compose_experiment(
@@ -147,12 +269,8 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     batch = state["batches"][0]
     require(batch["revision"] == provenance["reviewed_revision"], "finalized_provenance")
     authorization = artifact("authorization", "authorization.json")[0]
-    validate_activation_record(
-        authorization,
-        provenance["reservation_commit"],
-        batch,
-        identity=identity,
-        experiment=experiment,
+    compose_authorization(experiment).validate_activation_record(
+        authorization, provenance["reservation_commit"], batch, identity=identity
     )
     if "claim" in batch:
         claim = batch["claim"]

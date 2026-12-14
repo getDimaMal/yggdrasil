@@ -10,16 +10,21 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from auditor.auditor_composition import (
+    compose_authorization,
+    compose_journal,
+    compose_owner,
+    compose_planning,
+    verify_finalized_experiment,
+)
 from auditor.auditor_utils import ValidationError, digest, encode, utc
-from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
-from auditor.experiment import ExperimentManifestService
+from auditor.experiment import ExperimentManifestService, activation_message
+from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext, ExecutionTrust
+from auditor.owner_service import observed_result_candidate
 from auditor.protocols import academic_alignment
-from auditor.services import authorization, planning
-from auditor.services.owner import OwnerService, compose_journal, observed_result_candidate
 from auditor.services.runner import run
-from auditor.storage.journal import GitJournal
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import (
     EXPERIMENT,
@@ -77,7 +82,7 @@ class TestPlanLedgerIntegration(unittest.TestCase):
             c = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += tokens
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id="transport-fixture",
             approval_ref="fixture",
             rights_ref="fixture",
@@ -86,7 +91,6 @@ class TestPlanLedgerIntegration(unittest.TestCase):
             prepared=ps,
             reservations={p.identity["request_sha256"]: tokens for p in ps},
             provider_budgets=totals if caps is None else caps,
-            experiment=EXPERIMENT,
         )
 
     def test_enforces_shared_budget_and_durable_replay(self):
@@ -154,7 +158,7 @@ class TestValidatorCohortIntegration(unittest.TestCase):
             self.assertEqual(b["reasoning_effort"], "low")
             self.assertEqual(b["max_completion_tokens"], 500)
             self.assertEqual(p.validator.provider.credential_ref, "FIXTURE_API_KEY")
-            planning.validate_identity(p.identity, experiment=MOCK_EXPERIMENT)
+            compose_planning(MOCK_EXPERIMENT).validate_identity(p.identity)
             self.assertEqual(
                 post_synthetic(p, "fixture-only", run=CurlFixture(p)), encode(envelope(p))
             )
@@ -235,7 +239,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             self.assertFalse(any("://" in arg or arg.startswith("git@") for arg in local_args))
             return real_run(local_args, **kwargs, env=git_env)
 
-        stack.enter_context(patch("auditor.storage.journal.subprocess.run", side_effect=local_git))
+        stack.enter_context(
+            patch("auditor.journal.journal_storage.subprocess.run", side_effect=local_git)
+        )
 
     def _freeze_time(self, stack):
         # Both wall-clock and monotonic time use the same test timeline.
@@ -248,9 +254,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 return value.astimezone(tz) if tz else value.replace(tzinfo=None)
 
         for module in (
-            "auditor.models.journal",
+            "auditor.journal.journal_model",
             "auditor.storage.ledger",
-            "auditor.services.authorization",
+            "auditor.experiment.experiment_authorization_service",
             "auditor.services.execution",
             "auditor.services.runner",
             "auditor.services.publication",
@@ -311,7 +317,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         )
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(experiment=self.experiment, context=self.context)
-        self.owner = OwnerService(self.store, experiment=self.experiment, context=self.context)
+        self.owner = compose_owner(self.store, experiment=self.experiment, context=self.context)
         self.genesis = self.revision
 
     def _reserve_batch(self):
@@ -332,10 +338,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def _prepare_runner_inputs(self):
         identity = self.identity
-        self.config = authorization.live_activation(
-            self.approval, self.reservation, identity=identity, experiment=self.experiment
+        self.config = compose_authorization(self.experiment).live_activation(
+            self.approval, self.reservation, identity=identity
         )
-        self.message = authorization.activation_message(self.plan, self.reservation)
+        self.message = activation_message(self.plan, self.reservation)
         self.env = {
             "GITHUB_ACTIONS": "true",
             "RUNNER_ENVIRONMENT": "github-hosted",
@@ -447,6 +453,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         args = dict(
             context=context,
             experiment=experiment,
+            planning=compose_planning(experiment),
+            authorization=compose_authorization(experiment),
+            compose_store=compose_journal,
             source_stream=self.profile.source_stream,
             verify_node=self.profile.verify_node,
             env=self.env,
@@ -580,7 +589,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     def test_claim_published_during_journal_read(self):
         # Defer the real owner transition until after the runner has fetched
         # the reserved head but before its independent remote-head check.
-        original = GitJournal._read_head
+        original = JournalStorage._read_head
         raced = False
 
         def emit(line):
@@ -604,7 +613,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 )
             return original(store, directory)
 
-        with patch.object(GitJournal, "_read_head", read_head):
+        with patch.object(JournalStorage, "_read_head", read_head):
             self.run_job(emit=emit)
 
         self.assertTrue(raced)
@@ -770,6 +779,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             read_job_logs=lambda *_: "\n".join(self.lines),
             identity=self.identity,
             experiment=self.experiment,
+            planning=compose_planning(self.experiment),
         )
         invalid = dict(bundle, canonical_changes=1)
         original = self.store._run_git

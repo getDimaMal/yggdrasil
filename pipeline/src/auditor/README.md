@@ -9,13 +9,16 @@ A modular monolith with explicit composition:
 | Path | Responsibility |
 |---|---|
 | `auditor_utils.py` | Shared Auditor serialization, hashing and validation utilities; preserves canonical request bytes |
-| `models/` | Pure contracts, validation, identities, wire and journal state |
-| `experiment/` | Pinned input and infrastructure readers, experiment preparation and source acquisition |
+| `models/` | Pure shared contracts, validation, identities and wire |
+| `experiment/` | Pinned input and infrastructure readers, experiment preparation, planning, authorization and transitional source acquisition |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |
 | `adapters/` | GitHub observations and bounded transport |
-| `services/` | Planning, authorization, execution, owner transitions and publication |
-| `storage/` | Append-only Git journal and local SQLite attempt ledger |
-| `controllers/` | Composition, owner commands and runner entry point |
+| `services/` | Execution and publication |
+| `owner_service.py` | Owner lifecycle orchestration |
+| `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
+| `auditor_composition.py` | Composes experiment inputs, planning, authorization, reviewed journal, owner service and evidence verification |
+| `storage/` | Local SQLite attempt ledger |
+| `controllers/` | Owner commands and runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
 
 Models and protocols are pure. `ExperimentService` receives the scientific method and source operations explicitly; `ExperimentManifestService` receives a repository-bound inventory from composition. `LearningCommonsAdapter` is a transitional source-specific reader for reconstruction of the existing pinned experiments; it accepts an injected opener. It is not a permanent scientific Auditor responsibility. The current reader and verification safeguards remain required by the existing experiment contracts. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
@@ -48,8 +51,9 @@ Profile, protocol and rights documents use SHA-256 Git blob digests (including t
 - `compose_experiment(profile_path=..., expected_blob=..., repository_root=..., method=...)`
 - `compose_context(deployment=..., reviewed_revision=...)` takes an `ExecutionTrust` with the absolute infrastructure path, infrastructure digest, profile blob and credential reference.
 - `compose_active_experiment(repository_root=..., deployment=..., reviewed_revision=..., method=...)` derives the active profile path from the independently pinned infrastructure. The offline candidate CLI `pipeline/src/validate_alignment.py` uses the same composition; it takes `--infrastructure`, `--infrastructure-sha256`, `--profile-blob`, `--credential-ref` and `--revision`, without a separate profile path.
-- `services.owner.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
-- `OwnerController` delegates to `OwnerService`; `controllers.runner.main(experiment=..., context=...)` requires explicit inputs.
+- `auditor_composition.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
+- `compose_owner(store, experiment=..., context=...)` constructs `OwnerService` with shared planning and authorization instances and independently reviewed journal checks. `OwnerController` delegates through this composition boundary. Functional services do not import composition.
+- `controllers.runner.main(experiment=..., context=...)` requires explicit inputs and shares one planning instance with authorization.
 
 Admission re-resolves pinned inputs and checks resolved values. Do not derive trust anchors from activation metadata or the event itself. These are consistency checks inside trusted code; they do not authenticate an arbitrary caller or protect against malicious workflow code.
 
@@ -90,7 +94,7 @@ Live execution requires fresh experiment-specific authorization. The following i
 6. **Record result:** `OwnerService.finalize` validates observed provenance, receipt, identities, evidence, accounting and timestamps, then publishes pointer and bundle atomically.
 7. **Finalize inventory:** `OwnerService.finalize_inventory` requires a terminal journal and explicit publication approval. It registers the existing owning files, retains authorization as evidence, removes the active marker, and publishes the local manifest in one CAS commit. For a closed unactivated reservation, supply the original approval for validation at reservation time. The finalized branch cannot accept further transitions.
 
-GitJournal checks the pinned genesis and every subsequent single-parent transition using compare-and-swap updates. The reviewed tree is immutable except for phase-specific paths. Claim must directly follow activation, which must directly follow reservation. The current profile permits one complete batch per experiment; reservations are never reset. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal. Terminal publication retains the activation until inventory finalization. Active reads and writes reject an experiment ID already retained in dev. The owner must serialize experiment merges and branch creation; Git CAS is on the experiment ref, not a transaction spanning dev and the experiment ref. The experiment workflow is fail-closed until separately configured and approved by the owner. No live calls are authorized by repository verification.
+JournalStorage checks the pinned genesis and every subsequent single-parent transition using compare-and-swap updates. The reviewed tree is immutable except for phase-specific paths. Claim must directly follow activation, which must directly follow reservation. The current profile permits one complete batch per experiment; reservations are never reset. Genesis ancestry before the pin is not journal history. SQLite is local attempt storage, not a cross-run journal. Terminal publication retains the activation until inventory finalization. Active reads and writes reject an experiment ID already retained in dev. The owner must serialize experiment merges and branch creation; Git CAS is on the experiment ref, not a transaction spanning dev and the experiment ref. The experiment workflow is fail-closed until separately configured and approved by the owner. No live calls are authorized by repository verification.
 
 A claimed batch without a valid receipt can close at expiry, or earlier as `unknown_outcome` after independently observing its exact run and job in recognized terminal states. The closure preserves all reservations and original claim. Unknown usage is not zero usage. Never reset a journal, reuse a consumed claim or repeat an ambiguous request/write. Inspect existing history instead.
 
@@ -139,7 +143,7 @@ From the repository root, with Python 3.12 and Git supporting SHA-256:
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pytest pipeline/src/auditor
-python -m pytest pipeline/src/auditor/models/tests/test_journal.py
+python -m pytest pipeline/src/auditor/journal/tests/test_journal_model.py
 ```
 
 Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.

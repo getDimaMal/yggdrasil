@@ -8,13 +8,12 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
+from auditor.auditor_composition import compose_authorization, compose_planning
 from auditor.auditor_utils import ValidationError, digest, encode
+from auditor.experiment import activation_message
+from auditor.journal import JournalStorage, initial_state
 from auditor.models.infrastructure import JournalConfiguration
-from auditor.models.journal import initial_state
-from auditor.services.authorization import activation_message, live_activation
-from auditor.services.owner import observed_claim_candidate, reservation_candidate
-from auditor.services.planning import claim_batch
-from auditor.storage.journal import GitJournal
+from auditor.owner_service import observed_claim_candidate, reservation_candidate
 from auditor.tests.fixtures import (
     EXPERIMENT,
     IDENTITY,
@@ -25,7 +24,7 @@ from auditor.tests.fixtures import (
 )
 
 
-class TestGitJournal(unittest.TestCase):
+class TestJournalStorage(unittest.TestCase):
     """All persistent lifecycle checks use a parented single-branch repository."""
 
     def setUp(self):
@@ -73,7 +72,7 @@ class TestGitJournal(unittest.TestCase):
         return self.store._run_git(self.root, *args, **kwargs).decode().strip()
 
     def reopen(self, **changes):
-        return GitJournal(
+        return JournalStorage(
             checks=self.store.checks, configuration=replace(self.store.configuration, **changes)
         )
 
@@ -83,7 +82,11 @@ class TestGitJournal(unittest.TestCase):
 
         def build(_, previous):
             plan, state = reservation_candidate(
-                previous, approval, identity=self.identity, experiment=self.experiment
+                previous,
+                approval,
+                identity=self.identity,
+                planning=compose_planning(self.experiment),
+                authorization=compose_authorization(self.experiment),
             )
             return state, None, plan
 
@@ -97,8 +100,8 @@ class TestGitJournal(unittest.TestCase):
 
     def prepare(self):
         self.plan, self.reservation = self.reserve()
-        self.config = live_activation(
-            self.approval, self.reservation, identity=self.identity, experiment=self.experiment
+        self.config = compose_authorization(self.experiment).live_activation(
+            self.approval, self.reservation, identity=self.identity
         )
         self.activation = self.store.activate(
             self.config, expected_head=self.reservation, publication_approved=True
@@ -133,7 +136,8 @@ class TestGitJournal(unittest.TestCase):
                 job=job,
                 nonce="d" * 64,
                 identity=self.identity,
-                experiment=self.experiment,
+                planning=compose_planning(self.experiment),
+                authorization=compose_authorization(self.experiment),
             )
             return state, None, binding
 
@@ -252,13 +256,13 @@ class TestGitJournal(unittest.TestCase):
     def test_run_git_uses_reviewed_timeout_and_hides_diagnostics(self):
         store = self.reopen(git_timeout_seconds=17)
         with patch(
-            "auditor.storage.journal.subprocess.run",
+            "auditor.journal.journal_storage.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, stdout=b"ok", stderr=b""),
         ) as run:
             self.assertEqual(store._run_git(self.root, "status"), b"ok")
             self.assertEqual(run.call_args.kwargs["timeout"], 17)
         with patch(
-            "auditor.storage.journal.subprocess.run",
+            "auditor.journal.journal_storage.subprocess.run",
             side_effect=subprocess.TimeoutExpired("git", 17),
         ):
             with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
@@ -318,13 +322,13 @@ class TestGitJournal(unittest.TestCase):
 
     def test_rejects_wrong_activation_and_unauthorized_claim(self):
         self.plan, self.reservation = self.reserve()
-        raw = live_activation(
-            self.approval, "b" * 64, identity=self.identity, experiment=self.experiment
+        raw = compose_authorization(self.experiment).live_activation(
+            self.approval, "b" * 64, identity=self.identity
         )
         with self.assertRaises(ValidationError):
             self.store.activate(raw, expected_head=self.reservation, publication_approved=True)
-        self.config = live_activation(
-            self.approval, self.reservation, identity=self.identity, experiment=self.experiment
+        self.config = compose_authorization(self.experiment).live_activation(
+            self.approval, self.reservation, identity=self.identity
         )
         self.activation = self.store.activate(
             self.config, expected_head=self.reservation, publication_approved=True
@@ -358,8 +362,8 @@ class TestGitJournal(unittest.TestCase):
                 "reservation_commit": self.reservation,
                 "plan_sha256": digest(encode(self.plan)),
             }
-            state = claim_batch(
-                previous, binding=binding, nonce="d" * 64, experiment=self.experiment
+            state = compose_planning(self.experiment).claim_batch(
+                previous, binding=binding, nonce="d" * 64
             )
             return state, None, binding
 

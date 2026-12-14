@@ -3,11 +3,10 @@ import json
 import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
-from functools import partial
 
+from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError
-from auditor.models.journal import append_validated_plan, close_batch, index_state, initial_state
-from auditor.services import planning
+from auditor.journal import append_validated_plan, close_batch, index_state, initial_state
 from auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
 
 
@@ -18,12 +17,8 @@ class TestAppendValidatedPlan(unittest.TestCase):
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return planning.reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
-            experiment=MOCK_EXPERIMENT,
+        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def plan(self, activation="a", prepared=None):
@@ -33,7 +28,7 @@ class TestAppendValidatedPlan(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id=activation,
             approval_ref="fixture",
             revision="a" * 64,
@@ -42,7 +37,6 @@ class TestAppendValidatedPlan(unittest.TestCase):
             reservations={p.identity["request_sha256"]: 10000 for p in ps},
             provider_budgets=caps,
             rights_ref="fixture",
-            experiment=EXPERIMENT,
         )
 
     def test_appends_entire_batch_without_raw_data(self):
@@ -50,11 +44,11 @@ class TestAppendValidatedPlan(unittest.TestCase):
         t = self.reserve(s)
         self.assertEqual(s["batches"], [])
         self.assertEqual(len(t["batches"][0]["attempts"]), 3)
-        self.assertEqual(len(planning.verify_transition(s, t, experiment=MOCK_EXPERIMENT)), 64)
+        self.assertEqual(len(compose_planning(MOCK_EXPERIMENT).verify_transition(s, t)), 64)
         self.assertNotIn("Add two integers", json.dumps(t))
         self.assertNotIn("approval_ref", json.dumps(t))
         with self.assertRaisesRegex(ValidationError, "journal_not_append_only"):
-            planning.verify_transition(t, s, experiment=MOCK_EXPERIMENT)
+            compose_planning(MOCK_EXPERIMENT).verify_transition(t, s)
 
     def test_rejects_activation_and_semantic_replay(self):
         s = self.reserve(initial_state())
@@ -73,22 +67,17 @@ class TestAppendValidatedPlan(unittest.TestCase):
         closed = close_batch(
             s,
             reason="interrupted",
-            identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
+            identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
             now=self.now.isoformat(),
         )
-        self.assertEqual(
-            len(
-                planning.verify_transition(
-                    s, closed, previous_commit="a" * 64, experiment=MOCK_EXPERIMENT
-                )
-            ),
-            64,
-        )
+        planning = compose_planning(MOCK_EXPERIMENT)
+        verified = planning.verify_transition(s, closed, previous_commit="a" * 64)
+        self.assertEqual(len(verified), 64)
         self.assertEqual(closed["batches"][0]["attempts"], s["batches"][0]["attempts"])
         t = self.reserve(closed, self.plan("b", self.p[1:]), self.p[1:])
         self.assertEqual(len(t["batches"]), 2)
         self.assertEqual(t["batches"][0], closed["batches"][0])
-        self.assertEqual(len(planning.verify_transition(closed, t, experiment=MOCK_EXPERIMENT)), 64)
+        self.assertEqual(len(compose_planning(MOCK_EXPERIMENT).verify_transition(closed, t)), 64)
 
 
 class TestIndexState(unittest.TestCase):
@@ -103,7 +92,7 @@ class TestIndexState(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id=activation,
             approval_ref="fixture",
             revision="a" * 64,
@@ -112,17 +101,12 @@ class TestIndexState(unittest.TestCase):
             reservations={p.identity["request_sha256"]: 10000 for p in ps},
             provider_budgets=caps,
             rights_ref="fixture",
-            experiment=EXPERIMENT,
         )
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return planning.reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
-            experiment=MOCK_EXPERIMENT,
+        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def test_rejects_corrupt_history(self):
@@ -161,7 +145,7 @@ class TestCloseBatch(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id=activation,
             approval_ref="fixture",
             revision="a" * 64,
@@ -170,17 +154,12 @@ class TestCloseBatch(unittest.TestCase):
             reservations={p.identity["request_sha256"]: 10000 for p in ps},
             provider_budgets=caps,
             rights_ref="fixture",
-            experiment=EXPERIMENT,
         )
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return planning.reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
-            experiment=MOCK_EXPERIMENT,
+        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def test_does_not_refund_or_reopen(self):
@@ -189,28 +168,26 @@ class TestCloseBatch(unittest.TestCase):
             close_batch(
                 s,
                 reason="expired",
-                identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
+                identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
                 now=self.now.isoformat(),
             )
         closed = close_batch(
             s,
             reason="interrupted",
-            identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
+            identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
             now=self.now.isoformat(),
         )
         with self.assertRaisesRegex(ValidationError, "journal_batch_terminal"):
             close_batch(
                 closed,
                 reason="interrupted",
-                identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
+                identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
                 now=self.now.isoformat(),
             )
         with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
             self.reserve(closed, self.plan("b", self.p[:1]), self.p[:1])
         with self.assertRaisesRegex(ValidationError, "journal_not_append_only"):
-            planning.verify_transition(
-                closed, s, previous_commit="a" * 64, experiment=MOCK_EXPERIMENT
-            )
+            compose_planning(MOCK_EXPERIMENT).verify_transition(closed, s, previous_commit="a" * 64)
 
 
 class TestValidateBatchPlanSchema(unittest.TestCase):
@@ -225,7 +202,7 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
             c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             c["requests"] += 1
             c["tokens"] += 10000
-        return planning.build_plan(
+        return compose_planning(EXPERIMENT).build_plan(
             activation_id=activation,
             approval_ref="fixture",
             revision="a" * 64,
@@ -234,17 +211,12 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
             reservations={p.identity["request_sha256"]: 10000 for p in ps},
             provider_budgets=caps,
             rights_ref="fixture",
-            experiment=EXPERIMENT,
         )
 
     def reserve(self, state, plan=None, prepared=None):
         ps = self.p if prepared is None else prepared
-        return planning.reserve_batch(
-            state,
-            self.plan(prepared=ps) if plan is None else plan,
-            ps,
-            now=self.now.isoformat(),
-            experiment=MOCK_EXPERIMENT,
+        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
+            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
     def test_rejects_old_and_malformed_envelopes_and_identities(self):
@@ -268,7 +240,7 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
                 append_validated_plan(
                     initial_state(),
                     candidate,
-                    identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT),
+                    identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
                     now=self.now,
                 )
         state = self.reserve(initial_state())
@@ -281,14 +253,10 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
         old_batch = old["batches"][0]
         old_batch["plan_hash"] = old_batch.pop("plan_sha256")
         with self.assertRaisesRegex(ValidationError, "journal_batch"):
-            index_state(
-                old, identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT)
-            )
+            index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
         old = copy.deepcopy(state)
         old_identity = old["batches"][0]["attempts"][0]["identity"]
         old_identity["protocol"] = old_identity.pop("protocol_id")
         old_identity["baseline_protocol_sha256"] = old_identity.pop("protocol_sha256")
         with self.assertRaisesRegex(ValidationError, "journal_identity"):
-            index_state(
-                old, identity_check=partial(planning.validate_identity, experiment=MOCK_EXPERIMENT)
-            )
+            index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)

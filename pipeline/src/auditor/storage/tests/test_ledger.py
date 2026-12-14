@@ -4,8 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError
-from auditor.services import planning
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import EXPERIMENT
 
@@ -27,7 +27,7 @@ class TestAttemptLedger(unittest.TestCase):
             provider_budgets={"fixture-provider": {"requests": 3, "tokens": 30000}},
             rights_ref="synthetic-only",
         )
-        self.plan = planning.build_plan(**self.args, experiment=EXPERIMENT)
+        self.plan = compose_planning(EXPERIMENT).build_plan(**self.args)
 
     def test_reserve_rejects_reopened_or_unknown_attempt(self):
         ledger = AttemptLedger(self.path, self.plan, initialize=True)
@@ -66,8 +66,8 @@ class TestAttemptLedger(unittest.TestCase):
             AttemptLedger(self.path, dict(self.plan, activation_id="different"))
 
     def test_reserve_rejects_expired_plan(self):
-        expired = planning.build_plan(
-            **dict(self.args, expires_at="2000-01-01T00:00:00+00:00"), experiment=EXPERIMENT
+        expired = compose_planning(EXPERIMENT).build_plan(
+            **dict(self.args, expires_at="2000-01-01T00:00:00+00:00")
         )
         ledger = AttemptLedger(self.path, expired, initialize=True)
         with self.assertRaisesRegex(ValidationError, "approval_expired"):
