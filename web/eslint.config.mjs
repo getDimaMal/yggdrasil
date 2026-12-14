@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -48,6 +49,23 @@ export default tseslint.config(
     {
         files: ['**/*.{js,mjs,cjs,jsx,ts,tsx}'],
         languageOptions: {globals: globals.node},
+        plugins: {'simple-import-sort': simpleImportSort},
+        rules: {
+            'max-depth': ['error', 4],
+            'simple-import-sort/imports': [
+                'error',
+                {
+                    groups: [
+                        ['^node:'],
+                        ['^@?\\w'],
+                        ['^@/'],
+                        ['^\\u0000'],
+                        ['^\\.'],
+                        ['^[^\\u0000].*\\.s?css(?:\\u0000)?$'],
+                    ],
+                },
+            ],
+        },
     },
     {
         files: ['src/**/*.{js,jsx,ts,tsx}'],
@@ -67,7 +85,7 @@ export default tseslint.config(
         rules: {'react/prop-types': 'off'},
     },
     {
-        files: ['src/**/*.{js,jsx,ts,tsx}'],
+        files: ['src/**/*.{js,jsx,ts,tsx}', '**/*.{jsx,tsx}'],
         plugins: {'react-hooks': reactHooks},
         rules: {
             'react-hooks/rules-of-hooks': 'error',

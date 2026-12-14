@@ -11,3 +11,9 @@
 .selected {
     font-weight: 600;
 }
+
+.field {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+}

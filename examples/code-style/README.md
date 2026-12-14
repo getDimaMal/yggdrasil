@@ -25,13 +25,13 @@ Review lint fixes before committing.
 
 ## TypeScript and SCSS
 
-[typescript.ts](typescript.ts) and [styles.module.scss](styles.module.scss) illustrate the ESLint, Stylelint and Prettier conventions. From the repository root, install the pinned web tools and check the examples:
+[typescript.tsx](typescript.tsx) and [styles.module.scss](styles.module.scss) illustrate the ESLint, Stylelint and Prettier conventions using representative Atlas code, including models, algorithms, adapters, asynchronous loading, classes, React components and test patterns. From the repository root, install the pinned web tools and check the examples:
 
 ```sh
 npm ci --prefix web
-web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 examples/code-style/typescript.ts
+web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 examples/code-style/typescript.tsx
 web/node_modules/.bin/stylelint --config web/stylelint.config.mjs --max-warnings 0 examples/code-style/styles.module.scss
-web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.ts examples/code-style/styles.module.scss
+web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.tsx examples/code-style/styles.module.scss
 ```
 
 Use the same commands with `--fix` for the linters or `--write` instead of `--check` for Prettier when updating the examples. Review changes before committing.
