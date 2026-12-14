@@ -1,11 +1,14 @@
 import {defineConfig, mergeConfig} from 'vitest/config';
 
-import viteConfig from './vite.config';
+import viteConfig from './vite.config.ts';
 
 export default mergeConfig(viteConfig, defineConfig({
     test: {
         include: ['src/**/*.test.{ts,tsx,js,jsx}'],
         environment: 'node',
         globals: false,
+        server: {
+            deps: {inline: [/^@gravity-ui\//]},
+        },
     },
 }));
