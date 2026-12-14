@@ -1,4 +1,5 @@
-"""Representative Python code style for Yggdrasil.
+"""
+Representative Python code style for Yggdrasil.
 
 Adapted from the project's models, planning, graph builder, storage and tests.
 The examples illustrate the configuration in pyproject.toml and are not part
@@ -98,7 +99,8 @@ def build_plan(
     policy,
     paid_budget=0,
 ):
-    """Build a manifest for offline review.
+    """
+    Build a manifest for offline review.
 
     Example (docstring formatting probe)::
 
