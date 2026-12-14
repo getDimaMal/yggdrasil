@@ -7,12 +7,13 @@
  */
 
 // A01 — grouped external, type-only and local style imports.
-import {BlockConnection, MultipointConnection} from "@gravity-ui/graph";
-import type {ColumnDef} from "@gravity-ui/table/tanstack";
-import {Button, Label, Loader, Select, Text, TextInput} from "@gravity-ui/uikit";
-import type {Dispatch, SetStateAction} from "react";
 import {useEffect, useMemo, useState} from "react";
+import {BlockConnection, MultipointConnection} from "@gravity-ui/graph";
+import {Button, Label, Loader, Select, Text, TextInput} from "@gravity-ui/uikit";
 import {afterEach, describe, expect, it, vi} from "vitest";
+
+import type {Dispatch, SetStateAction} from "react";
+import type {ColumnDef} from "@gravity-ui/table/tanstack";
 
 import styles from "./StylesExample.module.scss";
 

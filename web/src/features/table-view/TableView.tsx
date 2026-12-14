@@ -1,4 +1,5 @@
 import {Table, useTable} from "@gravity-ui/table";
+
 import type {ColumnDef} from "@gravity-ui/table/tanstack";
 
 import styles from "./TableView.module.scss";

@@ -1,7 +1,8 @@
 import {Button, Select, TextInput} from "@gravity-ui/uikit";
-import type {Dispatch, SetStateAction} from "react";
 
 import {defaultFilters} from "./filterGraph";
+
+import type {Dispatch, SetStateAction} from "react";
 import type {Filters} from "./knowledgeGraph.model";
 
 import styles from "./GraphFilters.module.scss";

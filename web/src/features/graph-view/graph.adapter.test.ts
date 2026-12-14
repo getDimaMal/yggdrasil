@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vitest";
 
 import {blockConnectionPoint, toGraphEntities} from "./graph.adapter";
+
 import type {GraphEdge, GraphNode} from "./graphView.model";
 
 const nodes: GraphNode[] = [

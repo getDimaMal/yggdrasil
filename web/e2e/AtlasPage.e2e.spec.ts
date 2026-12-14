@@ -1,9 +1,10 @@
-import type {TMultipointConnection} from "@gravity-ui/graph";
 import {GraphPO} from "@gravity-ui/graph/playwright";
-import type {Page} from "@playwright/test";
 import {expect, test} from "@playwright/test";
 
 import {map} from "./atlas.fixture";
+
+import type {TMultipointConnection} from "@gravity-ui/graph";
+import type {Page} from "@playwright/test";
 
 test.beforeEach(async ({page}) => {
     await page.route(/\/assets\/graph-[^/]+\.json$/, (route) => route.fulfill({json: map}));

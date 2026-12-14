@@ -1,8 +1,7 @@
-import {Alert, Label, Loader, SegmentedRadioGroup, Text} from "@gravity-ui/uikit";
 import {lazy, Suspense, useEffect, useMemo, useState} from "react";
+import {Alert, Label, Loader, SegmentedRadioGroup, Text} from "@gravity-ui/uikit";
 
 import {DetailsView} from "@/features/details-view";
-import type {MapData} from "@/features/knowledge-graph";
 import {
     defaultFilters,
     filterGraph,
@@ -24,6 +23,8 @@ import {
     toDetailsViewData,
     toGraphData,
 } from "./atlas.adapter";
+
+import type {MapData} from "@/features/knowledge-graph";
 
 import styles from "./AtlasPage.module.scss";
 

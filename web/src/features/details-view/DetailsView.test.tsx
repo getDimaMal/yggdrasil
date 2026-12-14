@@ -2,8 +2,9 @@ import {Provider} from "@gravity-ui/uikit";
 import {fireEvent, render, screen} from "@testing-library/react";
 import {describe, expect, it, vi} from "vitest";
 
-import type {DetailsViewData} from "./DetailsView";
 import {DetailsView} from "./DetailsView";
+
+import type {DetailsViewData} from "./DetailsView";
 
 const data: DetailsViewData = {
     id: "vectors",

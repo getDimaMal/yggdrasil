@@ -1,9 +1,10 @@
 import {describe, expect, it} from "vitest";
 
-import type {MapData, MapNode} from "@/features/knowledge-graph";
 import {defaultFilters, filterGraph, getNodeDetails, indexNodes} from "@/features/knowledge-graph";
 
 import {toDetailsViewData, toGraphData} from "./atlas.adapter";
+
+import type {MapData, MapNode} from "@/features/knowledge-graph";
 
 function node(id: string, domain: string, type: string, level: string): MapNode {
     return {id, name: id, domain, type, level, description: "", externalCodes: []};

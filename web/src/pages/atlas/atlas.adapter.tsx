@@ -1,9 +1,9 @@
-import type {ColumnDef} from "@gravity-ui/table/tanstack";
 import {Button} from "@gravity-ui/uikit";
 
 import type {DetailsViewData} from "@/features/details-view";
 import type {GraphEdge, GraphNode, GraphPresentation} from "@/features/graph-view";
 import type {getNodeDetails, MapEdge, MapNode, NodeRelation} from "@/features/knowledge-graph";
+import type {ColumnDef} from "@gravity-ui/table/tanstack";
 
 export const graphPresentation: GraphPresentation = {
     ariaLabel: "Граф академической карты",
