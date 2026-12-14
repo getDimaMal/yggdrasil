@@ -23,31 +23,18 @@ class TestArchitecture(unittest.TestCase):
     def test_production_import_graph(self):
         modules = production_modules()
         graph = {}
+        shared = {"journal_state", "models"}
         allowed = {
             "auditor_utils": set(),
             "models": {"models"},
             "experiment": {"models", "experiment", "journal_state", "adapters"},
             "journal_state": {"models"},
             "journal": {"journal", "journal_state", "models"},
-            "owner_service": {
-                "adapters",
-                "experiment",
-                "journal",
-                "journal_state",
-                "models",
-                "services",
-            },
+            "owner_service": shared | {"adapters", "experiment", "journal", "services"},
             "adapters": {"models", "adapters", "journal_state"},
             "protocols": {"models", "protocols"},
             "storage": {"models", "storage", "journal_state"},
-            "services": {
-                "models",
-                "experiment",
-                "adapters",
-                "storage",
-                "services",
-                "owner_service",
-            },
+            "services": {"models", "experiment", "adapters", "storage", "services"},
             "controllers": {
                 "models",
                 "experiment",
@@ -59,6 +46,7 @@ class TestArchitecture(unittest.TestCase):
                 "owner_service",
             },
         }
+        allowed["services"].add("owner_service")
         # Include the public package boundary in the test-import prohibition,
         # without treating its intentional service export as a subsystem edge.
         boundary = ROOT / "__init__.py"
@@ -131,11 +119,8 @@ class TestArchitecture(unittest.TestCase):
                             for alias in node.names
                         )
                     else:
-                        deps.update(
-                            "auditor." + alias.name
-                            for alias in node.names
-                            if "auditor." + alias.name in modules
-                        )
+                        targets = {"auditor." + alias.name for alias in node.names}
+                        deps.update(targets & modules.keys())
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     if not alias.name.startswith("auditor."):
@@ -143,10 +128,8 @@ class TestArchitecture(unittest.TestCase):
 
                     self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
                     self.assertNotIn(alias.name, legacy, (name, alias.name))
-                    self.assertFalse(
-                        any(alias.name.startswith(api + ".") for api in apis),
-                        (name, alias.name),
-                    )
+                    private_api = any(alias.name.startswith(api + ".") for api in apis)
+                    self.assertFalse(private_api, (name, alias.name))
                     if name.startswith("auditor.protocols."):
                         self.assertFalse(
                             alias.name.startswith(("auditor.manifests", "auditor.experiment")),
@@ -156,14 +139,8 @@ class TestArchitecture(unittest.TestCase):
 
         # Only the existing workflow checks cross this boundary until execution is composed.
         if owner == "experiment":
-            self.assertTrue(
-                all(
-                    dep == "auditor.adapters.github"
-                    for dep in deps
-                    if dep.startswith("auditor.adapters.")
-                ),
-                (name, deps),
-            )
+            adapter_deps = {dep for dep in deps if dep.startswith("auditor.adapters.")}
+            self.assertLessEqual(adapter_deps, {"auditor.adapters.github"}, (name, deps))
         if owner == "services" and "auditor.owner_service" in deps:
             self.assertEqual(name, "auditor.services.runner")
 
