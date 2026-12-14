@@ -7,6 +7,9 @@ export default defineConfig({
     base: './',
     publicDir: false,
     plugins: [react()],
+    resolve: {
+        alias: {'@': fileURLToPath(new URL('./src', import.meta.url))},
+    },
     server: {
         fs: {
             allow: [

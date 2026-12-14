@@ -1,4 +1,4 @@
-import {AtlasPage} from './pages/atlas/AtlasPage';
+import {AtlasPage} from '@/pages/atlas';
 
 export function App() {
     return <AtlasPage />;

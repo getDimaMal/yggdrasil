@@ -3,20 +3,20 @@ import {Alert, Label, Loader, SegmentedRadioGroup, Text} from '@gravity-ui/uikit
 
 import mapUrl from '../../../../knowledge/graph.json?url&no-inline';
 
-import {NodeFilters} from '../../features/knowledge-graph/NodeFilters';
-import {defaultFilters, filterGraph, getFilterOptions} from '../../features/knowledge-graph/filterGraph';
-import {getGraphFocus, getNodeDetails, indexNodes} from '../../features/knowledge-graph/graphQueries';
-import {loadGraph} from '../../features/knowledge-graph/loadGraph';
-import type {MapData} from '../../features/knowledge-graph/model';
-import {DetailsView} from '../../features/details-view/DetailsView';
-import {TableView} from '../../features/table-view/TableView';
+import {DetailsView} from '@/features/details-view';
+import {
+    NodeFilters, defaultFilters, filterGraph, getFilterOptions, getGraphFocus, getNodeDetails,
+    indexNodes, loadGraph,
+} from '@/features/knowledge-graph';
+import type {MapData} from '@/features/knowledge-graph';
+import {TableView} from '@/features/table-view';
 
 import {createNodeColumns, defaultNodeColumn, getNodeId, graphPresentation, toGraphData, toDetailsViewData} from './presentations';
 
 import styles from './AtlasPage.module.scss';
 
 const GraphView = lazy(async () => {
-    const {GraphView: View} = await import('../../features/graph-view/GraphView');
+    const {GraphView: View} = await import('@/features/graph-view');
     return {default: View};
 });
 

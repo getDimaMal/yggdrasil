@@ -41,8 +41,7 @@ function permitted(from, to) {
     return from?.startsWith('pages/') && to?.startsWith('features/');
 }
 
-function* scriptImports(source, path) {
-    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+function* scriptImports(file) {
     function* visit(node) {
         let specifier;
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
@@ -83,26 +82,84 @@ function resolveSource(target) {
     ].find((candidate) => known.has(candidate));
 }
 
+function isModule(ownerName) {
+    return ownerName?.startsWith('features/') || ownerName?.startsWith('pages/');
+}
+
+function publicIndex(ownerName) {
+    return resolve(src, ownerName, 'index.ts');
+}
+
+function checkPublicApi(file) {
+    return file.statements.every((statement) =>
+        ts.isExportDeclaration(statement) &&
+        statement.moduleSpecifier && ts.isStringLiteralLike(statement.moduleSpecifier) &&
+        statement.moduleSpecifier.text.startsWith('./') &&
+        statement.exportClause && ts.isNamedExports(statement.exportClause) &&
+        statement.exportClause.elements.length > 0 &&
+        statement.exportClause.elements.every((element) =>
+            element.name.text !== 'default' && element.propertyName?.text !== 'default'),
+    );
+}
+
+function importViolation(from, to, resolved, specifier) {
+    if (!resolved || !permitted(from, to)) {
+        return 'unresolved or forbidden dependency';
+    }
+    if (from === to) {
+        if (isModule(from) && resolved === publicIndex(from)) {
+            return 'internal imports must not use their own public API';
+        }
+        return specifier.startsWith('.') ? null : 'use a relative import within the owner';
+    }
+    if (!specifier.startsWith('@/')) {
+        return 'use the @/ alias between owners';
+    }
+    if (isModule(to) && (resolved !== publicIndex(to) || specifier !== '@/' + to)) {
+        return 'import the public module API, not an internal file';
+    }
+    return null;
+}
+
 const errors = [];
 let checked = 0;
+const moduleOwners = new Set(paths.map(owner).filter(isModule));
+for (const moduleOwner of moduleOwners) {
+    if (!known.has(publicIndex(moduleOwner))) {
+        errors.push(moduleOwner + ': missing index.ts public API');
+    }
+}
 for (const path of paths) {
     const source = readFileSync(path, 'utf8');
-    const imports = path.endsWith('.scss') ? styleImports(source) : scriptImports(source, path);
     const from = owner(path);
+    const file = path.endsWith('.scss') ? null : ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+    if (file && isModule(from) && path === publicIndex(from) && !checkPublicApi(file)) {
+        errors.push(relative(src, path) + ': public API must contain only explicit named local re-exports');
+    }
+
+    const imports = file ? scriptImports(file) : styleImports(source);
     for (const specifier of imports) {
-        if (!specifier.startsWith('.')) {
+        const aliased = specifier.startsWith('@/');
+        const local = specifier.startsWith('.');
+        if (specifier.startsWith('/')) {
+            errors.push(`${relative(src, path)} -> ${specifier}: use a relative import or the @/ alias`);
+            continue;
+        }
+        if (!aliased && !local) {
             continue;
         }
 
-        const target = resolve(dirname(path), specifier.split('?')[0]);
-        if (target === graphAsset && from?.startsWith('pages/')) {
+        const request = specifier.split('?')[0];
+        const target = aliased ? resolve(src, request.slice(2)) : resolve(dirname(path), request);
+        if (local && target === graphAsset && from?.startsWith('pages/')) {
             continue;
         }
 
         checked += 1;
         const resolved = resolveSource(target);
-        if (!resolved || !permitted(from, owner(resolved))) {
-            errors.push(`${relative(src, path)} -> ${specifier}`);
+        const violation = importViolation(from, resolved ? owner(resolved) : null, resolved, specifier);
+        if (violation) {
+            errors.push(`${relative(src, path)} -> ${specifier}: ${violation}`);
             continue;
         }
         dependencies.get(path).add(resolved);
@@ -137,5 +194,5 @@ if (errors.length) {
     console.error('Invalid Atlas module dependencies:\n' + errors.join('\n'));
     process.exitCode = 1;
 } else {
-    console.log(`Atlas architecture: ${checked} relative dependencies verified; no cycles.`);
+    console.log(`Atlas architecture: ${checked} internal dependencies verified; public APIs valid; no cycles.`);
 }
