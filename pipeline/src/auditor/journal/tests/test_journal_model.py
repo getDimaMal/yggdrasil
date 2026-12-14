@@ -73,9 +73,8 @@ class TestAppendValidatedPlan(unittest.TestCase):
             identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
             now=self.now.isoformat(),
         )
-        verified = compose_planning(MOCK_EXPERIMENT).verify_transition(
-            s, closed, previous_commit="a" * 64
-        )
+        planning = compose_planning(MOCK_EXPERIMENT)
+        verified = planning.verify_transition(s, closed, previous_commit="a" * 64)
         self.assertEqual(len(verified), 64)
         self.assertEqual(closed["batches"][0]["attempts"], s["batches"][0]["attempts"])
         t = self.reserve(closed, self.plan("b", self.p[1:]), self.p[1:])

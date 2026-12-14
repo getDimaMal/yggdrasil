@@ -100,9 +100,8 @@ class TestBuildPlan(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "paid_budget"):
             compose_planning(EXPERIMENT).build_plan(**self.args, paid_budget=1)
         with self.assertRaisesRegex(ValidationError, "token_reservation"):
-            compose_planning(EXPERIMENT).build_plan(
-                **dict(self.args, reservations={k: 1 for k in self.reservations})
-            )
+            args = dict(self.args, reservations={k: 1 for k in self.reservations})
+            compose_planning(EXPERIMENT).build_plan(**args)
 
     def test_aggregates_shared_provider_budget(self):
         p, q = [EXPERIMENT.prepare_synthetic(n) for n in ("validator-b", "validator-c")]

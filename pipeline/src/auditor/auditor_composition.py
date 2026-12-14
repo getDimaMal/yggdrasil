@@ -3,6 +3,13 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from features.inventory import (
+    MAX_ARTIFACT_BYTES,
+    DataInventoryService,
+    ExperimentInventoryService,
+    parse_json,
+)
+
 from auditor import journal
 from auditor.adapters.github import (
     validate_observation,
@@ -22,12 +29,6 @@ from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
 from auditor.models.receipts import RESULT_SCHEMA
 from auditor.services.publication import validate_live_bundle
-from features.inventory import (
-    MAX_ARTIFACT_BYTES,
-    DataInventoryService,
-    ExperimentInventoryService,
-    parse_json,
-)
 
 
 def compose_planning(experiment):

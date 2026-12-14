@@ -85,9 +85,7 @@ class ExperimentPlanningService:
         scope = prepared[0].scope
         profile = self.experiment.profile
         for p in prepared:
-            require(
-                p.scope == scope and scope in ("synthetic", profile.scope), "mixed_scope"
-            )
+            require(p.scope == scope and scope in ("synthetic", profile.scope), "mixed_scope")
             require(
                 p.validator == self.experiment.validators().get(p.validator.id),
                 "validator_configuration",
@@ -103,17 +101,14 @@ class ExperimentPlanningService:
             # Caller must review input token estimate incl. provider framing.
             # Byte count + output cap is a deliberately conservative local floor,
             # not a guarantee of provider tokenizer accounting.
-            require(
-                positive(token_bound) and token_bound >= len(p.body) + p.validator.max_output_tokens,
-                "token_reservation",
-            )
+            minimum_tokens = len(p.body) + p.validator.max_output_tokens
+            require(positive(token_bound) and token_bound >= minimum_tokens, "token_reservation")
             attempts.append({"identity": identity, "reserved_tokens": token_bound})
             counter = totals.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
             counter["requests"] += 1
             counter["tokens"] += token_bound
-        require(
-            set(reservations) == {a["identity"]["request_sha256"] for a in attempts}, "reservation_set"
-        )
+        request_hashes = {a["identity"]["request_sha256"] for a in attempts}
+        require(set(reservations) == request_hashes, "reservation_set")
         require(set(provider_budgets) == set(totals), "provider_budget_set")
         for name, total in totals.items():
             cap = provider_budgets[name]

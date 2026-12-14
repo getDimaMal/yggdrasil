@@ -207,7 +207,7 @@ class TestValidateReservationBinding(unittest.TestCase):
     def test_binds_exact_reserved_parent_and_run(self):
         self.assertEqual(
             compose_authorization(EXPERIMENT).validate_reservation_binding(**self.args),
-            self.fixture.binding
+            self.fixture.binding,
         )
 
     def test_rejects_event_mismatch(self):

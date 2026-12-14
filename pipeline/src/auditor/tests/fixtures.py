@@ -483,7 +483,9 @@ class ExecutionFixture:
             now="2026-01-01T00:02:01+00:00",
             observed_required=True,
         )
-        return compose_authorization(EXPERIMENT).verify_claim_readback(**{**args, **changes}, identity=IDENTITY)
+        return compose_authorization(EXPERIMENT).verify_claim_readback(
+            **{**args, **changes}, identity=IDENTITY
+        )
 
 
 def post_synthetic(prepared, key, *, run):
