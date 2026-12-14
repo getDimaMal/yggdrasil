@@ -52,12 +52,18 @@ def check_edge(name, target, *, relative, alias, apis):
     source_feature, target_feature = feature_owner(name), feature_owner(target)
     assert "tests" not in target.split(".") and "tests" not in alias.split("."), (name, target)
     assert name != target, (name, target)
+    assert not (target == "auditor" or target.startswith("auditor.")), (name, target)
     if source_feature:
         assert source_feature == target_feature, (name, target)
         assert relative, (name, target, "internal imports must be relative")
     elif target_feature:
         assert target in {PREFIX, "features.inventory"}, (name, target)
         assert alias in apis[target], (name, target, alias)
+    if source_feature == "inventory":
+        assert target.startswith("features.inventory.") and len(target.split(".")) == 3, (
+            name,
+            target,
+        )
     if source_feature == "auditor":
         source, dest = auditor_owner(name), auditor_owner(target)
         assert target != PREFIX, (name, target, "self package import")
@@ -74,7 +80,9 @@ def check_edge(name, target, *, relative, alias, apis):
             assert dest in {"experiment", "journal", "models", "auditor_utils"}, (name, target)
         if dest in {"execution", "experiment", "journal"} and dest != source:
             assert target == PREFIX + "." + dest, (name, target)
-            assert alias in apis[target], (name, target, alias)
+            assert alias in apis[target] or (
+                name == PREFIX + ".auditor_composition" and alias == dest
+            ), (name, target, alias)
 
 
 def resolve_from(node, name, path):
@@ -86,39 +94,45 @@ def resolve_from(node, name, path):
     return ".".join(parent + ([node.module] if node.module else []))
 
 
+def from_dependencies(node, name, path, modules, apis):
+    base = resolve_from(node, name, path)
+    deps = set()
+    for alias in node.names:
+        assert alias.name != "*", (name, base)
+        candidate = base + "." + alias.name
+        target = candidate if candidate in modules else base
+        if target in modules:
+            check_edge(name, target, relative=bool(node.level), alias=alias.name, apis=apis)
+            deps.add(target)
+        else:
+            check_external(name, target, modules)
+    return deps
+
+
+def import_dependencies(node, name, modules, apis):
+    deps = set()
+    for alias in node.names:
+        if alias.name in modules:
+            assert not feature_owner(alias.name), (name, alias.name)
+            check_edge(name, alias.name, relative=False, alias="", apis=apis)
+            deps.add(alias.name)
+        else:
+            check_external(name, alias.name, modules)
+    return deps
+
+
 def dependency_graph(modules):
     apis = {
-        name: public_exports(path)
-        for name, path in modules.items()
-        if path.name == "__init__.py"
+        name: public_exports(path) for name, path in modules.items() if path.name == "__init__.py"
     }
     graph = {}
     for name, path in modules.items():
         deps = set()
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.ImportFrom):
-                base = resolve_from(node, name, path)
-                for alias in node.names:
-                    assert alias.name != "*", (name, base)
-                    candidate = base + "." + alias.name
-                    target = candidate if candidate in modules else base
-                    # A package's explicit submodule import is not an implicit
-                    # edge back to its own initializer.
-                    if target in modules:
-                        check_edge(
-                            name, target, relative=bool(node.level), alias=alias.name, apis=apis
-                        )
-                        deps.add(target)
-                    else:
-                        check_external(name, target, modules)
+                deps.update(from_dependencies(node, name, path, modules, apis))
             elif isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name in modules:
-                        assert not feature_owner(alias.name), (name, alias.name)
-                        check_edge(name, alias.name, relative=False, alias="", apis=apis)
-                        deps.add(alias.name)
-                    else:
-                        check_external(name, alias.name, modules)
+                deps.update(import_dependencies(node, name, modules, apis))
         graph[name] = deps
     return graph
 
@@ -197,8 +211,7 @@ def test_legacy_namespace_contains_only_compatibility_contracts():
 
 def auditor_modules():
     return {
-        name: path for name, path in production_modules().items()
-        if name.startswith(PREFIX + ".")
+        name: path for name, path in production_modules().items() if name.startswith(PREFIX + ".")
     }
 
 

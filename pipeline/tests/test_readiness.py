@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError
-from features.features.auditor.tests.readiness_cli import registered_profile, verify_profile
+from features.auditor.tests.readiness_cli import registered_profile, verify_profile
 from features.inventory import DataInventoryService, ExperimentInventoryService
 
 
@@ -62,3 +62,11 @@ class TestRegisteredProfile(unittest.TestCase):
             self.register(root, "study-b", "run")
             with self.assertRaisesRegex(ValidationError, "registered_experiment_id"):
                 registered_profile(root, "run")
+
+
+def test_legacy_readiness_entry_point_delegates():
+    from auditor.tests.readiness_cli import registered_profile as legacy_registered_profile
+    from auditor.tests.readiness_cli import verify_profile as legacy_verify_profile
+
+    assert legacy_registered_profile is registered_profile
+    assert legacy_verify_profile is verify_profile

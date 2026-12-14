@@ -113,9 +113,7 @@ def compose_journal(*, experiment, context, checks):
     require(context.identity == identity, "execution_workflow_binding")
     require(context.runtime == runtime, "execution_runtime_binding")
     require_reviewed_profile(experiment, context.deployment)
-    return JournalStorage(
-        checks=checks, configuration=journal
-    )
+    return JournalStorage(checks=checks, configuration=journal)
 
 
 def compose_owner(store, *, experiment, context, expected_checks):
