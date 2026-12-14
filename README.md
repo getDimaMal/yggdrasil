@@ -153,7 +153,6 @@ ruff format --check .
 
 To format maintained Python code, run `ruff format .`. For reviewed lint fixes, run `ruff check --fix --no-unsafe-fixes .` and inspect the diff before committing. `pyproject.toml` is the authoritative configuration. The [code style examples](examples/code-style/README.md) are checked explicitly and excluded from normal discovery, along with data, generated knowledge and test fixture directories. Preserve byte-sensitive inputs and review affected code pins before changing maintained code. CI checks without rewriting files.
 
-
 Follow [AGENTS.md](AGENTS.md) for repository-wide engineering principles and the ticket, pull request and verification workflow. Read the relevant component documentation before changing its implementation.
 
 The permanent `dev` branch is the integration branch; `main` is reserved for approved releases. A release pull request from `dev` into `main` is a separate step. A regular merge preserving integration squash commits is preferred for releases, subject to owner agreement. New GitHub Issues are not required for internal backlog tickets; existing issue links remain historical records.

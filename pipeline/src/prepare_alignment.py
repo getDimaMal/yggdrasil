@@ -81,7 +81,8 @@ def prepare(input_path, output_path, *, expected_sha256, left_key, right_key):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.removeprefix("\n"))
+    description = __doc__.removeprefix("\n") if __doc__ is not None else None
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--expected-sha256", required=True)
     parser.add_argument("--left-key", required=True)

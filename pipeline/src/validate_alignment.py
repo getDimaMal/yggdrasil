@@ -47,7 +47,8 @@ def validate(*, repository_root, deployment, reviewed_revision):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.removeprefix("\n"))
+    description = __doc__.removeprefix("\n") if __doc__ is not None else None
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--profile-blob", required=True)
     parser.add_argument("--infrastructure", type=Path, required=True)
     parser.add_argument("--infrastructure-sha256", required=True)
