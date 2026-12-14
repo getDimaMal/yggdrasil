@@ -28,7 +28,12 @@ class TestArchitecture(unittest.TestCase):
             "models": {"models"},
             "experiment": {"models", "experiment"},
             "auditor_composition": {
-                "experiment", "journal", "adapters", "models", "services", "owner_service"
+                "experiment",
+                "journal",
+                "adapters",
+                "models",
+                "services",
+                "owner_service",
             },
             "journal": {"journal", "models"},
             "owner_service": {"models", "adapters", "experiment", "journal", "services"},
@@ -97,6 +102,10 @@ class TestArchitecture(unittest.TestCase):
             "auditor.experiment_composition",
             "auditor.controllers.composition",
         }
+        package_exports = {
+            "compose_context": "auditor_composition",
+            "compose_experiment": "auditor_composition",
+        }
         owner = name.split(".")[1]
         deps = set()
         for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
@@ -127,9 +136,7 @@ class TestArchitecture(unittest.TestCase):
                         )
                     else:
                         targets = {
-                            "auditor.auditor_composition"
-                            if alias.name in {"compose_context", "compose_experiment"}
-                            else "auditor." + alias.name
+                            "auditor." + package_exports.get(alias.name, alias.name)
                             for alias in node.names
                         }
                         deps.update(targets & modules.keys())
