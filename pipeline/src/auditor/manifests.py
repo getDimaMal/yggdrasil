@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 
-from features.data_registry import build_path_index, load_data_inventory, resolve_data_path
+from features.inventory import DataInventoryService
 
 from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, require
 from auditor.models.catalog import parse_catalog, resolve_validator
@@ -127,7 +127,7 @@ def _read_pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
         raise ValidationError(code) from None
 
 
-def _resolve_data_path(root, value, *, active_directory=None, index=None):
+def _resolve_data_path(inventory, value, *, active_directory=None, index=None):
     """Resolve a canonical repository-relative data path, without escaping data/."""
     require(isinstance(value, str) and "\\" not in value, "profile_path")
     path = PurePosixPath(value)
@@ -142,8 +142,8 @@ def _resolve_data_path(root, value, *, active_directory=None, index=None):
     try:
         if active_directory is not None and value.startswith(active_directory + "/"):
             require(value not in index, "profile_active_path_conflict")
-            return resolve_data_path(root, value, index={value: value})
-        return resolve_data_path(root, value, index=index)
+            return inventory.resolve_path(value, index={value: value})
+        return inventory.resolve_path(value, index=index)
     except (OSError, ValueError, TypeError, KeyError) as exc:
         raise ValidationError("profile_path") from exc
 
@@ -196,6 +196,7 @@ def load_profile(path, *, expected_blob, repository_root, active_directory=None)
     try:
         require(isinstance(expected_blob, str) and HEX.fullmatch(expected_blob), "profile_digest")
         root = Path(repository_root).resolve()
+        inventory = DataInventoryService(root)
         index = None
         if active_directory is not None:
             require(
@@ -209,17 +210,19 @@ def load_profile(path, *, expected_blob, repository_root, active_directory=None)
             )
             manifest = active_directory + "/manifest.json"
             require(
-                not resolve_data_path(root, manifest, index={manifest: manifest}).exists(),
+                not inventory.resolve_path(manifest, index={manifest: manifest}).exists(),
                 "profile_active_finalized",
             )
-            release, local = load_data_inventory(root)
-            index = build_path_index(
+            release, local = inventory.load_inventory()
+            index = inventory.build_path_index(
                 release or {"generated": [], "evidence_objects": []},
                 [row for doc in local.values() for row in doc["artifacts"]],
             )
 
         def resolve(value):
-            return _resolve_data_path(root, value, active_directory=active_directory, index=index)
+            return _resolve_data_path(
+                inventory, value, active_directory=active_directory, index=index
+            )
 
         raw = _read_pinned_bytes(resolve(path), expected_blob, "profile_digest")
 

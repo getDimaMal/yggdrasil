@@ -24,7 +24,7 @@ from auditor.models.journal import (
     verify_transition,
 )
 from auditor.models.receipts import MAX_RESULT_BYTES
-from features.data_registry import MAX_ARTIFACT_BYTES, finalize_experiment_inventory
+from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
 
 FILE = "reservations.json"
 PROFILE_FILE = "profile.json"
@@ -366,9 +366,8 @@ class GitJournal:
                 )
             add("authorization.json", raw, "authorization")
             try:
-                finalize_experiment_inventory(
-                    root, study, experiment, artifacts, provenance=provenance
-                )
+                inventory = ExperimentInventoryService(DataInventoryService(root))
+                inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
             except (OSError, ValueError, TypeError) as exc:
                 raise ValidationError("store_finalization_inventory") from exc
             manifest = (root / owner / "manifest.json").read_bytes()

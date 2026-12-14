@@ -2,16 +2,17 @@
 
 import ast
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 import data_paths
 import experiment_storage
 from auditor import auditor_utils
 from auditor.models import integrity as legacy_integrity
-from features import data_registry
+from features import inventory
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-REGISTRY = SRC / "features" / "data_registry"
+REGISTRY = SRC / "features" / "inventory"
 
 
 def production_files(root):
@@ -37,7 +38,7 @@ def test_registry_depends_only_on_standard_library_and_its_own_owner():
 
 
 def test_production_uses_public_registry_api():
-    allowed = {"features.data_registry": data_registry.__all__}
+    allowed = {"features.inventory": inventory.__all__}
     legacy = {"auditor.models.integrity", "data_paths", "experiment_storage"}
     # Existing direct consumers until Pipeline composition is separated.
     auditor_consumers = {
@@ -71,20 +72,42 @@ def test_production_uses_public_registry_api():
                     )
 
 
-def test_legacy_imports_reference_the_same_implementations():
-    renamed = {
-        "experiment_manifests": "discover_experiment_manifests",
-        "finalize_experiment": "finalize_experiment_inventory",
-        "load_inventory": "load_data_inventory",
-        "path_index": "build_path_index",
-        "stored_json": "encode_stored_json",
-        "verify_experiment": "verify_experiment_inventory",
-    }
+def test_legacy_imports_preserve_pure_operations():
+    for name in legacy_integrity.__all__:
+        assert getattr(legacy_integrity, name) is getattr(auditor_utils, name)
 
-    for module, public in (
-        (legacy_integrity, auditor_utils),
-        (data_paths, data_registry),
-        (experiment_storage, data_registry),
-    ):
-        for name in module.__all__:
-            assert getattr(module, name) is getattr(public, renamed.get(name, name)), (module, name)
+    assert data_paths.path_index is inventory.DataInventoryService.build_path_index
+    assert data_paths.read_manifest is inventory.DataInventoryService.read_manifest
+    assert experiment_storage.stored_json is inventory.encode_stored_json
+    assert experiment_storage.parse_json is inventory.parse_json
+    assert experiment_storage.object_sha256 is inventory.object_sha256
+
+
+def test_legacy_inventory_calls_delegate_to_services(tmp_path):
+    data = inventory.DataInventoryService(tmp_path)
+    assert data_paths.load_inventory(tmp_path) == data.load_inventory()
+    assert list(data_paths.experiment_manifests(tmp_path)) == list(
+        data.discover_experiment_manifests()
+    )
+    assert data_paths.resolve_data_path(tmp_path, "data/input.json") == data.resolve_path(
+        "data/input.json"
+    )
+
+
+def test_legacy_experiment_finalization_delegates_to_services(tmp_path):
+    owner = tmp_path / "data/studies/example/experiments/run"
+    owner.mkdir(parents=True)
+    raw = b"{}"
+    (owner / "result.json").write_bytes(raw)
+    doc = experiment_storage.finalize_experiment(
+        tmp_path,
+        "example",
+        "run",
+        {"result.json": ("result", sha256(raw).hexdigest())},
+        provenance={"fixture": True},
+    )
+    path = (owner / "manifest.json").relative_to(tmp_path).as_posix()
+    service = inventory.ExperimentInventoryService(inventory.DataInventoryService(tmp_path))
+    assert experiment_storage.verify_experiment(tmp_path, path) == service.verify_inventory(path)
+    assert inventory.DataInventoryService(tmp_path).read_experiment_manifest(path) == doc
+    assert data_paths.read_experiment_manifest(tmp_path, path) == doc

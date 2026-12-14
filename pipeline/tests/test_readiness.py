@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from auditor.auditor_utils import ValidationError
 from auditor.tests.readiness_cli import registered_profile, verify_profile
-from features.data_registry import finalize_experiment_inventory
+from features.inventory import DataInventoryService, ExperimentInventoryService
 
 
 class TestRegisteredProfile(unittest.TestCase):
@@ -17,8 +17,8 @@ class TestRegisteredProfile(unittest.TestCase):
         owner.mkdir(parents=True)
         raw = b"{}"
         (owner / "profile.json").write_bytes(raw)
-        finalize_experiment_inventory(
-            root,
+        inventory = ExperimentInventoryService(DataInventoryService(root))
+        inventory.finalize_inventory(
             study,
             name,
             {"profile.json": (role, sha256(raw).hexdigest())},

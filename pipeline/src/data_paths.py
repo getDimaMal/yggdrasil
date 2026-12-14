@@ -1,19 +1,26 @@
-"""Compatibility exports for the relocated data registry."""
+"""Compatibility functions for the relocated inventory services."""
 
-from features.data_registry import (
-    MANIFEST,
-    MAX_MANIFEST_BYTES,
-    build_path_index,
-    discover_experiment_manifests,
-    load_data_inventory,
-    read_experiment_manifest,
-    read_manifest,
-    resolve_data_path,
-)
+from features.inventory import MANIFEST, MAX_MANIFEST_BYTES, DataInventoryService
 
-experiment_manifests = discover_experiment_manifests
-load_inventory = load_data_inventory
-path_index = build_path_index
+path_index = DataInventoryService.build_path_index
+read_manifest = DataInventoryService.read_manifest
+
+
+def experiment_manifests(root):
+    return DataInventoryService(root).discover_experiment_manifests()
+
+
+def load_inventory(root):
+    return DataInventoryService(root).load_inventory()
+
+
+def read_experiment_manifest(root, path):
+    return DataInventoryService(root).read_experiment_manifest(path)
+
+
+def resolve_data_path(root, value, *, index=None):
+    return DataInventoryService(root).resolve_path(value, index=index)
+
 
 __all__ = [
     "MANIFEST",

@@ -1,19 +1,28 @@
-"""Compatibility exports for the relocated experiment storage."""
+"""Compatibility functions for the relocated experiment inventory service."""
 
-from features.data_registry import (
+from features.inventory import (
     MAX_ARTIFACT_BYTES,
     SCHEMA,
     VERSION,
+    DataInventoryService,
+    ExperimentInventoryService,
     encode_stored_json,
-    finalize_experiment_inventory,
     object_sha256,
     parse_json,
-    verify_experiment_inventory,
 )
 
-finalize_experiment = finalize_experiment_inventory
 stored_json = encode_stored_json
-verify_experiment = verify_experiment_inventory
+
+
+def finalize_experiment(root, study_id, experiment_id, artifacts, *, provenance):
+    return ExperimentInventoryService(DataInventoryService(root)).finalize_inventory(
+        study_id, experiment_id, artifacts, provenance=provenance
+    )
+
+
+def verify_experiment(root, manifest_path):
+    return ExperimentInventoryService(DataInventoryService(root)).verify_inventory(manifest_path)
+
 
 __all__ = [
     "MAX_ARTIFACT_BYTES",
