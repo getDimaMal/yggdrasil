@@ -30,13 +30,23 @@ class TestArchitecture(unittest.TestCase):
             "journal_state": {"models"},
             "journal": {"journal", "journal_state", "models"},
             "owner_service": {
-                "adapters", "experiment", "journal", "journal_state", "models", "services"
+                "adapters",
+                "experiment",
+                "journal",
+                "journal_state",
+                "models",
+                "services",
             },
             "adapters": {"models", "adapters", "journal_state"},
             "protocols": {"models", "protocols"},
             "storage": {"models", "storage", "journal_state"},
             "services": {
-                "models", "experiment", "adapters", "storage", "services", "owner_service"
+                "models",
+                "experiment",
+                "adapters",
+                "storage",
+                "services",
+                "owner_service",
             },
             "controllers": {
                 "models",

@@ -47,8 +47,7 @@ class TestOwnerController(unittest.TestCase):
 
 
 @pytest.mark.parametrize(
-    "changes",
-    [{"finalize_inventory": lambda *args, **kwargs: None}, {"max_artifact_bytes": 1}],
+    "changes", [{"finalize_inventory": lambda *args, **kwargs: None}, {"max_artifact_bytes": 1}]
 )
 def test_owner_rejects_unreviewed_inventory_dependencies(changes):
     context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
