@@ -376,3 +376,24 @@ def width_probe(profile, experiment, validator, repository, configuration):
     )
 
     return compact, extended, result
+
+
+# A11 — guard clauses and cohesive processing keep control flow flat.
+def process_experiments(experiments, process):
+    for experiment in experiments:
+        if not experiment.is_active:
+            continue
+
+        process_tasks(experiment.tasks, process)
+
+
+def process_tasks(tasks, process):
+    for task in tasks:
+        if not task.is_valid:
+            continue
+
+        for validator in task.validators:
+            if not validator.is_ready:
+                continue
+
+            process(task, validator)
