@@ -37,14 +37,21 @@ def rehearse_transport(
         "academic_fixture_fault",
     )
     prepared = tuple(prepared)
-    execution.verify_plan(plan, prepared, experiment=experiment, planning=compose_planning(experiment))
+    execution.verify_plan(
+        plan, prepared, experiment=experiment, planning=compose_planning(experiment)
+    )
     validators = experiment.validators()
     fixture = BatchCurlFixture(prepared, fault=fault, rehearsal=True)
     # Rehearsals use the frozen manifest; reviewed rehearsals
     # additionally exercise the independently pinned admission context.
     if deployment is not None:
         preflight(
-            plan, prepared, experiment=experiment, planning=compose_planning(experiment), transport_run=fixture, deployment=deployment
+            plan,
+            prepared,
+            experiment=experiment,
+            planning=compose_planning(experiment),
+            transport_run=fixture,
+            deployment=deployment,
         )
     result = execution._execute_batch(
         plan,
@@ -140,7 +147,9 @@ def claim_frozen_local(
         "academic_activation_config",
     )
     before = store.read_reservation(record["reservation_commit"], activation_sha=head)
-    execution.verify_plan(plan, prepared, experiment=experiment, planning=compose_planning(experiment))
+    execution.verify_plan(
+        plan, prepared, experiment=experiment, planning=compose_planning(experiment)
+    )
     binding = compose_authorization(experiment).verify_activation(
         plan=plan,
         snapshot=before,
@@ -183,7 +192,9 @@ def claim_frozen_local(
 
 
 def validate_rehearsal(bundle, plan, prepared, batch, claim_commit, *, experiment=EXPERIMENT):
-    execution.verify_plan(plan, prepared, experiment=experiment, planning=compose_planning(experiment))
+    execution.verify_plan(
+        plan, prepared, experiment=experiment, planning=compose_planning(experiment)
+    )
     require(
         batch["plan_sha256"] == digest(encode(plan)) and batch["attempts"] == plan["attempts"],
         "academic_result_plan",

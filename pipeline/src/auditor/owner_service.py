@@ -24,10 +24,7 @@ from auditor.experiment import (
 )
 from auditor.journal import JournalStorage, close_batch
 from auditor.models.context import ExecutionContext
-from auditor.services.publication import (
-    attach_observed_receipt,
-    build_publication,
-)
+from auditor.services.publication import attach_observed_receipt, build_publication
 
 
 def reservation_candidate(previous, approval, *, identity, experiment):

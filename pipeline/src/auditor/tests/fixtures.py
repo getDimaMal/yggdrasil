@@ -10,7 +10,7 @@ from shutil import copyfile
 from types import SimpleNamespace
 
 from auditor.adapters.transport import _bounded_post
-from auditor.auditor_composition import compose_journal, journal_checks
+from auditor.auditor_composition import compose_authorization, compose_journal, journal_checks
 from auditor.auditor_utils import digest, encode, require
 from auditor.experiment import ExperimentManifestService, ExperimentService
 from auditor.journal import JournalStorage, initial_state
@@ -483,9 +483,7 @@ class ExecutionFixture:
             now="2026-01-01T00:02:01+00:00",
             observed_required=True,
         )
-        return compose_authorization(EXPERIMENT).verify_claim_readback(
-            **{**args, **changes}, identity=IDENTITY
-        )
+        return compose_authorization(EXPERIMENT).verify_claim_readback(**{**args, **changes}, identity=IDENTITY)
 
 
 def post_synthetic(prepared, key, *, run):

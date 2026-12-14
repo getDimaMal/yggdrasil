@@ -452,6 +452,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         args = dict(
             context=context,
             experiment=experiment,
+            planning=compose_planning(experiment),
+            authorization=compose_authorization(experiment),
+            compose_store=compose_journal,
             source_stream=self.profile.source_stream,
             verify_node=self.profile.verify_node,
             env=self.env,

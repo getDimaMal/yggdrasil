@@ -172,7 +172,15 @@ def preflight(plan, prepared, *, experiment, planning, transport_run, deployment
 
 
 def admit_activation(
-    *, context, experiment, authorization, compose_store, env, read_checkout, read_activation, read_event
+    *,
+    context,
+    experiment,
+    authorization,
+    compose_store,
+    env,
+    read_checkout,
+    read_activation,
+    read_event,
 ):
     """Verify exact pins, owner event and durable reservation without credentials."""
     require(type(context) is ExecutionContext, "execution_context_missing")
@@ -276,6 +284,7 @@ def run(
             prepared,
             transport_run=transport_run,
             experiment=experiment,
+            planning=planning,
             deployment=context.deployment,
         )
         require(store.read() == after, "academic_claim_changed")

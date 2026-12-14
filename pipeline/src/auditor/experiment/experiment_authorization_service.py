@@ -210,6 +210,7 @@ class ExperimentAuthorizationService:
             and 0 < (expiry - approved).total_seconds() <= policy.max_approval_seconds,
             "owner_approval_window",
         )
+        daily_requests = record["daily_requests_available"]
         require(
             all(
                 type(record[k]) is int
@@ -227,9 +228,7 @@ class ExperimentAuthorizationService:
             and record["reserved_tokens"] == policy.reserved_tokens
             and record["minute_tokens"] == policy.minute_tokens
             and policy.reserved_tokens <= record["daily_tokens_available"] <= policy.daily_tokens
-            and policy.max_requests
-            <= record["daily_requests_available"]
-            <= policy.max_daily_requests
+            and policy.max_requests <= daily_requests <= policy.max_daily_requests
             and record["exclusive_account_window"] is True
             and record["public_subset_only"] is True
             and record["publish_normalized_results"] is True,
@@ -254,7 +253,8 @@ class ExperimentAuthorizationService:
             "scope": self._planning.experiment.profile.scope,
             "provider_budgets": {
                 policy.provider_id: {
-                    "requests": policy.max_requests, "tokens": policy.reserved_tokens
+                    "requests": policy.max_requests,
+                    "tokens": policy.reserved_tokens,
                 }
             },
             "attempts": attempts,
@@ -355,8 +355,9 @@ class ExperimentAuthorizationService:
             and config == expected_config,
             "academic_activation_config",
         )
+        expected_changes = ["A\t" + identity.activation_path]
         require(
-            changes == ["A\t" + identity.activation_path] and env.get("GITHUB_JOB") == identity.job_key,
+            changes == expected_changes and env.get("GITHUB_JOB") == identity.job_key,
             "academic_activation_tree",
         )
         context = self._verify_runner_context(

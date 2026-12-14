@@ -83,20 +83,17 @@ class ExperimentPlanningService:
         seen = set()
         totals = {}
         scope = prepared[0].scope
+        profile = self.experiment.profile
         for p in prepared:
             require(
-                p.scope == scope and scope in ("synthetic", self.experiment.profile.scope),
-                "mixed_scope",
+                p.scope == scope and scope in ("synthetic", profile.scope), "mixed_scope"
             )
             require(
                 p.validator == self.experiment.validators().get(p.validator.id),
                 "validator_configuration",
             )
-            require(
-                0 < len(p.body)
-                <= min(REQUEST_LIMIT, self.experiment.profile.policy.max_request_bytes),
-                "request_size",
-            )
+            request_limit = min(REQUEST_LIMIT, profile.policy.max_request_bytes)
+            require(0 < len(p.body) <= request_limit, "request_size")
             identity = p.identity
             key = (p.task_id, p.validator.id)
             require(key not in seen, "duplicate_task_validator")
@@ -107,8 +104,7 @@ class ExperimentPlanningService:
             # Byte count + output cap is a deliberately conservative local floor,
             # not a guarantee of provider tokenizer accounting.
             require(
-                positive(token_bound)
-                and token_bound >= len(p.body) + p.validator.max_output_tokens,
+                positive(token_bound) and token_bound >= len(p.body) + p.validator.max_output_tokens,
                 "token_reservation",
             )
             attempts.append({"identity": identity, "reserved_tokens": token_bound})
@@ -116,8 +112,7 @@ class ExperimentPlanningService:
             counter["requests"] += 1
             counter["tokens"] += token_bound
         require(
-            set(reservations) == {a["identity"]["request_sha256"] for a in attempts},
-            "reservation_set",
+            set(reservations) == {a["identity"]["request_sha256"] for a in attempts}, "reservation_set"
         )
         require(set(provider_budgets) == set(totals), "provider_budget_set")
         for name, total in totals.items():
@@ -163,7 +158,8 @@ class ExperimentPlanningService:
             reservations=reservations,
             provider_budgets={
                 policy.provider_id: {
-                    "requests": policy.max_requests, "tokens": policy.reserved_tokens
+                    "requests": policy.max_requests,
+                    "tokens": policy.reserved_tokens,
                 }
             },
             rights_ref=rights_ref,
