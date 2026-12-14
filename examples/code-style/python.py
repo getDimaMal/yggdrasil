@@ -185,7 +185,7 @@ def sample_calls(prepared, policy):
     )
 
 
-# A04 — magic trailing comma: equivalent contents, different layout intent.
+# A04 — compact and multiline collections and calls.
 # Based on the COLUMNS tuple in scripts/build_graph.py.
 COLUMNS = (
     "id",
@@ -199,20 +199,12 @@ COLUMNS = (
     "description",
 )
 REQUIRED_VALUES = ("id", "name", "type", "domain")
-COMPACT_BUDGET = {"requests": 3, "tokens": 30000}
-VERTICAL_BUDGET = {
-    "requests": 3,
-    "tokens": 30000,
-}
+BUDGET = {"requests": 3, "tokens": 30000}
 
 
 def compare_calls(consume):
     consume("fixture", 3, True)
-    consume(
-        "fixture",
-        3,
-        True,
-    )
+    consume("fixture", requests=3, tokens=30000, validator="fixture-validator", provider="fixture-provider", offline=True)
 
 
 # A05 — nested dicts, comprehensions, generators, slicing, ternary, f-strings.

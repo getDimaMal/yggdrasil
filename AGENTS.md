@@ -101,7 +101,7 @@ Avoid duplicating information across documents. Reference its authoritative sour
 - Before writing or modifying code, read the current effective linting, formatting and editor configuration for the affected language and directory, including applicable nested configurations. Read the corresponding reference in [examples/code-style](examples/code-style/README.md) when available. Do not rely on memorized settings or tool defaults.
 - Follow the configured naming, linting and formatting conventions. Treat tool configuration as authoritative for automated rules; examples illustrate their application.
 - Use one blank line between distinct logical groups within a function, including validation, initialization, processing, loops and final result construction where appropriate. Keep closely related operations together; avoid arbitrary or excessive spacing.
-- Use explicit multiline layout for complex calls and collections when it improves readability, following the configured formatter and reference examples. For Python, use trailing commas to retain such layouts.
+- Prefer compact single-line calls and collections when they fit the configured line width; let the formatter determine multiline layout. Preserve semantic blank lines between logical groups.
 - Run the applicable formatter and linter on changed code before review, without modifying protected or unrelated files.
 - Run relevant tests and validation checks.
 - Report actual results, limitations and unverified assumptions.
