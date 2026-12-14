@@ -18,8 +18,10 @@ Supports preparation of research inputs, provisional scientific review and bound
 From the repository root, with Python 3.12 and Git supporting SHA-256:
 
 ```sh
-export PYTHONPATH="$PWD/pipeline/src"
-python -m unittest discover -s pipeline/tests -p 'test_*.py' -v
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest pipeline
 ```
 
 [Knowledge Pipeline CI](../.github/workflows/knowledge-pipeline.yml) verifies a standalone snapshot without Git history, including data inventories and retained finalized experiments. Ordinary CI candidates must not contain activation metadata or unregistered data files. No inference or auditor secrets are needed.

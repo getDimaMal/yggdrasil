@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+testpaths = ["tests", "pipeline/**/tests"]
+pythonpath = [".", "pipeline/src"]
+python_files = ["test_*.py"]
+addopts = "--import-mode=importlib"
