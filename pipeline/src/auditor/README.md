@@ -136,8 +136,9 @@ Publish only normalized provisional decisions and safe metadata with source attr
 From the repository root, with Python 3.12 and Git supporting SHA-256:
 
 ```sh
-PYTHONPATH=pipeline/src:pipeline/tests python -m unittest test_auditor -v
-PYTHONPATH=pipeline/src python -m unittest auditor.models.tests.test_journal -v
+python -m pip install -r requirements-dev.txt
+python -m pytest pipeline/src/auditor
+python -m pytest pipeline/src/auditor/models/tests/test_journal.py
 ```
 
 Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.

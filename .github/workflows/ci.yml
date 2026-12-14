@@ -22,8 +22,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Install Python test dependencies
+        run: python -m pip install -r requirements-dev.txt
       - name: Test the converter and verify the committed demo graph
-        run: python3 -m unittest discover -s tests -v
+        run: python -m pytest tests -v
       - uses: ./.github/actions/build-atlas
       - name: Install Chromium and its dependencies
         working-directory: web

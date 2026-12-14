@@ -54,7 +54,10 @@ The table supports column sorting. Search by name or ID and filters apply to bot
 From the repository root:
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest tests
 python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
 cd web
 npm ci
@@ -62,6 +65,8 @@ npm run typecheck
 npm run build
 npm run preview
 ```
+
+Run all Python tests from the repository root with `python -m pytest` (Python 3.12 and Git with SHA-256 support are required for the pipeline suite). Run `python -m pytest --collect-only -q` to inspect discovery. The shared configuration in `pyproject.toml` preserves colocated tests and existing `unittest.TestCase` classes.
 
 Regenerate the JSON after changing the input CSV. Vite consumes `knowledge/graph.json` directly and includes it as a static asset in `web/dist/`. The generated file is also available to agents in `knowledge/`.
 
