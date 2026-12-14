@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 from auditor.auditor_utils import ValidationError
-from auditor.experiment_composition import compose_planning
+from auditor.auditor_composition import compose_planning
 from auditor.journal import append_validated_plan, close_batch, index_state, initial_state
 from auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
 
@@ -74,11 +74,7 @@ class TestAppendValidatedPlan(unittest.TestCase):
             now=self.now.isoformat(),
         )
         self.assertEqual(
-            len(
-                compose_planning(MOCK_EXPERIMENT).verify_transition(
-                    s, closed, previous_commit="a" * 64
-                )
-            ),
+            len(compose_planning(MOCK_EXPERIMENT).verify_transition(s, closed, previous_commit="a" * 64)),
             64,
         )
         self.assertEqual(closed["batches"][0]["attempts"], s["batches"][0]["attempts"])

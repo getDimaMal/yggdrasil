@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from auditor.auditor_utils import ValidationError
-from auditor.experiment_composition import compose_planning
+from auditor.auditor_composition import compose_planning
 from auditor.storage.ledger import AttemptLedger
 from auditor.tests.fixtures import EXPERIMENT
 
@@ -67,7 +67,8 @@ class TestAttemptLedger(unittest.TestCase):
 
     def test_reserve_rejects_expired_plan(self):
         expired = compose_planning(EXPERIMENT).build_plan(
-            **dict(self.args, expires_at="2000-01-01T00:00:00+00:00"))
+            **dict(self.args, expires_at="2000-01-01T00:00:00+00:00")
+        )
         ledger = AttemptLedger(self.path, expired, initialize=True)
         with self.assertRaisesRegex(ValidationError, "approval_expired"):
             ledger.reserve(self.prepared[0])

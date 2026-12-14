@@ -10,14 +10,18 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from auditor.auditor_composition import (
+    compose_authorization,
+    compose_journal,
+    compose_planning,
+    verify_finalized_experiment,
+)
 from auditor.auditor_utils import ValidationError, digest, encode, utc
-from auditor.controllers.composition import verify_finalized_experiment
 from auditor.controllers.runner import compose_workflow, workflow_preflight
 from auditor.experiment import ExperimentManifestService, activation_message
-from auditor.experiment_composition import compose_authorization, compose_planning
 from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext, ExecutionTrust
-from auditor.owner_service import OwnerService, compose_journal, observed_result_candidate
+from auditor.owner_service import OwnerService, observed_result_candidate
 from auditor.protocols import academic_alignment
 from auditor.services.runner import run
 from auditor.storage.ledger import AttemptLedger

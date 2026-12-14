@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from auditor.auditor_utils import ValidationError
-from auditor.experiment_composition import compose_planning
+from auditor.auditor_composition import compose_planning
 from auditor.journal import initial_state
 from auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
 
@@ -101,7 +101,7 @@ class TestBuildPlan(unittest.TestCase):
             compose_planning(EXPERIMENT).build_plan(**self.args, paid_budget=1)
         with self.assertRaisesRegex(ValidationError, "token_reservation"):
             compose_planning(EXPERIMENT).build_plan(
-                **dict(self.args, reservations={k: 1 for k in self.reservations}),
+                **dict(self.args, reservations={k: 1 for k in self.reservations})
             )
 
     def test_aggregates_shared_provider_budget(self):

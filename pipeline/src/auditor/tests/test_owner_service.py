@@ -21,8 +21,8 @@ class TestComposeJournal(unittest.TestCase):
     def test_rejects_other_journal(self):
         from dataclasses import replace
 
+        from auditor.auditor_composition import compose_journal, journal_checks
         from auditor.models.context import ExecutionContext
-        from auditor.owner_service import compose_journal, journal_checks
         from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
@@ -42,10 +42,10 @@ class TestComposeJournal(unittest.TestCase):
     def test_binds_profile_and_independent_review(self):
         from dataclasses import asdict, replace
 
+        from auditor.auditor_composition import compose_journal
         from auditor.auditor_utils import encode
         from auditor.controllers.owner import OwnerController
         from auditor.models.context import ExecutionContext
-        from auditor.owner_service import compose_journal
         from auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
         raw = encode(

@@ -8,110 +8,26 @@ No CLI accepts an arbitrary log file as an execution authorization.
 """
 
 import secrets
-from dataclasses import dataclass
-
-from features.inventory import MAX_ARTIFACT_BYTES, DataInventoryService, ExperimentInventoryService
 
 from auditor.adapters.github import observe_workflow, verify_observation_continuity
-from auditor.auditor_composition import compose_authorization, compose_planning
+from auditor.auditor_composition import (
+    compose_authorization,
+    compose_planning,
+    journal_checks,
+    require_profile_storage,
+)
 from auditor.auditor_utils import require
 from auditor.experiment import (
     ExperimentManifestService,
-    ExperimentService,
     require_execution_context,
     require_reviewed_profile,
 )
-from auditor.journal import JournalChecks, JournalStorage, close_batch
+from auditor.journal import JournalStorage, close_batch
 from auditor.models.context import ExecutionContext
-from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.models.receipts import RESULT_SCHEMA
 from auditor.services.publication import (
     attach_observed_receipt,
     build_publication,
-    validate_live_bundle,
 )
-
-
-@dataclass(frozen=True)
-class _ResultCheck:
-    experiment: ExperimentService
-    identity: WorkflowIdentity | None = None
-
-    def __call__(self, bundle, batch, claim_commit):
-        require(
-            isinstance(bundle, dict)
-            and bundle.get("schema") == RESULT_SCHEMA
-            and bundle.get("mode") == "live",
-            "result_schema",
-        )
-        require(type(self.identity) is WorkflowIdentity, "execution_identity_missing")
-        return validate_live_bundle(
-            bundle, batch, claim_commit, identity=self.identity, experiment=self.experiment
-        )
-
-
-@dataclass(frozen=True)
-class _IdentityCheck:
-    experiment: ExperimentService
-
-    def __call__(self, identity):
-        return compose_planning(self.experiment).validate_identity(identity)
-
-
-@dataclass(frozen=True)
-class _ActivationCheck:
-    experiment: ExperimentService
-    identity: WorkflowIdentity
-
-    def __call__(self, config, reservation, batch):
-        return compose_authorization(self.experiment).validate_activation_record(
-            config, reservation, batch, identity=self.identity
-        )
-
-
-def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
-    inventory = ExperimentInventoryService(DataInventoryService(root))
-    inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
-
-
-def journal_checks(experiment, identity=None):
-    """Bind immutable, explicitly selected verification dependencies."""
-    require(type(identity) is WorkflowIdentity, "execution_identity_missing")
-    return JournalChecks(
-        _IdentityCheck(experiment),
-        _ResultCheck(experiment, identity),
-        _ActivationCheck(experiment, identity),
-        _finalize_inventory,
-        MAX_ARTIFACT_BYTES,
-    )
-
-
-def require_profile_storage(configuration, experiment):
-    """The independently reviewed current journal belongs to exactly one profile."""
-    require(type(configuration) is JournalConfiguration, "store_configuration")
-    expected = experiment.profile.profile_blob
-    require(configuration.profile_blob == expected, "execution_storage_profile")
-    if configuration.experiment_directory is not None:
-        require(
-            configuration.experiment_directory.rsplit("/", 1)[-1]
-            == experiment.profile.experiment_id,
-            "execution_storage_experiment",
-        )
-
-
-def compose_journal(*, experiment, context=None):
-    require(type(context) is ExecutionContext, "execution_context_missing")
-    require_profile_storage(context.journal, experiment)
-    identity, journal, runtime = ExperimentManifestService.load_infrastructure(
-        context.deployment, reviewed_revision=context.reviewed_revision
-    )
-    require(context.journal == journal, "execution_storage_binding")
-    require(context.identity == identity, "execution_workflow_binding")
-    require(context.runtime == runtime, "execution_runtime_binding")
-    require_reviewed_profile(experiment, context.deployment)
-    return JournalStorage(
-        checks=journal_checks(experiment, context.identity), configuration=journal
-    )
 
 
 def reservation_candidate(previous, approval, *, identity, experiment):
@@ -202,8 +118,12 @@ def observed_result_candidate(snapshot, *, run, job, read_job_logs, identity, ex
         experiment=experiment,
     )
     candidate, pointer = build_publication(
-        previous, head, bundle, identity=identity, experiment=experiment,
-        planning=compose_planning(experiment)
+        previous,
+        head,
+        bundle,
+        identity=identity,
+        experiment=experiment,
+        planning=compose_planning(experiment),
     )
     return candidate, bundle, pointer
 

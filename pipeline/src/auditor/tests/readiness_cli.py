@@ -30,7 +30,7 @@ def verify_profile(experiment_id, *, root=ROOT):
     before = (root / manifest_path).read_bytes()
     from auditor import compose_experiment
     from auditor.experiment import LearningCommonsAdapter
-    from auditor.experiment_composition import compose_planning
+    from auditor.auditor_composition import compose_planning
     from auditor.protocols import academic_alignment
     from auditor.tests.fixtures import DEPLOYMENT
     from auditor.tests.rehearsal import verify_profile_rehearsal

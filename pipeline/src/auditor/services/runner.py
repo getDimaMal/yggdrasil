@@ -90,7 +90,15 @@ def _phase(name, diagnose):
 
 
 def wait_for_claim(
-    store, before, binding, *, identity, authorization, runtime, clock=time.monotonic, sleep=time.sleep
+    store,
+    before,
+    binding,
+    *,
+    identity,
+    authorization,
+    runtime,
+    clock=time.monotonic,
+    sleep=time.sleep,
 ):
     require(type(runtime) is RuntimePolicy, "runtime_claim_policy")
     start = clock()
@@ -163,9 +171,12 @@ def preflight(plan, prepared, *, experiment, planning, transport_run, deployment
     return approved
 
 
-def admit_activation(*, context, authorization, store, env, read_checkout, read_activation, read_event):
+def admit_activation(
+    *, context, experiment, authorization, compose_store, env, read_checkout, read_activation, read_event
+):
     """Verify exact pins, owner event and durable reservation without credentials."""
     require(type(context) is ExecutionContext, "execution_context_missing")
+    store = compose_store(context=context, experiment=experiment)
     identity = context.identity
     config = read_activation(identity.activation_path)
     require(0 < len(config) <= MAX_CONFIG_BYTES, "academic_activation_config")
@@ -175,13 +186,13 @@ def admit_activation(*, context, authorization, store, env, read_checkout, read_
         "academic_activation_config",
     )
     approval = obj["approval"]
-    plan = compose_authorization(experiment).plan_from_approval(approval, identity=identity)
+    plan = authorization.plan_from_approval(approval, identity=identity)
     require(plan["revision"] == context.reviewed_revision, "execution_revision")
     require(encode(plan) == encode(obj["plan"]), "owner_approval_plan")
     event = read_event(env["GITHUB_EVENT_PATH"])
     checkout = read_checkout()
     before = store.read_reservation(obj["reservation_commit"], activation_sha=checkout["head"])
-    binding = compose_authorization(experiment).verify_activation(
+    binding = authorization.verify_activation(
         plan=plan,
         snapshot=before,
         config=config,
@@ -201,7 +212,7 @@ def run(
     experiment,
     planning,
     authorization,
-    store,
+    compose_store,
     source_stream,
     verify_node,
     env,
@@ -218,8 +229,9 @@ def run(
     with _phase("admission", diagnose):
         store, plan, before, binding = admit_activation(
             context=context,
+            experiment=experiment,
             authorization=authorization,
-            store=store,
+            compose_store=compose_store,
             env=env,
             read_checkout=read_checkout,
             read_activation=read_activation,

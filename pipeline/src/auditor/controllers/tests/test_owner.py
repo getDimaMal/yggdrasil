@@ -2,11 +2,11 @@ import unittest
 from dataclasses import replace
 
 import pytest
+from auditor.auditor_composition import compose_journal as configured_store
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
 from auditor.journal import JournalStorage
 from auditor.models.context import ExecutionContext
-from auditor.owner_service import compose_journal as configured_store
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, RUNTIME, STORAGE
 
 
@@ -24,8 +24,8 @@ class TestOwnerController(unittest.TestCase):
             )
 
     def test_init_rejects_modified_execution_policy(self):
+        from auditor.auditor_composition import compose_journal
         from auditor.experiment import ExperimentService
-        from auditor.owner_service import compose_journal
         from auditor.tests.fixtures import EXPERIMENT
 
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)

@@ -10,13 +10,12 @@ from shutil import copyfile
 from types import SimpleNamespace
 
 from auditor.adapters.transport import _bounded_post
+from auditor.auditor_composition import compose_journal, journal_checks
 from auditor.auditor_utils import digest, encode, require
 from auditor.experiment import ExperimentManifestService, ExperimentService
-from auditor.experiment_composition import compose_authorization
 from auditor.journal import JournalStorage, initial_state
 from auditor.models.context import ExecutionContext, ExecutionTrust
 from auditor.models.infrastructure import JournalConfiguration, WorkflowIdentity
-from auditor.owner_service import compose_journal, journal_checks
 from auditor.services import publication
 from auditor.tests.profile_fixture import ProfileFixture
 from auditor.tests.profile_fixture import digest as fixture_digest

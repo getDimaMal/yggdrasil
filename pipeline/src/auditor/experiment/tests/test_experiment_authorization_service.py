@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.experiment import activation_message, require_reviewed_profile
-from auditor.experiment_composition import compose_authorization
+from auditor.auditor_composition import compose_authorization
 from auditor.journal import initial_state
 from auditor.models.context import ExecutionTrust
 from auditor.tests.fixtures import DEPLOYMENT, EXPERIMENT, IDENTITY, PROFILE_BLOB, ExecutionFixture
@@ -137,9 +137,7 @@ class TestPlanFromApproval(unittest.TestCase):
                 )
         with self.assertRaises(ValidationError):
             compose_authorization(EXPERIMENT).plan_from_approval(
-                self.fixture.approval,
-                now="2026-01-01T01:00:00+00:00",
-                identity=IDENTITY,
+                self.fixture.approval, now="2026-01-01T01:00:00+00:00", identity=IDENTITY
             )
         self.assertEqual(
             self.fixture.plan["approval_ref"],

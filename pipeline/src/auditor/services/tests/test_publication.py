@@ -3,6 +3,7 @@ from copy import deepcopy
 from functools import partial
 
 from auditor.adapters import github
+from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError, digest, encode
 from auditor.services import publication
 from auditor.tests.fixtures import EXPERIMENT, IDENTITY, ExecutionFixture, reviewed_journal
@@ -38,6 +39,7 @@ class TestBuildPublication(unittest.TestCase):
             bundle,
             now="2026-01-01T00:10:00+00:00",
             experiment=EXPERIMENT,
+            planning=compose_planning(EXPERIMENT),
             identity=IDENTITY,
         )
         self.assertEqual(state["batches"][-1]["result"], pointer)
@@ -175,6 +177,7 @@ class TestValidateLiveBundle(unittest.TestCase):
                 bundle,
                 now="2026-01-01T00:10:00+00:00",
                 experiment=EXPERIMENT,
+                planning=compose_planning(EXPERIMENT),
                 identity=IDENTITY,
             )
         with self.assertRaisesRegex(ValidationError, "controller_observation"):
@@ -197,6 +200,7 @@ class TestValidateLiveBundle(unittest.TestCase):
                 invalid,
                 now="2026-01-01T00:10:00+00:00",
                 experiment=EXPERIMENT,
+                planning=compose_planning(EXPERIMENT),
                 identity=IDENTITY,
             )
         with self.assertRaisesRegex(ValidationError, "result_schema"):

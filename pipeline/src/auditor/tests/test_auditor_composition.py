@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 from auditor import compose_context, compose_experiment
+from auditor.auditor_composition import compose_journal as configured_store
 from auditor.auditor_utils import ValidationError
 from auditor.controllers.owner import OwnerController
 from auditor.models.context import ExecutionContext
 from auditor.models.experiment import ExperimentProfile
-from auditor.owner_service import compose_journal as configured_store
 from auditor.protocols import academic_alignment
 from auditor.tests.fixtures import (
     DEPLOYMENT,

@@ -27,13 +27,13 @@ class TestArchitecture(unittest.TestCase):
             "auditor_utils": set(),
             "models": {"models"},
             "experiment": {"models", "experiment"},
-            "experiment_composition": {"experiment", "journal", "adapters"},
+            "auditor_composition": {"experiment", "journal", "adapters", "models", "services"},
             "journal": {"journal", "models"},
             "owner_service": {
                 "models",
                 "adapters",
                 "experiment",
-                "experiment_composition",
+                "auditor_composition",
                 "journal",
                 "services",
             },
@@ -49,11 +49,10 @@ class TestArchitecture(unittest.TestCase):
                 "services",
                 "controllers",
                 "journal",
-                "experiment_composition",
+                "auditor_composition",
                 "owner_service",
             },
         }
-        allowed["services"].update({"owner_service", "experiment_composition"})
         # Include the public package boundary in the test-import prohibition,
         # without treating its intentional service export as a subsystem edge.
         boundary = ROOT / "__init__.py"
@@ -101,6 +100,8 @@ class TestArchitecture(unittest.TestCase):
             "auditor.experiment.experiment_planning",
             "auditor.experiment.experiment_authorization",
             "auditor.experiment.approval_model",
+            "auditor.experiment_composition",
+            "auditor.controllers.composition",
         }
         owner = name.split(".")[1]
         deps = set()
@@ -152,8 +153,6 @@ class TestArchitecture(unittest.TestCase):
         # Existing execution consumers use the journal public contract until execution is composed.
         if owner in {"adapters", "storage"} and "auditor.journal" in deps:
             self.assertIn(name, {"auditor.adapters.github", "auditor.storage.ledger"})
-        if owner == "services" and "auditor.owner_service" in deps:
-            self.assertEqual(name, "auditor.services.runner")
 
         return deps
 

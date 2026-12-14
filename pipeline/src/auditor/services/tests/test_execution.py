@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+from auditor.auditor_composition import compose_planning
 from auditor.auditor_utils import ValidationError, digest, encode
-from auditor.experiment_composition import compose_planning
 from auditor.services.execution import _execute_batch, verify_plan
 from auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope
 
@@ -49,7 +49,7 @@ class TestVerifyPlan(unittest.TestCase):
             reservations=lambda prepared: {p.identity["request_sha256"]: 10000},
         )
         with self.assertRaisesRegex(ValidationError, "academic_transport_budget"):
-            verify_plan(plan, [p], experiment=fixture)
+            verify_plan(plan, [p], experiment=fixture, planning=compose_planning(fixture))
 
 
 class TestExecuteBatch(unittest.TestCase):
@@ -110,6 +110,7 @@ class TestExecuteBatch(unittest.TestCase):
             self.binding,
             Path(self.tmp.name) / "batch.sqlite3",
             experiment=self.experiment,
+            planning=compose_planning(self.experiment),
             post=post,
             clock=lambda: self.clock,
             sleep=sleep,
