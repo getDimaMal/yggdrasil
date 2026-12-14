@@ -8,7 +8,7 @@ export default mergeConfig(viteConfig, defineConfig({
         environment: 'node',
         globals: false,
         server: {
-            deps: {inline: [/^@gravity-ui\//]},
+            deps: {inline: [/@gravity-ui\//]},
         },
     },
 }));
