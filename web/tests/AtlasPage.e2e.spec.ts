@@ -3,7 +3,7 @@ import {GraphPO} from '@gravity-ui/graph/playwright';
 import {expect, test} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {map} from './graph-fixture';
+import {map} from './atlas.fixture';
 
 test.beforeEach(async ({page}) => {
     await page.route(/\/assets\/graph-[^/]+\.json$/, (route) => route.fulfill({json: map}));
