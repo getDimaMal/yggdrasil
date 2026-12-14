@@ -71,6 +71,8 @@ class TestArchitecture(unittest.TestCase):
             visit(name)
 
     def _module_dependencies(self, name, path, modules):
+        from auditor.experiment import __all__ as experiment_api
+
         deps = set()
         for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
             if isinstance(node, ast.ImportFrom):
@@ -82,8 +84,6 @@ class TestArchitecture(unittest.TestCase):
                     base = name + "." + base
                     self.assertIn(base, modules)
                 if base == "auditor.experiment":
-                    from auditor.experiment import __all__ as experiment_api
-
                     self.assertTrue(all(alias.name in experiment_api for alias in node.names))
                 if base.startswith("auditor.experiment."):
                     self.assertTrue(
@@ -105,7 +105,9 @@ class TestArchitecture(unittest.TestCase):
                         continue
 
                     self.assertNotIn("tests", alias.name.split("."), (name, alias.name))
-                    self.assertFalse(alias.name.startswith("auditor.experiment."), (name, alias.name))
+                    self.assertFalse(
+                        alias.name.startswith("auditor.experiment."), (name, alias.name)
+                    )
                     if name.startswith("auditor.protocols."):
                         self.assertFalse(
                             alias.name.startswith(("auditor.manifests", "auditor.experiment")),

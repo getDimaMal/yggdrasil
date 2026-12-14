@@ -415,7 +415,9 @@ class TestLoadProfile(unittest.TestCase):
                 raw = json.dumps(dict(self.fixture.document, **changes)).encode()
                 (root / self.entry["profile"]).write_bytes(raw)
                 with self.assertRaisesRegex(ValidationError, error):
-                    load_profile(self.entry["profile"], expected_blob=blob(raw), inventory=inventory)
+                    load_profile(
+                        self.entry["profile"], expected_blob=blob(raw), inventory=inventory
+                    )
 
 
 class TestResolveValidators(unittest.TestCase):
