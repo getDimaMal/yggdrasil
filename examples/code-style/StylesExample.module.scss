@@ -1,0 +1,19 @@
+.root {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+}
+
+.itemLabel {
+    overflow-wrap: anywhere;
+}
+
+.selected {
+    font-weight: 600;
+}
+
+.field {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+}

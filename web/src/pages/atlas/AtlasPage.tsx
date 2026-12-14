@@ -1,30 +1,46 @@
-import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
-import {Alert, Label, Loader, SegmentedRadioGroup, Text} from '@gravity-ui/uikit';
+import {lazy, Suspense, useEffect, useMemo, useState} from "react";
+import {Alert, Label, Loader, SegmentedRadioGroup, Text} from "@gravity-ui/uikit";
 
-import mapUrl from '../../../../knowledge/graph.json?url&no-inline';
-
-import {DetailsView} from '@/features/details-view';
+import {DetailsView} from "@/features/details-view";
 import {
-    GraphFilters, defaultFilters, filterGraph, getFilterOptions, getGraphFocus, getNodeDetails,
-    indexNodes, loadGraph,
-} from '@/features/knowledge-graph';
-import type {MapData} from '@/features/knowledge-graph';
-import {TableView} from '@/features/table-view';
+    defaultFilters,
+    filterGraph,
+    getFilterOptions,
+    getGraphFocus,
+    getNodeDetails,
+    GraphFilters,
+    indexNodes,
+    loadGraph,
+} from "@/features/knowledge-graph";
+import {TableView} from "@/features/table-view";
 
-import {createNodeColumns, defaultNodeColumn, getNodeId, graphPresentation, toGraphData, toDetailsViewData} from './atlas.adapter';
+import mapUrl from "../../../../knowledge/graph.json?url&no-inline";
+import {
+    createNodeColumns,
+    defaultNodeColumn,
+    getNodeId,
+    graphPresentation,
+    toDetailsViewData,
+    toGraphData,
+} from "./atlas.adapter";
 
-import styles from './AtlasPage.module.scss';
+import type {MapData} from "@/features/knowledge-graph";
+
+import styles from "./AtlasPage.module.scss";
 
 const GraphView = lazy(async () => {
-    const {GraphView: View} = await import('@/features/graph-view');
+    const {GraphView: View} = await import("@/features/graph-view");
     return {default: View};
 });
 
-type View = 'graph' | 'table';
-type LoadState = {status: 'loading'} | {status: 'ready'; map: MapData} | {status: 'error'; message: string};
+type View = "graph" | "table";
+type LoadState =
+    | {status: "loading"}
+    | {status: "ready"; map: MapData}
+    | {status: "error"; message: string};
 
 function AtlasContent({map}: {map: MapData}) {
-    const [view, setView] = useState<View>('graph');
+    const [view, setView] = useState<View>("graph");
     const [filters, setFilters] = useState(defaultFilters);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const visible = useMemo(() => filterGraph(map, filters), [map, filters]);
@@ -35,16 +51,23 @@ function AtlasContent({map}: {map: MapData}) {
         [visible, nodesById],
     );
     const focus = useMemo(
-        () => selectedId !== null && visible.visibleIds.has(selectedId)
-            ? getGraphFocus(selectedId, visible.edges) : null,
+        () =>
+            selectedId !== null && visible.visibleIds.has(selectedId)
+                ? getGraphFocus(selectedId, visible.edges)
+                : null,
         [selectedId, visible],
     );
     const columns = useMemo(() => createNodeColumns(selectedId, setSelectedId), [selectedId]);
     const details = useMemo(
-        () => toDetailsViewData(getNodeDetails(
-            selectedId === null ? undefined : nodesById.get(selectedId),
-            nodesById, map.edges, visible.visibleIds,
-        )),
+        () =>
+            toDetailsViewData(
+                getNodeDetails(
+                    selectedId === null ? undefined : nodesById.get(selectedId),
+                    nodesById,
+                    map.edges,
+                    visible.visibleIds,
+                ),
+            ),
         [selectedId, nodesById, map.edges, visible.visibleIds],
     );
 
@@ -52,35 +75,70 @@ function AtlasContent({map}: {map: MapData}) {
         <>
             <div className={styles.heading}>
                 <div>
-                    <Text as="h2" variant="header-2">Карта знаний</Text>
+                    <Text as="h2" variant="header-2">
+                        Карта знаний
+                    </Text>
                     <div className={styles.counts} role="status">
-                        <span>Узлы {visible.nodes.length} из {map.nodes.length}</span>
-                        <span>Связи {visible.edges.length} из {map.edges.length}</span>
+                        <span>
+                            Узлы {visible.nodes.length} из {map.nodes.length}
+                        </span>
+                        <span>
+                            Связи {visible.edges.length} из {map.edges.length}
+                        </span>
                     </div>
                 </div>
-                <SegmentedRadioGroup<View> aria-label="Представление карты" size="l"
-                    value={view} onUpdate={setView} options={[
-                        {value: 'graph', content: 'Граф'},
-                        {value: 'table', content: 'Таблица'},
-                    ]} />
+                <SegmentedRadioGroup<View>
+                    aria-label="Представление карты"
+                    size="l"
+                    value={view}
+                    onUpdate={setView}
+                    options={[
+                        {value: "graph", content: "Граф"},
+                        {value: "table", content: "Таблица"},
+                    ]}
+                />
             </div>
             <GraphFilters filters={filters} {...filterOptions} onChange={setFilters} />
             <div className={styles.layout}>
-                <section className={styles.mapView} aria-label={view === 'graph' ? 'Граф' : 'Таблица'}>
+                <section
+                    className={styles.mapView}
+                    aria-label={view === "graph" ? "Граф" : "Таблица"}
+                >
                     {visible.nodes.length === 0 ? (
                         <div className={styles.emptyState}>
-                            <Text as="h3" variant="subheader-3">Узлы не найдены</Text>
-                            <Text as="p" variant="body-2" color="secondary">Измените запрос или сбросьте фильтры.</Text>
+                            <Text as="h3" variant="subheader-3">
+                                Узлы не найдены
+                            </Text>
+                            <Text as="p" variant="body-2" color="secondary">
+                                Измените запрос или сбросьте фильтры.
+                            </Text>
                         </div>
-                    ) : view === 'graph' ? (
-                        <Suspense fallback={<div className={styles.emptyState}><Loader aria-label="Загрузка графа" /></div>}>
-                            <GraphView {...graphData} selectedId={selectedId} selectionFocus={focus}
-                                presentation={graphPresentation} onSelect={setSelectedId} />
+                    ) : view === "graph" ? (
+                        <Suspense
+                            fallback={
+                                <div className={styles.emptyState}>
+                                    <Loader aria-label="Загрузка графа" />
+                                </div>
+                            }
+                        >
+                            <GraphView
+                                {...graphData}
+                                selectedId={selectedId}
+                                selectionFocus={focus}
+                                presentation={graphPresentation}
+                                onSelect={setSelectedId}
+                            />
                         </Suspense>
                     ) : (
-                        <TableView rows={visible.nodes} columns={columns} defaultColumn={defaultNodeColumn}
-                            getRowId={getNodeId} ariaLabel="Узлы академической карты"
-                            selectedId={selectedId} onSelect={setSelectedId} />
+                        <TableView
+                            rows={visible.nodes}
+                            columns={columns}
+                            defaultColumn={defaultNodeColumn}
+                            getRowId={getNodeId}
+                            ariaLabel="Узлы академической карты"
+                            selectedId={selectedId}
+                            onSelect={setSelectedId}
+                        />
                     )}
                 </section>
                 <DetailsView data={details} onSelect={setSelectedId} />
@@ -90,19 +148,22 @@ function AtlasContent({map}: {map: MapData}) {
 }
 
 export function AtlasPage() {
-    const [state, setState] = useState<LoadState>({status: 'loading'});
+    const [state, setState] = useState<LoadState>({status: "loading"});
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         const controller = new AbortController();
         loadGraph(mapUrl, controller.signal).then(
-            (map) => setState({status: 'ready', map}),
+            (map) => setState({status: "ready", map}),
             (error: unknown) => {
                 if (!controller.signal.aborted) {
-                    const message = error instanceof TypeError
-                        ? 'Проверьте подключение и повторите загрузку.'
-                        : error instanceof Error ? error.message : 'Повторите загрузку.';
-                    setState({status: 'error', message});
+                    const message =
+                        error instanceof TypeError
+                            ? "Проверьте подключение и повторите загрузку."
+                            : error instanceof Error
+                              ? error.message
+                              : "Повторите загрузку.";
+                    setState({status: "error", message});
                 }
             },
         );
@@ -112,31 +173,48 @@ export function AtlasPage() {
     return (
         <>
             <header className={styles.header}>
-                <div className={[styles.container, styles.headerContent].join(' ')}>
+                <div className={[styles.container, styles.headerContent].join(" ")}>
                     <div>
-                        <Text as="h1" variant="header-2" className={styles.brand}>Yggdrasil</Text>
-                        <Text variant="body-1" color="secondary">Академический атлас</Text>
+                        <Text as="h1" variant="header-2" className={styles.brand}>
+                            Yggdrasil
+                        </Text>
+                        <Text variant="body-1" color="secondary">
+                            Академический атлас
+                        </Text>
                     </div>
-                    {state.status === 'ready' && state.map.metadata.isMock && (
-                        <Label theme="warning" size="m">Demo / Mock data</Label>
+                    {state.status === "ready" && state.map.metadata.isMock && (
+                        <Label theme="warning" size="m">
+                            Demo / Mock data
+                        </Label>
                     )}
                 </div>
             </header>
-            <main className={[styles.container, styles.main].join(' ')}>
-                {state.status === 'loading' && (
+            <main className={[styles.container, styles.main].join(" ")}>
+                {state.status === "loading" && (
                     <div className={styles.loadingState} role="status">
                         <Loader />
-                        <Text as="p" color="secondary">Загрузка карты…</Text>
+                        <Text as="p" color="secondary">
+                            Загрузка карты…
+                        </Text>
                     </div>
                 )}
-                {state.status === 'error' && (
-                    <Alert theme="danger" title="Не удалось загрузить карту" message={state.message}
-                        actions={[{text: 'Повторить', handler: () => {
-                            setState({status: 'loading'});
-                            setAttempt((current) => current + 1);
-                        }}]} />
+                {state.status === "error" && (
+                    <Alert
+                        theme="danger"
+                        title="Не удалось загрузить карту"
+                        message={state.message}
+                        actions={[
+                            {
+                                text: "Повторить",
+                                handler: () => {
+                                    setState({status: "loading"});
+                                    setAttempt((current) => current + 1);
+                                },
+                            },
+                        ]}
+                    />
                 )}
-                {state.status === 'ready' && <AtlasContent map={state.map} />}
+                {state.status === "ready" && <AtlasContent map={state.map} />}
             </main>
         </>
     );

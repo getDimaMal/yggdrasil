@@ -1,7 +1,8 @@
-import {Table, useTable} from '@gravity-ui/table';
-import type {ColumnDef} from '@gravity-ui/table/tanstack';
+import {Table, useTable} from "@gravity-ui/table";
 
-import styles from './TableView.module.scss';
+import type {ColumnDef} from "@gravity-ui/table/tanstack";
+
+import styles from "./TableView.module.scss";
 
 interface TableViewProps<T> {
     rows: T[];
@@ -13,21 +14,23 @@ interface TableViewProps<T> {
     onSelect: (id: string) => void;
 }
 
-export function TableView<T>({rows, columns, defaultColumn, getRowId, ariaLabel, selectedId, onSelect}: TableViewProps<T>) {
-    const table = useTable({
-        columns,
-        defaultColumn,
-        data: rows,
-        getRowId,
-        enableSorting: true,
-    });
+export function TableView<T>({
+    rows,
+    columns,
+    defaultColumn,
+    getRowId,
+    ariaLabel,
+    selectedId,
+    onSelect,
+}: TableViewProps<T>) {
+    const table = useTable({columns, defaultColumn, data: rows, getRowId, enableSorting: true});
 
     return (
         <div className={styles.root}>
             <Table
                 table={table}
-                attributes={{'aria-label': ariaLabel}}
-                rowClassName={(row) => row?.id === selectedId ? styles.selected : ''}
+                attributes={{"aria-label": ariaLabel}}
+                rowClassName={(row) => (row?.id === selectedId ? styles.selected : "")}
                 onRowClick={(row) => onSelect(row.id)}
             />
         </div>

@@ -1,4 +1,4 @@
-@use '@/core/styles/surface';
+@use "@/core/styles/surface";
 
 .container {
     max-width: 1600px;
@@ -59,7 +59,8 @@
     overflow: hidden;
 }
 
-.emptyState, .loadingState {
+.emptyState,
+.loadingState {
     min-height: 186px;
     display: flex;
     flex-direction: column;

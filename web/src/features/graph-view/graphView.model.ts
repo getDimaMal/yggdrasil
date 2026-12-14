@@ -3,10 +3,10 @@ export interface GraphNode {
     name: string;
     group: string;
     band: string;
-    kind: 'root' | 'branch' | 'node';
+    kind: "root" | "branch" | "node";
 }
 
-export type GraphEdgeKind = 'hierarchy' | 'dependency' | 'crossGroupDependency';
+export type GraphEdgeKind = "hierarchy" | "dependency" | "crossGroupDependency";
 
 export interface GraphEdge {
     id: string;

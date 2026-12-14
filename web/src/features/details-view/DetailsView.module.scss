@@ -1,4 +1,4 @@
-@use '@/core/styles/surface';
+@use "@/core/styles/surface";
 
 .root {
     @include surface.panel;
@@ -19,7 +19,8 @@
     border-bottom: 1px solid var(--atlas-border);
 }
 
-.content, .empty {
+.content,
+.empty {
     padding: 16px;
 }
 
