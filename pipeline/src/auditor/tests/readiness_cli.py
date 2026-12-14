@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from auditor.auditor_utils import digest, encode, require
-from core.data_registry import load_inventory, verify_experiment
+from features.data_registry import load_inventory, verify_experiment
 
 ROOT = Path(__file__).resolve().parents[4]
 

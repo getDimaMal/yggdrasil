@@ -4,7 +4,7 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 
-from core.data_registry import (
+from features.data_registry import (
     MANIFEST,
     load_inventory,
     path_index,

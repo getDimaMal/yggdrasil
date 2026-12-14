@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.data_registry import path_index, resolve_data_path
+from features.data_registry import path_index, resolve_data_path
 
 
 class TestDataPaths(unittest.TestCase):

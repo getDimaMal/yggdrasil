@@ -1,6 +1,6 @@
 """Compatibility exports for the relocated experiment storage."""
 
-from core.data_registry import (
+from features.data_registry import (
     MAX_ARTIFACT_BYTES,
     SCHEMA,
     VERSION,

@@ -10,7 +10,7 @@ from auditor.models.journal import index_state, is_terminal
 from auditor.services.authorization import validate_activation_record
 from auditor.services.experiment import Experiment
 from auditor.services.publication import validate_live_bundle
-from core.data_registry import parse_json, resolve_data_path, verify_experiment
+from features.data_registry import parse_json, resolve_data_path, verify_experiment
 
 
 def compose_experiment(

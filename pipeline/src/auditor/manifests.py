@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 
-from core.data_registry import load_inventory, path_index, resolve_data_path
+from features.data_registry import load_inventory, path_index, resolve_data_path
 
 from auditor.auditor_utils import HEX, ID, ValidationError, digest, encode, require
 from auditor.models.catalog import parse_catalog, resolve_validator

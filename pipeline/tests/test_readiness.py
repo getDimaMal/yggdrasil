@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from auditor.auditor_utils import ValidationError
 from auditor.tests.readiness_cli import registered_profile, verify_profile
-from core.data_registry import finalize_experiment
+from features.data_registry import finalize_experiment
 
 
 class TestRegisteredProfile(unittest.TestCase):

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.data_registry import (
+from features.data_registry import (
     finalize_experiment,
     load_inventory,
     object_sha256,

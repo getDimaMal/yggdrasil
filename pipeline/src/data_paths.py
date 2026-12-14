@@ -1,6 +1,6 @@
 """Compatibility exports for the relocated data registry."""
 
-from core.data_registry import (
+from features.data_registry import (
     MANIFEST,
     MAX_MANIFEST_BYTES,
     experiment_manifests,

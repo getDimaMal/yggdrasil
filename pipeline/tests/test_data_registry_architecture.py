@@ -1,4 +1,4 @@
-"""Verify the independent core package boundaries and compatibility exports."""
+"""Verify the independent data registry boundaries and compatibility exports."""
 
 import ast
 import sys
@@ -8,18 +8,18 @@ import data_paths
 import experiment_storage
 from auditor import auditor_utils
 from auditor.models import integrity as legacy_integrity
-from core import data_registry
+from features import data_registry
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-CORE = SRC / "core"
+REGISTRY = SRC / "features" / "data_registry"
 
 
 def production_files(root):
     return [path for path in root.rglob("*.py") if "tests" not in path.relative_to(root).parts]
 
 
-def test_core_depends_only_on_standard_library_and_its_own_owner():
-    for path in production_files(CORE):
+def test_registry_depends_only_on_standard_library_and_its_own_owner():
+    for path in production_files(REGISTRY):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
                 names = [alias.name.split(".")[0] for alias in node.names]
@@ -36,12 +36,18 @@ def test_core_depends_only_on_standard_library_and_its_own_owner():
                     )
 
 
-def test_production_uses_public_core_apis():
-    allowed = {"core.data_registry": data_registry.__all__}
+def test_production_uses_public_registry_api():
+    allowed = {"features.data_registry": data_registry.__all__}
     legacy = {"auditor.models.integrity", "data_paths", "experiment_storage"}
+    # Existing direct consumers until Pipeline composition is separated.
+    auditor_consumers = {
+        "auditor/controllers/composition.py",
+        "auditor/manifests.py",
+        "auditor/storage/journal.py",
+    }
 
     for path in production_files(SRC):
-        if path.is_relative_to(CORE):
+        if path.is_relative_to(REGISTRY):
             continue
 
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -49,13 +55,17 @@ def test_production_uses_public_core_apis():
                 base = node.module or ""
                 assert base not in legacy, (path, base)
 
-                if base == "core" or base.startswith("core."):
+                if base == "features" or base.startswith("features."):
                     assert base in allowed, (path, base)
+                    relative = path.relative_to(SRC)
+                    assert (
+                        relative.parts[0] != "auditor" or relative.as_posix() in auditor_consumers
+                    ), path
                     assert all(alias.name in allowed[base] for alias in node.names), (path, base)
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     assert alias.name not in legacy, (path, alias.name)
-                    assert not (alias.name == "core" or alias.name.startswith("core.")), (
+                    assert not (alias.name == "features" or alias.name.startswith("features.")), (
                         path,
                         alias.name,
                     )

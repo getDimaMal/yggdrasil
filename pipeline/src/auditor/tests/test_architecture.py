@@ -199,7 +199,7 @@ with ExitStack() as stack:
                 "-c",
                 code,
                 *sorted(production_modules()),
-                "core.data_registry",
+                "features.data_registry",
             ],
             env={**os.environ, "PYTHONPATH": str(ROOT.parent)},
             capture_output=True,

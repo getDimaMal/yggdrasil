@@ -24,7 +24,7 @@ from auditor.models.journal import (
     verify_transition,
 )
 from auditor.models.receipts import MAX_RESULT_BYTES
-from core.data_registry import MAX_ARTIFACT_BYTES, finalize_experiment
+from features.data_registry import MAX_ARTIFACT_BYTES, finalize_experiment
 
 FILE = "reservations.json"
 PROFILE_FILE = "profile.json"
