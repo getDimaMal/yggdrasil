@@ -540,7 +540,7 @@ class TestOwnerRunnerIntegration:
         self.run_job()
         receipt = self.record_result()
 
-        expected = [attempt["identity"]["request_sha256"] for attempt in self.profile.expected_attempts()]
+        expected = [a["identity"]["request_sha256"] for a in self.profile.expected_attempts()]
         assert self.calls == expected
         assert self.waits == [61, 61]
         assert len(self.keys) == 1
