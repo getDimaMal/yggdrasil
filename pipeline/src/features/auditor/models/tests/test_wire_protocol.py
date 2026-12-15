@@ -2,7 +2,6 @@ import json
 from dataclasses import replace
 
 import pytest
-
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.models.catalog_model import parse_catalog, resolve_validator
 from features.auditor.tests.fixtures import (

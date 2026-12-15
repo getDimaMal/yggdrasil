@@ -5,7 +5,6 @@ import tempfile
 from pathlib import Path
 
 import pytest
-
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from prepare_alignment import prepare, project_tasks
 

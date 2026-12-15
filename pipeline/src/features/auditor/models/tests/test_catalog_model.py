@@ -1,5 +1,4 @@
 import pytest
-
 from features.auditor.auditor_utils import ValidationError
 from features.auditor.models.catalog_model import parse_catalog, resolve_validator
 from features.auditor.tests.fixtures import EXPERIMENT, MODELS, PROTOCOL, PROVIDERS

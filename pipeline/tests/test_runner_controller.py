@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from features.auditor.auditor_utils import ValidationError
 from features.auditor.models.infrastructure_model import ExecutionContext
 from features.auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE

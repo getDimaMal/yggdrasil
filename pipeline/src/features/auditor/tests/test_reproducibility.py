@@ -3,7 +3,6 @@
 import json
 
 import pytest
-
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import EXPERIMENT, profile_document
 from features.auditor.tests.profile_fixture import (

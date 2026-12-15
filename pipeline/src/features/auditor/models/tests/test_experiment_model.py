@@ -1,7 +1,6 @@
 from dataclasses import replace
 
 import pytest
-
 from features.auditor.auditor_utils import ValidationError
 from features.auditor.tests.fixtures import EXPERIMENT
 

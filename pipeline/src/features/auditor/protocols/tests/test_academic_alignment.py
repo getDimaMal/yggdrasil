@@ -2,7 +2,6 @@ import copy
 from dataclasses import replace
 
 import pytest
-
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.models.wire_protocol import build_failure
 from features.auditor.protocols import academic_alignment
