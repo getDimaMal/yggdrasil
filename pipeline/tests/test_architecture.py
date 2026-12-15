@@ -336,12 +336,29 @@ def test_unit_test_filenames_mirror_production_modules():
         if len(parts) == 3 and path.name in exceptions:
             continue
         assert path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path
-        tree = ast.parse(path.read_text())
-        for node in tree.body:
-            if isinstance(node, ast.ClassDef) and any(
-                isinstance(base, ast.Attribute) and base.attr == "TestCase" for base in node.bases
-            ):
-                assert node.name.startswith("Test"), (path, node.name)
+
+
+def test_maintained_tests_use_native_pytest():
+    root = SRC.parents[1]
+    paths = sorted(
+        path
+        for directory in ("tests", "scripts/tests", "pipeline")
+        for path in (root / directory).rglob("test_*.py")
+    )
+    assert paths
+    for path in paths:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                for base in node.bases:
+                    name = base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "")
+                    assert name != "TestCase", (path, node.name)
+            elif isinstance(node, ast.FunctionDef):
+                assert node.name not in {"setUp", "tearDown"}, (path, node.name)
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                if node.value.id == "self":
+                    assert not node.attr.startswith("assert"), (path, node.attr)
+                    assert node.attr not in {"subTest", "addCleanup"}, (path, node.attr)
 
 
 def test_active_alignment_has_no_regional_field_names():
