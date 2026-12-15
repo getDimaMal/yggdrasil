@@ -782,7 +782,6 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             read_job_logs=lambda *_: "\n".join(self.lines),
             identity=self.identity,
             experiment=self.experiment,
-            planning=compose_planning(self.experiment),
             github=compose_github(),
             publication=compose_publication(),
         )

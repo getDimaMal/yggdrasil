@@ -36,7 +36,7 @@ def compose_github():
 
 
 def compose_publication():
-    return ExecutionPublicationService(compose_github().verify_observation_continuity)
+    return ExecutionPublicationService(compose_github().verify_observation_continuity, journal)
 
 
 def compose_experiment_services(experiment, *, github=None):
@@ -129,7 +129,7 @@ def compose_owner(store, *, experiment, context, expected_checks):
         authorization=authorization,
         expected_checks=expected_checks,
         github=github,
-        publication=ExecutionPublicationService(github.verify_observation_continuity),
+        publication=ExecutionPublicationService(github.verify_observation_continuity, journal),
     )
 
 

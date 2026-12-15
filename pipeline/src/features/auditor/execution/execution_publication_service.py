@@ -1,6 +1,5 @@
 """Execution result validation and publication."""
 
-import json
 from datetime import datetime, timezone
 
 from ..auditor_utils import HEX, digest, encode, require, utc
@@ -58,10 +57,11 @@ def encode_runner_receipt(bundle, batch, claim_commit, *, experiment):
 
 
 class ExecutionPublicationService:
-    """Verify observed receipts and assemble reviewed journal result transitions."""
+    """Verify observed receipts before handing result transitions to the journal."""
 
-    def __init__(self, verify_observation_continuity):
+    def __init__(self, verify_observation_continuity, journal):
         self._verify_observation_continuity = verify_observation_continuity
+        self._journal = journal
 
     def attach_observed_receipt(
         self, logs, *, batch, claim_commit, observation, identity, experiment
@@ -93,18 +93,12 @@ class ExecutionPublicationService:
         )
         return validate_runner_bundle(runner, batch, claim_commit, experiment=experiment)
 
-    def build_publication(
-        self, previous, head, bundle, *, identity, experiment, planning, now=None
-    ):
+    def build_publication(self, previous, head, bundle, *, identity, experiment, now=None):
         require(
             bool(previous["batches"]) and isinstance(head, str) and HEX.fullmatch(head),
             "result_claim",
         )
-        batch = previous["batches"][-1]
-        require(
-            "claim" in batch and "result" not in batch and "closure" not in batch,
-            "result_already_finalized",
-        )
+        batch = self._journal.require_claimed_batch(previous)
         require("observation" in batch["claim"], "controller_observation")
         totals = self.validate_live_bundle(
             bundle, batch, head, identity=identity, experiment=experiment
@@ -124,7 +118,7 @@ class ExecutionPublicationService:
             "recorded_at": current.isoformat(),
             "totals": totals,
         }
-        candidate = json.loads(encode(previous))
-        candidate["batches"][-1]["result"] = pointer
-        planning.verify_transition(previous, candidate, previous_commit=head)
+        candidate = self._journal.record_result(
+            previous, pointer, identity_check=experiment.validate_identity, previous_commit=head
+        )
         return candidate, pointer

@@ -508,6 +508,24 @@ def close_batch(previous, *, reason, identity_check, now=None, observation=None)
     return candidate
 
 
+def require_claimed_batch(state):
+    """Select the batch eligible for recording a result, not a grant of authority."""
+    require(bool(state["batches"]), "result_claim")
+    require(journal_state(state) is JournalState.CLAIMED, "result_already_finalized")
+    return state["batches"][-1]
+
+
+def record_result(previous, pointer, *, identity_check, previous_commit):
+    """Append a verified result pointer; preserve the complete prior snapshot."""
+    require_claimed_batch(previous)
+    candidate = json.loads(encode(previous))
+    candidate["batches"][-1]["result"] = json.loads(encode(pointer))
+    verify_transition(
+        previous, candidate, identity_check=identity_check, previous_commit=previous_commit
+    )
+    return candidate
+
+
 def verify_transition(previous, candidate, *, identity_check, previous_commit=None):
     index_state(previous, identity_check=identity_check)
     index_state(candidate, identity_check=identity_check)

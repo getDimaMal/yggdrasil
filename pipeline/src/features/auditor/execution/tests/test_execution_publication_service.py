@@ -5,7 +5,7 @@ from functools import partial
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.execution import execution_publication_service as publication
 from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, ExecutionFixture, reviewed_journal
-from pipeline_composition import compose_github, compose_planning, compose_publication
+from pipeline_composition import compose_github, compose_publication
 
 
 class TestBuildPublication(unittest.TestCase):
@@ -39,7 +39,6 @@ class TestBuildPublication(unittest.TestCase):
             bundle,
             now="2026-01-01T00:10:00+00:00",
             experiment=EXPERIMENT,
-            planning=compose_planning(EXPERIMENT),
             identity=IDENTITY,
         )
         self.assertEqual(state["batches"][-1]["result"], pointer)
@@ -180,7 +179,6 @@ class TestValidateLiveBundle(unittest.TestCase):
                 bundle,
                 now="2026-01-01T00:10:00+00:00",
                 experiment=EXPERIMENT,
-                planning=compose_planning(EXPERIMENT),
                 identity=IDENTITY,
             )
         with self.assertRaisesRegex(ValidationError, "controller_observation"):
@@ -203,7 +201,6 @@ class TestValidateLiveBundle(unittest.TestCase):
                 invalid,
                 now="2026-01-01T00:10:00+00:00",
                 experiment=EXPERIMENT,
-                planning=compose_planning(EXPERIMENT),
                 identity=IDENTITY,
             )
         with self.assertRaisesRegex(ValidationError, "result_schema"):

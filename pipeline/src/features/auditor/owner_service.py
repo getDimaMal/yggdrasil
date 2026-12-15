@@ -16,7 +16,7 @@ from .experiment import (
     require_profile_storage,
     require_reviewed_profile,
 )
-from .journal import JournalStorage, close_batch
+from .journal import JournalState, JournalStorage, close_batch, journal_state, require_claimed_batch
 
 
 def reservation_candidate(previous, approval, *, identity, planning, authorization):
@@ -62,7 +62,7 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment, plan
     require(bool(previous["batches"]), "journal_batch_terminal")
     batch = previous["batches"][-1]
     require(
-        "claim" in batch and "result" not in batch and "closure" not in batch,
+        journal_state(previous) is JournalState.CLAIMED,
         "journal_batch_terminal",
     )
     claim = batch["claim"]
@@ -86,15 +86,10 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment, plan
 
 
 def observed_result_candidate(
-    snapshot, *, run, job, read_job_logs, identity, experiment, planning, github, publication
+    snapshot, *, run, job, read_job_logs, identity, experiment, github, publication
 ):
     head, previous = snapshot
-    require(bool(previous["batches"]), "result_claim")
-    batch = previous["batches"][-1]
-    require(
-        "claim" in batch and "result" not in batch and "closure" not in batch,
-        "result_already_finalized",
-    )
+    batch = require_claimed_batch(previous)
     claim = batch["claim"]
     observation = github.observe_workflow(
         run,
@@ -118,7 +113,7 @@ def observed_result_candidate(
         experiment=experiment,
     )
     candidate, pointer = publication.build_publication(
-        previous, head, bundle, identity=identity, experiment=experiment, planning=planning
+        previous, head, bundle, identity=identity, experiment=experiment
     )
     return candidate, bundle, pointer
 
@@ -287,7 +282,6 @@ class OwnerService:
                 read_job_logs=read_job_logs,
                 identity=self.context.identity,
                 experiment=self.experiment,
-                planning=self.planning,
                 github=self.github,
                 publication=self.publication,
             )

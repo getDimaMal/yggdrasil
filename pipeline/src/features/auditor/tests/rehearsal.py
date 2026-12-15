@@ -14,7 +14,7 @@ from features.auditor.auditor_utils import HEX, ValidationError, digest, encode,
 from features.auditor.execution import execution_publication_service as publication
 from features.auditor.execution.execution_service import ExecutionService
 from features.auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
-from features.auditor.journal import JournalStorage
+from features.auditor.journal import JournalStorage, record_result, require_claimed_batch
 from features.auditor.models.receipts import BINDING, result_envelope
 from features.auditor.tests.fixtures import (
     DEPLOYMENT,
@@ -322,9 +322,7 @@ def finalize_rehearsal(store, result, plan, prepared, *, expected_head, experime
     require(isinstance(expected_head, str) and HEX.fullmatch(expected_head), "store_expected_head")
 
     def transition(head, previous):
-        require(bool(previous["batches"]), "result_claim")
-        batch = previous["batches"][-1]
-        require("claim" in batch and "result" not in batch, "result_already_finalized")
+        batch = require_claimed_batch(previous)
         bundle = json.loads(encode(result_envelope(result)))
         totals = validate_rehearsal(bundle, plan, prepared, batch, head, experiment=experiment)
         require(store.checks.result(bundle, batch, head) == totals, "academic_result_metadata")
@@ -343,8 +341,9 @@ def finalize_rehearsal(store, result, plan, prepared, *, expected_head, experime
             "recorded_at": now.isoformat(),
             "totals": totals,
         }
-        candidate = json.loads(encode(previous))
-        candidate["batches"][-1]["result"] = pointer
+        candidate = record_result(
+            previous, pointer, identity_check=store.checks.identity, previous_commit=head
+        )
         return candidate, bundle, pointer
 
     pointer, sha, state_hash = store._publish_transition(

@@ -99,7 +99,7 @@ durable execution authority.
 | Result recorded / Closed | Finalize the terminal inventory |
 | Finalized | None |
 
-`journal_model.py` owns the pure batch transition rules and state projection.
+`journal_model.py` owns the pure batch transition rules and state projection. It constructs result transitions from verified pointers; publication validates receipt contents and provenance without depending on planning.
 `JournalStorage` verifies Git ancestry, exact tree changes, activation, result and
 finalization evidence, then publishes using CAS. State labels alone never grant permission.
 The journal schema and protected inputs remain unchanged. The local attempt ledger retains

@@ -13,6 +13,7 @@ from features.auditor.journal import (
     index_state,
     initial_state,
     journal_state,
+    record_result,
 )
 from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, MOCK_EXPERIMENT, ExecutionFixture
 from pipeline_composition import compose_planning, compose_publication
@@ -279,7 +280,6 @@ def test_lifecycle_is_derived_from_existing_evidence():
         fixture.observed(),
         identity=IDENTITY,
         experiment=EXPERIMENT,
-        planning=planning,
         now="2026-01-01T00:10:00+00:00",
     )
     closed = close_batch(
@@ -319,10 +319,46 @@ def test_lifecycle_rejects_replayed_claim_and_result_without_claim():
         fixture.observed(),
         identity=IDENTITY,
         experiment=EXPERIMENT,
-        planning=planning,
         now="2026-01-01T00:10:00+00:00",
     )
     with pytest.raises(ValidationError, match="journal_not_append_only"):
         planning.verify_transition(fixture.claimed, fixture.claimed, previous_commit=fixture.head)
     with pytest.raises(ValidationError, match="journal_not_append_only"):
         planning.verify_transition(fixture.reserved, result, previous_commit=fixture.head)
+
+
+def test_record_result_owns_detached_append_only_transition():
+    fixture = ExecutionFixture()
+    planning = compose_planning(EXPERIMENT)
+    result, pointer = compose_publication().build_publication(
+        fixture.claimed,
+        fixture.head,
+        fixture.observed(),
+        identity=IDENTITY,
+        experiment=EXPERIMENT,
+        now="2026-01-01T00:10:00+00:00",
+    )
+    original = encode(fixture.claimed)
+    candidate = record_result(
+        fixture.claimed, pointer, identity_check=planning.validate_identity, previous_commit=fixture.head
+    )
+    assert candidate == result
+    assert encode(fixture.claimed) == original
+    pointer["totals"]["attempts"] = 0
+    assert candidate == result
+
+    with pytest.raises(ValidationError, match="result_already_finalized"):
+        record_result(
+            candidate, pointer, identity_check=planning.validate_identity, previous_commit=fixture.head
+        )
+    with pytest.raises(ValidationError, match="result_already_finalized"):
+        record_result(
+            fixture.reserved, pointer, identity_check=planning.validate_identity, previous_commit=fixture.head
+        )
+    with pytest.raises(ValidationError, match="result_parent_binding"):
+        record_result(
+            fixture.claimed,
+            candidate["batches"][-1]["result"],
+            identity_check=planning.validate_identity,
+            previous_commit="f" * 64,
+        )
