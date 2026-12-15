@@ -204,6 +204,23 @@ def auditor_modules():
     return {name: p for name, p in production_modules().items() if name.startswith(PREFIX + ".")}
 
 
+def test_auditor_component_names_match_their_roles():
+    for path in auditor_modules().values():
+        stem = path.stem
+        if path.parent.name == "models":
+            assert stem.endswith(("_model", "_protocol")), path
+        if stem.endswith(("_service", "_storage", "_adapter")):
+            expected = "".join(
+                "GitHub" if part == "github" else part.title() for part in stem.split("_")
+            )
+            classes = {
+                node.name
+                for node in ast.parse(path.read_text()).body
+                if isinstance(node, ast.ClassDef)
+            }
+            assert expected in classes, (path, expected)
+
+
 class TestDomainArchitecture(unittest.TestCase):
     def test_scientific_method_has_no_io_or_experiment_selection(self):
         for name, path in auditor_modules().items():
