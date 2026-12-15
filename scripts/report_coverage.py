@@ -7,7 +7,16 @@ PYTHON_METRICS = ("lines", "branches")
 WEB_METRICS = (*PYTHON_METRICS, "functions", "statements")
 WEB_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
 TEST_SUFFIXES = (".test", ".spec", ".fixture", ".mock")
-MINIMUMS = {"scripts": {}, "pipeline": {}, "web": {}}
+# Basis points, rounded down from the measured offline baseline.
+MINIMUMS = {
+    "scripts": {"Total": {"lines": 8260, "branches": 7866}},
+    "pipeline": {"Total": {"lines": 9678, "branches": 8907}},
+    "web": {
+        "Total": {"lines": 4356, "branches": 3989, "functions": 4152, "statements": 4350},
+        "TypeScript": {"lines": 5795, "branches": 5537, "functions": 4639, "statements": 5792},
+        "JavaScript": {"lines": 991, "branches": 967, "functions": 1904, "statements": 923},
+    },
+}
 
 
 def source_files(root, profile):

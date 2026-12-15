@@ -167,6 +167,45 @@ Follow [AGENTS.md](AGENTS.md) for repository-wide engineering principles and the
 
 The permanent `dev` branch is the integration branch; `main` is reserved for approved releases. A release pull request from `dev` into `main` is a separate step. A regular merge preserving integration squash commits is preferred for releases, subject to owner agreement. New GitHub Issues are not required for internal backlog tickets; existing issue links remain historical records.
 
+### Test coverage
+
+Install the pinned Python and web dependencies as above. From the repository root, run the same coverage commands as offline CI:
+
+```bash
+python -m coverage run --source=scripts -m pytest tests scripts/tests -v
+python -m coverage report -m
+mkdir -p coverage/python-scripts
+python -m coverage json -o coverage/python-scripts/coverage.json
+python -m coverage html -d coverage/python-scripts/html
+python scripts/report_coverage.py scripts coverage/python-scripts/coverage.json
+
+python -m coverage run --source=pipeline/src -m pytest pipeline -v
+python -m coverage report -m
+mkdir -p coverage/python-pipeline
+python -m coverage json -o coverage/python-pipeline/coverage.json
+python -m coverage html -d coverage/python-pipeline/html
+python scripts/report_coverage.py pipeline coverage/python-pipeline/coverage.json
+
+npm run test:coverage --prefix web
+python scripts/report_coverage.py web web/coverage/coverage-summary.json
+```
+
+The Python runs measure separately `scripts/` and `pipeline/src/`, including unimported Python files and namespace packages; tests and fixtures within test directories are excluded. Web V8 coverage measures `web/src/` and `web/scripts/`, including unimported source files; test directories, test/spec/fixture/mock suffixes and declaration-only `.d.ts` files are excluded. Build and test configuration, style-only assets, external dependencies, generated output, examples and research data are outside executable production coverage. The reporter verifies the exact eligible source inventory and aggregates covered/total counts rather than averaging file percentages. Empty metrics display as not applicable.
+
+These are in-process offline unit/integration measurements: child-process CLI execution and browser Playwright coverage are not collected. Tests of those paths still run; the code remains in the denominator. The two Python suites run on their existing CI interpreter versions (3.13 for Application, 3.12 for Pipeline); use the corresponding versions to reproduce baselines. Do not mix Python and web metrics or count live experiments.
+
+Regression gates are defined in [scripts/report_coverage.py](scripts/report_coverage.py), rounded down to hundredths of a percentage point from measured baselines. A failing metric exits nonzero; lowering a minimum or changing scope requires owner review. No automatic threshold updates.
+
+| Scope | Lines | Branches | Functions | Statements |
+| --- | ---: | ---: | ---: | ---: |
+| Python tooling | 82.60% | 78.66% | — | — |
+| Python Pipeline | 96.78% | 89.07% | — | — |
+| Web (combined) | 43.56% | 39.89% | 41.52% | 43.50% |
+| TypeScript | 57.95% | 55.37% | 46.39% | 57.92% |
+| JavaScript | 9.91% | 9.67% | 19.04% | 9.23% |
+
+Existing CI job summaries report language and module rates; the generated HTML/JSON artifacts show per-file coverage and uncovered lines. Reports and local coverage data are ignored by Git. No external coverage service or live inference is required.
+
 ## GitHub Actions
 
 | Workflow | Responsibility |

@@ -95,6 +95,20 @@ jobs:
           python -m coverage json -o coverage/python-pipeline/coverage.json
           python -m coverage html -d coverage/python-pipeline/html
           python scripts/report_coverage.py pipeline coverage/python-pipeline/coverage.json
+      - name: Negative control for the coverage regression gate
+        working-directory: ${{ runner.temp }}/knowledge-snapshot
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          source = Path("coverage/python-pipeline/coverage.json")
+          report = json.loads(source.read_text())
+          for entry in report["files"].values():
+              entry["summary"]["covered_lines"] = 0
+          source.with_name("regression-control.json").write_text(json.dumps(report))
+          PY
+          python scripts/report_coverage.py pipeline coverage/python-pipeline/regression-control.json
       - name: Upload Pipeline coverage
         if: always()
         uses: actions/upload-artifact@v4
