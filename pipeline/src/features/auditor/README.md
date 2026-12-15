@@ -9,7 +9,7 @@ A modular monolith with explicit composition. Pipeline composition supplies repo
 | Path | Responsibility |
 |---|---|
 | `auditor_utils.py` | Shared Auditor serialization, hashing and validation utilities; preserves canonical request bytes |
-| `models/` | Pure shared contracts, validation, identities and wire |
+| `models/` | Pure shared contracts: experiment, catalog, infrastructure and trust, requests, receipts and wire |
 | `experiment/` | Pinned input and infrastructure readers, experiment preparation, planning, authorization and transitional source acquisition |
 | `protocols/` | Scientific payload, decisions, evidence and comparison |
 | `execution/` | Bounded transport, local attempt ledger, runner admission, GitHub observations and receipt publication |
@@ -18,6 +18,8 @@ A modular monolith with explicit composition. Pipeline composition supplies repo
 | `auditor_composition.py` | Composes planning, authorization, reviewed journal, execution and owner services with injected inventory operations |
 | `../../pipeline_composition.py`, `../../runner_controller.py` | Pipeline composition and protected runner entry point |
 | `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
+
+Start with `owner_service.py` for lifecycle commands, `journal/journal_model.py` for legal state transitions and `execution/execution_runner_service.py` for the independent runner. The composition modules bind dependencies; they do not own lifecycle rules. Shared infrastructure and trust types live together in `models/infrastructure.py`.
 
 Models and protocols are pure. `ExperimentService` receives the scientific method and source operations explicitly; `ExperimentManifestService` receives a repository-bound inventory from composition. `LearningCommonsAdapter` is a transitional source-specific reader for reconstruction of the existing pinned experiments; it accepts an injected opener. It is not a permanent scientific Auditor responsibility. The current reader and verification safeguards remain required by the existing experiment contracts. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
 

@@ -14,7 +14,7 @@ from features.auditor.auditor_utils import ValidationError, digest, encode, utc
 from features.auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
 from features.auditor.experiment import ExperimentManifestService, activation_message
 from features.auditor.journal import JournalStorage, validate_batch_plan_schema
-from features.auditor.models.context import ExecutionContext, ExecutionTrust
+from features.auditor.models.infrastructure import ExecutionContext, ExecutionTrust
 from features.auditor.owner_service import observed_result_candidate
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import (
