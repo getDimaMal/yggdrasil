@@ -22,7 +22,12 @@ from features.auditor.tests.fixtures import (
     STORAGE,
 )
 from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode
-from pipeline_composition import compose_context, compose_experiment, compose_owner, compose_planning
+from pipeline_composition import (
+    compose_context,
+    compose_experiment,
+    compose_owner,
+    compose_planning,
+)
 from pipeline_composition import compose_journal as configured_store
 
 
