@@ -8,14 +8,14 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
+from features.auditor.auditor_service import (
+    build_observed_claim_candidate,
+    build_reservation_candidate,
+)
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.experiment import build_activation_message
 from features.auditor.journal import JournalStorage, create_initial_state
 from features.auditor.models.infrastructure_model import JournalConfiguration
-from features.auditor.owner_service import (
-    build_observed_claim_candidate,
-    build_reservation_candidate,
-)
 from features.auditor.tests.fixtures import (
     EXPERIMENT,
     IDENTITY,

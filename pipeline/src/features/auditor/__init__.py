@@ -1,11 +1,12 @@
 """Public scientific review and bounded execution interfaces."""
 
-from .auditor_composition import (
+from .auditor_service import (
+    AuditorService,
+    compose_auditor,
     compose_authorization,
     compose_github,
     compose_journal,
     compose_journal_checks,
-    compose_owner,
     compose_planning,
     compose_publication,
     compose_runner,
@@ -26,6 +27,7 @@ from .protocols.academic_alignment import build_task, collect_descriptors
 __all__ = [
     "HEX",
     "MAX_CONFIG_BYTES",
+    "AuditorService",
     "ExecutionContext",
     "ExecutionTrust",
     "ExperimentManifestService",
@@ -35,11 +37,11 @@ __all__ = [
     "academic_alignment",
     "build_task",
     "collect_descriptors",
+    "compose_auditor",
     "compose_authorization",
     "compose_github",
     "compose_journal",
     "compose_journal_checks",
-    "compose_owner",
     "compose_planning",
     "compose_publication",
     "compose_runner",

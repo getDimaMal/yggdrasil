@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from features.auditor import AuditorService
 from features.auditor.auditor_utils import ValidationError, digest
 from features.auditor.experiment import ExperimentManifestService
 from features.auditor.journal import JournalStorage
@@ -24,10 +25,10 @@ from features.auditor.tests.fixtures import (
 )
 from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode
 from pipeline_composition import (
+    compose_auditor,
     compose_context,
     compose_experiment,
     compose_journal_checks,
-    compose_owner,
     compose_planning,
 )
 from pipeline_composition import compose_journal as configured_store
@@ -44,12 +45,12 @@ class TestComposeContext(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
             configured_store(context=altered, experiment=EXPERIMENT)
         with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
-            compose_owner(store, context=altered, experiment=EXPERIMENT)
+            compose_auditor(store, context=altered, experiment=EXPERIMENT)
         altered_runtime = replace(context, runtime=replace(RUNTIME, claim_poll_seconds=2))
         with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
             configured_store(context=altered_runtime, experiment=EXPERIMENT)
         with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
-            compose_owner(store, context=altered_runtime, experiment=EXPERIMENT)
+            compose_auditor(store, context=altered_runtime, experiment=EXPERIMENT)
 
 
 class TestComposeExperiment(unittest.TestCase):
@@ -124,14 +125,16 @@ def test_compose_experiment_rejects_invalid_repository_root():
         )
 
 
-class TestComposeOwner(unittest.TestCase):
+class TestComposeAuditor(unittest.TestCase):
     def test_init_requires_reviewed_journal_checks(self):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         store = configured_store(context=context, experiment=EXPERIMENT)
-        self.assertIs(compose_owner(store, context=context, experiment=EXPERIMENT).store, store)
+        service = compose_auditor(store, context=context, experiment=EXPERIMENT)
+        self.assertIs(type(service), AuditorService)
+        self.assertIs(service.store, store)
         modified = replace(store.checks, activation=lambda *args, **kwargs: {})
         with self.assertRaisesRegex(ValidationError, "controller_store"):
-            compose_owner(
+            compose_auditor(
                 JournalStorage(checks=modified, configuration=STORAGE),
                 context=context,
                 experiment=EXPERIMENT,
@@ -141,9 +144,9 @@ class TestComposeOwner(unittest.TestCase):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         store = configured_store(context=context, experiment=EXPERIMENT)
         with patch(
-            "features.auditor.auditor_composition.compose_planning", wraps=compose_planning
+            "features.auditor.auditor_service.compose_planning", wraps=compose_planning
         ) as build:
-            service = compose_owner(store, context=context, experiment=EXPERIMENT)
+            service = compose_auditor(store, context=context, experiment=EXPERIMENT)
         build.assert_called_once_with(EXPERIMENT)
         self.assertIs(service.authorization._planning, service.planning)
 
@@ -162,16 +165,16 @@ class TestComposeOwner(unittest.TestCase):
             compose_journal(context=context, experiment=unreviewed)
         store = compose_journal(context=context, experiment=reviewed)
         with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
-            compose_owner(store, context=context, experiment=unreviewed)
+            compose_auditor(store, context=context, experiment=unreviewed)
 
     def test_init_requires_explicit_context(self):
         with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
-            compose_owner(None, experiment=EXPERIMENT)
+            compose_auditor(None, experiment=EXPERIMENT)
 
     def test_init_requires_explicit_experiment(self):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
         with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
-            compose_owner(None, context=context)
+            compose_auditor(None, context=context)
 
 
 @pytest.mark.parametrize(
@@ -183,7 +186,7 @@ def test_owner_rejects_unreviewed_inventory_dependencies(changes):
     modified = replace(store.checks, **changes)
 
     with pytest.raises(ValidationError, match="controller_store"):
-        compose_owner(
+        compose_auditor(
             JournalStorage(checks=modified, configuration=STORAGE),
             context=context,
             experiment=EXPERIMENT,
@@ -246,11 +249,11 @@ class TestComposeJournal(unittest.TestCase):
         context = ExecutionContext(IDENTITY, configuration, "a" * 64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
         store = configured_store(experiment=self.experiment, context=context)
-        owner = compose_owner(store, context=context, experiment=self.experiment)
+        owner = compose_auditor(store, context=context, experiment=self.experiment)
         self.assertIs(owner.store, store)
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f" * 64))
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
-            compose_owner(store, context=context, experiment=other)
+            compose_auditor(store, context=context, experiment=other)
         _, attempts = self.experiment.build_receipt_contexts()
         identity = attempts[0]["identity"]
         store.checks.identity(identity)

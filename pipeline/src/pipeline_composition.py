@@ -15,11 +15,11 @@ from features.auditor import (
     require,
     utc,
 )
+from features.auditor import compose_auditor as bind_auditor
 from features.auditor import compose_authorization as compose_authorization
 from features.auditor import compose_github as compose_github
 from features.auditor import compose_journal as bind_journal
 from features.auditor import compose_journal_checks as bind_journal_checks
-from features.auditor import compose_owner as bind_owner
 from features.auditor import compose_planning as compose_planning
 from features.auditor import compose_publication as compose_publication
 from features.auditor import compose_runner as bind_runner
@@ -54,11 +54,11 @@ def compose_journal(*, experiment, context=None):
     )
 
 
-def compose_owner(store, *, experiment=None, context=None):
+def compose_auditor(store, *, experiment=None, context=None):
     """Build the owner-side lifecycle service with independently reviewed journal checks."""
     require(type(context) is ExecutionContext, "execution_context_missing")
     require(type(experiment) is ExperimentService, "execution_experiment_missing")
-    return bind_owner(
+    return bind_auditor(
         store,
         experiment=experiment,
         context=context,

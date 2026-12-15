@@ -74,11 +74,11 @@ def check_edge(name, target, *, relative, alias, apis):
                 assert dest in SHARED_AUDITOR | {"protocols"}, (name, target)
         if source == "auditor_utils":
             assert False, (name, target)
-        if source == "owner_service":
-            assert dest in {"experiment", "journal", "models", "auditor_utils"}, (name, target)
+        if source == "auditor_service":
+            assert dest in AUDITOR_OWNERS | {"auditor_utils"}, (name, target)
         if dest in {"execution", "experiment", "journal"} and dest != source:
             assert target == PREFIX + "." + dest, (name, target)
-            module_binding = name == PREFIX + ".auditor_composition" and alias == dest
+            module_binding = name == PREFIX + ".auditor_service" and alias == dest == "journal"
             assert alias in apis[target] or module_binding, (name, target, alias)
 
 
@@ -164,8 +164,8 @@ def test_production_import_graph():
     ("source", "target", "relative", "alias"),
     [
         ("features.auditor.experiment.impl", "features.inventory", False, "DataInventoryService"),
-        ("features.inventory.storage", PREFIX, False, "compose_owner"),
-        (PREFIX + ".execution.impl", PREFIX + ".auditor_composition", True, "compose_runner"),
+        ("features.inventory.storage", PREFIX, False, "compose_auditor"),
+        (PREFIX + ".execution.impl", PREFIX + ".auditor_service", True, "compose_runner"),
         ("features.auditor.execution.impl", PREFIX + ".journal", True, "JournalStorage"),
         ("features.auditor.experiment.impl", PREFIX + ".experiment", True, "ExperimentService"),
         (
@@ -176,12 +176,12 @@ def test_production_import_graph():
         ),
         ("pipeline_composition", PREFIX, False, "non_public"),
         ("features.auditor.experiment.impl", PREFIX + ".tests.fixtures", True, "EXPERIMENT"),
-        ("features.auditor.experiment.impl", "pipeline_composition", False, "compose_owner"),
+        ("features.auditor.experiment.impl", "pipeline_composition", False, "compose_auditor"),
     ],
 )
 def test_rejects_forbidden_dependencies(source, target, relative, alias):
     apis = {
-        PREFIX: {"compose_owner"},
+        PREFIX: {"compose_auditor"},
         "features.inventory": {"DataInventoryService"},
         PREFIX + ".journal": {"JournalStorage"},
         PREFIX + ".experiment": {"ExperimentService"},
@@ -198,6 +198,9 @@ def test_rejects_cycle():
 def test_only_canonical_auditor_feature_exists():
     assert ROOT.is_dir()
     assert not (SRC / "auditor").exists()
+    assert (ROOT / "auditor_service.py").is_file()
+    assert not (ROOT / "owner_service.py").exists()
+    assert not (ROOT / "auditor_composition.py").exists()
 
 
 def auditor_modules():

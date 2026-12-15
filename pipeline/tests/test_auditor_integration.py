@@ -10,12 +10,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from features.auditor.auditor_service import build_observed_result_candidate
 from features.auditor.auditor_utils import ValidationError, digest, encode, utc
 from features.auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
 from features.auditor.experiment import ExperimentManifestService, build_activation_message
 from features.auditor.journal import JournalStorage, validate_batch_plan_schema
 from features.auditor.models.infrastructure_model import ExecutionContext, ExecutionTrust
-from features.auditor.owner_service import build_observed_result_candidate
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import (
     EXPERIMENT,
@@ -32,10 +32,10 @@ from features.auditor.tests.fixtures import (
 )
 from features.auditor.tests.profile_fixture import ProfileFixture
 from pipeline_composition import (
+    compose_auditor,
     compose_authorization,
     compose_github,
     compose_journal,
-    compose_owner,
     compose_planning,
     compose_publication,
     compose_runner,
@@ -223,7 +223,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.addCleanup(stack.close)
         self._isolate_git(stack)
         self._freeze_time(stack)
-        self._compose_owner()
+        self._compose_auditor()
         self._reserve_batch()
         self._prepare_runner_inputs()
 
@@ -271,7 +271,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         ):
             stack.enter_context(patch(module + ".datetime", WallClock))
 
-    def _compose_owner(self):
+    def _compose_auditor(self):
         profile = self.experiment.profile
 
         infrastructure_path = self.root / self.owner_directory / "infrastructure.json"
@@ -325,7 +325,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         )
         self.context = ExecutionContext(identity, config, self.revision, trust, runtime)
         self.store = compose_journal(experiment=self.experiment, context=self.context)
-        self.owner = compose_owner(self.store, experiment=self.experiment, context=self.context)
+        self.owner = compose_auditor(self.store, experiment=self.experiment, context=self.context)
         self.genesis = self.revision
 
     def _reserve_batch(self):
