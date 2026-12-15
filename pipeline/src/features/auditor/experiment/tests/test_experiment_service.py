@@ -197,13 +197,11 @@ def test_validate_plan_binds_order_coverage_and_source(profile_fixture, subtests
             pytest.raises(ValidationError, match=error),
         ):
             ExperimentService(
-                replace(profile, preparation_bytes=raw, preparation_blob=pin),
-                experiment.method,
+                replace(profile, preparation_bytes=raw, preparation_blob=pin), experiment.method
             )
     with pytest.raises(ValidationError, match="academic_request_set"):
         ExperimentService(
-            replace(profile, validators=tuple(reversed(profile.validators))),
-            experiment.method,
+            replace(profile, validators=tuple(reversed(profile.validators))), experiment.method
         )
 
 
@@ -285,13 +283,9 @@ def test_prepare_review_rejects_invalid_opt_in_and_task(public_training):
 
 
 def test_prepare_review_rejects_public_training_despite_source_rights(public_training):
-    tasks, tid, render_mock = public_training
-    for key, value in (
-        ("license", "unknown"),
-        ("attribution", ""),
-        ("source_version", "other"),
-    ):
-        tasks = copy.deepcopy(tasks)
+    original_tasks, tid, render_mock = public_training
+    for key, value in (("license", "unknown"), ("attribution", ""), ("source_version", "other")):
+        tasks = copy.deepcopy(original_tasks)
         tasks[0]["left"]["node"][key] = value
         with patch(
             "features.auditor.experiment.experiment_service.ExperimentService.get_tasks",

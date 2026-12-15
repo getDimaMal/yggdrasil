@@ -47,8 +47,7 @@ def test_rejects_modified_resolved_profile(subtests):
             {
                 "validators": (
                     replace(
-                        v,
-                        provider=replace(v.provider, endpoint="https://example.invalid/changed"),
+                        v, provider=replace(v.provider, endpoint="https://example.invalid/changed")
                     ),
                     *p.validators[1:],
                 )

@@ -64,10 +64,7 @@ def test_binds_profile_and_runtime_policy(subtests):
         ({"version": 4}, "infrastructure_schema"),
         ({"storage": doc["journal"]}, "infrastructure_schema"),
         ({"runtime": {}}, "infrastructure_schema"),
-        (
-            {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)},
-            "runtime_git_timeout",
-        ),
+        ({"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)}, "runtime_git_timeout"),
         (
             {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=True)},
             "runtime_git_timeout",
@@ -234,7 +231,8 @@ def test_registered_aliases_preserve_independent_profile_and_input_pins():
         )
         current = records[0]["path"]
         for path in (PROFILE_PATH, current):
-            assert manifest_service.load_profile(path, expected_blob=PROFILE_BLOB) == EXPERIMENT.profile
+            loaded = manifest_service.load_profile(path, expected_blob=PROFILE_BLOB)
+            assert loaded == EXPERIMENT.profile
         profile_path = root / current
         original = profile_path.read_bytes()
         profile_path.write_bytes(original + b" ")
@@ -418,7 +416,9 @@ def test_rejects_external_catalog_and_duplicate_validators(profile_fixture, subt
             raw = json.dumps(dict(profile_fixture.document, **changes)).encode()
             (root / profile_fixture.entry["profile"]).write_bytes(raw)
             with pytest.raises(ValidationError, match=error):
-                manifest_service.load_profile(profile_fixture.entry["profile"], expected_blob=blob(raw))
+                manifest_service.load_profile(
+                    profile_fixture.entry["profile"], expected_blob=blob(raw)
+                )
 
 
 def test_requires_one_ordered_validator_set(subtests):
