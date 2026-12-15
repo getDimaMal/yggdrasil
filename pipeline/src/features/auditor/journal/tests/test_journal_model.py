@@ -339,8 +339,10 @@ def test_record_result_owns_detached_append_only_transition():
         now="2026-01-01T00:10:00+00:00",
     )
     original = encode(fixture.claimed)
+    identity_check = planning.validate_identity
+    head = fixture.head
     candidate = record_result(
-        fixture.claimed, pointer, identity_check=planning.validate_identity, previous_commit=fixture.head
+        fixture.claimed, pointer, identity_check=identity_check, previous_commit=head
     )
     assert candidate == result
     assert encode(fixture.claimed) == original
@@ -348,12 +350,10 @@ def test_record_result_owns_detached_append_only_transition():
     assert candidate == result
 
     with pytest.raises(ValidationError, match="result_already_finalized"):
-        record_result(
-            candidate, pointer, identity_check=planning.validate_identity, previous_commit=fixture.head
-        )
+        record_result(candidate, pointer, identity_check=identity_check, previous_commit=head)
     with pytest.raises(ValidationError, match="result_already_finalized"):
         record_result(
-            fixture.reserved, pointer, identity_check=planning.validate_identity, previous_commit=fixture.head
+            fixture.reserved, pointer, identity_check=identity_check, previous_commit=head
         )
     with pytest.raises(ValidationError, match="result_parent_binding"):
         record_result(

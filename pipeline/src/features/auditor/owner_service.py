@@ -61,10 +61,7 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment, plan
     head, previous = snapshot
     require(bool(previous["batches"]), "journal_batch_terminal")
     batch = previous["batches"][-1]
-    require(
-        journal_state(previous) is JournalState.CLAIMED,
-        "journal_batch_terminal",
-    )
+    require(journal_state(previous) is JournalState.CLAIMED, "journal_batch_terminal")
     claim = batch["claim"]
     observation = github.observe_workflow(
         run,
