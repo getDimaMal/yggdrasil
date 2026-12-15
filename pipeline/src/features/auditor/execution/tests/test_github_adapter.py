@@ -209,9 +209,7 @@ def test_rejects_unsupported_marker(execution):
     lines = publication.encode_runner_receipt(
         execution.runner, execution.batch, execution.head, experiment=EXPERIMENT
     )
-    old = "\n".join(
-        line.replace("AUDITOR-LIVE-RECEIPT", "LEGACY-LIVE-RECEIPT") for line in lines
-    )
+    old = "\n".join(line.replace("AUDITOR-LIVE-RECEIPT", "LEGACY-LIVE-RECEIPT") for line in lines)
     from features.auditor.execution.github_adapter import decode_receipt_lines
 
     with pytest.raises(ValidationError, match="live_log_chunks"):

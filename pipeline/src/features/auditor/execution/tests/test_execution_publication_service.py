@@ -26,10 +26,7 @@ def test_binds_authenticated_delivery_and_pointer(execution, publication_service
     assert all(
         line.startswith("AUDITOR-LIVE-RECEIPT ")
         for line in publication.encode_runner_receipt(
-            execution.runner,
-            execution.batch,
-            execution.head,
-            experiment=EXPERIMENT,
+            execution.runner, execution.batch, execution.head, experiment=EXPERIMENT
         )
     )
     totals = publication_service.validate_live_bundle(
@@ -46,9 +43,7 @@ def test_binds_authenticated_delivery_and_pointer(execution, publication_service
     )
     assert state["batches"][-1]["result"] == pointer
     assert pointer["bundle_sha256"] == digest(encode(bundle))
-    assert (
-        reviewed_journal().checks.result(bundle, execution.batch, execution.head) == totals
-    )
+    assert reviewed_journal().checks.result(bundle, execution.batch, execution.head) == totals
 
 
 def test_enforces_runner_and_observed_result_limits(execution, publication_service):
@@ -64,17 +59,13 @@ def test_enforces_runner_and_observed_result_limits(execution, publication_servi
         return replace(
             EXPERIMENT,
             profile=replace(
-                EXPERIMENT.profile,
-                policy=replace(EXPERIMENT.profile.policy, max_result_bytes=size),
+                EXPERIMENT.profile, policy=replace(EXPERIMENT.profile.policy, max_result_bytes=size)
             ),
         )
 
     with pytest.raises(ValidationError, match="result_size"):
         validate_runner_bundle(
-            runner,
-            execution.batch,
-            execution.head,
-            experiment=limited(len(encode(runner)) - 1),
+            runner, execution.batch, execution.head, experiment=limited(len(encode(runner)) - 1)
         )
     with pytest.raises(ValidationError, match="result_size"):
         publication_service.validate_live_bundle(
@@ -127,16 +118,14 @@ def test_requires_completion_before_expiry(execution, publication_service, subte
                 execution.observe_runner(altered)
     valid = deepcopy(execution.runner)
     valid["ledger"][1]["finished_at"] = "2026-01-01T00:59:59.999999+00:00"
-    assert (
-        publication_service.validate_live_bundle(
-            execution.observe_runner(valid),
-            execution.batch,
-            execution.head,
-            experiment=EXPERIMENT,
-            identity=IDENTITY,
-        )["provisional"]
-        == 2
+    totals = publication_service.validate_live_bundle(
+        execution.observe_runner(valid),
+        execution.batch,
+        execution.head,
+        experiment=EXPERIMENT,
+        identity=IDENTITY,
     )
+    assert totals["provisional"] == 2
 
 
 def test_rejects_untrusted_origin_fields(execution, publication_service, subtests):
@@ -153,11 +142,7 @@ def test_rejects_untrusted_origin_fields(execution, publication_service, subtest
         bundle["origin"][key] = value
         with subtests.test(field=key, value=value), pytest.raises(ValidationError):
             publication_service.validate_live_bundle(
-                bundle,
-                execution.batch,
-                execution.head,
-                experiment=EXPERIMENT,
-                identity=IDENTITY,
+                bundle, execution.batch, execution.head, experiment=EXPERIMENT, identity=IDENTITY
             )
 
 
@@ -167,9 +152,7 @@ def test_rejects_unobserved_claim(execution, publication_service):
     del batch["claim"]["observation"]
     bundle = execution.observed()
     for validate in (
-        partial(
-            publication_service.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY
-        ),
+        partial(publication_service.validate_live_bundle, experiment=EXPERIMENT, identity=IDENTITY),
         reviewed_journal().checks.result,
     ):
         with pytest.raises(ValidationError, match="controller_observation"):
@@ -191,10 +174,7 @@ def test_rejects_unsupported_receipt_format(execution, publication_service):
     original = execution.observed()
     runner = {k: v for k, v in original.items() if k not in ("origin", "version")}
     runner["schema"] = "unsupported-execution-results"
-    invalid = {
-        **runner,
-        "origin": dict(original["origin"], receipt_sha256=digest(encode(runner))),
-    }
+    invalid = {**runner, "origin": dict(original["origin"], receipt_sha256=digest(encode(runner)))}
     with pytest.raises(ValidationError, match="result_schema"):
         reviewed_journal().checks.result(invalid, execution.batch, execution.head)
     with pytest.raises(ValidationError, match="result_schema"):
@@ -228,20 +208,12 @@ def test_rejects_changed_run_id(execution, publication_service):
     bundle["origin"]["run_id"] = "124"
     with pytest.raises(ValidationError):
         publication_service.validate_live_bundle(
-            bundle,
-            execution.batch,
-            execution.head,
-            experiment=EXPERIMENT,
-            identity=IDENTITY,
+            bundle, execution.batch, execution.head, experiment=EXPERIMENT, identity=IDENTITY
         )
 
 
 def test_rejects_changed_job(execution, publication_service):
-    job = dict(
-        execution.final_job,
-        id=457,
-        url=execution.final_job["url"].replace("/456", "/457"),
-    )
+    job = dict(execution.final_job, id=457, url=execution.final_job["url"].replace("/456", "/457"))
     other = compose_github().observe_workflow(
         execution.final_run,
         job,
@@ -254,10 +226,7 @@ def test_rejects_changed_job(execution, publication_service):
         publication_service.attach_observed_receipt(
             "\n".join(
                 publication.encode_runner_receipt(
-                    execution.runner,
-                    execution.batch,
-                    execution.head,
-                    experiment=EXPERIMENT,
+                    execution.runner, execution.batch, execution.head, experiment=EXPERIMENT
                 )
             ),
             batch=execution.batch,
@@ -286,10 +255,7 @@ def test_requires_current_schema_and_modes(execution, subtests):
                 runner, execution.batch, execution.head, experiment=EXPERIMENT
             )
     for mode in ("offline_mock", "academic_offline_rehearsal", "academic_live"):
-        with (
-            subtests.test(mode=mode),
-            pytest.raises(ValidationError, match="result_mock_only"),
-        ):
+        with subtests.test(mode=mode), pytest.raises(ValidationError, match="result_mock_only"):
             publication.encode_runner_receipt(
                 dict(execution.runner, mode=mode),
                 execution.batch,

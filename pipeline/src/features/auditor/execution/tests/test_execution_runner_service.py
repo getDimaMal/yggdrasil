@@ -125,9 +125,10 @@ def test_reports_completed_phase():
     messages = []
     with _phase("receipt", messages.append):
         pass
-    assert (
-        messages == ["AUDITOR-RUNNER-PHASE receipt started", "AUDITOR-RUNNER-PHASE receipt completed"]
-    )
+    assert messages == [
+        "AUDITOR-RUNNER-PHASE receipt started",
+        "AUDITOR-RUNNER-PHASE receipt completed",
+    ]
 
 
 def test_reports_reviewed_code_without_suppressing_error():
@@ -148,10 +149,7 @@ def test_never_reports_unreviewed_exception_text(subtests):
             with pytest.raises(type(error)):
                 with _phase("credential", messages.append):
                     raise error
-            assert (
-                messages
-                == [
-                    "AUDITOR-RUNNER-PHASE credential started",
-                    "AUDITOR-RUNNER-PHASE credential failed " + code,
-                ]
-            )
+            assert messages == [
+                "AUDITOR-RUNNER-PHASE credential started",
+                "AUDITOR-RUNNER-PHASE credential failed " + code,
+            ]

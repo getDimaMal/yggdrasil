@@ -44,9 +44,8 @@ class TestAttemptLedgerStorage:
         with pytest.raises(ValidationError, match="already_reserved"):
             reopened.reserve(self.prepared[0])
         reopened.finish(h, status="transport_unknown_outcome")
-        assert (
-            next(r for r in reopened.snapshot() if r["request_sha256"] == h)["status"] == "unknown"
-        )
+        row = next(r for r in reopened.snapshot() if r["request_sha256"] == h)
+        assert row["status"] == "unknown"
         with pytest.raises(ValidationError, match="already_reserved"):
             open_ledger(self.path, self.plan).reserve(self.prepared[0])
 
@@ -119,6 +118,5 @@ class TestAttemptLedgerStorage:
                 pytest.raises(ValidationError, match="invalid_plan"),
             ):
                 open_ledger(self.path, candidate)
-        assert (
-            all(row["status"] == "pending" for row in open_ledger(self.path, self.plan).snapshot())
-        )
+        rows = open_ledger(self.path, self.plan).snapshot()
+        assert all(row["status"] == "pending" for row in rows)

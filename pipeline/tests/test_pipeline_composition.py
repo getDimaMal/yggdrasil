@@ -77,9 +77,8 @@ class TestComposeExperiment:
         path = self.entry["profile"]
         doc = json.loads((self.root / path).read_bytes())
         expected = {path, *(ref["path"] for ref in doc["inputs"].values())}
-        assert (
-            {p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()} == expected
-        )
+        actual = {p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()}
+        assert actual == expected
         experiment = self.compose(path, self.entry["git_blob_sha256"])
         assert isinstance(experiment.profile, ExperimentProfile)
         assert experiment == self.fixture.experiment
@@ -100,15 +99,13 @@ class TestComposeExperiment:
                 other = self.compose(path, other_pin)
                 assert other.profile.experiment_id == "another-experiment-fixture"
                 assert other.build_receipt_contexts() == original.build_receipt_contexts()
-        assert (
-            compose_experiment(
-                profile_path=PROFILE_PATH,
-                expected_blob=PROFILE_BLOB,
-                repository_root=PROFILE_ROOT,
-                method=academic_alignment,
-            )
-            == EXPERIMENT
+        experiment = compose_experiment(
+            profile_path=PROFILE_PATH,
+            expected_blob=PROFILE_BLOB,
+            repository_root=PROFILE_ROOT,
+            method=academic_alignment,
         )
+        assert experiment == EXPERIMENT
 
 
 def test_compose_experiment_rejects_invalid_repository_root():
@@ -154,9 +151,7 @@ def test_init_rejects_modified_execution_policy():
 
     context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
     reviewed = EXPERIMENT
-    changed = replace(
-        reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62)
-    )
+    changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
     unreviewed = ExperimentService(changed, reviewed.method)
     with pytest.raises(ValidationError, match="execution_profile_binding"):
         compose_journal(context=context, experiment=unreviewed)

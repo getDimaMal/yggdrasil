@@ -159,10 +159,7 @@ def test_rejects_unapproved_model_or_destination(prepared, key):
     p = prepared[0]
     f = CurlFixture(p)
     changed = replace(
-        p,
-        validator=replace(
-            p.validator, model=replace(p.validator.model, name="unreviewed/model")
-        ),
+        p, validator=replace(p.validator, model=replace(p.validator.model, name="unreviewed/model"))
     )
     with pytest.raises(ValidationError, match="transport_provider"):
         ExecutionTransportAdapter(f).post(

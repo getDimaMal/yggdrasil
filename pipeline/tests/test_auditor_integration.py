@@ -154,9 +154,8 @@ def test_publication_rejects_remote():
 
 def test_supports_multiple_models_in_shared_provider_cohort():
     ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
-    assert (
-        [p.validator.model.name for p in ps] == ["fixture/validator-a", "fixture/validator-b", "fixture/validator-c"]
-    )
+    models = [p.validator.model.name for p in ps]
+    assert models == ["fixture/validator-a", "fixture/validator-b", "fixture/validator-c"]
     assert len({p.identity["request_sha256"] for p in ps}) == 3
     assert len({p.payload_sha256 for p in ps}) == 1
     assert ps[0].validator == EXPERIMENT.get_validators()["validator-a"]
@@ -541,9 +540,8 @@ class TestOwnerRunnerIntegration:
         self.run_job()
         receipt = self.record_result()
 
-        assert (
-            self.calls == [attempt["identity"]["request_sha256"] for attempt in self.profile.expected_attempts()]
-        )
+        expected = [attempt["identity"]["request_sha256"] for attempt in self.profile.expected_attempts()]
+        assert self.calls == expected
         assert self.waits == [61, 61]
         assert len(self.keys) == 1
         assert receipt["totals"]["provisional"] == 3
@@ -836,16 +834,14 @@ class TestOwnerRunnerIntegration:
         final = receipt["finalization_commit"]
         manifest_path = self.owner_directory + "/manifest.json"
         assert self.store.read()[0] == final
-        assert (
-            self._git(
-                "diff-tree", "--no-commit-id", "--name-status", "-r", terminal, final
-            ).splitlines()
-            == [
-                "A\t" + self.owner_directory + "/authorization.json",
-                "A\t" + manifest_path,
-                "D\t" + self.identity.activation_path,
-            ]
-        )
+        changes = self._git(
+            "diff-tree", "--no-commit-id", "--name-status", "-r", terminal, final
+        ).splitlines()
+        assert changes == [
+            "A\t" + self.owner_directory + "/authorization.json",
+            "A\t" + manifest_path,
+            "D\t" + self.identity.activation_path,
+        ]
         with pytest.raises(ValidationError, match="store_finalized"):
             self.owner.finalize_inventory(expected_head=final, publication_approved=True)
         with pytest.raises(ValidationError):
@@ -869,9 +865,8 @@ class TestOwnerRunnerIntegration:
             doc = verify_finalized_experiment(root, manifest_path, method=academic_alignment)
             assert doc["provenance"]["terminal_commit"] == terminal
             assert digest((root / manifest_path).read_bytes()) == receipt["manifest_sha256"]
-            assert (
-                (root / self.profile.entry["profile"]).read_bytes() == self.experiment.profile.manifest_bytes
-            )
+            profile_bytes = (root / self.profile.entry["profile"]).read_bytes()
+            assert profile_bytes == self.experiment.profile.manifest_bytes
         # Recreating the old reviewed ref must not allow the same ID to execute.
         self._git("update-ref", self.ref, self.genesis)
         with pytest.raises(ValidationError, match="store_experiment_already_persisted"):
@@ -950,6 +945,12 @@ def test_current_synthetic_profile_keeps_offline_results_isolated():
         assert report["provider_calls"] == 0
         assert report["production_journal_writes"] == 0
         assert report["execution_authorized"] is False
-        assert (
-            set(report["transport_rehearsal"]["scenarios"]) == {"success", "unavailable", "unknown", "invalid_response", "overrun", "short_wait"}
-        )
+        scenarios = set(report["transport_rehearsal"]["scenarios"])
+        assert scenarios == {
+            "success",
+            "unavailable",
+            "unknown",
+            "invalid_response",
+            "overrun",
+            "short_wait",
+        }
