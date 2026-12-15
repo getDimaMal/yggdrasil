@@ -8,15 +8,8 @@ from scripts.check_pages_artifact import verify_pages_artifact
 
 
 def write_graph(root, is_mock):
-    graph = {
-        "metadata": {
-            "schemaVersion": 1,
-            "source": "map/mock_academic_map.csv",
-            "isMock": is_mock,
-        },
-        "nodes": [],
-        "edges": [],
-    }
+    metadata = {"schemaVersion": 1, "source": "map/mock_academic_map.csv", "isMock": is_mock}
+    graph = {"metadata": metadata, "nodes": [], "edges": []}
     data = json.dumps(graph).encode("utf-8")
     (root / "graph.json").write_bytes(data)
     (root / "dist/assets/graph-demo.json").write_bytes(data)
