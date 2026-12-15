@@ -80,9 +80,7 @@ def test_rejects_model_aliasing(prepared):
         EXPERIMENT.normalize(s, encode(envelope(q)))
 
 
-@pytest.mark.parametrize(
-    ("task_id", "count"), [("different-study-a", 2), ("different-study-b", 4)]
-)
+@pytest.mark.parametrize(("task_id", "count"), [("different-study-a", 2), ("different-study-b", 4)])
 def test_supports_variable_validator_cohort_and_inputs(task_id, count):
     from features.auditor.models.catalog_model import Model, Provider, Validator
     from features.auditor.models.request_model import PreparedRequest
@@ -138,8 +136,7 @@ def test_supports_variable_validator_cohort_and_inputs(task_id, count):
             )
         )
     records = [
-        {"identity": p.identity, "status": "provisional", "decision": decision}
-        for p in prepared
+        {"identity": p.identity, "status": "provisional", "decision": decision} for p in prepared
     ]
     kwargs = dict(expected_validators=cohort, schema=schema, protocol_id="alignment-test-v1")
     result = method.compare(prepared, records, **kwargs)
