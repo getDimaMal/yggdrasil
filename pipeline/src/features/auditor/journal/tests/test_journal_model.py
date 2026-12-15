@@ -5,7 +5,6 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
-
 from features.auditor.auditor_utils import ValidationError, encode
 from features.auditor.journal import (
     JournalState,
