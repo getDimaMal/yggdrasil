@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.models.catalog import parse_catalog, resolve_validator
+from features.auditor.models.catalog_model import parse_catalog, resolve_validator
 from features.auditor.tests.fixtures import (
     DECISION,
     EXPERIMENT,
@@ -17,7 +17,7 @@ from features.auditor.tests.fixtures import (
 
 class TestBuildRequest(unittest.TestCase):
     def test_respects_explicit_wire_reasoning_effort(self):
-        from features.auditor.models.wire import build_request
+        from features.auditor.models.wire_protocol import build_request
 
         providers, models = parse_catalog(PROVIDERS, MODELS)
 
@@ -67,7 +67,7 @@ class TestBuildRequest(unittest.TestCase):
 
     def test_wire_contract_is_independent_of_provider_id(self):
         from features.auditor.auditor_utils import encode
-        from features.auditor.models.wire import build_request, normalize, receipt_usage_counts
+        from features.auditor.models.wire_protocol import build_request, normalize, extract_receipt_usage
         from features.auditor.tests.fixtures import envelope
 
         for p in (
@@ -93,7 +93,7 @@ class TestBuildRequest(unittest.TestCase):
             response = envelope(request)
             result = normalize(request, encode(response), validate_decision=lambda _, value: value)
             self.assertEqual(
-                receipt_usage_counts(request, result["usage"]),
+                extract_receipt_usage(request, result["usage"]),
                 {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
             )
             if "cost" in response["usage"]:
@@ -114,7 +114,7 @@ class TestBuildRequest(unittest.TestCase):
 
 class TestNormalize(unittest.TestCase):
     def setUp(self):
-        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.all = [self.g, self.q, self.s]
 
     def test_binds_normalized_receipt_provenance(self):

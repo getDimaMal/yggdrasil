@@ -3,14 +3,14 @@ import unittest
 from dataclasses import replace
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.models.wire import failure
+from features.auditor.models.wire_protocol import failure
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import DECISION, EXPERIMENT, envelope
 
 
 class TestCompare(unittest.TestCase):
     def _setup_multi_agent(self):
-        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.all = [self.g, self.q, self.s]
 
     def test_agreement_never_accepts(self):
@@ -75,8 +75,8 @@ class TestCompare(unittest.TestCase):
             EXPERIMENT.normalize(self.s, encode(envelope(self.q)))
 
     def test_supports_variable_validator_cohort_and_inputs(self):
-        from features.auditor.models.catalog import Model, Provider, Validator
-        from features.auditor.models.requests import PreparedRequest
+        from features.auditor.models.catalog_model import Model, Provider, Validator
+        from features.auditor.models.request_model import PreparedRequest
         from features.auditor.protocols import academic_alignment as method
 
         # Same codec, unrelated synthetic data, provider and protocol identity.
@@ -88,7 +88,7 @@ class TestCompare(unittest.TestCase):
                 "description_sha256": digest(description.encode()),
             }
 
-        schema = EXPERIMENT.protocol()[0]["response_format"]["json_schema"]["schema"]
+        schema = EXPERIMENT.get_protocol()[0]["response_format"]["json_schema"]["schema"]
         provider = Provider(
             "offline-provider",
             "https://example.invalid/chat",
@@ -194,12 +194,12 @@ class TestBuildTask(unittest.TestCase):
                     dict(left, ancestors_by_distance=[[{"id": "ancestor"}]]), right
                 )["task_id"],
             )
-            self.assertEqual(academic_alignment.evidence_ids(task)[0], (a, b))
+            self.assertEqual(academic_alignment.get_evidence_ids(task)[0], (a, b))
             with self.assertRaisesRegex(ValidationError, "alignment_task"):
                 academic_alignment.build_task(left, left)
 
     def test_rejects_legacy_or_mixed_task_shape(self):
-        task = EXPERIMENT.tasks()[0]
+        task = EXPERIMENT.get_tasks()[0]
         for invalid in (
             {"washington": task["left"], "virginia": task["right"]},
             dict(task, washington=task["left"]),
@@ -214,7 +214,7 @@ class TestBuildTask(unittest.TestCase):
 
 class TestValidateProtocol(unittest.TestCase):
     def test_rejects_incompatible_scientific_contract(self):
-        proto = EXPERIMENT.protocol()[0]
+        proto = EXPERIMENT.get_protocol()[0]
         academic_alignment.validate_protocol(proto)
         for changes in (
             {"version": 1},

@@ -4,7 +4,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import TypedDict
 
-from .catalog import Validator
+from .catalog_model import Validator
 
 
 class RequestIdentity(TypedDict):

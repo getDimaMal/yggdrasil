@@ -8,7 +8,7 @@ from .auditor_composition import (
     compose_planning,
     compose_publication,
     compose_runner,
-    journal_checks,
+    compose_journal_checks,
 )
 from .auditor_utils import HEX, ValidationError, digest, require, utc
 from .execution import read_checkout, read_event
@@ -19,7 +19,7 @@ from .experiment import (
     LearningCommonsAdapter,
 )
 from .journal import index_state, is_terminal
-from .models.infrastructure import ExecutionContext, ExecutionTrust
+from .models.infrastructure_model import ExecutionContext, ExecutionTrust
 from .protocols import academic_alignment
 from .protocols.academic_alignment import build_task, descriptors
 

@@ -1,13 +1,13 @@
 import unittest
 
 from features.auditor.auditor_utils import ValidationError
-from features.auditor.models.catalog import parse_catalog, resolve_validator
+from features.auditor.models.catalog_model import parse_catalog, resolve_validator
 from features.auditor.tests.fixtures import EXPERIMENT, MODELS, PROTOCOL, PROVIDERS
 
 
 class TestParseCatalog(unittest.TestCase):
     def test_resolves_models_without_deployment_catalog(self):
-        before = EXPERIMENT.receipt_contexts()
+        before = EXPERIMENT.build_receipt_contexts()
         providers, models = parse_catalog(PROVIDERS, MODELS)
         new = dict(MODELS, added={"provider_id": "provider-a", "model_name": "fixture/added"})
         p, m = parse_catalog(PROVIDERS, new)
@@ -23,7 +23,7 @@ class TestParseCatalog(unittest.TestCase):
         self.assertEqual(validator.model.name, "fixture/added")
         self.assertEqual(validator.provider, providers["provider-a"])
         self.assertNotIn("added", models)
-        self.assertEqual(EXPERIMENT.receipt_contexts(), before)
+        self.assertEqual(EXPERIMENT.build_receipt_contexts(), before)
         with self.assertRaises(TypeError):
             models["added"] = validator.model
 

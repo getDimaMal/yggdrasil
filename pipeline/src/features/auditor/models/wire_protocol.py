@@ -120,13 +120,13 @@ def normalize(prepared, raw, *, validate_decision):
         raise ValidationError("invalid_response") from None
 
 
-def failure(prepared, reason):
+def build_failure(prepared, reason):
     if reason not in FAILURES:
         raise ValidationError("invalid_failure")
     return {"identity": prepared.identity, "status": reason}
 
 
-def receipt_usage_counts(prepared, usage):
+def extract_receipt_usage(prepared, usage):
     """Validate technical usage for the normalized wire format."""
     require(
         prepared.validator.provider.wire_protocol in WIRE_PROTOCOLS, "request_provider_contract"

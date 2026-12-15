@@ -8,7 +8,7 @@ No file, network, provider selection, resource or experiment dependencies.
 from itertools import combinations
 
 from ..auditor_utils import ValidationError, digest, encode, require
-from ..models.wire import FAILURES
+from ..models.wire_protocol import FAILURES
 
 PROTOCOL_ID = "academic-alignment-v2"
 PROTOCOL_VERSION = 2
@@ -258,7 +258,7 @@ def compare(prepared, records, *, expected_validators, schema, protocol_id):
     }
 
 
-def descriptors(tasks):
+def collect_descriptors(tasks):
     nodes = {}
     per_task = {}
     for task in tasks:
@@ -276,7 +276,7 @@ def descriptors(tasks):
     return nodes, per_task
 
 
-def synthetic_payload():
+def build_synthetic_payload():
     payload = {
         "left": {
             "requirement": {
@@ -300,7 +300,7 @@ def synthetic_payload():
     return "synthetic-addition-v1", payload, ("A", "B"), ("A", "B")
 
 
-def payload_descriptions(payload):
+def extract_payload_descriptions(payload):
     descriptions = {}
     for side in SIDES:
         ctx = payload[side]
@@ -315,7 +315,7 @@ def payload_descriptions(payload):
     return descriptions
 
 
-def evidence_ids(task):
+def get_evidence_ids(task):
     _validate_pair(task)
     primary = tuple(task[s]["node"]["id"] for s in SIDES)
     ids = set(primary)

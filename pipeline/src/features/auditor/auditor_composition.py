@@ -21,8 +21,8 @@ from .experiment import (
     require_reviewed_profile,
 )
 from .journal import JournalChecks, JournalStorage
-from .models.infrastructure import ExecutionContext, WorkflowIdentity
-from .models.receipts import RESULT_SCHEMA
+from .models.infrastructure_model import ExecutionContext, WorkflowIdentity
+from .models.receipt_model import RESULT_SCHEMA
 from .owner_service import OwnerService
 
 
@@ -90,7 +90,7 @@ class _ActivationCheck:
         )
 
 
-def journal_checks(experiment, identity, *, finalize_inventory, max_artifact_bytes):
+def compose_journal_checks(experiment, identity, *, finalize_inventory, max_artifact_bytes):
     """Bind immutable, explicitly selected verification dependencies."""
     require(type(identity) is WorkflowIdentity, "execution_identity_missing")
     return JournalChecks(

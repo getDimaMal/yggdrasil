@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from ..auditor_utils import HEX, encode, require, utc
-from .catalog import Validator
-from .wire import FAILURES
+from .catalog_model import Validator
+from .wire_protocol import FAILURES
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ LEDGER_FIELDS = {
 COUNTS = {"prompt_tokens", "completion_tokens", "total_tokens"}
 
 
-def result_envelope(result):
+def build_result_envelope(result):
     """Build the current envelope; the caller must validate the execution mode."""
     require(isinstance(result, dict) and set(result) == RESULT_FIELDS, "result_schema")
     return {"schema": RESULT_SCHEMA, "version": RESULT_VERSION, **result}

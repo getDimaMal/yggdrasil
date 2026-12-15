@@ -1,9 +1,9 @@
 """
-Trusted owner-side controller; no inference and no runner write token.
+Trusted owner-side service; no inference and no runner write token.
 
 The owner must independently verify protected ref policy, account and rights,
-and retrieve actual run/job metadata from GitHub before calling claim or
-finalize. These methods do not authenticate caller-supplied API metadata.
+and retrieve actual run/job metadata from GitHub before claiming or
+recording results. These methods do not authenticate caller-supplied API metadata.
 No CLI accepts an arbitrary log file as an execution authorization.
 """
 
@@ -16,15 +16,15 @@ from .experiment import (
     require_profile_storage,
     require_reviewed_profile,
 )
-from .journal import JournalState, JournalStorage, close_batch, journal_state, require_claimed_batch
+from .journal import JournalState, JournalStorage, close_batch, get_journal_state, require_claimed_batch
 
 
-def reservation_candidate(previous, approval, *, identity, planning, authorization):
-    plan = authorization.plan_from_approval(approval, identity=identity)
+def build_reservation_candidate(previous, approval, *, identity, planning, authorization):
+    plan = authorization.build_plan_from_approval(approval, identity=identity)
     return plan, planning.append_validated_plan(previous, plan)
 
 
-def observed_claim_candidate(
+def build_observed_claim_candidate(
     snapshot,
     plan,
     *,
@@ -56,12 +56,12 @@ def observed_claim_candidate(
     return binding, candidate
 
 
-def observed_closure_candidate(snapshot, *, run, job, identity, experiment, planning, github):
+def build_observed_closure_candidate(snapshot, *, run, job, identity, experiment, planning, github):
     """Close with unknown usage only after observing the exact terminal run/job."""
     head, previous = snapshot
     require(bool(previous["batches"]), "journal_batch_terminal")
     batch = previous["batches"][-1]
-    require(journal_state(previous) is JournalState.CLAIMED, "journal_batch_terminal")
+    require(get_journal_state(previous) is JournalState.CLAIMED, "journal_batch_terminal")
     claim = batch["claim"]
     observation = github.observe_workflow(
         run,
@@ -82,7 +82,7 @@ def observed_closure_candidate(snapshot, *, run, job, identity, experiment, plan
     return candidate
 
 
-def observed_result_candidate(
+def build_observed_result_candidate(
     snapshot, *, run, job, read_job_logs, identity, experiment, github, publication
 ):
     head, previous = snapshot
@@ -164,7 +164,7 @@ class OwnerService:
             require(
                 approval.get("revision") == self.context.reviewed_revision, "execution_revision"
             )
-            plan, candidate = reservation_candidate(
+            plan, candidate = build_reservation_candidate(
                 previous,
                 approval,
                 identity=self.context.identity,
@@ -173,7 +173,7 @@ class OwnerService:
             )
             return candidate, None, plan
 
-        plan, sha, state_hash = self.store._publish_transition(
+        plan, sha, state_hash = self.store.publish_transition(
             expected_head=expected_head,
             publication_approved=publication_approved,
             build=transition,
@@ -184,7 +184,7 @@ class OwnerService:
     def activate(self, approval, *, expected_head, publication_approved=False):
         require_execution_context(self.context, self.store)
         require(approval.get("revision") == self.context.reviewed_revision, "execution_revision")
-        config = self.authorization.live_activation(
+        config = self.authorization.build_activation(
             approval, expected_head, identity=self.context.identity
         )
         return self.store.activate(
@@ -201,7 +201,7 @@ class OwnerService:
         def transition(head, previous):
             require(plan.get("revision") == self.context.reviewed_revision, "execution_revision")
             require(head == activation_sha and previous == snapshot[1], "store_stale_head")
-            binding, candidate = observed_claim_candidate(
+            binding, candidate = build_observed_claim_candidate(
                 snapshot,
                 plan,
                 event=event,
@@ -216,7 +216,7 @@ class OwnerService:
             )
             return candidate, None, binding
 
-        binding, sha, state_hash = self.store._publish_transition(
+        binding, sha, state_hash = self.store.publish_transition(
             expected_head=expected_head,
             publication_approved=publication_approved,
             build=transition,
@@ -244,7 +244,7 @@ class OwnerService:
                 and previous["batches"][-1]["revision"] == self.context.reviewed_revision,
                 "execution_revision",
             )
-            candidate = observed_closure_candidate(
+            candidate = build_observed_closure_candidate(
                 (head, previous),
                 run=run,
                 job=job,
@@ -255,7 +255,7 @@ class OwnerService:
             )
             return candidate, None, None
 
-        _, sha, state_hash = self.store._publish_transition(
+        _, sha, state_hash = self.store.publish_transition(
             expected_head=expected_head,
             publication_approved=publication_approved,
             build=transition,
@@ -272,7 +272,7 @@ class OwnerService:
                 and previous["batches"][-1]["revision"] == self.context.reviewed_revision,
                 "execution_revision",
             )
-            candidate, bundle, pointer = observed_result_candidate(
+            candidate, bundle, pointer = build_observed_result_candidate(
                 (head, previous),
                 run=run,
                 job=job,
@@ -284,16 +284,13 @@ class OwnerService:
             )
             return candidate, bundle, pointer
 
-        pointer, sha, state_hash = self.store._publish_transition(
+        pointer, sha, state_hash = self.store.publish_transition(
             expected_head=expected_head,
             publication_approved=publication_approved,
             build=transition,
             message="Publish authenticated academic receipt",
         )
         return {**pointer, "result_commit": sha, "state_sha256": state_hash}
-
-    # The historical owner command called receipt publication "finalize".
-    finalize = record_result
 
     def finalize_inventory(self, *, expected_head, approval=None, publication_approved=False):
         """Retain a terminal experiment in place. Never grant execution authority."""
@@ -305,7 +302,7 @@ class OwnerService:
             require(len(state["batches"]) == 1, "store_finalization_terminal")
             # An unactivated reservation has no persisted approval bytes yet.
             # Reconstruct the approved plan at its original reservation time.
-            plan = self.authorization.plan_from_approval(
+            plan = self.authorization.build_plan_from_approval(
                 approval, identity=self.context.identity, now=state["batches"][0]["reserved_at"]
             )
             record = {"approval": approval, "plan": plan}
