@@ -1,6 +1,7 @@
 import copy
-import unittest
 from dataclasses import replace
+
+import pytest
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.models.wire_protocol import build_failure
@@ -8,242 +9,247 @@ from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import DECISION, EXPERIMENT, envelope
 
 
-class TestCompare(unittest.TestCase):
-    def _setup_multi_agent(self):
-        self.g, self.q, self.s = [
-            EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()
-        ]
-        self.all = [self.g, self.q, self.s]
-
-    def test_agreement_never_accepts(self):
-        self._setup_multi_agent()
-        records = [EXPERIMENT.normalize(p, encode(envelope(p))) for p in self.all]
-        result = EXPERIMENT.compare(self.all, records)
-        self.assertTrue(result["relation_agreement"])
-        self.assertTrue(result["grade_agreement"])
-        self.assertEqual(len(result["validators"]), 3)
-        self.assertEqual(len(result["pairwise"]), 3)
-        self.assertTrue(all(x["relation_agreement"] for x in result["pairwise"]))
-        self.assertIsNone(result["accepted_relation"])
-        self.assertEqual(result["canonical_changes"], 0)
-        self.assertEqual(result["status"], "pending_independent_review")
-
-    def test_handles_disagreement_and_missing_receipts(self):
-        self._setup_multi_agent()
-        a = EXPERIMENT.normalize(self.g, encode(envelope(self.g)))
-        b = EXPERIMENT.normalize(
-            self.q, encode(envelope(self.q, dict(DECISION, relation="unrelated")))
-        )
-        c = EXPERIMENT.normalize(self.s, encode(envelope(self.s)))
-        result = EXPERIMENT.compare(self.all, [a, b, c])
-        self.assertFalse(result["relation_agreement"])
-        self.assertEqual(sum(x["relation_agreement"] for x in result["pairwise"]), 1)
-        self.assertIsNone(result["accepted_relation"])
-        for records in ([a], [a, b], [a, build_failure(self.q, "unavailable")]):
-            r = EXPERIMENT.compare(self.all, records)
-            self.assertIsNone(r["relation_agreement"])
-            self.assertEqual(r["status"], "incomplete")
-            self.assertIsNone(r["accepted_relation"])
-
-    def test_rejects_incomparable_and_duplicate_receipts(self):
-        self._setup_multi_agent()
-        a = EXPERIMENT.normalize(self.g, encode(envelope(self.g)))
-        with self.assertRaisesRegex(ValidationError, "incomparable_inputs"):
-            EXPERIMENT.compare([self.g, replace(self.q, payload_sha256="other"), self.s], [a])
-        with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            EXPERIMENT.compare(self.all, [a, a])
-        tampered = copy.deepcopy(a)
-        tampered["identity"]["request_sha256"] = "other"
-        with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            EXPERIMENT.compare(self.all, [tampered])
-        with self.assertRaisesRegex(ValidationError, "unsupported_configuration"):
-            EXPERIMENT.prepare_synthetic("gemini")
-
-    def test_rejects_model_aliasing(self):
-        self._setup_multi_agent()
-        a = EXPERIMENT.normalize(self.q, encode(envelope(self.q)))
-        b = EXPERIMENT.normalize(self.s, encode(envelope(self.s)))
-        self.assertEqual(
-            EXPERIMENT.compare(self.all, [a, b])["validators"]["validator-c"]["status"],
-            "provisional",
-        )
-        tampered = copy.deepcopy(a)
-        tampered["identity"]["validator_id"] = self.s.validator.id
-        with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-            EXPERIMENT.compare(self.all, [tampered])
-        with self.assertRaisesRegex(ValidationError, "validator_set"):
-            EXPERIMENT.compare([self.g, self.q, self.q], [])
-        with self.assertRaisesRegex(ValidationError, "model_identity"):
-            EXPERIMENT.normalize(self.s, encode(envelope(self.q)))
-
-    def test_supports_variable_validator_cohort_and_inputs(self):
-        from features.auditor.models.catalog_model import Model, Provider, Validator
-        from features.auditor.models.request_model import PreparedRequest
-        from features.auditor.protocols import academic_alignment as method
-
-        # Same codec, unrelated synthetic data, provider and protocol identity.
-        def node(i, description):
-            return {
-                "id": i,
-                "statement_code": i,
-                "grades": "6",
-                "description_sha256": digest(description.encode()),
-            }
-
-        schema = EXPERIMENT.get_protocol()[0]["response_format"]["json_schema"]["schema"]
-        provider = Provider(
-            "offline-provider",
-            "https://example.invalid/chat",
-            "FIXTURE_API_KEY",
-            "chat-completions-reasoning-v1",
-        )
-        decision = dict(DECISION, evidence_ids=["X", "Y"])
-        for task_id, count in (("different-study-a", 2), ("different-study-b", 4)):
-            task = {
-                "task_id": task_id,
-                "left": {"node": node("X", "first"), "ancestors_by_distance": []},
-                "right": {"node": node("Y", "second"), "ancestors_by_distance": []},
-            }
-            payload, primary, evidence = method.render_payload(task, {"X": "first", "Y": "second"})
-            cohort = {}
-            prepared = []
-            for i in range(count):
-                v = Validator(
-                    "validator-" + str(i),
-                    Model("model-" + str(i), provider.id, "fixture/model-" + str(i)),
-                    provider,
-                    "alignment-test-v1",
-                    50,
-                    "low",
-                )
-                cohort[v.id] = v
-                prepared.append(
-                    PreparedRequest(
-                        v,
-                        task_id,
-                        "synthetic",
-                        "",
-                        "",
-                        "a" * 64,
-                        digest(encode(payload)),
-                        primary,
-                        evidence,
-                        encode({"model": v.model.name, "payload": payload}),
-                    )
-                )
-            records = [
-                {"identity": p.identity, "status": "provisional", "decision": decision}
-                for p in prepared
-            ]
-            kwargs = dict(
-                expected_validators=cohort, schema=schema, protocol_id="alignment-test-v1"
-            )
-            result = method.compare(prepared, records, **kwargs)
-            self.assertEqual(len(result["pairwise"]), count * (count - 1) // 2)
-            self.assertTrue(result["relation_agreement"])
-            self.assertIsNone(result["accepted_relation"])
-            self.assertEqual(result["canonical_changes"], 0)
-            self.assertEqual(
-                method.compare(prepared, records[:-1], **kwargs)["status"], "incomplete"
-            )
-            with self.assertRaisesRegex(ValidationError, "validator_set"):
-                method.compare(prepared[:-1], records[:-1], **kwargs)
-            with self.assertRaisesRegex(ValidationError, "receipt_binding"):
-                method.compare(prepared, records + records[:1], **kwargs)
+@pytest.fixture
+def prepared():
+    return [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
 
 
-class TestRenderPayload(unittest.TestCase):
-    def test_binds_context_and_rejects_invalid_descriptions(self):
-        def node(i, text):
-            return {
-                "id": i,
-                "statement_code": i,
-                "grades": "2",
-                "description_sha256": digest(text.encode()),
-            }
+def test_agreement_never_accepts(prepared):
+    records = [EXPERIMENT.normalize(p, encode(envelope(p))) for p in prepared]
+    result = EXPERIMENT.compare(prepared, records)
+    assert result["relation_agreement"]
+    assert result["grade_agreement"]
+    assert len(result["validators"]) == 3
+    assert len(result["pairwise"]) == 3
+    assert all(x["relation_agreement"] for x in result["pairwise"])
+    assert result["accepted_relation"] is None
+    assert result["canonical_changes"] == 0
+    assert result["status"] == "pending_independent_review"
 
-        task = {
-            "left": {"node": node("A", "first"), "ancestors_by_distance": [[node("C", "context")]]},
-            "right": {"node": node("B", "second"), "ancestors_by_distance": []},
+
+def test_handles_disagreement(prepared):
+    g, q, s = prepared
+    a = EXPERIMENT.normalize(g, encode(envelope(g)))
+    b = EXPERIMENT.normalize(q, encode(envelope(q, dict(DECISION, relation="unrelated"))))
+    c = EXPERIMENT.normalize(s, encode(envelope(s)))
+    result = EXPERIMENT.compare(prepared, [a, b, c])
+    assert not result["relation_agreement"]
+    assert sum(x["relation_agreement"] for x in result["pairwise"]) == 1
+    assert result["accepted_relation"] is None
+
+
+@pytest.mark.parametrize("scenario", ["one", "two", "failure"])
+def test_handles_missing_receipts(prepared, scenario):
+    g, q, _ = prepared
+    a = EXPERIMENT.normalize(g, encode(envelope(g)))
+    b = EXPERIMENT.normalize(q, encode(envelope(q, dict(DECISION, relation="unrelated"))))
+    records = {"one": [a], "two": [a, b], "failure": [a, build_failure(q, "unavailable")]}[
+        scenario
+    ]
+    r = EXPERIMENT.compare(prepared, records)
+    assert r["relation_agreement"] is None
+    assert r["status"] == "incomplete"
+    assert r["accepted_relation"] is None
+
+
+def test_rejects_incomparable_and_duplicate_receipts(prepared):
+    g, q, s = prepared
+    a = EXPERIMENT.normalize(g, encode(envelope(g)))
+    with pytest.raises(ValidationError, match="incomparable_inputs"):
+        EXPERIMENT.compare([g, replace(q, payload_sha256="other"), s], [a])
+    with pytest.raises(ValidationError, match="receipt_binding"):
+        EXPERIMENT.compare(prepared, [a, a])
+    tampered = copy.deepcopy(a)
+    tampered["identity"]["request_sha256"] = "other"
+    with pytest.raises(ValidationError, match="receipt_binding"):
+        EXPERIMENT.compare(prepared, [tampered])
+    with pytest.raises(ValidationError, match="unsupported_configuration"):
+        EXPERIMENT.prepare_synthetic("gemini")
+
+
+def test_rejects_model_aliasing(prepared):
+    g, q, s = prepared
+    a = EXPERIMENT.normalize(q, encode(envelope(q)))
+    b = EXPERIMENT.normalize(s, encode(envelope(s)))
+    assert EXPERIMENT.compare(prepared, [a, b])["validators"]["validator-c"]["status"] == (
+        "provisional"
+    )
+    tampered = copy.deepcopy(a)
+    tampered["identity"]["validator_id"] = s.validator.id
+    with pytest.raises(ValidationError, match="receipt_binding"):
+        EXPERIMENT.compare(prepared, [tampered])
+    with pytest.raises(ValidationError, match="validator_set"):
+        EXPERIMENT.compare([g, q, q], [])
+    with pytest.raises(ValidationError, match="model_identity"):
+        EXPERIMENT.normalize(s, encode(envelope(q)))
+
+
+@pytest.mark.parametrize(("task_id", "count"), [("different-study-a", 2), ("different-study-b", 4)])
+def test_supports_variable_validator_cohort_and_inputs(task_id, count):
+    from features.auditor.models.catalog_model import Model, Provider, Validator
+    from features.auditor.models.request_model import PreparedRequest
+    from features.auditor.protocols import academic_alignment as method
+
+    # Same codec, unrelated synthetic data, provider and protocol identity.
+    def node(i, description):
+        return {
+            "id": i,
+            "statement_code": i,
+            "grades": "6",
+            "description_sha256": digest(description.encode()),
         }
-        descriptions = {"A": " first ", "B": "second", "C": "context"}
-        payload, primary, evidence = academic_alignment.render_payload(task, descriptions)
-        self.assertEqual(primary, ("A", "B"))
-        self.assertEqual(evidence, ("A", "B", "C"))
-        self.assertEqual(payload["left"]["ancestors_by_distance"][0][0]["description"], "context")
-        with self.assertRaisesRegex(ValidationError, "description_digest"):
-            academic_alignment.render_payload(task, {"A": "first", "B": "second"})
-        with self.assertRaisesRegex(ValidationError, "unexpected_description_id"):
-            academic_alignment.render_payload(task, dict(descriptions, D="extra"))
 
-
-class TestBuildTask(unittest.TestCase):
-    def test_is_ordered_deterministic_and_source_independent(self):
-        def context(ident, framework):
-            return {"node": {"id": ident, "framework_id": framework}, "ancestors_by_distance": []}
-
-        for a, b in (("europe", "china"), ("russia", "america")):
-            left, right = context(a, a), context(b, b)
-            task = academic_alignment.build_task(left, right)
-            self.assertEqual(task, academic_alignment.build_task(copy.deepcopy(left), right))
-            self.assertEqual(set(task), {"task_id", "left", "right"})
-            self.assertNotEqual(
-                task["task_id"], academic_alignment.build_task(right, left)["task_id"]
-            )
-            self.assertNotEqual(
-                task["task_id"],
-                academic_alignment.build_task(
-                    dict(left, ancestors_by_distance=[[{"id": "ancestor"}]]), right
-                )["task_id"],
-            )
-            self.assertEqual(academic_alignment.get_evidence_ids(task)[0], (a, b))
-            with self.assertRaisesRegex(ValidationError, "alignment_task"):
-                academic_alignment.build_task(left, left)
-
-    def test_rejects_legacy_or_mixed_task_shape(self):
-        task = EXPERIMENT.get_tasks()[0]
-        for invalid in (
-            {"washington": task["left"], "virginia": task["right"]},
-            dict(task, washington=task["left"]),
-            dict(task, right=None),
-        ):
-            with (
-                self.subTest(invalid=invalid),
-                self.assertRaisesRegex(ValidationError, "alignment_task"),
-            ):
-                academic_alignment.render_payload(invalid, {})
-
-
-class TestValidateProtocol(unittest.TestCase):
-    def test_rejects_incompatible_scientific_contract(self):
-        proto = EXPERIMENT.get_protocol()[0]
-        academic_alignment.validate_protocol(proto)
-        for changes in (
-            {"version": 1},
-            {"version": True},
-            {"protocol_id": "different-method"},
-            {"payload": {"sides": ["right", "left"]}},
-        ):
-            with (
-                self.subTest(changes=changes),
-                self.assertRaisesRegex(ValidationError, "alignment_protocol"),
-            ):
-                academic_alignment.validate_protocol(dict(proto, **changes))
-        bad = copy.deepcopy(proto)
-        bad["response_format"]["json_schema"]["schema"]["properties"]["relation"]["enum"][1] = (
-            "wa_broader"
+    schema = EXPERIMENT.get_protocol()[0]["response_format"]["json_schema"]["schema"]
+    provider = Provider(
+        "offline-provider",
+        "https://example.invalid/chat",
+        "FIXTURE_API_KEY",
+        "chat-completions-reasoning-v1",
+    )
+    decision = dict(DECISION, evidence_ids=["X", "Y"])
+    task = {
+        "task_id": task_id,
+        "left": {"node": node("X", "first"), "ancestors_by_distance": []},
+        "right": {"node": node("Y", "second"), "ancestors_by_distance": []},
+    }
+    payload, primary, evidence = method.render_payload(task, {"X": "first", "Y": "second"})
+    cohort = {}
+    prepared = []
+    for i in range(count):
+        v = Validator(
+            "validator-" + str(i),
+            Model("model-" + str(i), provider.id, "fixture/model-" + str(i)),
+            provider,
+            "alignment-test-v1",
+            50,
+            "low",
         )
-        with self.assertRaisesRegex(ValidationError, "alignment_protocol"):
-            academic_alignment.validate_protocol(bad)
+        cohort[v.id] = v
+        prepared.append(
+            PreparedRequest(
+                v,
+                task_id,
+                "synthetic",
+                "",
+                "",
+                "a" * 64,
+                digest(encode(payload)),
+                primary,
+                evidence,
+                encode({"model": v.model.name, "payload": payload}),
+            )
+        )
+    records = [
+        {"identity": p.identity, "status": "provisional", "decision": decision} for p in prepared
+    ]
+    kwargs = dict(expected_validators=cohort, schema=schema, protocol_id="alignment-test-v1")
+    result = method.compare(prepared, records, **kwargs)
+    assert len(result["pairwise"]) == count * (count - 1) // 2
+    assert result["relation_agreement"]
+    assert result["accepted_relation"] is None
+    assert result["canonical_changes"] == 0
+    assert method.compare(prepared, records[:-1], **kwargs)["status"] == "incomplete"
+    with pytest.raises(ValidationError, match="validator_set"):
+        method.compare(prepared[:-1], records[:-1], **kwargs)
+    with pytest.raises(ValidationError, match="receipt_binding"):
+        method.compare(prepared, records + records[:1], **kwargs)
 
-    def test_accepts_directional_labels_but_rejects_legacy_labels(self):
-        prepared = EXPERIMENT.prepare_synthetic("validator-a")
-        for label in ("left_broader", "left_narrower"):
-            decision = dict(DECISION, relation=label)
-            self.assertEqual(EXPERIMENT.validate_decision(prepared, decision), decision)
-        with self.assertRaisesRegex(ValidationError, "response_label"):
-            EXPERIMENT.validate_decision(prepared, dict(DECISION, relation="wa_broader"))
-        bad = dict(DECISION)
-        bad["wa_components"] = bad.pop("left_components")
-        with self.assertRaisesRegex(ValidationError, "response_schema"):
-            EXPERIMENT.validate_decision(prepared, bad)
+
+def test_binds_context_and_rejects_invalid_descriptions():
+    def node(i, text):
+        return {
+            "id": i,
+            "statement_code": i,
+            "grades": "2",
+            "description_sha256": digest(text.encode()),
+        }
+
+    task = {
+        "left": {"node": node("A", "first"), "ancestors_by_distance": [[node("C", "context")]]},
+        "right": {"node": node("B", "second"), "ancestors_by_distance": []},
+    }
+    descriptions = {"A": " first ", "B": "second", "C": "context"}
+    payload, primary, evidence = academic_alignment.render_payload(task, descriptions)
+    assert primary == ("A", "B")
+    assert evidence == ("A", "B", "C")
+    assert payload["left"]["ancestors_by_distance"][0][0]["description"] == "context"
+    with pytest.raises(ValidationError, match="description_digest"):
+        academic_alignment.render_payload(task, {"A": "first", "B": "second"})
+    with pytest.raises(ValidationError, match="unexpected_description_id"):
+        academic_alignment.render_payload(task, dict(descriptions, D="extra"))
+
+
+@pytest.mark.parametrize(("a", "b"), [("europe", "china"), ("russia", "america")])
+def test_is_ordered_deterministic_and_source_independent(a, b):
+    def context(ident, framework):
+        return {"node": {"id": ident, "framework_id": framework}, "ancestors_by_distance": []}
+
+    left, right = context(a, a), context(b, b)
+    task = academic_alignment.build_task(left, right)
+    assert task == academic_alignment.build_task(copy.deepcopy(left), right)
+    assert set(task) == {"task_id", "left", "right"}
+    assert task["task_id"] != academic_alignment.build_task(right, left)["task_id"]
+    assert task["task_id"] != academic_alignment.build_task(
+        dict(left, ancestors_by_distance=[[{"id": "ancestor"}]]), right
+    )["task_id"]
+    assert academic_alignment.get_evidence_ids(task)[0] == (a, b)
+    with pytest.raises(ValidationError, match="alignment_task"):
+        academic_alignment.build_task(left, left)
+
+
+@pytest.mark.parametrize("scenario", ["legacy", "mixed", "missing-right"])
+def test_rejects_legacy_or_mixed_task_shape(scenario):
+    task = EXPERIMENT.get_tasks()[0]
+    invalid = {
+        "legacy": {"washington": task["left"], "virginia": task["right"]},
+        "mixed": dict(task, washington=task["left"]),
+        "missing-right": dict(task, right=None),
+    }[scenario]
+    with pytest.raises(ValidationError, match="alignment_task"):
+        academic_alignment.render_payload(invalid, {})
+
+
+def test_accepts_current_scientific_contract():
+    academic_alignment.validate_protocol(EXPERIMENT.get_protocol()[0])
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"version": 1},
+        {"version": True},
+        {"protocol_id": "different-method"},
+        {"payload": {"sides": ["right", "left"]}},
+    ],
+    ids=["version", "boolean-version", "method", "side-order"],
+)
+def test_rejects_incompatible_scientific_contract(changes):
+    proto = EXPERIMENT.get_protocol()[0]
+    with pytest.raises(ValidationError, match="alignment_protocol"):
+        academic_alignment.validate_protocol(dict(proto, **changes))
+
+
+def test_rejects_legacy_scientific_contract_label():
+    bad = copy.deepcopy(EXPERIMENT.get_protocol()[0])
+    bad["response_format"]["json_schema"]["schema"]["properties"]["relation"]["enum"][1] = (
+        "wa_broader"
+    )
+    with pytest.raises(ValidationError, match="alignment_protocol"):
+        academic_alignment.validate_protocol(bad)
+
+
+@pytest.mark.parametrize("label", ["left_broader", "left_narrower"])
+def test_accepts_directional_labels(label):
+    prepared = EXPERIMENT.prepare_synthetic("validator-a")
+    decision = dict(DECISION, relation=label)
+    assert EXPERIMENT.validate_decision(prepared, decision) == decision
+
+
+def test_rejects_legacy_labels():
+    prepared = EXPERIMENT.prepare_synthetic("validator-a")
+    with pytest.raises(ValidationError, match="response_label"):
+        EXPERIMENT.validate_decision(prepared, dict(DECISION, relation="wa_broader"))
+    bad = dict(DECISION)
+    bad["wa_components"] = bad.pop("left_components")
+    with pytest.raises(ValidationError, match="response_schema"):
+        EXPERIMENT.validate_decision(prepared, bad)

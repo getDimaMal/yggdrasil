@@ -4,7 +4,6 @@ import ast
 import os
 import subprocess
 import sys
-import unittest
 from pathlib import Path
 
 import pytest
@@ -224,83 +223,76 @@ def test_auditor_component_names_match_their_roles():
             assert expected in classes, (path, expected)
 
 
-class TestDomainArchitecture(unittest.TestCase):
-    def test_scientific_method_has_no_io_or_experiment_selection(self):
-        for name, path in auditor_modules().items():
-            parsed = ast.parse(path.read_text())
-            if name.startswith("features.auditor.protocols."):
-                for node in ast.walk(parsed):
-                    if isinstance(node, ast.ImportFrom):
-                        self.assertTrue(
-                            node.module in {"itertools", "auditor_utils"}
-                            or (node.level == 2 and node.module.startswith("models.")),
-                            (name, node.module),
-                        )
-                    elif isinstance(node, ast.Import):
-                        self.fail((name, "unexpected scientific module import", node.names))
-                    elif isinstance(node, ast.Call):
-                        self.assertNotIn(
-                            getattr(node.func, "id", None), {"open", "Path", "eval", "exec"}
-                        )
-                        self.assertNotIn(
-                            getattr(node.func, "attr", None),
-                            {
-                                "read_bytes",
-                                "read_text",
-                                "open",
-                                "request",
-                                "urlopen",
-                                "connect",
-                                "run",
-                            },
-                        )
-            if name.startswith(("features.auditor.execution.", "features.auditor.experiment.")):
-                for node in ast.walk(parsed):
-                    if isinstance(node, ast.ImportFrom):
-                        self.assertNotIn("load_wa_va_profile", {a.name for a in node.names})
-        adapter = ROOT / "experiment" / "learning_commons_adapter.py"
-        self.assertNotIn("from common import RELEASE", adapter.read_text())
-        self.assertNotIn("from common import URL", adapter.read_text())
+def test_scientific_method_has_no_io_or_experiment_selection():
+    for name, path in auditor_modules().items():
+        parsed = ast.parse(path.read_text())
+        if name.startswith("features.auditor.protocols."):
+            for node in ast.walk(parsed):
+                if isinstance(node, ast.ImportFrom):
+                    assert node.module in {"itertools", "auditor_utils"} or (
+                        node.level == 2 and node.module.startswith("models.")
+                    ), (name, node.module)
+                elif isinstance(node, ast.Import):
+                    pytest.fail(str((name, "unexpected scientific module import", node.names)))
+                elif isinstance(node, ast.Call):
+                    assert getattr(node.func, "id", None) not in {"open", "Path", "eval", "exec"}
+                    assert getattr(node.func, "attr", None) not in {
+                        "read_bytes",
+                        "read_text",
+                        "open",
+                        "request",
+                        "urlopen",
+                        "connect",
+                        "run",
+                    }
+        if name.startswith(("features.auditor.execution.", "features.auditor.experiment.")):
+            for node in ast.walk(parsed):
+                if isinstance(node, ast.ImportFrom):
+                    assert "load_wa_va_profile" not in {a.name for a in node.names}
+    adapter = ROOT / "experiment" / "learning_commons_adapter.py"
+    assert "from common import RELEASE" not in adapter.read_text()
+    assert "from common import URL" not in adapter.read_text()
 
-    def test_provider_wire_and_trial_reconstruction_boundaries(self):
-        wire = (ROOT / "models" / "wire_protocol.py").read_text()
-        self.assertNotIn(".provider.id", wire)
-        for legacy_directory in ("adapters", "services", "storage"):
-            self.assertFalse((ROOT / legacy_directory).exists())
-        experiment = (ROOT / "experiment" / "experiment_service.py").read_text()
-        self.assertNotIn("def reconstruct_historical", experiment)
-        self.assertNotIn("def historical_validators", experiment)
-        self.assertNotIn("def pilot_validators", experiment)
-        for path in auditor_modules().values():
-            source = path.read_text()
-            self.assertNotIn("HistoricalEvidence", source, path)
-            self.assertNotIn(".historical", source, path)
-            self.assertNotIn("decode_historical_", source, path)
-            self.assertNotIn("pilot_store", source, path)
-            self.assertNotIn("task_outside_pilot", source, path)
 
-    def test_no_deployment_pins_in_domain(self):
-        import json
-        import re
+def test_provider_wire_and_trial_reconstruction_boundaries():
+    wire = (ROOT / "models" / "wire_protocol.py").read_text()
+    assert ".provider.id" not in wire
+    for legacy_directory in ("adapters", "services", "storage"):
+        assert not (ROOT / legacy_directory).exists()
+    experiment = (ROOT / "experiment" / "experiment_service.py").read_text()
+    assert "def reconstruct_historical" not in experiment
+    assert "def historical_validators" not in experiment
+    assert "def pilot_validators" not in experiment
+    for path in auditor_modules().values():
+        source = path.read_text()
+        assert "HistoricalEvidence" not in source, path
+        assert ".historical" not in source, path
+        assert "decode_historical_" not in source, path
+        assert "pilot_store" not in source, path
+        assert "task_outside_pilot" not in source, path
 
-        from features.auditor import academic_alignment
 
-        # Only the reviewed scientific method document may live in the domain.
-        # Experiment profiles, infrastructure and activation JSON remain external.
-        document = ROOT / "protocols" / "academic_alignment.json"
-        self.assertEqual(
-            set(ROOT.rglob("*.json")), {document}, "Only scientific protocol JSON belongs here"
-        )
-        academic_alignment.validate_protocol(json.loads(document.read_bytes()))
-        for path in auditor_modules().values():
-            text = path.read_text()
-            self.assertIsNone(re.search(r'["\'][0-9a-f]{64}["\']', text), path)
-            self.assertNotIn("getDimaMal/yggdrasil", text, path)
-            self.assertNotRegex(text, r"(?i)\bygg[-_]?\d+\b", path)
+def test_no_deployment_pins_in_domain():
+    import json
+    import re
 
-    def test_fresh_imports_do_not_open_config_or_use_network(self):
-        # Interpreter/module-loader reads are unavoidable; block application I/O.
-        code = r"""
+    from features.auditor import academic_alignment
+
+    # Only the reviewed scientific method document may live in the domain.
+    # Experiment profiles, infrastructure and activation JSON remain external.
+    document = ROOT / "protocols" / "academic_alignment.json"
+    assert set(ROOT.rglob("*.json")) == {document}, "Only scientific protocol JSON belongs here"
+    academic_alignment.validate_protocol(json.loads(document.read_bytes()))
+    for path in auditor_modules().values():
+        text = path.read_text()
+        assert re.search(r'["\'][0-9a-f]{64}["\']', text) is None, path
+        assert "getDimaMal/yggdrasil" not in text, path
+        assert re.search(r"(?i)\bygg[-_]?\d+\b", text) is None, path
+
+
+def test_fresh_imports_do_not_open_config_or_use_network():
+    # Interpreter/module-loader reads are unavoidable; block application I/O.
+    code = r"""
 import builtins, importlib, os, pathlib, socket, subprocess, sys
 import dataclasses, typing, sqlite3, hashlib, json, re, base64, math, tempfile
 from unittest.mock import patch
@@ -318,48 +310,50 @@ with ExitStack() as stack:
     for name in sys.argv[1:]:
         importlib.import_module(name)
 """
-        proc = subprocess.run(
-            [sys.executable, "-B", "-c", code, *sorted(production_modules())],
-            env={**os.environ, "PYTHONPATH": str(SRC)},
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+    proc = subprocess.run(
+        [sys.executable, "-B", "-c", code, *sorted(production_modules())],
+        env={**os.environ, "PYTHONPATH": str(SRC)},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
 
-    def test_workflow_names_are_ticket_independent(self):
-        root = SRC.parents[1]
-        for path in (root / ".github/workflows").glob("*.yml"):
-            self.assertNotRegex(path.stem, r"(?i)\bygg[-_]?\d+\b")
 
-    def test_unit_test_filenames_mirror_production_modules(self):
-        exceptions = {"test_reproducibility.py", "test_inventory_integrity.py"}
-        for path in (SRC / "features").rglob("test_*.py"):
-            parts = path.relative_to(SRC / "features").parts
-            self.assertEqual(parts[-2], "tests", path)
-            if len(parts) == 3 and path.name in exceptions:
-                continue
-            self.assertTrue(
-                path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path
-            )
-            tree = ast.parse(path.read_text())
-            for node in tree.body:
-                if isinstance(node, ast.ClassDef) and any(
-                    isinstance(base, ast.Attribute) and base.attr == "TestCase"
-                    for base in node.bases
-                ):
-                    self.assertTrue(node.name.startswith("Test"), (path, node.name))
+def test_workflow_names_are_ticket_independent():
+    import re
 
-    def test_active_alignment_has_no_regional_field_names(self):
-        for path in auditor_modules().values():
-            source = path.read_text().lower()
-            for name in (
-                "washington",
-                "virginia",
-                "wa_components",
-                "va_components",
-                "wa_broader",
-                "wa_narrower",
-                "wa-va-academic-alignment",
+    root = SRC.parents[1]
+    for path in (root / ".github/workflows").glob("*.yml"):
+        assert re.search(r"(?i)\bygg[-_]?\d+\b", path.stem) is None
+
+
+def test_unit_test_filenames_mirror_production_modules():
+    exceptions = {"test_reproducibility.py", "test_inventory_integrity.py"}
+    for path in (SRC / "features").rglob("test_*.py"):
+        parts = path.relative_to(SRC / "features").parts
+        assert parts[-2] == "tests", path
+        if len(parts) == 3 and path.name in exceptions:
+            continue
+        assert path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path
+        tree = ast.parse(path.read_text())
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef) and any(
+                isinstance(base, ast.Attribute) and base.attr == "TestCase" for base in node.bases
             ):
-                self.assertNotIn(name, source, (path, name))
+                assert node.name.startswith("Test"), (path, node.name)
+
+
+def test_active_alignment_has_no_regional_field_names():
+    for path in auditor_modules().values():
+        source = path.read_text().lower()
+        for name in (
+            "washington",
+            "virginia",
+            "wa_components",
+            "va_components",
+            "wa_broader",
+            "wa_narrower",
+            "wa-va-academic-alignment",
+        ):
+            assert name not in source, (path, name)
