@@ -22,7 +22,7 @@ class TestAttemptLedgerStorage(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "attempts.sqlite3"
-        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.reservations = {p.identity["request_sha256"]: 10000 for p in self.prepared}
         self.args = dict(
             activation_id="fixture-1",

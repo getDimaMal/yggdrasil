@@ -28,11 +28,11 @@ class TestExperimentService(unittest.TestCase):
         self.profile = self.experiment.profile
 
     def _setup_multi_agent(self):
-        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.all = [self.g, self.q, self.s]
 
     def _setup_public_training_policy(self):
-        self.tasks = EXPERIMENT.tasks()
+        self.tasks = EXPERIMENT.get_tasks()
         self.tid = self.tasks[0]["task_id"]
         self.render = patch(
             "features.auditor.protocols.academic_alignment.render_payload",
@@ -42,12 +42,12 @@ class TestExperimentService(unittest.TestCase):
         self.addCleanup(self.render.stop)
 
     def test_receipt_contexts_depend_only_on_pinned_inputs(self):
-        before = EXPERIMENT.receipt_contexts()
+        before = EXPERIMENT.build_receipt_contexts()
         manifest = EXPERIMENT.validate_plan()
         fixture = ExecutionFixture()
         bundle = fixture.observed()
         expected = reviewed_journal().checks.result(bundle, fixture.batch, fixture.head)
-        self.assertEqual(EXPERIMENT.receipt_contexts(), before)
+        self.assertEqual(EXPERIMENT.build_receipt_contexts(), before)
         self.assertEqual(EXPERIMENT.validate_plan(), manifest)
         self.assertEqual(
             reviewed_journal().checks.result(bundle, fixture.batch, fixture.head), expected
@@ -69,7 +69,7 @@ class TestExperimentService(unittest.TestCase):
                     EXPERIMENT.verify_reconstruction(report)
 
     def test_receipt_contexts_bind_exact_metadata(self):
-        contexts, attempts = EXPERIMENT.receipt_contexts()
+        contexts, attempts = EXPERIMENT.build_receipt_contexts()
 
         self.assertEqual(len(contexts), 12)
         self.assertEqual(sum(attempt["reserved_tokens"] for attempt in attempts), 37848)
@@ -118,7 +118,7 @@ class TestExperimentService(unittest.TestCase):
         self._setup_current_profile()
         p = self.profile.policy
         report = self.experiment.validate_plan()
-        views, attempts = self.experiment.receipt_contexts()
+        views, attempts = self.experiment.build_receipt_contexts()
         task = self.fixture.tasks[0]
         rows = self.fixture.rows
         count = len(rows)
@@ -225,9 +225,9 @@ class TestExperimentService(unittest.TestCase):
             self.assertEqual(report, fixture.document["preparation"])
             self.assertEqual(len(prepared), 12)
             self.assertEqual(
-                set(experiment.reservations(prepared)), {r["request_sha256"] for r in fixture.rows}
+                set(experiment.build_reservations(prepared)), {r["request_sha256"] for r in fixture.rows}
             )
-            self.assertEqual(len(experiment.receipt_contexts()[0]), 12)
+            self.assertEqual(len(experiment.build_receipt_contexts()[0]), 12)
             fixture.source_rows[0]["properties"]["description"] = "altered"
             with self.assertRaisesRegex(ValidationError, "fixture_description_binding"):
                 experiment.reconstruct(fixture.source_stream, fixture.verify_node)
@@ -242,7 +242,7 @@ class TestExperimentService(unittest.TestCase):
         g, o = (json.loads(p.body) for p in (self.g, self.q))
         self.assertEqual(g["messages"], o["messages"])
         self.assertEqual(g["response_format"], o["response_format"])
-        self.assertEqual(g["response_format"], EXPERIMENT.protocol()[0]["response_format"])
+        self.assertEqual(g["response_format"], EXPERIMENT.get_protocol()[0]["response_format"])
         self.assertEqual(self.g.payload_sha256, self.q.payload_sha256)
         self.assertNotEqual(self.g.identity["request_sha256"], self.q.identity["request_sha256"])
         self.assertEqual(self.g.identity["request_sha256"], digest(self.g.body))
@@ -263,15 +263,15 @@ class TestExperimentService(unittest.TestCase):
         self.assertNotIn("Add two integers", repr(self.g))
 
     def test_prepare_review_rejects_outside_task_and_missing_descriptions(self):
-        self.assertEqual(len(EXPERIMENT.tasks()), 4)
+        self.assertEqual(len(EXPERIMENT.get_tasks()), 4)
         with self.assertRaisesRegex(ValidationError, "task_outside_experiment"):
             EXPERIMENT.prepare_review("validator-a", "unknown", {})
         with self.assertRaisesRegex(ValidationError, "description_digest"):
-            EXPERIMENT.prepare_review("validator-a", EXPERIMENT.tasks()[0]["task_id"], {})
+            EXPERIMENT.prepare_review("validator-a", EXPERIMENT.get_tasks()[0]["task_id"], {})
 
     def test_prepare_review_rejects_public_training(self):
         self._setup_public_training_policy()
-        for name in EXPERIMENT.validators():
+        for name in EXPERIMENT.get_validators():
             p = EXPERIMENT.prepare_review(name, self.tid, {})
             self.assertNotIn("provider", json.loads(p.body))
             with self.assertRaisesRegex(ValidationError, "public_training_provider"):
@@ -296,7 +296,7 @@ class TestExperimentService(unittest.TestCase):
             tasks = copy.deepcopy(self.tasks)
             tasks[0]["left"]["node"][key] = value
             with patch(
-                "features.auditor.experiment.experiment_service.ExperimentService.tasks",
+                "features.auditor.experiment.experiment_service.ExperimentService.get_tasks",
                 return_value=tasks,
             ):
                 with self.assertRaisesRegex(ValidationError, "public_training_provider"):

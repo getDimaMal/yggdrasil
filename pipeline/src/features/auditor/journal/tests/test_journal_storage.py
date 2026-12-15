@@ -9,10 +9,10 @@ from threading import Barrier
 from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.experiment import activation_message
-from features.auditor.journal import JournalStorage, initial_state
-from features.auditor.models.infrastructure import JournalConfiguration
-from features.auditor.owner_service import observed_claim_candidate, reservation_candidate
+from features.auditor.experiment import build_activation_message
+from features.auditor.journal import JournalStorage, create_initial_state
+from features.auditor.models.infrastructure_model import JournalConfiguration
+from features.auditor.owner_service import build_observed_claim_candidate, build_reservation_candidate
 from features.auditor.tests.fixtures import (
     EXPERIMENT,
     IDENTITY,
@@ -81,7 +81,7 @@ class TestJournalStorage(unittest.TestCase):
         approval = approval or self.approval
 
         def build(_, previous):
-            plan, state = reservation_candidate(
+            plan, state = build_reservation_candidate(
                 previous,
                 approval,
                 identity=self.identity,
@@ -90,7 +90,7 @@ class TestJournalStorage(unittest.TestCase):
             )
             return state, None, plan
 
-        plan, sha, _ = store._publish_transition(
+        plan, sha, _ = store.publish_transition(
             expected_head=expected_head or self.genesis,
             publication_approved=publication_approved,
             build=build,
@@ -100,7 +100,7 @@ class TestJournalStorage(unittest.TestCase):
 
     def prepare(self):
         self.plan, self.reservation = self.reserve()
-        self.config = compose_authorization(self.experiment).live_activation(
+        self.config = compose_authorization(self.experiment).build_activation(
             self.approval, self.reservation, identity=self.identity
         )
         self.activation = self.store.activate(
@@ -119,7 +119,7 @@ class TestJournalStorage(unittest.TestCase):
             before=self.reservation,
             after=self.activation,
             run_id="123",
-            message=activation_message(self.plan, self.reservation),
+            message=build_activation_message(self.plan, self.reservation),
         )
         event.update(event_changes or {})
         job.update(job_changes or {})
@@ -127,7 +127,7 @@ class TestJournalStorage(unittest.TestCase):
 
         def build(head, previous):
             self.assertEqual((head, previous), (self.activation, snapshot[1]))
-            binding, state = observed_claim_candidate(
+            binding, state = build_observed_claim_candidate(
                 snapshot,
                 self.plan,
                 event=event,
@@ -142,7 +142,7 @@ class TestJournalStorage(unittest.TestCase):
             )
             return state, None, binding
 
-        binding, head, _ = store._publish_transition(
+        binding, head, _ = store.publish_transition(
             expected_head=self.activation,
             publication_approved=publication_approved,
             build=build,
@@ -161,7 +161,7 @@ class TestJournalStorage(unittest.TestCase):
             self.git("update-ref", self.ref, head, bad)
 
     def test_reservation_preserves_complete_reviewed_tree(self):
-        self.assertEqual(self.store.read(), (self.genesis, initial_state()))
+        self.assertEqual(self.store.read(), (self.genesis, create_initial_state()))
         self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", self.genesis).split()), 2)
         _, head = self.reserve()
         self.assertEqual(self.reopen().read()[0], head)
@@ -226,7 +226,7 @@ class TestJournalStorage(unittest.TestCase):
 
     def test_rejects_reset_and_unsupported_journal_schema(self):
         _, head = self.reserve()
-        self.tamper(head, {self.journal_path: encode(initial_state())}, "journal_not_append_only")
+        self.tamper(head, {self.journal_path: encode(create_initial_state())}, "journal_not_append_only")
         self.tamper(
             head,
             {self.journal_path: encode({"schema": "unknown", "batches": []})},
@@ -319,16 +319,16 @@ class TestJournalStorage(unittest.TestCase):
         )
         with self.assertRaises(ValidationError):
             self.claim(self.reopen())
-        self.tamper(claim, {self.journal_path: encode(initial_state())}, "journal_not_append_only")
+        self.tamper(claim, {self.journal_path: encode(create_initial_state())}, "journal_not_append_only")
 
     def test_rejects_wrong_activation_and_unauthorized_claim(self):
         self.plan, self.reservation = self.reserve()
-        raw = compose_authorization(self.experiment).live_activation(
+        raw = compose_authorization(self.experiment).build_activation(
             self.approval, "b" * 64, identity=self.identity
         )
         with self.assertRaises(ValidationError):
             self.store.activate(raw, expected_head=self.reservation, publication_approved=True)
-        self.config = compose_authorization(self.experiment).live_activation(
+        self.config = compose_authorization(self.experiment).build_activation(
             self.approval, self.reservation, identity=self.identity
         )
         self.activation = self.store.activate(
@@ -369,7 +369,7 @@ class TestJournalStorage(unittest.TestCase):
             return state, None, binding
 
         with self.assertRaisesRegex(ValidationError, "store_claim_activation"):
-            self.store._publish_transition(
+            self.store.publish_transition(
                 expected_head=self.reservation,
                 publication_approved=True,
                 build=build,

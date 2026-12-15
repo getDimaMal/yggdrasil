@@ -11,8 +11,8 @@ from features.auditor.journal import (
     append_validated_plan,
     close_batch,
     index_state,
-    initial_state,
-    journal_state,
+    create_initial_state,
+    get_journal_state,
     record_result,
 )
 from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, MOCK_EXPERIMENT, ExecutionFixture
@@ -21,7 +21,7 @@ from pipeline_composition import compose_planning, compose_publication
 
 class TestAppendValidatedPlan(unittest.TestCase):
     def setUp(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
     def reserve(self, state, plan=None, prepared=None):
@@ -49,7 +49,7 @@ class TestAppendValidatedPlan(unittest.TestCase):
         )
 
     def test_appends_entire_batch_without_raw_data(self):
-        s = initial_state()
+        s = create_initial_state()
         t = self.reserve(s)
         self.assertEqual(s["batches"], [])
         self.assertEqual(len(t["batches"][0]["attempts"]), 3)
@@ -60,7 +60,7 @@ class TestAppendValidatedPlan(unittest.TestCase):
             compose_planning(MOCK_EXPERIMENT).verify_transition(t, s)
 
     def test_rejects_activation_and_semantic_replay(self):
-        s = self.reserve(initial_state())
+        s = self.reserve(create_initial_state())
         with self.assertRaisesRegex(ValidationError, "activation_reused"):
             self.reserve(s)
         with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
@@ -70,7 +70,7 @@ class TestAppendValidatedPlan(unittest.TestCase):
             self.reserve(s, self.plan("c", changed), changed)
 
     def test_requires_terminal_previous_batch(self):
-        s = self.reserve(initial_state(), self.plan("a", self.p[:1]), self.p[:1])
+        s = self.reserve(create_initial_state(), self.plan("a", self.p[:1]), self.p[:1])
         with self.assertRaisesRegex(ValidationError, "journal_batch_unfinished"):
             self.reserve(s, self.plan("b", self.p[1:]), self.p[1:])
         closed = close_batch(
@@ -91,7 +91,7 @@ class TestAppendValidatedPlan(unittest.TestCase):
 
 class TestIndexState(unittest.TestCase):
     def setUp(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
     def plan(self, activation="a", prepared=None):
@@ -119,21 +119,21 @@ class TestIndexState(unittest.TestCase):
         )
 
     def test_rejects_corrupt_history(self):
-        s = self.reserve(initial_state())
+        s = self.reserve(create_initial_state())
         s["batches"][0]["attempts"][0]["identity"]["model"] = "wrong"
         with self.assertRaisesRegex(ValidationError, "journal_model"):
             self.reserve(s, self.plan("b"))
 
     def test_rejects_legacy_and_invalid_versions(self):
         self.assertEqual(
-            initial_state(), {"schema": "reservation-journal", "version": 2, "batches": []}
+            create_initial_state(), {"schema": "reservation-journal", "version": 2, "batches": []}
         )
         for state in (
             {"schema": "yggdrasil-cross-run-reservations-v1", "batches": []},
-            {k: v for k, v in initial_state().items() if k != "version"},
-            dict(initial_state(), version=True),
-            dict(initial_state(), version=1),
-            dict(initial_state(), version=3),
+            {k: v for k, v in create_initial_state().items() if k != "version"},
+            dict(create_initial_state(), version=True),
+            dict(create_initial_state(), version=1),
+            dict(create_initial_state(), version=3),
         ):
             with (
                 self.subTest(state=state),
@@ -144,7 +144,7 @@ class TestIndexState(unittest.TestCase):
 
 class TestCloseBatch(unittest.TestCase):
     def setUp(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
     def plan(self, activation="a", prepared=None):
@@ -172,7 +172,7 @@ class TestCloseBatch(unittest.TestCase):
         )
 
     def test_does_not_refund_or_reopen(self):
-        s = self.reserve(initial_state(), self.plan("a", self.p[:1]), self.p[:1])
+        s = self.reserve(create_initial_state(), self.plan("a", self.p[:1]), self.p[:1])
         with self.assertRaisesRegex(ValidationError, "journal_closure_expiry"):
             close_batch(
                 s,
@@ -201,7 +201,7 @@ class TestCloseBatch(unittest.TestCase):
 
 class TestValidateBatchPlanSchema(unittest.TestCase):
     def setUp(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
     def plan(self, activation="a", prepared=None):
@@ -247,12 +247,12 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
                 self.assertRaisesRegex(ValidationError, "invalid_plan"),
             ):
                 append_validated_plan(
-                    initial_state(),
+                    create_initial_state(),
                     candidate,
                     identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
                     now=self.now,
                 )
-        state = self.reserve(initial_state())
+        state = self.reserve(create_initial_state())
         batch = state["batches"][0]
         self.assertIn("plan_sha256", batch)
         identity = batch["attempts"][0]["identity"]
@@ -289,7 +289,7 @@ def test_lifecycle_is_derived_from_existing_evidence():
         now="2026-01-01T00:10:00+00:00",
     )
     cases = (
-        (initial_state(), False, False, JournalState.UNRESERVED),
+        (create_initial_state(), False, False, JournalState.UNRESERVED),
         (fixture.reserved, False, False, JournalState.RESERVED),
         (fixture.reserved, True, False, JournalState.ACTIVATED),
         (fixture.claimed, True, False, JournalState.CLAIMED),
@@ -301,13 +301,13 @@ def test_lifecycle_is_derived_from_existing_evidence():
     for state, activated, finalized, expected in cases:
         before = encode(state)
         planning.index_state(state)
-        assert journal_state(state, activation_present=activated, finalized=finalized) is expected
+        assert get_journal_state(state, activation_present=activated, finalized=finalized) is expected
         assert encode(state) == before
 
     with pytest.raises(ValidationError, match="store_finalized_state"):
-        journal_state(fixture.claimed, finalized=True)
+        get_journal_state(fixture.claimed, finalized=True)
     with pytest.raises(ValidationError, match="store_finalized_state"):
-        journal_state(result, activation_present=True, finalized=True)
+        get_journal_state(result, activation_present=True, finalized=True)
 
 
 def test_lifecycle_rejects_replayed_claim_and_result_without_claim():

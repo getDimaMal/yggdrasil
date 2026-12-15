@@ -8,10 +8,10 @@ from features.auditor.execution.execution_transport_adapter import (
     ExecutionTransportAdapter,
     TransportHTTPError,
 )
-from features.auditor.models.catalog import parse_catalog, resolve_validator
-from features.auditor.models.infrastructure import TransportPolicy
-from features.auditor.models.requests import PreparedRequest
-from features.auditor.models.wire import RESPONSE_LIMIT
+from features.auditor.models.catalog_model import parse_catalog, resolve_validator
+from features.auditor.models.infrastructure_model import TransportPolicy
+from features.auditor.models.request_model import PreparedRequest
+from features.auditor.models.wire_protocol import RESPONSE_LIMIT
 from features.auditor.tests.fixtures import (
     EXPERIMENT,
     MODELS,
@@ -59,7 +59,7 @@ class TestBoundedPost(unittest.TestCase):
         self.key = "fixture-not-a-real-key"
 
     def _setup_historical_transport(self):
-        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

@@ -13,7 +13,7 @@ from pipeline_composition import compose_planning
 
 class TestVerifyPlan(unittest.TestCase):
     def setUp(self):
-        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -45,8 +45,8 @@ class TestVerifyPlan(unittest.TestCase):
         )
         fixture = SimpleNamespace(
             profile=SimpleNamespace(policy=policy, scope=EXPERIMENT.profile.scope),
-            validators=EXPERIMENT.validators,
-            reservations=lambda prepared: {p.identity["request_sha256"]: 10000},
+            get_validators=EXPERIMENT.get_validators,
+            build_reservations=lambda prepared: {p.identity["request_sha256"]: 10000},
         )
         with self.assertRaisesRegex(ValidationError, "academic_transport_budget"):
             ExecutionService(fixture, compose_planning(fixture)).verify_plan(plan, [p])
@@ -56,7 +56,7 @@ class TestExecuteBatch(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.reservations = {p.identity["request_sha256"]: 8000 for p in self.prepared}
         n = len(self.prepared)
         policy = replace(
@@ -68,8 +68,8 @@ class TestExecuteBatch(unittest.TestCase):
         # request accounting, timing, normalization and stop logic are real.
         self.experiment = SimpleNamespace(
             profile=SimpleNamespace(policy=policy, scope=EXPERIMENT.profile.scope),
-            validators=EXPERIMENT.validators,
-            reservations=lambda _: dict(self.reservations),
+            get_validators=EXPERIMENT.get_validators,
+            build_reservations=lambda _: dict(self.reservations),
             normalize=EXPERIMENT.normalize,
         )
         self.plan = compose_planning(EXPERIMENT).build_plan(

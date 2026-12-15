@@ -5,14 +5,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from features.auditor.auditor_utils import ValidationError
-from features.auditor.journal import initial_state
+from features.auditor.journal import create_initial_state
 from features.auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
 from pipeline_composition import compose_planning
 
 
 class TestReserveBatch(unittest.TestCase):
     def setUp(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
     def plan(self, activation="a", prepared=None):
@@ -43,10 +43,10 @@ class TestReserveBatch(unittest.TestCase):
         plan = self.plan()
         plan["provider_budgets"]["fixture-provider"]["requests"] = 2
         with self.assertRaisesRegex(ValidationError, "provider_budget"):
-            self.reserve(initial_state(), plan)
+            self.reserve(create_initial_state(), plan)
         with self.assertRaisesRegex(ValidationError, "approval_expired"):
             compose_planning(MOCK_EXPERIMENT).reserve_batch(
-                initial_state(),
+                create_initial_state(),
                 self.plan(),
                 self.p,
                 now=(self.now + timedelta(hours=2)).isoformat(),
@@ -74,7 +74,7 @@ class TestBuildPlan(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "attempts.sqlite3"
-        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.reservations = {p.identity["request_sha256"]: 10000 for p in self.prepared}
         self.args = dict(
             activation_id="fixture-1",

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from features.auditor.auditor_utils import ValidationError
 from features.auditor.execution.execution_runner_service import _phase, _wait_for_claim
-from features.auditor.models.infrastructure import RuntimePolicy, TransportPolicy
+from features.auditor.models.infrastructure_model import RuntimePolicy, TransportPolicy
 
 
 class TestWaitForClaim(unittest.TestCase):

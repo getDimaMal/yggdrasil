@@ -6,9 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.experiment import activation_message, require_reviewed_profile
-from features.auditor.journal import initial_state
-from features.auditor.models.infrastructure import ExecutionTrust
+from features.auditor.experiment import build_activation_message, require_reviewed_profile
+from features.auditor.journal import create_initial_state
+from features.auditor.models.infrastructure_model import ExecutionTrust
 from features.auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,
@@ -97,7 +97,7 @@ class TestPlanFromApproval(unittest.TestCase):
         record = approval_record(self.profile, owner=identity.actor)
         kwargs = dict(identity=identity, now="2026-01-01T00:01:00+00:00")
         authorization = compose_authorization(self.experiment)
-        plan = authorization.plan_from_approval(record, **kwargs)
+        plan = authorization.build_plan_from_approval(record, **kwargs)
         self.assertEqual(plan["attempts"], self.fixture.expected_attempts())
         self.assertEqual(plan["approval_ref"], "owner-approval-" + digest(encode(record)))
         self.assertEqual(plan["paid_budget"], 0)
@@ -117,12 +117,12 @@ class TestPlanFromApproval(unittest.TestCase):
         ]
         for candidate in invalid:
             with self.subTest(candidate=candidate), self.assertRaises(ValidationError):
-                authorization.plan_from_approval(candidate, **kwargs)
+                authorization.build_plan_from_approval(candidate, **kwargs)
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f" * 64))
         with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
-            compose_authorization(other).plan_from_approval(record, **kwargs)
+            compose_authorization(other).build_plan_from_approval(record, **kwargs)
         with self.assertRaisesRegex(ValidationError, "owner_approval_window"):
-            authorization.plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
+            authorization.build_plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
 
     def test_rejects_missing_rights_and_budget(self):
         self._setup_academic_live()
@@ -136,11 +136,11 @@ class TestPlanFromApproval(unittest.TestCase):
             ("public_subset_only", False),
         ):
             with self.subTest(k=k), self.assertRaises(ValidationError):
-                compose_authorization(EXPERIMENT).plan_from_approval(
+                compose_authorization(EXPERIMENT).build_plan_from_approval(
                     dict(self.fixture.approval, **{k: v}), now=self.fixture.now, identity=IDENTITY
                 )
         with self.assertRaises(ValidationError):
-            compose_authorization(EXPERIMENT).plan_from_approval(
+            compose_authorization(EXPERIMENT).build_plan_from_approval(
                 self.fixture.approval, now="2026-01-01T01:00:00+00:00", identity=IDENTITY
             )
         self.assertEqual(
@@ -154,7 +154,7 @@ class TestPlanFromApproval(unittest.TestCase):
         self.assertEqual((current["schema"], current["version"]), ("owner-approval", 2))
         self.assertEqual(current["profile_blob"], PROFILE_BLOB)
         self.assertEqual(
-            compose_authorization(EXPERIMENT).plan_from_approval(
+            compose_authorization(EXPERIMENT).build_plan_from_approval(
                 current, now=self.fixture.now, identity=IDENTITY
             ),
             self.fixture.plan,
@@ -163,7 +163,7 @@ class TestPlanFromApproval(unittest.TestCase):
             missing = dict(current)
             del missing[key]
             with self.assertRaisesRegex(ValidationError, "owner_approval"):
-                compose_authorization(EXPERIMENT).plan_from_approval(
+                compose_authorization(EXPERIMENT).build_plan_from_approval(
                     missing, now=self.fixture.now, identity=IDENTITY
                 )
         invalid = [dict(current, schema="unknown"), dict(current, extra=True)]
@@ -173,11 +173,11 @@ class TestPlanFromApproval(unittest.TestCase):
                 self.subTest(record=record),
                 self.assertRaisesRegex(ValidationError, "owner_approval"),
             ):
-                compose_authorization(EXPERIMENT).plan_from_approval(
+                compose_authorization(EXPERIMENT).build_plan_from_approval(
                     record, now=self.fixture.now, identity=IDENTITY
                 )
         with self.assertRaisesRegex(ValidationError, "owner_approval_profile"):
-            compose_authorization(EXPERIMENT).plan_from_approval(
+            compose_authorization(EXPERIMENT).build_plan_from_approval(
                 dict(current, profile_blob="0" * 64), now=self.fixture.now, identity=IDENTITY
             )
 
@@ -194,7 +194,7 @@ class TestValidateReservationBinding(unittest.TestCase):
             before=f.binding["reservation_commit"],
             after=f.binding["activation_sha"],
             run_id=f.binding["run_id"],
-            message=activation_message(f.plan, f.binding["reservation_commit"]),
+            message=build_activation_message(f.plan, f.binding["reservation_commit"]),
         )
         self.args = dict(
             plan=f.plan,
@@ -235,7 +235,7 @@ class TestValidateReservationBinding(unittest.TestCase):
         bad["batches"][0]["attempts"][0]["reserved_tokens"] += 1
         for changes in (
             dict(journal_snapshot=("d" * 64, f.reserved)),
-            dict(journal_snapshot=(f.binding["reservation_commit"], initial_state())),
+            dict(journal_snapshot=(f.binding["reservation_commit"], create_initial_state())),
             dict(plan=dict(f.plan, approval_ref="other")),
             dict(journal_snapshot=(f.binding["reservation_commit"], bad)),
             dict(journal_snapshot=(f.binding["reservation_commit"], f.claimed)),
