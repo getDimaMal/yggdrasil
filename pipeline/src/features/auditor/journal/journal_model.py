@@ -8,6 +8,7 @@ No network, GitHub secrets, live execution or automatic retries here.
 
 import json
 from datetime import datetime, timezone
+from enum import Enum
 
 from ..auditor_utils import HEX, ID, digest, encode, positive, require, utc
 from ..models.experiment import MAX_BATCH_REQUESTS
@@ -147,8 +148,46 @@ def validate_identity_shape(i):
         require(isinstance(i[k], str) and HEX.fullmatch(i[k]), "journal_digest")
 
 
+class JournalState(Enum):
+    """Derived lifecycle states; never serialized as a second source of truth."""
+
+    UNRESERVED = "unreserved"
+    RESERVED = "reserved"
+    ACTIVATED = "activated"
+    CLAIMED = "claimed"
+    RESULT_RECORDED = "result_recorded"
+    CLOSED = "closed"
+    FINALIZED = "finalized"
+
+
+def batch_state(batch):
+    """Classify a batch after its snapshot has passed index_state."""
+    if "result" in batch:
+        return JournalState.RESULT_RECORDED
+    if "closure" in batch:
+        return JournalState.CLOSED
+    if "claim" in batch:
+        return JournalState.CLAIMED
+    return JournalState.RESERVED
+
+
+def journal_state(state, *, activation_present=False, finalized=False):
+    """Project validated journal data and verified Git facts, not execution authority."""
+    batches = state["batches"]
+    current = batch_state(batches[-1]) if batches else JournalState.UNRESERVED
+    if finalized:
+        require(
+            len(batches) == 1 and is_terminal(batches[0]) and not activation_present,
+            "store_finalized_state",
+        )
+        return JournalState.FINALIZED
+    if activation_present and current is JournalState.RESERVED:
+        return JournalState.ACTIVATED
+    return current
+
+
 def is_terminal(batch):
-    return "result" in batch or "closure" in batch
+    return batch_state(batch) in {JournalState.RESULT_RECORDED, JournalState.CLOSED}
 
 
 def index_state(state, *, identity_check):
@@ -436,7 +475,7 @@ def claim_batch(previous, *, binding, nonce, identity_check, now=None, observati
         "claim_binding",
     )
     batch = previous["batches"][-1]
-    require(not is_terminal(batch) and "claim" not in batch, "claim_already_consumed")
+    require(batch_state(batch) is JournalState.RESERVED, "claim_already_consumed")
     require(binding["plan_sha256"] == batch["plan_sha256"], "claim_plan")
     now = datetime.now(timezone.utc) if now is None else utc(now)
     result = json.loads(encode(previous))
@@ -473,15 +512,21 @@ def verify_transition(previous, candidate, *, identity_check, previous_commit=No
     index_state(previous, identity_check=identity_check)
     index_state(candidate, identity_check=identity_check)
     a, b = previous["batches"], candidate["batches"]
+    before = journal_state(previous)
+    after = journal_state(candidate)
     if len(b) == len(a) + 1:
         require(
             (not a or is_terminal(a[-1]))
             and encode(b[:-1]) == encode(a)
-            and "claim" not in b[-1]
-            and not is_terminal(b[-1]),
+            and after is JournalState.RESERVED,
             "journal_not_append_only",
         )
-    elif a and len(b) == len(a) and not is_terminal(a[-1]) and "closure" in b[-1]:
+    elif (
+        a
+        and len(b) == len(a)
+        and before in {JournalState.RESERVED, JournalState.CLAIMED}
+        and after is JournalState.CLOSED
+    ):
         require(
             encode(b[:-1]) == encode(a[:-1])
             and encode({k: v for k, v in b[-1].items() if k != "closure"}) == encode(a[-1]),
@@ -490,9 +535,7 @@ def verify_transition(previous, candidate, *, identity_check, previous_commit=No
         require(
             previous_commit is not None and HEX.fullmatch(previous_commit), "closure_parent_binding"
         )
-    elif (
-        a and len(b) == len(a) and "claim" in a[-1] and not is_terminal(a[-1]) and "result" in b[-1]
-    ):
+    elif before is JournalState.CLAIMED and after is JournalState.RESULT_RECORDED and len(b) == len(a):
         require(
             encode(b[:-1]) == encode(a[:-1])
             and encode({k: v for k, v in b[-1].items() if k != "result"}) == encode(a[-1]),
@@ -507,10 +550,8 @@ def verify_transition(previous, candidate, *, identity_check, previous_commit=No
             bool(a)
             and len(b) == len(a)
             and encode(b[:-1]) == encode(a[:-1])
-            and "claim" not in a[-1]
-            and not is_terminal(a[-1])
-            and "claim" in b[-1]
-            and not is_terminal(b[-1]),
+            and before is JournalState.RESERVED
+            and after is JournalState.CLAIMED,
             "journal_not_append_only",
         )
         require(

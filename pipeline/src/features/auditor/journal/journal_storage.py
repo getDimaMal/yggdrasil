@@ -17,7 +17,16 @@ from typing import Callable
 from ..auditor_utils import HEX, ValidationError, digest, encode, require, utc
 from ..models.infrastructure import JournalConfiguration
 from ..models.receipts import MAX_RESULT_BYTES
-from .journal_model import close_batch, index_state, initial_state, is_terminal, verify_transition
+from .journal_model import (
+    JournalState,
+    batch_state,
+    close_batch,
+    index_state,
+    initial_state,
+    is_terminal,
+    journal_state,
+    verify_transition,
+)
 
 FILE = "reservations.json"
 PROFILE_FILE = "profile.json"
@@ -396,8 +405,10 @@ class JournalStorage:
         after = self._activation_entry(directory, sha)
         batches = previous["batches"]
         require(not self._finalized(directory, previous_sha), "store_finalized")
+        stage = journal_state(previous, activation_present=bool(before))
         if self._finalized(directory, sha):
             require(candidate == previous and not after, "store_finalized_state")
+            journal_state(candidate, finalized=True)
             raw = self._run_git(directory, "show", sha + ":" + self._path("authorization.json"))
             replacements = self._inventory_replacements(
                 directory, previous_sha, previous, authorization=raw
@@ -414,8 +425,7 @@ class JournalStorage:
             require(
                 candidate == previous
                 and len(batches) == 1
-                and "claim" not in batches[-1]
-                and not is_terminal(batches[-1])
+                and stage is JournalState.RESERVED
                 and batches[-1]["revision"] == self.genesis,
                 "store_activation_transition",
             )
@@ -428,7 +438,7 @@ class JournalStorage:
         require(before == after, "store_activation_transition")
         if len(candidate["batches"]) > len(batches):
             require(
-                not batches
+                stage is JournalState.UNRESERVED
                 and not before
                 and previous_sha == self.genesis
                 and candidate["batches"][-1]["revision"] == self.genesis,
@@ -581,8 +591,7 @@ class JournalStorage:
                 )
                 require(
                     bool(state["batches"])
-                    and "claim" in state["batches"][-1]
-                    and not is_terminal(state["batches"][-1])
+                    and batch_state(state["batches"][-1]) is JournalState.CLAIMED
                     and state["batches"][-1]["claim"]["activation_sha"] == activation_sha
                     and state["batches"][-1]["claim"]["reservation_commit"] == expected,
                     "academic_claim_missing",
@@ -598,9 +607,10 @@ class JournalStorage:
             require(head == expected_head, "store_stale_head")
             require(
                 len(previous["batches"]) == 1
-                and "claim" not in previous["batches"][-1]
-                and not is_terminal(previous["batches"][-1])
-                and not self._activation_entry(directory, head),
+                and journal_state(
+                    previous, activation_present=bool(self._activation_entry(directory, head))
+                )
+                is JournalState.RESERVED,
                 "store_activation_transition",
             )
             message = self.checks.activation(config, head, previous["batches"][-1])

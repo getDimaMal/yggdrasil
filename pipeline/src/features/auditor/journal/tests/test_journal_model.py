@@ -4,10 +4,19 @@ import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
-from features.auditor.auditor_utils import ValidationError
-from features.auditor.journal import append_validated_plan, close_batch, index_state, initial_state
-from features.auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
-from pipeline_composition import compose_planning
+import pytest
+
+from features.auditor.auditor_utils import ValidationError, encode
+from features.auditor.journal import (
+    JournalState,
+    append_validated_plan,
+    close_batch,
+    index_state,
+    initial_state,
+    journal_state,
+)
+from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, MOCK_EXPERIMENT, ExecutionFixture
+from pipeline_composition import compose_planning, compose_publication
 
 
 class TestAppendValidatedPlan(unittest.TestCase):
@@ -260,3 +269,60 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
         old_identity["baseline_protocol_sha256"] = old_identity.pop("protocol_sha256")
         with self.assertRaisesRegex(ValidationError, "journal_identity"):
             index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
+
+def test_lifecycle_is_derived_from_existing_evidence():
+    fixture = ExecutionFixture()
+    planning = compose_planning(EXPERIMENT)
+    result, _ = compose_publication().build_publication(
+        fixture.claimed,
+        fixture.head,
+        fixture.observed(),
+        identity=IDENTITY,
+        experiment=EXPERIMENT,
+        planning=planning,
+        now="2026-01-01T00:10:00+00:00",
+    )
+    closed = close_batch(
+        fixture.reserved,
+        reason="interrupted",
+        identity_check=planning.validate_identity,
+        now="2026-01-01T00:10:00+00:00",
+    )
+    cases = (
+        (initial_state(), False, False, JournalState.UNRESERVED),
+        (fixture.reserved, False, False, JournalState.RESERVED),
+        (fixture.reserved, True, False, JournalState.ACTIVATED),
+        (fixture.claimed, True, False, JournalState.CLAIMED),
+        (result, True, False, JournalState.RESULT_RECORDED),
+        (closed, False, False, JournalState.CLOSED),
+        (result, False, True, JournalState.FINALIZED),
+        (closed, False, True, JournalState.FINALIZED),
+    )
+    for state, activated, finalized, expected in cases:
+        before = encode(state)
+        planning.index_state(state)
+        assert journal_state(state, activation_present=activated, finalized=finalized) is expected
+        assert encode(state) == before
+
+    with pytest.raises(ValidationError, match="store_finalized_state"):
+        journal_state(fixture.claimed, finalized=True)
+    with pytest.raises(ValidationError, match="store_finalized_state"):
+        journal_state(result, activation_present=True, finalized=True)
+
+
+def test_lifecycle_rejects_replayed_claim_and_result_without_claim():
+    fixture = ExecutionFixture()
+    planning = compose_planning(EXPERIMENT)
+    result, _ = compose_publication().build_publication(
+        fixture.claimed,
+        fixture.head,
+        fixture.observed(),
+        identity=IDENTITY,
+        experiment=EXPERIMENT,
+        planning=planning,
+        now="2026-01-01T00:10:00+00:00",
+    )
+    with pytest.raises(ValidationError, match="journal_not_append_only"):
+        planning.verify_transition(fixture.claimed, fixture.claimed, previous_commit=fixture.head)
+    with pytest.raises(ValidationError, match="journal_not_append_only"):
+        planning.verify_transition(fixture.reserved, result, previous_commit=fixture.head)

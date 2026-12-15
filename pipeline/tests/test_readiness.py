@@ -1,5 +1,8 @@
 """Offline regression checks for registered experiment selection."""
 
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from hashlib import sha256
@@ -65,8 +68,18 @@ class TestRegisteredProfile(unittest.TestCase):
 
 
 def test_legacy_readiness_entry_point_delegates():
-    from auditor.tests.readiness_cli import registered_profile as legacy_registered_profile
-    from auditor.tests.readiness_cli import verify_profile as legacy_verify_profile
-
-    assert legacy_registered_profile is registered_profile
-    assert legacy_verify_profile is verify_profile
+    src = Path(__file__).resolve().parents[1] / "src"
+    code = """
+from auditor.tests.readiness_cli import main, registered_profile, verify_profile
+from features.auditor.tests import readiness_cli
+assert main is readiness_cli.main
+assert registered_profile is readiness_cli.registered_profile
+assert verify_profile is readiness_cli.verify_profile
+"""
+    subprocess.run(
+        [sys.executable, "-B", "-c", code],
+        env={**os.environ, "PYTHONPATH": str(src)},
+        cwd=src.parent.parent,
+        check=True,
+        timeout=30,
+    )

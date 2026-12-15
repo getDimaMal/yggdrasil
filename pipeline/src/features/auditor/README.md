@@ -85,6 +85,26 @@ Public-training opt-in is rejected. Mock, rehearsal and live result modes are di
 
 ## Execution lifecycle
 
+The journal is the authoritative lifecycle model. `JournalState` is derived from validated
+journal snapshots, the activation marker and the verified final inventory; it is not an
+extra persisted field. Preparation and planning precede reservation and do not create
+durable execution authority.
+
+| Derived state | Allowed next lifecycle operation |
+| --- | --- |
+| Unreserved | Reserve the independently approved plan |
+| Reserved | Activate or explicitly close |
+| Activated | Claim the exact reviewed run or close |
+| Claimed | Record verified results or close under the existing observation/expiry rules |
+| Result recorded / Closed | Finalize the terminal inventory |
+| Finalized | None |
+
+`journal_model.py` owns the pure batch transition rules and state projection.
+`JournalStorage` verifies Git ancestry, exact tree changes, activation, result and
+finalization evidence, then publishes using CAS. State labels alone never grant permission.
+The journal schema and protected inputs remain unchanged. The local attempt ledger retains
+its separate pending/reserved/finished state and never grants global execution authority.
+
 Live execution requires fresh experiment-specific authorization. The following is the supported service path, not a launch command. A completed experiment configuration or consumed activation is not reusable execution authority.
 
 1. **Approve:** owner reviews current rights, account, model availability, free quota, exclusive account window and publication permission. Approval binds the exact revision, profile, budget and expiry.
