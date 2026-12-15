@@ -6,7 +6,6 @@ from pathlib import PurePosixPath
 
 from ..auditor_utils import HEX, ID, ValidationError, digest, encode, git_blob_digest, require
 from ..models.catalog import parse_catalog, resolve_validator
-from ..models.context import ExecutionTrust
 from ..models.experiment import (
     PREPARATION_SCHEMA,
     PREPARATION_VERSION,
@@ -18,6 +17,7 @@ from ..models.experiment import (
 from ..models.infrastructure import (
     INFRASTRUCTURE_SCHEMA,
     INFRASTRUCTURE_VERSION,
+    ExecutionTrust,
     JournalConfiguration,
     RuntimePolicy,
     TransportPolicy,

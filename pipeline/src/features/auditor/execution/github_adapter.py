@@ -11,8 +11,7 @@ import subprocess
 from pathlib import Path
 
 from ..auditor_utils import HEX, ValidationError, digest, encode, require
-from ..models.context import ExecutionTrust
-from ..models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS, WorkflowIdentity
+from ..models.infrastructure import MAX_CHECKOUT_GIT_TIMEOUT_SECONDS, ExecutionTrust, WorkflowIdentity
 from ..models.receipts import MAX_RESULT_BYTES
 
 

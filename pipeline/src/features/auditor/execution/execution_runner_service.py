@@ -14,8 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..auditor_utils import ValidationError, encode, require, utc
-from ..models.context import ExecutionContext
-from ..models.infrastructure import RuntimePolicy
+from ..models.infrastructure import ExecutionContext, RuntimePolicy
 from ..models.receipts import result_envelope
 from .execution_publication_service import encode_runner_receipt
 from .execution_transport_adapter import KEY_PATTERN, ExecutionTransportAdapter

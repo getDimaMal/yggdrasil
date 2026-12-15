@@ -19,7 +19,7 @@ from .experiment import (
     LearningCommonsAdapter,
 )
 from .journal import index_state, is_terminal
-from .models.context import ExecutionContext, ExecutionTrust
+from .models.infrastructure import ExecutionContext, ExecutionTrust
 from .protocols import academic_alignment
 from .protocols.academic_alignment import build_task, descriptors
 

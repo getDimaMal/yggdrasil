@@ -21,8 +21,7 @@ from .experiment import (
     require_reviewed_profile,
 )
 from .journal import JournalChecks, JournalStorage
-from .models.context import ExecutionContext
-from .models.infrastructure import WorkflowIdentity
+from .models.infrastructure import ExecutionContext, WorkflowIdentity
 from .models.receipts import RESULT_SCHEMA
 from .owner_service import OwnerService
 
