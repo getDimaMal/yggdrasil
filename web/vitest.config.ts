@@ -7,6 +7,16 @@ export default mergeConfig(
     defineConfig({
         test: {
             globals: false,
+            coverage: {
+                provider: "v8",
+                include: ["{src,scripts}/**/*.{js,jsx,mjs,cjs,ts,tsx}"],
+                exclude: [
+                    "**/tests/**",
+                    "**/*.{test,spec,fixture,mock}.{js,jsx,mjs,cjs,ts,tsx}",
+                    "**/*.d.ts",
+                ],
+                reporter: ["text", "json-summary", "html"],
+            },
             projects: [
                 {
                     extends: true,

@@ -34,28 +34,17 @@ jobs:
         run: |
           python -m coverage run --source=scripts -m pytest tests scripts/tests -v
           python -m coverage report -m
-          python -m coverage json
-      - uses: actions/setup-node@v7
+          mkdir -p coverage/python-scripts
+          python -m coverage json -o coverage/python-scripts/coverage.json
+          python -m coverage html -d coverage/python-scripts/html
+          python scripts/report_coverage.py scripts coverage/python-scripts/coverage.json
+      - name: Upload Python tooling coverage
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          node-version: '24'
-      - name: Resolve coverage provider lockfile candidate in temporary directory
-        run: |
-          set -euo pipefail
-          temp="$RUNNER_TEMP/coverage-dependencies"
-          mkdir "$temp"
-          cp web/package.json web/package-lock.json "$temp/"
-          cd "$temp"
-          cp package-lock.json original-lock.json
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @vitest/coverage-v8@4.1.10
-          node --input-type=module <<'JS'
-          import fs from "node:fs";
-          const before = JSON.parse(fs.readFileSync("original-lock.json", "utf8"));
-          const after = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
-          const changed = Object.fromEntries(Object.entries(after.packages).filter(([key, value]) => JSON.stringify(before.packages[key]) !== JSON.stringify(value)));
-          const removed = Object.keys(before.packages).filter(key => !(key in after.packages));
-          console.log("COVERAGE_LOCK_DELTA " + JSON.stringify({changed, removed}));
-          JS
-          git -C "$GITHUB_WORKSPACE" diff --exit-code
+          name: python-scripts-coverage
+          path: coverage/python-scripts
+          if-no-files-found: ignore
       - uses: ./.github/actions/build-atlas
       - name: Check web styles and formatting
         working-directory: web
@@ -68,9 +57,18 @@ jobs:
           web/node_modules/.bin/eslint --config web/eslint.config.mjs --max-warnings 0 examples/code-style/typescript.tsx
           web/node_modules/.bin/stylelint --config web/stylelint.config.mjs --max-warnings 0 examples/code-style/StylesExample.module.scss
           web/node_modules/.bin/prettier --config web/.prettierrc.json --check examples/code-style/typescript.tsx examples/code-style/StylesExample.module.scss
-      - name: Run TypeScript and JavaScript tests
+      - name: Run TypeScript and JavaScript tests with coverage
         working-directory: web
-        run: npm test
+        run: npm run test:coverage
+      - name: Report web coverage
+        run: python scripts/report_coverage.py web web/coverage/coverage-summary.json
+      - name: Upload web coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: web/coverage
+          if-no-files-found: ignore
       - name: Install Chromium and its dependencies
         working-directory: web
         run: npx playwright install --with-deps chromium

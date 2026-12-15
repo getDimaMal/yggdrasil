@@ -9,6 +9,7 @@ on:
       - 'pyproject.toml'
       - 'requirements-dev.txt'
       - 'scripts/check_json.py'
+      - 'scripts/report_coverage.py'
       - 'scripts/tests/test_check_json.py'
       - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
@@ -20,6 +21,7 @@ on:
       - 'pyproject.toml'
       - 'requirements-dev.txt'
       - 'scripts/check_json.py'
+      - 'scripts/report_coverage.py'
       - 'scripts/tests/test_check_json.py'
       - '.github/workflows/knowledge-pipeline.yml'
       - '.github/workflows/auditor-execution.yml'
@@ -89,7 +91,17 @@ jobs:
           set -euo pipefail
           python -m coverage run --source=pipeline/src -m pytest pipeline -v
           python -m coverage report -m
-          python -m coverage json
+          mkdir -p coverage/python-pipeline
+          python -m coverage json -o coverage/python-pipeline/coverage.json
+          python -m coverage html -d coverage/python-pipeline/html
+          python scripts/report_coverage.py pipeline coverage/python-pipeline/coverage.json
+      - name: Upload Pipeline coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-pipeline-coverage
+          path: ${{ runner.temp }}/knowledge-snapshot/coverage/python-pipeline
+          if-no-files-found: ignore
       - name: Reconstruct explicitly selected registered experiment
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'reconstruct'
         working-directory: ${{ runner.temp }}/knowledge-snapshot
