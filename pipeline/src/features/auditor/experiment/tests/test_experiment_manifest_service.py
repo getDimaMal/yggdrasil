@@ -1,10 +1,10 @@
 import json
 import tempfile
-import unittest
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
 from features.auditor.auditor_utils import ValidationError, digest
 from features.auditor.experiment import ExperimentManifestService
 from features.auditor.experiment.experiment_manifest_service import _resolve_validators
@@ -23,16 +23,14 @@ from features.auditor.tests.fixtures import (
 from features.inventory import DataInventoryService
 
 
-class TestLoadInfrastructure(unittest.TestCase):
-    def test_requires_independent_pin(self):
-        self.assertEqual(
-            ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64),
-            (IDENTITY, STORAGE, RUNTIME),
+def test_requires_independent_pin():
+        assert (
+            ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64) == (IDENTITY, STORAGE, RUNTIME)
         )
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "infrastructure.json"
             path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
-            with self.assertRaisesRegex(ValidationError, "infrastructure_digest"):
+            with pytest.raises(ValidationError, match="infrastructure_digest"):
                 ExperimentManifestService.load_infrastructure(
                     replace(DEPLOYMENT, infrastructure_path=path)
                 )
@@ -53,7 +51,7 @@ class TestLoadInfrastructure(unittest.TestCase):
             path = Path(d) / "infrastructure.json"
             path.write_bytes(raw)
             trust = replace(DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw))
-            with self.assertRaisesRegex(ValidationError, "infrastructure_schema"):
+            with pytest.raises(ValidationError, match="infrastructure_schema"):
                 compose_context(deployment=trust, reviewed_revision="a" * 64)
 
     def test_binds_profile_and_runtime_policy(self):
@@ -128,11 +126,11 @@ class TestLoadInfrastructure(unittest.TestCase):
                 "infrastructure_schema",
             ),
         ):
-            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
+            with subtests.test(changes=changes), tempfile.TemporaryDirectory() as d:
                 path = Path(d) / "infrastructure.json"
                 raw = json.dumps(dict(doc, **changes)).encode()
                 path.write_bytes(raw)
-                with self.assertRaisesRegex(ValidationError, error):
+                with pytest.raises(ValidationError, match=error):
                     ExperimentManifestService.load_infrastructure(
                         replace(
                             DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw)
@@ -141,12 +139,13 @@ class TestLoadInfrastructure(unittest.TestCase):
                     )
 
 
-class TestSingleBranchInfrastructure(unittest.TestCase):
-    def setUp(self):
+class TestSingleBranchInfrastructure:
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         from dataclasses import asdict
 
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        request.addfinalizer(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "infrastructure.json"
         self.owner = "data/studies/example/experiments/" + EXPERIMENT.profile.experiment_id
         self.identity = IDENTITY
@@ -169,25 +168,25 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
 
         trust = self.trust()
         context = compose_context(deployment=trust, reviewed_revision="f" * 64)
-        self.assertEqual(context.identity, self.identity)
-        self.assertEqual(context.journal.ref, self.identity.ref)
-        self.assertEqual(context.journal.genesis, "f" * 64)
-        self.assertEqual(context.journal.experiment_directory, self.owner)
-        self.assertEqual(context.journal.infrastructure_sha256, trust.infrastructure_sha256)
-        self.assertEqual(context.journal.activation_path, self.identity.activation_path)
+        assert context.identity == self.identity
+        assert context.journal.ref == self.identity.ref
+        assert context.journal.genesis == "f" * 64
+        assert context.journal.experiment_directory == self.owner
+        assert context.journal.infrastructure_sha256 == trust.infrastructure_sha256
+        assert context.journal.activation_path == self.identity.activation_path
         store = compose_journal(context=context, experiment=EXPERIMENT)
-        self.assertEqual(store.configuration, context.journal)
-        with self.assertRaisesRegex(ValidationError, "execution_storage_revision"):
+        assert store.configuration == context.journal
+        with pytest.raises(ValidationError, match="execution_storage_revision"):
             replace(context, reviewed_revision="b" * 64)
 
     def test_does_not_infer_reviewed_revision_from_document(self):
-        with self.assertRaisesRegex(ValidationError, "execution_revision"):
+        with pytest.raises(ValidationError, match="execution_revision"):
             ExperimentManifestService.load_infrastructure(self.trust())
         for key in ("genesis", "ref", "remote"):
             doc = dict(self.doc, journal=dict(self.doc["journal"], **{key: "x"}))
             with (
-                self.subTest(key=key),
-                self.assertRaisesRegex(ValidationError, "infrastructure_schema"),
+                subtests.test(key=key),
+                pytest.raises(ValidationError, match="infrastructure_schema"),
             ):
                 ExperimentManifestService.load_infrastructure(
                     self.trust(doc), reviewed_revision="a" * 64
@@ -201,20 +200,20 @@ class TestSingleBranchInfrastructure(unittest.TestCase):
             {"activation_path": "pipeline/other.json"},
         ):
             doc = dict(self.doc, workflow=dict(self.doc["workflow"], **changes))
-            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+            with subtests.test(changes=changes), pytest.raises(ValidationError):
                 ExperimentManifestService.load_infrastructure(
                     self.trust(doc), reviewed_revision="a" * 64
                 )
 
 
-class TestLoadProfile(unittest.TestCase):
+class TestLoadProfile:
     def _setup_current_profile(self):
         from pathlib import Path
 
         from features.auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
+        request.addfinalizer(directory.cleanup)
         self.root = Path(directory.name)
         self.fixture = ProfileFixture(self.root)
         self.entry = self.fixture.entry
@@ -240,15 +239,14 @@ class TestLoadProfile(unittest.TestCase):
             )
             current = records[0]["path"]
             for path in (PROFILE_PATH, current):
-                self.assertEqual(
-                    manifest_service.load_profile(path, expected_blob=PROFILE_BLOB),
-                    EXPERIMENT.profile,
+                assert (
+                    manifest_service.load_profile(path, expected_blob=PROFILE_BLOB) == EXPERIMENT.profile
                 )
             profile_path = root / current
             original = profile_path.read_bytes()
             profile_path.write_bytes(original + b" ")
             for path in (PROFILE_PATH, current):
-                with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                with pytest.raises(ValidationError, match="profile_digest"):
                     manifest_service.load_profile(path, expected_blob=PROFILE_BLOB)
             profile_path.write_bytes(original)
             rights_path = (
@@ -257,7 +255,7 @@ class TestLoadProfile(unittest.TestCase):
                 / Path(document["inputs"]["source_rights"]["path"]).name
             )
             rights_path.write_bytes(rights_path.read_bytes() + b" ")
-            with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
+            with pytest.raises(ValidationError, match="profile_rights_digest"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
     def test_rejects_changed_digest_and_duplicate_keys(self):
@@ -267,12 +265,12 @@ class TestLoadProfile(unittest.TestCase):
             path = root / PROFILE_PATH
             original = path.read_bytes()
             path.write_bytes(original + b" ")
-            with self.assertRaisesRegex(ValidationError, "profile_digest"):
+            with pytest.raises(ValidationError, match="profile_digest"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
             raw = b'{"schema":"experiment-profile","schema":"experiment-profile"}'
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            with self.assertRaisesRegex(ValidationError, "config_duplicate_key"):
+            with pytest.raises(ValidationError, match="config_duplicate_key"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
     def test_rejects_missing_or_modified_inputs(self):
@@ -282,12 +280,12 @@ class TestLoadProfile(unittest.TestCase):
             protocol = root / profile_document()["inputs"]["protocol"]["path"]
             original = protocol.read_bytes()
             protocol.unlink()
-            with self.assertRaisesRegex(ValidationError, "baseline_protocol_digest"):
+            with pytest.raises(ValidationError, match="baseline_protocol_digest"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
             protocol.write_bytes(original)
             rights = root / profile_document()["inputs"]["source_rights"]["path"]
             rights.write_bytes(rights.read_bytes() + b" ")
-            with self.assertRaisesRegex(ValidationError, "profile_rights_digest"):
+            with pytest.raises(ValidationError, match="profile_rights_digest"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
     def test_rejects_execution_configuration_in_evidence(self):
@@ -301,7 +299,7 @@ class TestLoadProfile(unittest.TestCase):
             ("source_rights", {"activation": {}}, "source_rights_schema"),
             ("source_rights", {"arbitrary_provider": {}}, "source_rights_schema"),
         ):
-            with self.subTest(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
+            with subtests.test(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
                 root = profile_checkout(d)
                 manifest_service = ExperimentManifestService(DataInventoryService(root))
                 profile_path = root / PROFILE_PATH
@@ -315,7 +313,7 @@ class TestLoadProfile(unittest.TestCase):
                 profile_raw = json.dumps(doc).encode()
                 profile_path.write_bytes(profile_raw)
                 pin = digest(b"blob " + str(len(profile_raw)).encode() + b"\0" + profile_raw)
-                with self.assertRaisesRegex(ValidationError, error):
+                with pytest.raises(ValidationError, match=error):
                     manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
     def test_requires_independent_profile_pin(self):
@@ -332,9 +330,9 @@ class TestLoadProfile(unittest.TestCase):
                 ("execution_policy", changed_policy),
                 ("preparation", changed_preparation),
             ):
-                with self.subTest(section=section):
+                with subtests.test(section=section):
                     path.write_text(json.dumps(modified))
-                    with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                    with pytest.raises(ValidationError, match="profile_digest"):
                         manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
     def test_requires_current_schema_and_version(self):
@@ -343,8 +341,8 @@ class TestLoadProfile(unittest.TestCase):
             manifest_service = ExperimentManifestService(DataInventoryService(root))
             path = root / PROFILE_PATH
             doc = json.loads(path.read_bytes())
-            self.assertEqual(doc["schema"], "experiment-profile")
-            self.assertEqual(doc["version"], 3)
+            assert doc["schema"] == "experiment-profile"
+            assert doc["version"] == 3
             for changes in (
                 {"schema": "unknown"},
                 {"version": 1},
@@ -357,8 +355,8 @@ class TestLoadProfile(unittest.TestCase):
                 path.write_bytes(raw)
                 pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
                 with (
-                    self.subTest(changes=changes),
-                    self.assertRaisesRegex(ValidationError, "profile_schema"),
+                    subtests.test(changes=changes),
+                    pytest.raises(ValidationError, match="profile_schema"),
                 ):
                     manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
@@ -368,20 +366,20 @@ class TestLoadProfile(unittest.TestCase):
             manifest_service = ExperimentManifestService(DataInventoryService(root))
             path = root / PROFILE_PATH
             profile = manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
-            self.assertEqual(profile, EXPERIMENT.profile)
+            assert profile == EXPERIMENT.profile
             doc = json.loads(path.read_bytes())
             doc["experiment_id"] = doc["preparation"]["experiment_id"] = "offline-fixture"
             raw = json.dumps(doc).encode()
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
             other = manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
-            self.assertEqual(other.experiment_id, "offline-fixture")
-            self.assertEqual(other.selected_tasks_bytes, profile.selected_tasks_bytes)
+            assert other.experiment_id == "offline-fixture"
+            assert other.selected_tasks_bytes == profile.selected_tasks_bytes
             doc["inputs"]["tasks"]["path"] = "data/../outside.json"
             raw = json.dumps(doc).encode()
             path.write_bytes(raw)
             pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            with self.assertRaisesRegex(ValidationError, "profile_path"):
+            with pytest.raises(ValidationError, match="profile_path"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
     def test_rejects_external_catalog_and_duplicate_validators(self):
@@ -408,7 +406,7 @@ class TestLoadProfile(unittest.TestCase):
                 "profile_validator_binding",
             ),
         ):
-            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as d:
+            with subtests.test(changes=changes), tempfile.TemporaryDirectory() as d:
                 from pathlib import Path
                 from shutil import copyfile
 
@@ -420,20 +418,18 @@ class TestLoadProfile(unittest.TestCase):
                     copyfile(self.root / ref["path"], path)
                 raw = json.dumps(dict(self.fixture.document, **changes)).encode()
                 (root / self.entry["profile"]).write_bytes(raw)
-                with self.assertRaisesRegex(ValidationError, error):
+                with pytest.raises(ValidationError, match=error):
                     manifest_service.load_profile(self.entry["profile"], expected_blob=blob(raw))
 
 
-class TestResolveValidators(unittest.TestCase):
-    def test_requires_one_ordered_validator_set(self):
+def test_requires_one_ordered_validator_set():
         def load(doc):
             return _resolve_validators(doc, PROTOCOL, "fixture-provider")
 
-        self.assertEqual(load(profile_document()), EXPERIMENT.profile.validators)
+        assert load(profile_document()) == EXPERIMENT.profile.validators
         rows = profile_document()["validators"]
-        self.assertEqual(
-            load(dict(profile_document(), validators=list(reversed(rows)))),
-            tuple(reversed(EXPERIMENT.profile.validators)),
+        assert (
+            load(dict(profile_document(), validators=list(reversed(rows)))) == tuple(reversed(EXPERIMENT.profile.validators))
         )
         for invalid in (
             [],
@@ -443,8 +439,8 @@ class TestResolveValidators(unittest.TestCase):
             [dict(rows[0], cohort="other"), *rows[1:]],
         ):
             with (
-                self.subTest(invalid=invalid),
-                self.assertRaisesRegex(ValidationError, "profile_validator_binding"),
+                subtests.test(invalid=invalid),
+                pytest.raises(ValidationError, match="profile_validator_binding"),
             ):
                 load(dict(profile_document(), validators=invalid))
 

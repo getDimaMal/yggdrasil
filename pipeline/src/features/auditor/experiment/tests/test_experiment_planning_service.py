@@ -1,17 +1,18 @@
 import copy
 import tempfile
-import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
 from features.auditor.auditor_utils import ValidationError
 from features.auditor.journal import create_initial_state
 from features.auditor.tests.fixtures import EXPERIMENT, MOCK_EXPERIMENT
 from pipeline_composition import compose_planning
 
 
-class TestReserveBatch(unittest.TestCase):
-    def setUp(self):
+class TestReserveBatch:
+    @pytest.fixture(autouse=True)
+    def _context(self):
         self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
@@ -42,9 +43,9 @@ class TestReserveBatch(unittest.TestCase):
     def test_rejects_tampered_plan_and_expiry(self):
         plan = self.plan()
         plan["provider_budgets"]["fixture-provider"]["requests"] = 2
-        with self.assertRaisesRegex(ValidationError, "provider_budget"):
+        with pytest.raises(ValidationError, match="provider_budget"):
             self.reserve(create_initial_state(), plan)
-        with self.assertRaisesRegex(ValidationError, "approval_expired"):
+        with pytest.raises(ValidationError, match="approval_expired"):
             compose_planning(MOCK_EXPERIMENT).reserve_batch(
                 create_initial_state(),
                 self.plan(),
@@ -53,8 +54,7 @@ class TestReserveBatch(unittest.TestCase):
             )
 
 
-class TestExperimentPlan(unittest.TestCase):
-    def test_rejects_missing_or_synthetic_requests(self):
+def test_rejects_missing_or_synthetic_requests():
         p = EXPERIMENT.prepare_synthetic("validator-b")
         kwargs = dict(
             activation_id="offline-fixture",
@@ -63,16 +63,16 @@ class TestExperimentPlan(unittest.TestCase):
             revision="a" * 64,
             expires_at="2099-01-01T00:00:00+00:00",
         )
-        with self.assertRaisesRegex(ValidationError, "academic_request_set"):
+        with pytest.raises(ValidationError, match="academic_request_set"):
             compose_planning(EXPERIMENT).build_experiment_plan([p], **kwargs)
-        with self.assertRaisesRegex(ValidationError, "academic_request_binding"):
+        with pytest.raises(ValidationError, match="academic_request_binding"):
             compose_planning(EXPERIMENT).build_experiment_plan([p] * 12, **kwargs)
 
 
-class TestBuildPlan(unittest.TestCase):
+class TestBuildPlan:
     def _setup_ledger(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        request.addfinalizer(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "attempts.sqlite3"
         self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.reservations = {p.identity["request_sha256"]: 10000 for p in self.prepared}
@@ -92,11 +92,11 @@ class TestBuildPlan(unittest.TestCase):
         self._setup_ledger()
         bad = copy.deepcopy(self.args["provider_budgets"])
         bad["fixture-provider"]["requests"] = 2
-        with self.assertRaisesRegex(ValidationError, "provider_budget"):
+        with pytest.raises(ValidationError, match="provider_budget"):
             compose_planning(EXPERIMENT).build_plan(**dict(self.args, provider_budgets=bad))
-        with self.assertRaisesRegex(ValidationError, "paid_budget"):
+        with pytest.raises(ValidationError, match="paid_budget"):
             compose_planning(EXPERIMENT).build_plan(**self.args, paid_budget=1)
-        with self.assertRaisesRegex(ValidationError, "token_reservation"):
+        with pytest.raises(ValidationError, match="token_reservation"):
             args = dict(self.args, reservations={k: 1 for k in self.reservations})
             compose_planning(EXPERIMENT).build_plan(**args)
 
@@ -112,10 +112,8 @@ class TestBuildPlan(unittest.TestCase):
             reservations={v.identity["request_sha256"]: 6000 for v in (p, q)},
             provider_budgets={"fixture-provider": {"requests": 2, "tokens": 12000}},
         )
-        self.assertEqual(
-            plan["provider_budgets"]["fixture-provider"], {"requests": 2, "tokens": 12000}
-        )
-        with self.assertRaisesRegex(ValidationError, "provider_budget"):
+        assert plan["provider_budgets"]["fixture-provider"] == {"requests": 2, "tokens": 12000}
+        with pytest.raises(ValidationError, match="provider_budget"):
             compose_planning(EXPERIMENT).build_plan(
                 activation_id="cohort-fixture",
                 approval_ref="fixture",

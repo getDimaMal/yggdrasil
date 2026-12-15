@@ -1,6 +1,5 @@
 import copy
 import json
-import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
@@ -19,8 +18,9 @@ from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, MOCK_EXPERIMEN
 from pipeline_composition import compose_planning, compose_publication
 
 
-class TestAppendValidatedPlan(unittest.TestCase):
-    def setUp(self):
+class TestAppendValidatedPlan:
+    @pytest.fixture(autouse=True)
+    def _context(self):
         self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
@@ -51,27 +51,27 @@ class TestAppendValidatedPlan(unittest.TestCase):
     def test_appends_entire_batch_without_raw_data(self):
         s = create_initial_state()
         t = self.reserve(s)
-        self.assertEqual(s["batches"], [])
-        self.assertEqual(len(t["batches"][0]["attempts"]), 3)
-        self.assertEqual(len(compose_planning(MOCK_EXPERIMENT).verify_transition(s, t)), 64)
-        self.assertNotIn("Add two integers", json.dumps(t))
-        self.assertNotIn("approval_ref", json.dumps(t))
-        with self.assertRaisesRegex(ValidationError, "journal_not_append_only"):
+        assert s["batches"] == []
+        assert len(t["batches"][0]["attempts"]) == 3
+        assert len(compose_planning(MOCK_EXPERIMENT).verify_transition(s, t)) == 64
+        assert "Add two integers" not in json.dumps(t)
+        assert "approval_ref" not in json.dumps(t)
+        with pytest.raises(ValidationError, match="journal_not_append_only"):
             compose_planning(MOCK_EXPERIMENT).verify_transition(t, s)
 
     def test_rejects_activation_and_semantic_replay(self):
         s = self.reserve(create_initial_state())
-        with self.assertRaisesRegex(ValidationError, "activation_reused"):
+        with pytest.raises(ValidationError, match="activation_reused"):
             self.reserve(s)
-        with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
+        with pytest.raises(ValidationError, match="cross_activation_duplicate"):
             self.reserve(s, self.plan("b"))
         changed = [replace(p, body=p.body + b" ") for p in self.p]
-        with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
+        with pytest.raises(ValidationError, match="cross_activation_duplicate"):
             self.reserve(s, self.plan("c", changed), changed)
 
     def test_requires_terminal_previous_batch(self):
         s = self.reserve(create_initial_state(), self.plan("a", self.p[:1]), self.p[:1])
-        with self.assertRaisesRegex(ValidationError, "journal_batch_unfinished"):
+        with pytest.raises(ValidationError, match="journal_batch_unfinished"):
             self.reserve(s, self.plan("b", self.p[1:]), self.p[1:])
         closed = close_batch(
             s,
@@ -81,16 +81,17 @@ class TestAppendValidatedPlan(unittest.TestCase):
         )
         planning = compose_planning(MOCK_EXPERIMENT)
         verified = planning.verify_transition(s, closed, previous_commit="a" * 64)
-        self.assertEqual(len(verified), 64)
-        self.assertEqual(closed["batches"][0]["attempts"], s["batches"][0]["attempts"])
+        assert len(verified) == 64
+        assert closed["batches"][0]["attempts"] == s["batches"][0]["attempts"]
         t = self.reserve(closed, self.plan("b", self.p[1:]), self.p[1:])
-        self.assertEqual(len(t["batches"]), 2)
-        self.assertEqual(t["batches"][0], closed["batches"][0])
-        self.assertEqual(len(compose_planning(MOCK_EXPERIMENT).verify_transition(closed, t)), 64)
+        assert len(t["batches"]) == 2
+        assert t["batches"][0] == closed["batches"][0]
+        assert len(compose_planning(MOCK_EXPERIMENT).verify_transition(closed, t)) == 64
 
 
-class TestIndexState(unittest.TestCase):
-    def setUp(self):
+class TestIndexState:
+    @pytest.fixture(autouse=True)
+    def _context(self):
         self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
@@ -121,12 +122,12 @@ class TestIndexState(unittest.TestCase):
     def test_rejects_corrupt_history(self):
         s = self.reserve(create_initial_state())
         s["batches"][0]["attempts"][0]["identity"]["model"] = "wrong"
-        with self.assertRaisesRegex(ValidationError, "journal_model"):
+        with pytest.raises(ValidationError, match="journal_model"):
             self.reserve(s, self.plan("b"))
 
     def test_rejects_legacy_and_invalid_versions(self):
-        self.assertEqual(
-            create_initial_state(), {"schema": "reservation-journal", "version": 2, "batches": []}
+        assert (
+            create_initial_state() == {"schema": "reservation-journal", "version": 2, "batches": []}
         )
         for state in (
             {"schema": "yggdrasil-cross-run-reservations-v1", "batches": []},
@@ -136,14 +137,15 @@ class TestIndexState(unittest.TestCase):
             dict(create_initial_state(), version=3),
         ):
             with (
-                self.subTest(state=state),
-                self.assertRaisesRegex(ValidationError, "journal_schema"),
+                subtests.test(state=state),
+                pytest.raises(ValidationError, match="journal_schema"),
             ):
                 self.reserve(state)
 
 
-class TestCloseBatch(unittest.TestCase):
-    def setUp(self):
+class TestCloseBatch:
+    @pytest.fixture(autouse=True)
+    def _context(self):
         self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
@@ -173,7 +175,7 @@ class TestCloseBatch(unittest.TestCase):
 
     def test_does_not_refund_or_reopen(self):
         s = self.reserve(create_initial_state(), self.plan("a", self.p[:1]), self.p[:1])
-        with self.assertRaisesRegex(ValidationError, "journal_closure_expiry"):
+        with pytest.raises(ValidationError, match="journal_closure_expiry"):
             close_batch(
                 s,
                 reason="expired",
@@ -186,21 +188,22 @@ class TestCloseBatch(unittest.TestCase):
             identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
             now=self.now.isoformat(),
         )
-        with self.assertRaisesRegex(ValidationError, "journal_batch_terminal"):
+        with pytest.raises(ValidationError, match="journal_batch_terminal"):
             close_batch(
                 closed,
                 reason="interrupted",
                 identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
                 now=self.now.isoformat(),
             )
-        with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
+        with pytest.raises(ValidationError, match="cross_activation_duplicate"):
             self.reserve(closed, self.plan("b", self.p[:1]), self.p[:1])
-        with self.assertRaisesRegex(ValidationError, "journal_not_append_only"):
+        with pytest.raises(ValidationError, match="journal_not_append_only"):
             compose_planning(MOCK_EXPERIMENT).verify_transition(closed, s, previous_commit="a" * 64)
 
 
-class TestValidateBatchPlanSchema(unittest.TestCase):
-    def setUp(self):
+class TestValidateBatchPlanSchema:
+    @pytest.fixture(autouse=True)
+    def _context(self):
         self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
@@ -230,7 +233,7 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
 
     def test_rejects_old_and_malformed_envelopes_and_identities(self):
         plan = self.plan()
-        self.assertEqual((plan["schema"], plan["version"]), ("batch-plan", 1))
+        assert (plan["schema"], plan["version"]) == ("batch-plan", 1)
         legacy = dict(plan, schema="yggdrasil-batch-reservation-v1")
         del legacy["version"]
         missing = {k: v for k, v in plan.items() if k != "version"}
@@ -243,8 +246,8 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
             dict(plan, extra=True),
         ):
             with (
-                self.subTest(candidate=candidate),
-                self.assertRaisesRegex(ValidationError, "invalid_plan"),
+                subtests.test(candidate=candidate),
+                pytest.raises(ValidationError, match="invalid_plan"),
             ):
                 append_validated_plan(
                     create_initial_state(),
@@ -254,20 +257,20 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
                 )
         state = self.reserve(create_initial_state())
         batch = state["batches"][0]
-        self.assertIn("plan_sha256", batch)
+        assert "plan_sha256" in batch
         identity = batch["attempts"][0]["identity"]
-        self.assertIn("protocol_id", identity)
-        self.assertIn("protocol_sha256", identity)
+        assert "protocol_id" in identity
+        assert "protocol_sha256" in identity
         old = copy.deepcopy(state)
         old_batch = old["batches"][0]
         old_batch["plan_hash"] = old_batch.pop("plan_sha256")
-        with self.assertRaisesRegex(ValidationError, "journal_batch"):
+        with pytest.raises(ValidationError, match="journal_batch"):
             index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
         old = copy.deepcopy(state)
         old_identity = old["batches"][0]["attempts"][0]["identity"]
         old_identity["protocol"] = old_identity.pop("protocol_id")
         old_identity["baseline_protocol_sha256"] = old_identity.pop("protocol_sha256")
-        with self.assertRaisesRegex(ValidationError, "journal_identity"):
+        with pytest.raises(ValidationError, match="journal_identity"):
             index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
 
 
