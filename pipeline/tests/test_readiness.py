@@ -21,12 +21,8 @@ def register(root, study, name, role="profile"):
     raw = b"{}"
     (owner / "profile.json").write_bytes(raw)
     inventory = ExperimentInventoryService(DataInventoryService(root))
-    inventory.finalize_inventory(
-        study,
-        name,
-        {"profile.json": (role, sha256(raw).hexdigest())},
-        provenance={"fixture": True},
-    )
+    artifacts = {"profile.json": (role, sha256(raw).hexdigest())}
+    inventory.finalize_inventory(study, name, artifacts, provenance={"fixture": True})
 
 
 def test_selects_unique_registered_profile_and_rejects_tampering():

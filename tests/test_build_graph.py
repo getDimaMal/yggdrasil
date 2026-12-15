@@ -18,7 +18,8 @@ FIXTURE = ROOT / "tests/fixtures/academic_map.csv"
 def graph_paths():
     with TemporaryDirectory() as directory:
         root = Path(directory)
-        yield root / "input.csv", root / "graph.json"
+        paths = (root / "input.csv", root / "graph.json")
+        yield paths
 
 
 def write_rows(input_path, *rows):
@@ -88,9 +89,9 @@ def test_committed_demo_graph_matches_mock_csv(graph_paths):
     _, output = graph_paths
     result = run_converter(Path("map/mock_academic_map.csv"), output, "--mode", "mock")
     assert result.returncode == 0, result.stderr
-    assert output.read_bytes() == (ROOT / "knowledge/graph.json").read_bytes(), (
-        "Regenerate knowledge/graph.json from map/mock_academic_map.csv in mock mode."
-    )
+    expected = (ROOT / "knowledge/graph.json").read_bytes()
+    message = "Regenerate knowledge/graph.json from map/mock_academic_map.csv in mock mode."
+    assert output.read_bytes() == expected, message
 
 
 def test_duplicate_id(graph_paths):
@@ -125,11 +126,8 @@ def test_invalid_links(graph_paths, column, value, error):
 
 def test_duplicate_relation(graph_paths):
     input_path, _ = graph_paths
-    write_rows(
-        input_path,
-        {"id": "MOCK-001"},
-        {"id": "MOCK-002", "prerequisite_ids": "MOCK-001; MOCK-001"},
-    )
+    duplicate = {"id": "MOCK-002", "prerequisite_ids": "MOCK-001; MOCK-001"}
+    write_rows(input_path, {"id": "MOCK-001"}, duplicate)
     with pytest.raises(InvalidMap, match="line 3 .*duplicate prerequisite relation"):
         build_graph(input_path, is_mock=True)
 
@@ -139,11 +137,9 @@ def test_duplicate_relation(graph_paths):
 )
 def test_cycles_in_both_relation_types(graph_paths, column, edge_type):
     input_path, _ = graph_paths
-    write_rows(
-        input_path,
-        {"id": "MOCK-001", column: "MOCK-002"},
-        {"id": "MOCK-002", column: "MOCK-001"},
-    )
+    first = {"id": "MOCK-001", column: "MOCK-002"}
+    second = {"id": "MOCK-002", column: "MOCK-001"}
+    write_rows(input_path, first, second)
     with pytest.raises(InvalidMap, match=f"line [23]: {edge_type} cycle: MOCK-00"):
         build_graph(input_path, is_mock=True)
 

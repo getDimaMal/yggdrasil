@@ -34,7 +34,8 @@ def pages_artifact():
         write_graph(demo_graph, bundled_graph, is_mock=True)
         (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
         (assets / "index-demo.js").write_text("export {};", encoding="utf-8")
-        yield dist, assets, demo_graph, bundled_graph
+        paths = (dist, assets, demo_graph, bundled_graph)
+        yield paths
 
 
 def test_accepts_compiled_app_and_demo_graph(pages_artifact):

@@ -61,10 +61,10 @@ def test_binds_all_twelve_pinned_request_identities():
     assert (len(contexts), len(attempts)) == (12, 12)
     expected_hashes = {request_hash for _, _, hashes in CONTROL_VECTORS for request_hash in hashes}
     assert set(contexts) == expected_hashes
-    assert [attempt["identity"]["request_sha256"] for attempt in attempts] == sorted(expected_hashes)
-    assert {row["request_sha256"] for row in profile_document()["preparation"]["requests"]} == (
-        expected_hashes
-    )
+    actual_hashes = [attempt["identity"]["request_sha256"] for attempt in attempts]
+    assert actual_hashes == sorted(expected_hashes)
+    requests = profile_document()["preparation"]["requests"]
+    assert {row["request_sha256"] for row in requests} == expected_hashes
 
 
 @pytest.mark.parametrize(

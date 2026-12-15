@@ -37,10 +37,8 @@ def test_resolves_models_without_deployment_catalog():
 )
 def test_rejects_invalid_provider_structure(key, value):
     with pytest.raises(ValidationError, match="config_provider"):
-        parse_catalog(
-            dict(PROVIDERS, **{"provider-a": dict(PROVIDERS["provider-a"], **{key: value})}),
-            MODELS,
-        )
+        provider = dict(PROVIDERS["provider-a"], **{key: value})
+        parse_catalog(dict(PROVIDERS, **{"provider-a": provider}), MODELS)
 
 
 @pytest.mark.parametrize(

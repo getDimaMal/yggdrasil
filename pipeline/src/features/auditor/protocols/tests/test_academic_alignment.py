@@ -42,10 +42,8 @@ def test_handles_missing_receipts(prepared, scenario):
     g, q, _ = prepared
     a = EXPERIMENT.normalize(g, encode(envelope(g)))
     b = EXPERIMENT.normalize(q, encode(envelope(q, dict(DECISION, relation="unrelated"))))
-    records = {"one": [a], "two": [a, b], "failure": [a, build_failure(q, "unavailable")]}[
-        scenario
-    ]
-    r = EXPERIMENT.compare(prepared, records)
+    cases = {"one": [a], "two": [a, b], "failure": [a, build_failure(q, "unavailable")]}
+    r = EXPERIMENT.compare(prepared, cases[scenario])
     assert r["relation_agreement"] is None
     assert r["status"] == "incomplete"
     assert r["accepted_relation"] is None
@@ -70,9 +68,8 @@ def test_rejects_model_aliasing(prepared):
     g, q, s = prepared
     a = EXPERIMENT.normalize(q, encode(envelope(q)))
     b = EXPERIMENT.normalize(s, encode(envelope(s)))
-    assert EXPERIMENT.compare(prepared, [a, b])["validators"]["validator-c"]["status"] == (
-        "provisional"
-    )
+    result = EXPERIMENT.compare(prepared, [a, b])
+    assert result["validators"]["validator-c"]["status"] == "provisional"
     tampered = copy.deepcopy(a)
     tampered["identity"]["validator_id"] = s.validator.id
     with pytest.raises(ValidationError, match="receipt_binding"):
@@ -83,7 +80,9 @@ def test_rejects_model_aliasing(prepared):
         EXPERIMENT.normalize(s, encode(envelope(q)))
 
 
-@pytest.mark.parametrize(("task_id", "count"), [("different-study-a", 2), ("different-study-b", 4)])
+@pytest.mark.parametrize(
+    ("task_id", "count"), [("different-study-a", 2), ("different-study-b", 4)]
+)
 def test_supports_variable_validator_cohort_and_inputs(task_id, count):
     from features.auditor.models.catalog_model import Model, Provider, Validator
     from features.auditor.models.request_model import PreparedRequest
@@ -139,7 +138,8 @@ def test_supports_variable_validator_cohort_and_inputs(task_id, count):
             )
         )
     records = [
-        {"identity": p.identity, "status": "provisional", "decision": decision} for p in prepared
+        {"identity": p.identity, "status": "provisional", "decision": decision}
+        for p in prepared
     ]
     kwargs = dict(expected_validators=cohort, schema=schema, protocol_id="alignment-test-v1")
     result = method.compare(prepared, records, **kwargs)
@@ -188,9 +188,8 @@ def test_is_ordered_deterministic_and_source_independent(a, b):
     assert task == academic_alignment.build_task(copy.deepcopy(left), right)
     assert set(task) == {"task_id", "left", "right"}
     assert task["task_id"] != academic_alignment.build_task(right, left)["task_id"]
-    assert task["task_id"] != academic_alignment.build_task(
-        dict(left, ancestors_by_distance=[[{"id": "ancestor"}]]), right
-    )["task_id"]
+    changed = dict(left, ancestors_by_distance=[[{"id": "ancestor"}]])
+    assert task["task_id"] != academic_alignment.build_task(changed, right)["task_id"]
     assert academic_alignment.get_evidence_ids(task)[0] == (a, b)
     with pytest.raises(ValidationError, match="alignment_task"):
         academic_alignment.build_task(left, left)
@@ -230,9 +229,8 @@ def test_rejects_incompatible_scientific_contract(changes):
 
 def test_rejects_legacy_scientific_contract_label():
     bad = copy.deepcopy(EXPERIMENT.get_protocol()[0])
-    bad["response_format"]["json_schema"]["schema"]["properties"]["relation"]["enum"][1] = (
-        "wa_broader"
-    )
+    properties = bad["response_format"]["json_schema"]["schema"]["properties"]
+    properties["relation"]["enum"][1] = "wa_broader"
     with pytest.raises(ValidationError, match="alignment_protocol"):
         academic_alignment.validate_protocol(bad)
 

@@ -27,12 +27,10 @@ def test_rejects_escaping_paths_and_invalid_roles(name, role, error):
         data = b"{}"
         (owner / "result.json").write_bytes(data)
         pin = hashlib.sha256(data).hexdigest()
+        artifacts = {name: (role, pin)}
         with pytest.raises(ValueError, match=error):
             experiments.finalize_inventory(
-                "example",
-                "run",
-                {name: (role, pin)},
-                provenance={"revision": "fixture"},
+                "example", "run", artifacts, provenance={"revision": "fixture"}
             )
         assert not (owner / "manifest.json").exists()
         assert list(owner.iterdir()) == [owner / "result.json"]
@@ -47,11 +45,9 @@ def test_local_manifest_cannot_register_other_domain():
         owner.mkdir(parents=True)
         raw = b"{}"
         (owner / "result.json").write_bytes(raw)
+        artifacts = {"result.json": ("result", hashlib.sha256(raw).hexdigest())}
         doc = experiments.finalize_inventory(
-            "example",
-            "run",
-            {"result.json": ("result", hashlib.sha256(raw).hexdigest())},
-            provenance={"revision": "fixture"},
+            "example", "run", artifacts, provenance={"revision": "fixture"}
         )
         doc["artifacts"][0]["path"] = "data/studies/example/experiments/other/result.json"
         (owner / "manifest.json").write_bytes(encode_stored_json(doc))
