@@ -11,3 +11,6 @@ tomli==2.3.0; python_version < "3.11"
 
 # Python linting and formatting.
 ruff==0.15.17
+
+# Python line and branch coverage.
+coverage==7.13.3

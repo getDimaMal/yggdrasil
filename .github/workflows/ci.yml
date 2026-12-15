@@ -30,8 +30,32 @@ jobs:
           ruff format --check .
       - name: Validate maintained JSON
         run: python scripts/check_json.py
-      - name: Test the converter and verify the committed demo graph
-        run: python -m pytest tests scripts/tests -v
+      - name: Measure Python tooling coverage
+        run: |
+          python -m coverage run --source=scripts -m pytest tests scripts/tests -v
+          python -m coverage report -m
+          python -m coverage json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Resolve coverage provider lockfile candidate in temporary directory
+        run: |
+          set -euo pipefail
+          temp="$RUNNER_TEMP/coverage-dependencies"
+          mkdir "$temp"
+          cp web/package.json web/package-lock.json "$temp/"
+          cd "$temp"
+          cp package-lock.json original-lock.json
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @vitest/coverage-v8@4.1.10
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          const before = JSON.parse(fs.readFileSync("original-lock.json", "utf8"));
+          const after = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const changed = Object.fromEntries(Object.entries(after.packages).filter(([key, value]) => JSON.stringify(before.packages[key]) !== JSON.stringify(value)));
+          const removed = Object.keys(before.packages).filter(key => !(key in after.packages));
+          console.log("COVERAGE_LOCK_DELTA " + JSON.stringify({changed, removed}));
+          JS
+          git -C "$GITHUB_WORKSPACE" diff --exit-code
       - uses: ./.github/actions/build-atlas
       - name: Check web styles and formatting
         working-directory: web

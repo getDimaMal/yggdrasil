@@ -87,7 +87,9 @@ jobs:
         working-directory: ${{ runner.temp }}/knowledge-snapshot
         run: |
           set -euo pipefail
-          python -m pytest pipeline -v
+          python -m coverage run --source=pipeline/src -m pytest pipeline -v
+          python -m coverage report -m
+          python -m coverage json
       - name: Reconstruct explicitly selected registered experiment
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'reconstruct'
         working-directory: ${{ runner.temp }}/knowledge-snapshot
