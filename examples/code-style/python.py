@@ -82,7 +82,7 @@ class PreparedRequest:
 
 
 # A03 — short/long signatures, keyword-only args, default values, call layout.
-# Adapted from features/auditor/experiment/experiment_planning_service.py and pipeline/src/validate_alignment.py.
+# Adapted from experiment_planning_service.py and pipeline/src/validate_alignment.py.
 def index_state(state, *, identity_check):
     return [identity_check(item) for item in state]
 
@@ -204,7 +204,7 @@ def compare_calls(consume):
 
 
 # A05 — nested dicts, comprehensions, generators, slicing, ternary, f-strings.
-# Adapted from scripts/build_graph.py and features/auditor/experiment/experiment_planning_service.py.
+# Adapted from scripts/build_graph.py and experiment_planning_service.py.
 def split_list(value):
     return [part.strip() for part in value.split(";") if part.strip()]
 
@@ -242,7 +242,7 @@ def build_node(row, *, source_ids, edges):
 
 
 # A06 — SQL, byte literals, raw strings, f-strings and adjacent literals.
-# Adapted from features/auditor/execution/attempt_ledger_storage.py. No actual database is opened here.
+# Adapted from attempt_ledger_storage.py. No actual database is opened here.
 SQL = """
 CREATE TABLE attempts (
     request_hash TEXT PRIMARY KEY,
