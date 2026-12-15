@@ -15,16 +15,16 @@ from pathlib import Path
 from typing import Callable
 
 from ..auditor_utils import HEX, ValidationError, digest, encode, require, utc
-from ..models.infrastructure import JournalConfiguration
-from ..models.receipts import MAX_RESULT_BYTES
+from ..models.infrastructure_model import JournalConfiguration
+from ..models.receipt_model import MAX_RESULT_BYTES
 from .journal_model import (
     JournalState,
-    batch_state,
+    get_batch_state,
     close_batch,
     index_state,
-    initial_state,
+    create_initial_state,
     is_terminal,
-    journal_state,
+    get_journal_state,
     verify_transition,
 )
 
@@ -405,10 +405,10 @@ class JournalStorage:
         after = self._activation_entry(directory, sha)
         batches = previous["batches"]
         require(not self._finalized(directory, previous_sha), "store_finalized")
-        stage = journal_state(previous, activation_present=bool(before))
+        stage = get_journal_state(previous, activation_present=bool(before))
         if self._finalized(directory, sha):
             require(candidate == previous and not after, "store_finalized_state")
-            journal_state(candidate, finalized=True)
+            get_journal_state(candidate, finalized=True)
             raw = self._run_git(directory, "show", sha + ":" + self._path("authorization.json"))
             replacements = self._inventory_replacements(
                 directory, previous_sha, previous, authorization=raw
@@ -531,7 +531,7 @@ class JournalStorage:
         # The independently pinned genesis is the trust boundary. Its earlier
         # Git ancestry is not journal history; verify every transition after it.
         base = self._read_state(directory, self.genesis)
-        require(base == initial_state(), "store_genesis_state")
+        require(base == create_initial_state(), "store_genesis_state")
         history = (
             self._run_git(
                 directory, "rev-list", "--first-parent", "--reverse", self.genesis + ".." + head
@@ -591,7 +591,7 @@ class JournalStorage:
                 )
                 require(
                     bool(state["batches"])
-                    and batch_state(state["batches"][-1]) is JournalState.CLAIMED
+                    and get_batch_state(state["batches"][-1]) is JournalState.CLAIMED
                     and state["batches"][-1]["claim"]["activation_sha"] == activation_sha
                     and state["batches"][-1]["claim"]["reservation_commit"] == expected,
                     "academic_claim_missing",
@@ -607,7 +607,7 @@ class JournalStorage:
             require(head == expected_head, "store_stale_head")
             require(
                 len(previous["batches"]) == 1
-                and journal_state(
+                and get_journal_state(
                     previous, activation_present=bool(self._activation_entry(directory, head))
                 )
                 is JournalState.RESERVED,
@@ -619,7 +619,7 @@ class JournalStorage:
             )
             return {"activation_sha": sha, "reservation_commit": head, "state_sha256": state_hash}
 
-    def _publish_transition(self, *, expected_head, publication_approved, build, message):
+    def publish_transition(self, *, expected_head, publication_approved, build, message):
         """
         Atomically publish a caller-validated domain transition and verify readback.
 
@@ -647,7 +647,7 @@ class JournalStorage:
                 None,
             )
 
-        _, sha, state_hash = self._publish_transition(
+        _, sha, state_hash = self.publish_transition(
             expected_head=expected_head,
             publication_approved=publication_approved,
             build=build,

@@ -11,12 +11,12 @@ import subprocess
 from pathlib import Path
 
 from ..auditor_utils import HEX, ValidationError, digest, encode, require
-from ..models.infrastructure import (
+from ..models.infrastructure_model import (
     MAX_CHECKOUT_GIT_TIMEOUT_SECONDS,
     ExecutionTrust,
     WorkflowIdentity,
 )
-from ..models.receipts import MAX_RESULT_BYTES
+from ..models.receipt_model import MAX_RESULT_BYTES
 
 
 def _observed_id(value):

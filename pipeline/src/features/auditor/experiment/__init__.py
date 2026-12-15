@@ -3,7 +3,7 @@
 from .experiment_authorization_service import (
     MAX_CONFIG_BYTES,
     ExperimentAuthorizationService,
-    activation_message,
+    build_activation_message,
     require_execution_context,
     require_profile_storage,
     require_reviewed_profile,
@@ -20,7 +20,7 @@ __all__ = [
     "ExperimentService",
     "LearningCommonsAdapter",
     "MAX_CONFIG_BYTES",
-    "activation_message",
+    "build_activation_message",
     "require_execution_context",
     "require_profile_storage",
     "require_reviewed_profile",

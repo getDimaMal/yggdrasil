@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..auditor_utils import HEX, digest, encode, require, utc
-from ..models.wire import FAILURES
+from ..models.wire_protocol import FAILURES
 
 # Internal fail-closed contention bound for the exclusive local ledger.
 # This is not a provider, experiment or deployment timing parameter.

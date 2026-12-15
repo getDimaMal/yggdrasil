@@ -1,8 +1,8 @@
 """Plan assembly and durable reservation validation for an explicitly selected experiment."""
 
 from ..auditor_utils import HEX, ID, encode, positive, require, utc
-from ..models.experiment import MAX_BATCH_REQUESTS
-from ..models.wire import REQUEST_LIMIT
+from ..models.experiment_model import MAX_BATCH_REQUESTS
+from ..models.wire_protocol import REQUEST_LIMIT
 
 
 class ExperimentPlanningService:
@@ -90,7 +90,7 @@ class ExperimentPlanningService:
         for p in prepared:
             require(p.scope == scope and scope in ("synthetic", profile.scope), "mixed_scope")
             require(
-                p.validator == self.experiment.validators().get(p.validator.id),
+                p.validator == self.experiment.get_validators().get(p.validator.id),
                 "validator_configuration",
             )
             request_limit = min(REQUEST_LIMIT, profile.policy.max_request_bytes)
@@ -145,7 +145,7 @@ class ExperimentPlanningService:
         self, prepared, *, activation_id, approval_ref, revision, expires_at, rights_ref
     ):
         prepared = tuple(prepared)
-        reservations = self.experiment.reservations(prepared)
+        reservations = self.experiment.build_reservations(prepared)
         policy = self.experiment.profile.policy
         return self.build_plan(
             activation_id=activation_id,

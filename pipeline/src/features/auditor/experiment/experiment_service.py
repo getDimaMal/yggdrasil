@@ -5,18 +5,18 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from ..auditor_utils import HEX, ValidationError, digest, encode, git_blob_digest, positive, require
-from ..models.experiment import (
+from ..models.experiment_model import (
     MAX_BATCH_REQUESTS,
     MIN_REQUEST_SPACING_SECONDS,
     PREPARATION_SCHEMA,
     PREPARATION_VERSION,
     ExperimentProfile,
 )
-from ..models.infrastructure import MAX_ATTEMPT_SECONDS
-from ..models.receipts import ReceiptContext
-from ..models.requests import PreparedRequest
-from ..models.wire import build_request
-from ..models.wire import normalize as normalize_response
+from ..models.infrastructure_model import MAX_ATTEMPT_SECONDS
+from ..models.receipt_model import ReceiptContext
+from ..models.request_model import PreparedRequest
+from ..models.wire_protocol import build_request
+from ..models.wire_protocol import normalize as normalize_response
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class ExperimentService:
         )
         for raw, pin in pins:
             require(git_blob_digest(raw) == pin, "profile_evidence_digest")
-        selected = self.tasks()
+        selected = self.get_tasks()
         all_tasks = {t["task_id"]: t for t in json.loads(profile.tasks_bytes)}
         require(
             bool(selected)
@@ -51,7 +51,7 @@ class ExperimentService:
         require(
             all(
                 n["source_version"] == profile.source_version
-                for n in self.method.descriptors(selected)[0].values()
+                for n in self.method.collect_descriptors(selected)[0].values()
             ),
             "profile_source_version",
         )
@@ -61,33 +61,33 @@ class ExperimentService:
             and 0 < profile.policy.spacing_seconds < profile.policy.max_batch_seconds,
             "profile_resource_policy",
         )
-        validators = self.validators()
+        validators = self.get_validators()
         require(
             len(validators) == len(self.profile.validators)
             and all(v.protocol_id == self.profile.protocol_id for v in validators.values()),
             "profile_validator_binding",
         )
-        self.method.validate_protocol(self.protocol()[0])
+        self.method.validate_protocol(self.get_protocol()[0])
         self.validate_plan()
 
-    def validators(self):
+    def get_validators(self):
         return MappingProxyType({v.id: v for v in self.profile.validators})
 
-    def protocol(self):
+    def get_protocol(self):
         return json.loads(self.profile.protocol_bytes), digest(self.profile.protocol_bytes)
 
-    def tasks(self):
+    def get_tasks(self):
         return json.loads(self.profile.selected_tasks_bytes)
 
     def prepare_synthetic(self, validator_id):
-        task_id, payload, primary, evidence = self.method.synthetic_payload()
+        task_id, payload, primary, evidence = self.method.build_synthetic_payload()
         return self.prepare(validator_id, task_id, payload, primary, evidence, "synthetic")
 
-    def decision_schema(self):
-        return self.protocol()[0]["response_format"]["json_schema"]["schema"]
+    def get_decision_schema(self):
+        return self.get_protocol()[0]["response_format"]["json_schema"]["schema"]
 
     def validate_decision(self, prepared, decision):
-        return self.method.validate_decision(prepared, decision, schema=self.decision_schema())
+        return self.method.validate_decision(prepared, decision, schema=self.get_decision_schema())
 
     def validate_live_decision(self, prepared, decision):
         self.validate_decision(prepared, decision)
@@ -104,17 +104,17 @@ class ExperimentService:
         return self.method.compare(
             prepared,
             records,
-            expected_validators=self.validators(),
-            schema=self.decision_schema(),
+            expected_validators=self.get_validators(),
+            schema=self.get_decision_schema(),
             protocol_id=self.profile.protocol_id,
         )
 
     def prepare(self, validator_id, task_id, payload, primary, evidence, scope):
-        validators = self.validators()
+        validators = self.get_validators()
         if validator_id not in validators or scope not in ("synthetic", self.profile.scope):
             raise ValidationError("unsupported_configuration")
         validator = validators[validator_id]
-        proto, protocol_sha = self.protocol()
+        proto, protocol_sha = self.get_protocol()
         raw = build_request(
             validator,
             proto["system_instructions"],
@@ -140,7 +140,7 @@ class ExperimentService:
         """Prepare a pinned research request offline; public-training routing is disabled."""
         if type(public_training) is not bool:
             raise ValidationError("public_training_policy")
-        task = next((t for t in self.tasks() if t["task_id"] == task_id), None)
+        task = next((t for t in self.get_tasks() if t["task_id"] == task_id), None)
         if task is None:
             raise ValidationError("task_outside_experiment")
         if public_training:
@@ -153,8 +153,8 @@ class ExperimentService:
         profile = self.profile
         policy = profile.policy
         report = json.loads(profile.preparation_bytes)
-        ids = [t["task_id"] for t in self.tasks()]
-        validators = self.validators()
+        ids = [t["task_id"] for t in self.get_tasks()]
+        validators = self.get_validators()
         require(
             isinstance(report, dict)
             and set(report)
@@ -179,7 +179,7 @@ class ExperimentService:
             and report["source_sha256"] == profile.source_sha256
             and report["task_ids"] == ids
             and type(report["descriptor_count"]) is int
-            and report["descriptor_count"] == len(self.method.descriptors(self.tasks())[0])
+            and report["descriptor_count"] == len(self.method.collect_descriptors(self.get_tasks())[0])
             and type(report["provider_calls"]) is int
             and report["provider_calls"] == 0
             and type(report["canonical_changes"]) is int
@@ -278,7 +278,7 @@ class ExperimentService:
         require(encode(report) == encode(frozen), "academic_reconstruction_mismatch")
         return frozen
 
-    def reservations(self, prepared):
+    def build_reservations(self, prepared):
         """Bind only exact frozen requests, not a live claim or authorization."""
         report = self.validate_plan()
         prepared = tuple(prepared)
@@ -292,8 +292,8 @@ class ExperimentService:
                 and p.scope == self.profile.scope
                 and p.source_sha256 == self.profile.source_sha256
                 and p.tasks_sha256 == self.profile.tasks_sha256
-                and p.validator == self.validators()[r["validator"]]
-                and p.protocol_sha256 == self.protocol()[1]
+                and p.validator == self.get_validators()[r["validator"]]
+                and p.protocol_sha256 == self.get_protocol()[1]
                 and p.payload_sha256 == r["payload_sha256"]
                 and p.identity["request_sha256"] == r["request_sha256"]
                 and len(p.body) == r["request_bytes"],
@@ -301,7 +301,7 @@ class ExperimentService:
             )
             # Rebuild from the pinned descriptions; the body alone is not authority.
             payload = json.loads(json.loads(p.body)["messages"][1]["content"])
-            descriptions = self.method.payload_descriptions(payload)
+            descriptions = self.method.extract_payload_descriptions(payload)
             require(
                 p == self.prepare_review(r["validator"], p.task_id, descriptions),
                 "academic_request_binding",
@@ -311,8 +311,8 @@ class ExperimentService:
         return reservations
 
     def _source_descriptions(self, source_stream, verify_node):
-        tasks = self.tasks()
-        nodes, groups = self.method.descriptors(tasks)
+        tasks = self.get_tasks()
+        nodes, groups = self.method.collect_descriptors(tasks)
         found = {}
 
         def consume(row):
@@ -336,7 +336,7 @@ class ExperimentService:
             source_stream, verify_node
         )
         self.validate_plan()
-        selected = list(self.validators())
+        selected = list(self.get_validators())
         prepared = []
         rows = []
         policy = self.profile.policy
@@ -371,18 +371,18 @@ class ExperimentService:
             "execution_authorized": False,
         }
         self.verify_reconstruction(report)
-        self.reservations(prepared)
+        self.build_reservations(prepared)
         return report, tuple(prepared)
 
-    def receipt_contexts(self):
-        tasks = {t["task_id"]: t for t in self.tasks()}
-        protocol_hash = self.protocol()[1]
+    def build_receipt_contexts(self):
+        tasks = {t["task_id"]: t for t in self.get_tasks()}
+        protocol_hash = self.get_protocol()[1]
         views = {}
         attempts = []
         for row in self.validate_plan()["requests"]:
-            p = self.validators()[row["validator"]]
+            p = self.get_validators()[row["validator"]]
             task = tasks[row["task_id"]]
-            primary, ids = self.method.evidence_ids(task)
+            primary, ids = self.method.get_evidence_ids(task)
             identity = {
                 "protocol_id": self.profile.protocol_id,
                 "protocol_sha256": protocol_hash,
@@ -402,6 +402,6 @@ class ExperimentService:
 
     def validate_identity(self, i):
         """A production journal may contain only the exact pinned request identities."""
-        views, _ = self.receipt_contexts()
+        views, _ = self.build_receipt_contexts()
         view = views.get(i["request_sha256"])
         require(view is not None and i == view.identity, "journal_profile_request")

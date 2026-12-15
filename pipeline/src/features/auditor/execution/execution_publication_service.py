@@ -3,8 +3,8 @@
 from datetime import datetime, timezone
 
 from ..auditor_utils import HEX, digest, encode, require, utc
-from ..models.receipts import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
-from ..models.wire import receipt_usage_counts
+from ..models.receipt_model import MAX_RESULT_BYTES, validate_receipt, validate_result_schema
+from ..models.wire_protocol import extract_receipt_usage
 from .github_adapter import decode_receipt_lines, encode_receipt_lines
 
 
@@ -26,7 +26,7 @@ def _validate_bundle(bundle, batch, claim_commit, *, experiment, academic_prepar
         validate_decision=experiment.validate_live_decision
         if live
         else experiment.validate_decision,
-        usage_counts=receipt_usage_counts,
+        usage_counts=extract_receipt_usage,
         expected_count=policy.max_requests,
         ordered=True,
         allow_initial_not_run=True,
@@ -36,7 +36,7 @@ def _validate_bundle(bundle, batch, claim_commit, *, experiment, academic_prepar
 
 
 def validate_rehearsal_bundle(bundle, batch, claim_commit, *, experiment):
-    views, expected = experiment.receipt_contexts()
+    views, expected = experiment.build_receipt_contexts()
     require(batch["attempts"] == expected, "academic_result_frozen_set")
     return _validate_bundle(
         bundle, batch, claim_commit, academic_prepared=views, experiment=experiment
@@ -44,7 +44,7 @@ def validate_rehearsal_bundle(bundle, batch, claim_commit, *, experiment):
 
 
 def validate_runner_bundle(bundle, batch, claim_commit, *, experiment):
-    views, expected = experiment.receipt_contexts()
+    views, expected = experiment.build_receipt_contexts()
     require(batch["attempts"] == expected, "academic_result_frozen_set")
     return _validate_bundle(
         bundle, batch, claim_commit, academic_prepared=views, live=True, experiment=experiment

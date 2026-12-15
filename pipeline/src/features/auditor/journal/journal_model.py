@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from ..auditor_utils import HEX, ID, digest, encode, positive, require, utc
-from ..models.experiment import MAX_BATCH_REQUESTS
+from ..models.experiment_model import MAX_BATCH_REQUESTS
 
 SCHEMA = "reservation-journal"
 VERSION = 2
@@ -113,12 +113,12 @@ def validate_batch_plan_schema(plan):
     return plan
 
 
-def initial_state():
+def create_initial_state():
     """Only for explicit first-time initialization, never missing-state recovery."""
     return {"schema": SCHEMA, "version": VERSION, "batches": []}
 
 
-def semantic_key(i):
+def _build_semantic_key(i):
     # Exclude activation ID, revision and transport/request parameters so
     # changing those cannot silently repeat an already reserved comparison.
     return digest(
@@ -160,7 +160,7 @@ class JournalState(Enum):
     FINALIZED = "finalized"
 
 
-def batch_state(batch):
+def get_batch_state(batch):
     """Classify a batch after its snapshot has passed index_state."""
     if "result" in batch:
         return JournalState.RESULT_RECORDED
@@ -171,10 +171,10 @@ def batch_state(batch):
     return JournalState.RESERVED
 
 
-def journal_state(state, *, activation_present=False, finalized=False):
+def get_journal_state(state, *, activation_present=False, finalized=False):
     """Project validated journal data and verified Git facts, not execution authority."""
     batches = state["batches"]
-    current = batch_state(batches[-1]) if batches else JournalState.UNRESERVED
+    current = get_batch_state(batches[-1]) if batches else JournalState.UNRESERVED
     if finalized:
         require(
             len(batches) == 1 and is_terminal(batches[0]) and not activation_present,
@@ -187,7 +187,7 @@ def journal_state(state, *, activation_present=False, finalized=False):
 
 
 def is_terminal(batch):
-    return batch_state(batch) in {JournalState.RESULT_RECORDED, JournalState.CLOSED}
+    return get_batch_state(batch) in {JournalState.RESULT_RECORDED, JournalState.CLOSED}
 
 
 def index_state(state, *, identity_check):
@@ -339,7 +339,7 @@ def index_state(state, *, identity_check):
             i = attempt["identity"]
             validate_identity_shape(i)
             identity_check(i)
-            key = semantic_key(i)
+            key = _build_semantic_key(i)
             require(
                 i["request_sha256"] not in requests and key not in semantic,
                 "cross_activation_duplicate",
@@ -441,7 +441,7 @@ def append_validated_plan(previous, plan, *, identity_check, now=None):
         validate_identity_shape(i)
         identity_check(i)
         require(
-            i["request_sha256"] not in requests and semantic_key(i) not in semantic,
+            i["request_sha256"] not in requests and _build_semantic_key(i) not in semantic,
             "cross_activation_duplicate",
         )
     # Replay diagnostics remain precise; a different request still cannot
@@ -475,7 +475,7 @@ def claim_batch(previous, *, binding, nonce, identity_check, now=None, observati
         "claim_binding",
     )
     batch = previous["batches"][-1]
-    require(batch_state(batch) is JournalState.RESERVED, "claim_already_consumed")
+    require(get_batch_state(batch) is JournalState.RESERVED, "claim_already_consumed")
     require(binding["plan_sha256"] == batch["plan_sha256"], "claim_plan")
     now = datetime.now(timezone.utc) if now is None else utc(now)
     result = json.loads(encode(previous))
@@ -511,7 +511,7 @@ def close_batch(previous, *, reason, identity_check, now=None, observation=None)
 def require_claimed_batch(state):
     """Select the batch eligible for recording a result, not a grant of authority."""
     require(bool(state["batches"]), "result_claim")
-    require(journal_state(state) is JournalState.CLAIMED, "result_already_finalized")
+    require(get_journal_state(state) is JournalState.CLAIMED, "result_already_finalized")
     return state["batches"][-1]
 
 
@@ -530,8 +530,8 @@ def verify_transition(previous, candidate, *, identity_check, previous_commit=No
     index_state(previous, identity_check=identity_check)
     index_state(candidate, identity_check=identity_check)
     a, b = previous["batches"], candidate["batches"]
-    before = journal_state(previous)
-    after = journal_state(candidate)
+    before = get_journal_state(previous)
+    after = get_journal_state(candidate)
     if len(b) == len(a) + 1:
         require(
             (not a or is_terminal(a[-1]))

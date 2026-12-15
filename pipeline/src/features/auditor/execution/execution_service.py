@@ -9,8 +9,8 @@ import math
 from datetime import datetime, timezone
 
 from ..auditor_utils import ValidationError, digest, encode, require, utc
-from ..models.infrastructure import TransportPolicy
-from ..models.wire import FAILURES, failure, receipt_usage_counts
+from ..models.infrastructure_model import TransportPolicy
+from ..models.wire_protocol import FAILURES, build_failure, extract_receipt_usage
 from .attempt_ledger_storage import AttemptLedgerStorage
 
 # Conservative spacing from completion, not start, avoids overlapping
@@ -30,13 +30,13 @@ def _execute_attempt(ledger, prepared, *, post, experiment):
         record = experiment.normalize(prepared, raw)
     except ValidationError as exc:
         code = str(exc)
-        record = failure(
+        record = build_failure(
             prepared, code if code in FAILURES - {"not_run"} else "transport_unknown_outcome"
         )
     except Exception:
-        record = failure(prepared, "transport_unknown_outcome")
+        record = build_failure(prepared, "transport_unknown_outcome")
     usage = record.get("usage")
-    counts = receipt_usage_counts(prepared, usage) if usage is not None else None
+    counts = extract_receipt_usage(prepared, usage) if usage is not None else None
     ledger.finish(
         h, status=record["status"], usage=counts, response_sha256=record.get("response_sha256")
     )
@@ -55,7 +55,7 @@ def _execute_prepared(ledger, prepared, *, post, experiment, before_attempt, aft
         after_attempt()
         if record["status"] != "provisional" or exceeded:
             break
-    records.extend(failure(p, "not_run") for p in prepared[len(records) :])
+    records.extend(build_failure(p, "not_run") for p in prepared[len(records) :])
     return records
 
 

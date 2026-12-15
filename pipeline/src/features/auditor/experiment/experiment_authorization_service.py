@@ -8,7 +8,7 @@ import json
 from datetime import datetime, timezone
 
 from ..auditor_utils import HEX, ID, digest, encode, require, utc
-from ..models.infrastructure import (
+from ..models.infrastructure_model import (
     ExecutionContext,
     ExecutionTrust,
     JournalConfiguration,
@@ -75,7 +75,7 @@ def _validate_owner_approval_schema(record, *, expected_profile_blob):
 MAX_CONFIG_BYTES = 32_768
 
 
-def activation_message(plan, reservation_commit):
+def build_activation_message(plan, reservation_commit):
     return (
         "Authorize auditor batch "
         + plan["activation_id"]
@@ -172,7 +172,7 @@ class ExperimentAuthorizationService:
             and len({plan["revision"], reservation_commit, activation_sha}) == 3,
             "gate_revision",
         )
-        require(event["message"] == activation_message(plan, reservation_commit), "gate_message")
+        require(event["message"] == build_activation_message(plan, reservation_commit), "gate_message")
         head, state = journal_snapshot
         require(head == reservation_commit, "gate_journal_head")
         self._planning.index_state(state)
@@ -252,10 +252,10 @@ class ExperimentAuthorizationService:
         )
         return record
 
-    def plan_from_approval(self, record, *, identity, now=None):
+    def build_plan_from_approval(self, record, *, identity, now=None):
         policy = self._planning.experiment.profile.policy
         self.validate_approval(record, identity=identity, now=now)
-        _, attempts = self._planning.experiment.receipt_contexts()
+        _, attempts = self._planning.experiment.build_receipt_contexts()
         # Bind the complete validated current record, including its schema/version.
         return {
             "schema": self._planning.plan_schema,
@@ -276,7 +276,7 @@ class ExperimentAuthorizationService:
             "attempts": attempts,
         }
 
-    def live_activation(self, record, reservation_commit, *, identity, now=None):
+    def build_activation(self, record, reservation_commit, *, identity, now=None):
         require(
             isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
             "academic_reservation_head",
@@ -284,7 +284,7 @@ class ExperimentAuthorizationService:
         return encode(
             {
                 "approval": record,
-                "plan": self.plan_from_approval(record, identity=identity, now=now),
+                "plan": self.build_plan_from_approval(record, identity=identity, now=now),
                 "reservation_commit": reservation_commit,
             }
         )
@@ -303,7 +303,7 @@ class ExperimentAuthorizationService:
             isinstance(obj, dict) and set(obj) == {"approval", "plan", "reservation_commit"},
             "academic_activation_config",
         )
-        plan = self.plan_from_approval(obj["approval"], identity=identity, now=batch["reserved_at"])
+        plan = self.build_plan_from_approval(obj["approval"], identity=identity, now=batch["reserved_at"])
         require(
             isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
             "academic_reservation_head",
@@ -327,7 +327,7 @@ class ExperimentAuthorizationService:
             and encode(plan["attempts"]) == encode(batch["attempts"]),
             "gate_reservation_binding",
         )
-        return activation_message(plan, reservation_commit)
+        return build_activation_message(plan, reservation_commit)
 
     def verify_activation(
         self,
@@ -356,7 +356,7 @@ class ExperimentAuthorizationService:
         require_reviewed_profile(self._planning.experiment, deployment)
         reservation = snapshot[0]
         require(
-            encode(plan) == encode(self.plan_from_approval(approval, identity=identity, now=now)),
+            encode(plan) == encode(self.build_plan_from_approval(approval, identity=identity, now=now)),
             "owner_approval_plan",
         )
         require(
@@ -382,7 +382,7 @@ class ExperimentAuthorizationService:
             head=head,
             parents=parents,
             message=message,
-            expected_message=activation_message(plan, reservation),
+            expected_message=build_activation_message(plan, reservation),
             identity=identity,
             deployment=deployment,
         )

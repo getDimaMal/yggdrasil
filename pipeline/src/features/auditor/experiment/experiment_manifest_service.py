@@ -5,8 +5,8 @@ import re
 from pathlib import PurePosixPath
 
 from ..auditor_utils import HEX, ID, ValidationError, digest, encode, git_blob_digest, require
-from ..models.catalog import parse_catalog, resolve_validator
-from ..models.experiment import (
+from ..models.catalog_model import parse_catalog, resolve_validator
+from ..models.experiment_model import (
     PREPARATION_SCHEMA,
     PREPARATION_VERSION,
     PROFILE_SCHEMA,
@@ -14,7 +14,7 @@ from ..models.experiment import (
     ExecutionPolicy,
     ExperimentProfile,
 )
-from ..models.infrastructure import (
+from ..models.infrastructure_model import (
     INFRASTRUCTURE_SCHEMA,
     INFRASTRUCTURE_VERSION,
     ExecutionTrust,

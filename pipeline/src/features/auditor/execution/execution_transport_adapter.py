@@ -11,14 +11,14 @@ import tempfile
 from pathlib import Path
 
 from ..auditor_utils import ValidationError, require
-from ..models.catalog import parse_catalog
-from ..models.experiment import ExecutionPolicy
-from ..models.infrastructure import (
+from ..models.catalog_model import parse_catalog
+from ..models.experiment_model import ExecutionPolicy
+from ..models.infrastructure_model import (
     CURL_VERSION_TIMEOUT_SECONDS,
     PROCESS_EXIT_GRACE_SECONDS,
     TransportPolicy,
 )
-from ..models.wire import REQUEST_LIMIT, RESPONSE_LIMIT
+from ..models.wire_protocol import REQUEST_LIMIT, RESPONSE_LIMIT
 
 CURL = "/usr/bin/curl"
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}

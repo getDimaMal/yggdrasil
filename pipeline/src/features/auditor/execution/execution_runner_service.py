@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..auditor_utils import ValidationError, encode, require, utc
-from ..models.infrastructure import ExecutionContext, RuntimePolicy
-from ..models.receipts import result_envelope
+from ..models.infrastructure_model import ExecutionContext, RuntimePolicy
+from ..models.receipt_model import build_result_envelope
 from .execution_publication_service import encode_runner_receipt
 from .execution_transport_adapter import KEY_PATTERN, ExecutionTransportAdapter
 
@@ -174,7 +174,7 @@ class ExecutionRunnerService:
         )
         self._review_profile(self._experiment, deployment)
         approved = {}
-        validators = self._experiment.validators()
+        validators = self._experiment.get_validators()
         for p in prepared:
             v = validators.get(p.validator.id)
             require(p.validator == v, "active_validator_configuration")
@@ -200,7 +200,7 @@ class ExecutionRunnerService:
             "academic_activation_config",
         )
         approval = obj["approval"]
-        plan = self._authorization.plan_from_approval(approval, identity=identity)
+        plan = self._authorization.build_plan_from_approval(approval, identity=identity)
         require(plan["revision"] == context.reviewed_revision, "execution_revision")
         require(encode(plan) == encode(obj["plan"]), "owner_approval_plan")
         event = read_event(env["GITHUB_EVENT_PATH"])
@@ -305,7 +305,7 @@ class ExecutionRunnerService:
                 transport=context.runtime.transport,
             )
         with _phase("receipt", diagnose):
-            bundle = result_envelope(result)
+            bundle = build_result_envelope(result)
             for line in encode_runner_receipt(
                 bundle, after[1]["batches"][-1], after[0], experiment=self._experiment
             ):
