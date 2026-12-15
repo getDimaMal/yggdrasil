@@ -66,7 +66,7 @@ npm run build
 npm run preview
 ```
 
-Run all Python tests from the repository root with `python -m pytest` (Python 3.12 and Git with SHA-256 support are required for the pipeline suite). Run `python -m pytest --collect-only -q` to inspect discovery. The shared configuration in `pyproject.toml` preserves colocated tests and existing `unittest.TestCase` classes.
+Run all Python tests from the repository root with `python -m pytest` (Python 3.12 and Git with SHA-256 support are required for the pipeline suite). Run `python -m pytest --collect-only -q` to inspect discovery. The shared configuration in `pyproject.toml` discovers colocated native pytest tests. Prefer plain test functions, assertions, `pytest.raises`, named fixtures and parametrization; use native subtests for generated cases and classes only for justified shared context. `unittest.mock` remains supported.
 
 Regenerate the JSON after changing the input CSV. Vite consumes `knowledge/graph.json` directly and includes it as a static asset in `web/dist/`. The generated file is also available to agents in `knowledge/`.
 

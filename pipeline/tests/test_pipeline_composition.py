@@ -1,6 +1,5 @@
 import json
 import tempfile
-import unittest
 from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
@@ -34,29 +33,27 @@ from pipeline_composition import (
 from pipeline_composition import compose_journal as configured_store
 
 
-class TestComposeContext(unittest.TestCase):
-    def test_binds_reviewed_workflow_and_journal(self):
-        context = compose_context(deployment=DEPLOYMENT, reviewed_revision="a" * 64)
-        self.assertEqual(
-            context, ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
-        )
-        store = configured_store(context=context, experiment=EXPERIMENT)
-        altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id + 1))
-        with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
-            configured_store(context=altered, experiment=EXPERIMENT)
-        with self.assertRaisesRegex(ValidationError, "execution_workflow_binding"):
-            compose_auditor(store, context=altered, experiment=EXPERIMENT)
-        altered_runtime = replace(context, runtime=replace(RUNTIME, claim_poll_seconds=2))
-        with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
-            configured_store(context=altered_runtime, experiment=EXPERIMENT)
-        with self.assertRaisesRegex(ValidationError, "execution_runtime_binding"):
-            compose_auditor(store, context=altered_runtime, experiment=EXPERIMENT)
+def test_binds_reviewed_workflow_and_journal():
+    context = compose_context(deployment=DEPLOYMENT, reviewed_revision="a" * 64)
+    assert context == ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+    store = configured_store(context=context, experiment=EXPERIMENT)
+    altered = replace(context, identity=replace(IDENTITY, workflow_id=IDENTITY.workflow_id + 1))
+    with pytest.raises(ValidationError, match="execution_workflow_binding"):
+        configured_store(context=altered, experiment=EXPERIMENT)
+    with pytest.raises(ValidationError, match="execution_workflow_binding"):
+        compose_auditor(store, context=altered, experiment=EXPERIMENT)
+    altered_runtime = replace(context, runtime=replace(RUNTIME, claim_poll_seconds=2))
+    with pytest.raises(ValidationError, match="execution_runtime_binding"):
+        configured_store(context=altered_runtime, experiment=EXPERIMENT)
+    with pytest.raises(ValidationError, match="execution_runtime_binding"):
+        compose_auditor(store, context=altered_runtime, experiment=EXPERIMENT)
 
 
-class TestComposeExperiment(unittest.TestCase):
-    def setUp(self):
+class TestComposeExperiment:
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
+        request.addfinalizer(directory.cleanup)
         self.root = Path(directory.name)
         self.fixture = ProfileFixture(self.root)
         self.entry = self.fixture.entry
@@ -72,23 +69,21 @@ class TestComposeExperiment(unittest.TestCase):
     def test_requires_exact_profile_pin(self):
         path = self.entry["profile"]
         pin = self.entry["git_blob_sha256"]
-        self.assertEqual(self.compose(path, pin), self.fixture.experiment)
-        with self.assertRaisesRegex(ValidationError, "profile_digest"):
+        assert self.compose(path, pin) == self.fixture.experiment
+        with pytest.raises(ValidationError, match="profile_digest"):
             self.compose(path, "0" * 64)
 
     def test_does_not_require_completed_results(self):
         path = self.entry["profile"]
         doc = json.loads((self.root / path).read_bytes())
         expected = {path, *(ref["path"] for ref in doc["inputs"].values())}
-        self.assertEqual(
-            {p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()},
-            expected,
-        )
+        actual = {p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()}
+        assert actual == expected
         experiment = self.compose(path, self.entry["git_blob_sha256"])
-        self.assertIsInstance(experiment.profile, ExperimentProfile)
-        self.assertEqual(experiment, self.fixture.experiment)
+        assert isinstance(experiment.profile, ExperimentProfile)
+        assert experiment == self.fixture.experiment
 
-    def test_selects_another_explicitly_reviewed_profile(self):
+    def test_selects_another_explicitly_reviewed_profile(self, subtests):
         original_path = self.entry["profile"]
         original_pin = self.entry["git_blob_sha256"]
         original = self.fixture.experiment
@@ -97,22 +92,20 @@ class TestComposeExperiment(unittest.TestCase):
         raw = encode(doc)
         other_pin = blob(raw)
         for path in (original_path, str(Path(original_path).with_name("another-profile.json"))):
-            with self.subTest(path=path):
+            with subtests.test(path=path):
                 (self.root / path).write_bytes(raw)
-                with self.assertRaisesRegex(ValidationError, "profile_digest"):
+                with pytest.raises(ValidationError, match="profile_digest"):
                     self.compose(path, original_pin)
                 other = self.compose(path, other_pin)
-                self.assertEqual(other.profile.experiment_id, "another-experiment-fixture")
-                self.assertEqual(other.build_receipt_contexts(), original.build_receipt_contexts())
-        self.assertEqual(
-            compose_experiment(
-                profile_path=PROFILE_PATH,
-                expected_blob=PROFILE_BLOB,
-                repository_root=PROFILE_ROOT,
-                method=academic_alignment,
-            ),
-            EXPERIMENT,
+                assert other.profile.experiment_id == "another-experiment-fixture"
+                assert other.build_receipt_contexts() == original.build_receipt_contexts()
+        experiment = compose_experiment(
+            profile_path=PROFILE_PATH,
+            expected_blob=PROFILE_BLOB,
+            repository_root=PROFILE_ROOT,
+            method=academic_alignment,
         )
+        assert experiment == EXPERIMENT
 
 
 def test_compose_experiment_rejects_invalid_repository_root():
@@ -125,56 +118,57 @@ def test_compose_experiment_rejects_invalid_repository_root():
         )
 
 
-class TestComposeAuditor(unittest.TestCase):
-    def test_init_requires_reviewed_journal_checks(self):
-        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
-        store = configured_store(context=context, experiment=EXPERIMENT)
-        service = compose_auditor(store, context=context, experiment=EXPERIMENT)
-        self.assertIs(type(service), AuditorService)
-        self.assertIs(service.store, store)
-        modified = replace(store.checks, activation=lambda *args, **kwargs: {})
-        with self.assertRaisesRegex(ValidationError, "controller_store"):
-            compose_auditor(
-                JournalStorage(checks=modified, configuration=STORAGE),
-                context=context,
-                experiment=EXPERIMENT,
-            )
-
-    def test_init_reuses_composed_planning_for_authorization(self):
-        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
-        store = configured_store(context=context, experiment=EXPERIMENT)
-        with patch(
-            "features.auditor.auditor_service.compose_planning", wraps=compose_planning
-        ) as build:
-            service = compose_auditor(store, context=context, experiment=EXPERIMENT)
-        build.assert_called_once_with(EXPERIMENT)
-        self.assertIs(service.authorization._planning, service.planning)
-
-    def test_init_rejects_modified_execution_policy(self):
-        from features.auditor.experiment import ExperimentService
-        from features.auditor.tests.fixtures import EXPERIMENT
-        from pipeline_composition import compose_journal
-
-        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
-        reviewed = EXPERIMENT
-        changed = replace(
-            reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62)
+def test_init_requires_reviewed_journal_checks():
+    context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+    store = configured_store(context=context, experiment=EXPERIMENT)
+    service = compose_auditor(store, context=context, experiment=EXPERIMENT)
+    assert type(service) is AuditorService
+    assert service.store is store
+    modified = replace(store.checks, activation=lambda *args, **kwargs: {})
+    with pytest.raises(ValidationError, match="controller_store"):
+        compose_auditor(
+            JournalStorage(checks=modified, configuration=STORAGE),
+            context=context,
+            experiment=EXPERIMENT,
         )
-        unreviewed = ExperimentService(changed, reviewed.method)
-        with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
-            compose_journal(context=context, experiment=unreviewed)
-        store = compose_journal(context=context, experiment=reviewed)
-        with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
-            compose_auditor(store, context=context, experiment=unreviewed)
 
-    def test_init_requires_explicit_context(self):
-        with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
-            compose_auditor(None, experiment=EXPERIMENT)
 
-    def test_init_requires_explicit_experiment(self):
-        context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
-        with self.assertRaisesRegex(ValidationError, "execution_experiment_missing"):
-            compose_auditor(None, context=context)
+def test_init_reuses_composed_planning_for_authorization():
+    context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+    store = configured_store(context=context, experiment=EXPERIMENT)
+    with patch(
+        "features.auditor.auditor_service.compose_planning", wraps=compose_planning
+    ) as build:
+        service = compose_auditor(store, context=context, experiment=EXPERIMENT)
+    build.assert_called_once_with(EXPERIMENT)
+    assert service.authorization._planning is service.planning
+
+
+def test_init_rejects_modified_execution_policy():
+    from features.auditor.experiment import ExperimentService
+    from features.auditor.tests.fixtures import EXPERIMENT
+    from pipeline_composition import compose_journal
+
+    context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+    reviewed = EXPERIMENT
+    changed = replace(reviewed.profile, policy=replace(reviewed.profile.policy, spacing_seconds=62))
+    unreviewed = ExperimentService(changed, reviewed.method)
+    with pytest.raises(ValidationError, match="execution_profile_binding"):
+        compose_journal(context=context, experiment=unreviewed)
+    store = compose_journal(context=context, experiment=reviewed)
+    with pytest.raises(ValidationError, match="execution_profile_binding"):
+        compose_auditor(store, context=context, experiment=unreviewed)
+
+
+def test_init_requires_explicit_context():
+    with pytest.raises(ValidationError, match="execution_context_missing"):
+        compose_auditor(None, experiment=EXPERIMENT)
+
+
+def test_init_requires_explicit_experiment():
+    context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
+    with pytest.raises(ValidationError, match="execution_experiment_missing"):
+        compose_auditor(None, context=context)
 
 
 @pytest.mark.parametrize(
@@ -193,10 +187,11 @@ def test_owner_rejects_unreviewed_inventory_dependencies(changes):
         )
 
 
-class TestComposeJournal(unittest.TestCase):
-    def setUp(self):
+class TestComposeJournal:
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
+        request.addfinalizer(directory.cleanup)
         self.root = Path(directory.name)
         self.fixture = ProfileFixture(self.root)
         self.entry = self.fixture.entry
@@ -204,21 +199,21 @@ class TestComposeJournal(unittest.TestCase):
         self.profile = self.experiment.profile
 
     def test_rejects_other_journal(self):
-        with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
+        with pytest.raises(ValidationError, match="execution_identity_missing"):
             compose_journal_checks(self.experiment)
-        with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
+        with pytest.raises(ValidationError, match="execution_storage_profile"):
             configured_store(
                 context=ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME),
                 experiment=self.experiment,
             )
         bound = replace(STORAGE, profile_blob=self.profile.profile_blob)
-        with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
+        with pytest.raises(ValidationError, match="execution_context_missing"):
             configured_store(experiment=self.experiment)
         # Merely editing a configuration object cannot replace the independent pin.
-        with self.assertRaisesRegex(ValidationError, "execution_storage_binding"):
+        with pytest.raises(ValidationError, match="execution_storage_binding"):
             ExecutionContext(IDENTITY, bound, "a" * 64, DEPLOYMENT, RUNTIME)
 
-    def test_binds_profile_and_independent_review(self):
+    def test_binds_profile_and_independent_review(self, subtests):
         from features.auditor.auditor_utils import encode
 
         raw = encode(
@@ -250,18 +245,18 @@ class TestComposeJournal(unittest.TestCase):
         # Composition does not contact the remote or authorize inference.
         store = configured_store(experiment=self.experiment, context=context)
         owner = compose_auditor(store, context=context, experiment=self.experiment)
-        self.assertIs(owner.store, store)
+        assert owner.store is store
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f" * 64))
-        with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
+        with pytest.raises(ValidationError, match="execution_storage_profile"):
             compose_auditor(store, context=context, experiment=other)
         _, attempts = self.experiment.build_receipt_contexts()
         identity = attempts[0]["identity"]
         store.checks.identity(identity)
         for key in ("request_sha256", "payload_sha256", "source_sha256", "tasks_sha256"):
             with (
-                self.subTest(key=key),
-                self.assertRaisesRegex(ValidationError, "journal_profile_request"),
+                subtests.test(key=key),
+                pytest.raises(ValidationError, match="journal_profile_request"),
             ):
                 store.checks.identity(dict(identity, **{key: "0" * 64}))
-        with self.assertRaisesRegex(ValidationError, "result_schema"):
+        with pytest.raises(ValidationError, match="result_schema"):
             store.checks.result({"mode": "mock"}, {}, "a" * 64)

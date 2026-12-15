@@ -1,22 +1,23 @@
 import tempfile
-import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.execution.execution_service import ExecutionService
 from features.auditor.tests.fixtures import EXPERIMENT, RUNTIME, envelope
 from pipeline_composition import compose_planning
 
 
-class TestVerifyPlan(unittest.TestCase):
-    def setUp(self):
+class TestVerifyPlan:
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        request.addfinalizer(self.tmp.cleanup)
 
     def plan(self, ps, caps=None, *, tokens=10000):
         totals = {}
@@ -48,14 +49,15 @@ class TestVerifyPlan(unittest.TestCase):
             get_validators=EXPERIMENT.get_validators,
             build_reservations=lambda prepared: {p.identity["request_sha256"]: 10000},
         )
-        with self.assertRaisesRegex(ValidationError, "academic_transport_budget"):
+        with pytest.raises(ValidationError, match="academic_transport_budget"):
             ExecutionService(fixture, compose_planning(fixture)).verify_plan(plan, [p])
 
 
-class TestExecuteBatch(unittest.TestCase):
-    def setUp(self):
+class TestExecuteBatch:
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        request.addfinalizer(self.tmp.cleanup)
         self.prepared = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.reservations = {p.identity["request_sha256"]: 8000 for p in self.prepared}
         n = len(self.prepared)
@@ -117,39 +119,33 @@ class TestExecuteBatch(unittest.TestCase):
 
     def test_orders_and_spaces_fake_transport_requests(self):
         result = self.execute()
-        self.assertEqual(
-            self.calls, [a["identity"]["request_sha256"] for a in self.plan["attempts"]]
-        )
-        self.assertEqual(self.waits, [self.experiment.profile.policy.spacing_seconds] * 2)
-        self.assertEqual([r["status"] for r in result["records"]], ["provisional"] * 3)
-        self.assertEqual(result["mode"], "rehearsal")
-        with self.assertRaises(FileExistsError):
+        assert self.calls == [a["identity"]["request_sha256"] for a in self.plan["attempts"]]
+        assert self.waits == [self.experiment.profile.policy.spacing_seconds] * 2
+        assert [r["status"] for r in result["records"]] == ["provisional"] * 3
+        assert result["mode"] == "rehearsal"
+        with pytest.raises(FileExistsError):
             self.execute()
-        self.assertEqual(len(self.calls), 3)
+        assert len(self.calls) == 3
 
     def test_stops_on_short_wait(self):
         result = self.execute(fault="short_wait")
-        self.assertEqual(len(self.calls), 1)
-        self.assertEqual(self.waits, [self.experiment.profile.policy.spacing_seconds])
-        self.assertEqual(
-            [r["status"] for r in result["records"]], ["provisional", "not_run", "not_run"]
-        )
+        assert len(self.calls) == 1
+        assert self.waits == [self.experiment.profile.policy.spacing_seconds]
+        assert [r["status"] for r in result["records"]] == ["provisional", "not_run", "not_run"]
 
-    def test_stops_on_unknown_invalid_or_overrun(self):
+    def test_stops_on_unknown_invalid_or_overrun(self, subtests):
         for fault, status in (
             ("unknown", "transport_unknown_outcome"),
             ("invalid", "invalid_response"),
             ("overrun", "provisional"),
         ):
-            with self.subTest(fault=fault):
+            with subtests.test(fault=fault):
                 self.calls.clear()
                 self.waits.clear()
                 self.clock = 0
                 (Path(self.tmp.name) / "batch.sqlite3").unlink(missing_ok=True)
                 result = self.execute(fault=fault)
-                self.assertEqual(len(self.calls), 1)
-                self.assertEqual(self.waits, [])
-                self.assertEqual(
-                    [r["status"] for r in result["records"]], [status, "not_run", "not_run"]
-                )
-                self.assertEqual(result["canonical_changes"], 0)
+                assert len(self.calls) == 1
+                assert self.waits == []
+                assert [r["status"] for r in result["records"]] == [status, "not_run", "not_run"]
+                assert result["canonical_changes"] == 0
