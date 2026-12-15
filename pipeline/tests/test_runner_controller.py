@@ -21,6 +21,7 @@ class TestMain(unittest.TestCase):
 class TestReadActivation(unittest.TestCase):
     def test_rejects_symlink_and_oversized_input(self):
         import tempfile
+
         from features.auditor.experiment import MAX_CONFIG_BYTES
         from runner_controller import read_activation
 

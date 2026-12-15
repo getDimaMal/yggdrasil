@@ -270,6 +270,7 @@ class TestValidateBatchPlanSchema(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "journal_identity"):
             index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
 
+
 def test_lifecycle_is_derived_from_existing_evidence():
     fixture = ExecutionFixture()
     planning = compose_planning(EXPERIMENT)

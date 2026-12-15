@@ -535,7 +535,11 @@ def verify_transition(previous, candidate, *, identity_check, previous_commit=No
         require(
             previous_commit is not None and HEX.fullmatch(previous_commit), "closure_parent_binding"
         )
-    elif before is JournalState.CLAIMED and after is JournalState.RESULT_RECORDED and len(b) == len(a):
+    elif (
+        before is JournalState.CLAIMED
+        and after is JournalState.RESULT_RECORDED
+        and len(b) == len(a)
+    ):
         require(
             encode(b[:-1]) == encode(a[:-1])
             and encode({k: v for k, v in b[-1].items() if k != "result"}) == encode(a[-1]),
