@@ -67,7 +67,11 @@ class TestBuildRequest(unittest.TestCase):
 
     def test_wire_contract_is_independent_of_provider_id(self):
         from features.auditor.auditor_utils import encode
-        from features.auditor.models.wire_protocol import build_request, normalize, extract_receipt_usage
+        from features.auditor.models.wire_protocol import (
+            build_request,
+            extract_receipt_usage,
+            normalize,
+        )
         from features.auditor.tests.fixtures import envelope
 
         for p in (
@@ -114,7 +118,9 @@ class TestBuildRequest(unittest.TestCase):
 
 class TestNormalize(unittest.TestCase):
     def setUp(self):
-        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
+        self.g, self.q, self.s = [
+            EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()
+        ]
         self.all = [self.g, self.q, self.s]
 
     def test_binds_normalized_receipt_provenance(self):

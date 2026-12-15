@@ -3,14 +3,16 @@ import unittest
 from dataclasses import replace
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.models.wire_protocol import failure
+from features.auditor.models.wire_protocol import build_failure
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import DECISION, EXPERIMENT, envelope
 
 
 class TestCompare(unittest.TestCase):
     def _setup_multi_agent(self):
-        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
+        self.g, self.q, self.s = [
+            EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()
+        ]
         self.all = [self.g, self.q, self.s]
 
     def test_agreement_never_accepts(self):
@@ -37,7 +39,7 @@ class TestCompare(unittest.TestCase):
         self.assertFalse(result["relation_agreement"])
         self.assertEqual(sum(x["relation_agreement"] for x in result["pairwise"]), 1)
         self.assertIsNone(result["accepted_relation"])
-        for records in ([a], [a, b], [a, failure(self.q, "unavailable")]):
+        for records in ([a], [a, b], [a, build_failure(self.q, "unavailable")]):
             r = EXPERIMENT.compare(self.all, records)
             self.assertIsNone(r["relation_agreement"])
             self.assertEqual(r["status"], "incomplete")

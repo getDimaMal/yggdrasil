@@ -28,7 +28,9 @@ class TestExperimentService(unittest.TestCase):
         self.profile = self.experiment.profile
 
     def _setup_multi_agent(self):
-        self.g, self.q, self.s = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
+        self.g, self.q, self.s = [
+            EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()
+        ]
         self.all = [self.g, self.q, self.s]
 
     def _setup_public_training_policy(self):
@@ -225,7 +227,8 @@ class TestExperimentService(unittest.TestCase):
             self.assertEqual(report, fixture.document["preparation"])
             self.assertEqual(len(prepared), 12)
             self.assertEqual(
-                set(experiment.build_reservations(prepared)), {r["request_sha256"] for r in fixture.rows}
+                set(experiment.build_reservations(prepared)),
+                {r["request_sha256"] for r in fixture.rows}
             )
             self.assertEqual(len(experiment.build_receipt_contexts()[0]), 12)
             fixture.source_rows[0]["properties"]["description"] = "altered"

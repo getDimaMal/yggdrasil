@@ -19,12 +19,12 @@ from ..models.infrastructure_model import JournalConfiguration
 from ..models.receipt_model import MAX_RESULT_BYTES
 from .journal_model import (
     JournalState,
-    get_batch_state,
     close_batch,
-    index_state,
     create_initial_state,
-    is_terminal,
+    get_batch_state,
     get_journal_state,
+    index_state,
+    is_terminal,
     verify_transition,
 )
 

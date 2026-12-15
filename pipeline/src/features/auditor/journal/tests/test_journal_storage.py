@@ -12,7 +12,10 @@ from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.experiment import build_activation_message
 from features.auditor.journal import JournalStorage, create_initial_state
 from features.auditor.models.infrastructure_model import JournalConfiguration
-from features.auditor.owner_service import build_observed_claim_candidate, build_reservation_candidate
+from features.auditor.owner_service import (
+    build_observed_claim_candidate,
+    build_reservation_candidate,
+)
 from features.auditor.tests.fixtures import (
     EXPERIMENT,
     IDENTITY,
@@ -226,7 +229,9 @@ class TestJournalStorage(unittest.TestCase):
 
     def test_rejects_reset_and_unsupported_journal_schema(self):
         _, head = self.reserve()
-        self.tamper(head, {self.journal_path: encode(create_initial_state())}, "journal_not_append_only")
+        self.tamper(
+            head, {self.journal_path: encode(create_initial_state())}, "journal_not_append_only"
+        )
         self.tamper(
             head,
             {self.journal_path: encode({"schema": "unknown", "batches": []})},
@@ -319,7 +324,9 @@ class TestJournalStorage(unittest.TestCase):
         )
         with self.assertRaises(ValidationError):
             self.claim(self.reopen())
-        self.tamper(claim, {self.journal_path: encode(create_initial_state())}, "journal_not_append_only")
+        self.tamper(
+            claim, {self.journal_path: encode(create_initial_state())}, "journal_not_append_only"
+        )
 
     def test_rejects_wrong_activation_and_unauthorized_claim(self):
         self.plan, self.reservation = self.reserve()

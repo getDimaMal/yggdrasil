@@ -4,11 +4,11 @@ from .auditor_composition import (
     compose_authorization,
     compose_github,
     compose_journal,
+    compose_journal_checks,
     compose_owner,
     compose_planning,
     compose_publication,
     compose_runner,
-    compose_journal_checks,
 )
 from .auditor_utils import HEX, ValidationError, digest, require, utc
 from .execution import read_checkout, read_event
@@ -21,7 +21,7 @@ from .experiment import (
 from .journal import index_state, is_terminal
 from .models.infrastructure_model import ExecutionContext, ExecutionTrust
 from .protocols import academic_alignment
-from .protocols.academic_alignment import build_task, descriptors
+from .protocols.academic_alignment import build_task, collect_descriptors
 
 __all__ = [
     "HEX",
@@ -34,18 +34,18 @@ __all__ = [
     "ValidationError",
     "academic_alignment",
     "build_task",
+    "collect_descriptors",
     "compose_authorization",
     "compose_github",
     "compose_journal",
+    "compose_journal_checks",
     "compose_owner",
     "compose_planning",
     "compose_publication",
     "compose_runner",
-    "descriptors",
     "digest",
     "index_state",
     "is_terminal",
-    "journal_checks",
     "read_checkout",
     "read_event",
     "require",

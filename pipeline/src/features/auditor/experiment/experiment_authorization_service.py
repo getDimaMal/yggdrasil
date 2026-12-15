@@ -172,7 +172,9 @@ class ExperimentAuthorizationService:
             and len({plan["revision"], reservation_commit, activation_sha}) == 3,
             "gate_revision",
         )
-        require(event["message"] == build_activation_message(plan, reservation_commit), "gate_message")
+        require(
+            event["message"] == build_activation_message(plan, reservation_commit), "gate_message"
+        )
         head, state = journal_snapshot
         require(head == reservation_commit, "gate_journal_head")
         self._planning.index_state(state)
@@ -303,7 +305,9 @@ class ExperimentAuthorizationService:
             isinstance(obj, dict) and set(obj) == {"approval", "plan", "reservation_commit"},
             "academic_activation_config",
         )
-        plan = self.build_plan_from_approval(obj["approval"], identity=identity, now=batch["reserved_at"])
+        plan = self.build_plan_from_approval(
+            obj["approval"], identity=identity, now=batch["reserved_at"]
+        )
         require(
             isinstance(reservation_commit, str) and HEX.fullmatch(reservation_commit),
             "academic_reservation_head",
@@ -356,7 +360,8 @@ class ExperimentAuthorizationService:
         require_reviewed_profile(self._planning.experiment, deployment)
         reservation = snapshot[0]
         require(
-            encode(plan) == encode(self.build_plan_from_approval(approval, identity=identity, now=now)),
+            encode(plan)
+            == encode(self.build_plan_from_approval(approval, identity=identity, now=now)),
             "owner_approval_plan",
         )
         require(

@@ -26,8 +26,8 @@ from features.auditor.tests.profile_fixture import encode as fixture_encode
 from pipeline_composition import (
     compose_authorization,
     compose_journal,
-    compose_publication,
     compose_journal_checks,
+    compose_publication,
 )
 
 # All shared execution tests use fabricated data, never a repository experiment.

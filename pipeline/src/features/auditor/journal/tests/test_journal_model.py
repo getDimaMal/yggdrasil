@@ -10,9 +10,9 @@ from features.auditor.journal import (
     JournalState,
     append_validated_plan,
     close_batch,
-    index_state,
     create_initial_state,
     get_journal_state,
+    index_state,
     record_result,
 )
 from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, MOCK_EXPERIMENT, ExecutionFixture
@@ -301,7 +301,8 @@ def test_lifecycle_is_derived_from_existing_evidence():
     for state, activated, finalized, expected in cases:
         before = encode(state)
         planning.index_state(state)
-        assert get_journal_state(state, activation_present=activated, finalized=finalized) is expected
+        actual = get_journal_state(state, activation_present=activated, finalized=finalized)
+        assert actual is expected
         assert encode(state) == before
 
     with pytest.raises(ValidationError, match="store_finalized_state"):

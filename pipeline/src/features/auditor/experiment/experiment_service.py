@@ -179,7 +179,8 @@ class ExperimentService:
             and report["source_sha256"] == profile.source_sha256
             and report["task_ids"] == ids
             and type(report["descriptor_count"]) is int
-            and report["descriptor_count"] == len(self.method.collect_descriptors(self.get_tasks())[0])
+            and report["descriptor_count"]
+            == len(self.method.collect_descriptors(self.get_tasks())[0])
             and type(report["provider_calls"]) is int
             and report["provider_calls"] == 0
             and type(report["canonical_changes"]) is int

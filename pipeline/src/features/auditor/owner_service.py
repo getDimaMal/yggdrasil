@@ -16,7 +16,13 @@ from .experiment import (
     require_profile_storage,
     require_reviewed_profile,
 )
-from .journal import JournalState, JournalStorage, close_batch, get_journal_state, require_claimed_batch
+from .journal import (
+    JournalState,
+    JournalStorage,
+    close_batch,
+    get_journal_state,
+    require_claimed_batch,
+)
 
 
 def build_reservation_candidate(previous, approval, *, identity, planning, authorization):
