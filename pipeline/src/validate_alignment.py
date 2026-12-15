@@ -29,7 +29,7 @@ def validate(*, repository_root, deployment, reviewed_revision):
         "profile_blob": deployment.profile_blob,
         "infrastructure_sha256": deployment.infrastructure_sha256,
         "revision": reviewed_revision,
-        "task_count": len(experiment.tasks()),
+        "task_count": len(experiment.get_tasks()),
         "descriptor_count": plan["descriptor_count"],
         "request_count": len(plan["requests"]),
         "reserved_tokens": experiment.profile.policy.reserved_tokens,

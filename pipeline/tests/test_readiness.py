@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError
-from features.auditor.tests.readiness_cli import registered_profile, verify_profile
+from pipeline.tests.readiness_cli import resolve_registered_profile, verify_profile
 from features.inventory import DataInventoryService, ExperimentInventoryService
 
 
@@ -32,11 +32,11 @@ class TestRegisteredProfile(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.register(root, "study-a", "run")
-            path, row = registered_profile(root, "run")
+            path, row = resolve_registered_profile(root, "run")
             self.assertEqual(path, "data/studies/study-a/experiments/run/manifest.json")
             (root / row["path"]).write_bytes(b"[]")
             with self.assertRaisesRegex(ValueError, "artifact_blob_mismatch"):
-                registered_profile(root, "run")
+                resolve_registered_profile(root, "run")
 
     def test_unknown_and_missing_profile_rejected_before_source_acquisition(self):
         with (
@@ -64,13 +64,13 @@ class TestRegisteredProfile(unittest.TestCase):
             self.register(root, "study-a", "run")
             self.register(root, "study-b", "run")
             with self.assertRaisesRegex(ValidationError, "registered_experiment_id"):
-                registered_profile(root, "run")
+                resolve_registered_profile(root, "run")
 
 
 def test_readiness_module_exposes_explicit_experiment_selection():
     src = Path(__file__).resolve().parents[1] / "src"
     result = subprocess.run(
-        [sys.executable, "-B", "-m", "features.auditor.tests.readiness_cli", "--help"],
+        [sys.executable, "-B", "-m", "pipeline.tests.readiness_cli", "--help"],
         env={**os.environ, "PYTHONPATH": str(src)},
         cwd=src.parent.parent,
         capture_output=True,

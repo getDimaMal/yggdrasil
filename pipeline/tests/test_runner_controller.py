@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from features.auditor.auditor_utils import ValidationError
-from features.auditor.models.infrastructure import ExecutionContext
+from features.auditor.models.infrastructure_model import ExecutionContext
 from features.auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
 
 

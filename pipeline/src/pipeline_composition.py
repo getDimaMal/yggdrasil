@@ -22,7 +22,7 @@ from features.auditor import compose_owner as bind_owner
 from features.auditor import compose_planning as compose_planning
 from features.auditor import compose_publication as compose_publication
 from features.auditor import compose_runner as bind_runner
-from features.auditor import journal_checks as bind_journal_checks
+from features.auditor import compose_journal_checks as bind_journal_checks
 from features.inventory import (
     MAX_ARTIFACT_BYTES,
     DataInventoryService,
@@ -36,7 +36,7 @@ def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
     inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
 
 
-def journal_checks(experiment, identity=None):
+def compose_journal_checks(experiment, identity=None):
     return bind_journal_checks(
         experiment,
         identity,
@@ -48,7 +48,7 @@ def journal_checks(experiment, identity=None):
 def compose_journal(*, experiment, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     return bind_journal(
-        experiment=experiment, context=context, checks=journal_checks(experiment, context.identity)
+        experiment=experiment, context=context, checks=compose_journal_checks(experiment, context.identity)
     )
 
 
@@ -60,7 +60,7 @@ def compose_owner(store, *, experiment=None, context=None):
         store,
         experiment=experiment,
         context=context,
-        expected_checks=journal_checks(experiment, context.identity),
+        expected_checks=compose_journal_checks(experiment, context.identity),
     )
 
 

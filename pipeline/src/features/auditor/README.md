@@ -17,9 +17,9 @@ A modular monolith with explicit composition. Pipeline composition supplies repo
 | `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
 | `auditor_composition.py` | Composes planning, authorization, reviewed journal, execution and owner services with injected inventory operations |
 | `../../pipeline_composition.py`, `../../runner_controller.py` | Pipeline composition and protected runner entry point |
-| `tests/` | Shared fixtures and cross-component tests; unit tests are co-located |
+| `tests/` | Shared feature fixtures and reproducibility tests; unit tests are co-located |
 
-Start with `owner_service.py` for lifecycle commands, `journal/journal_model.py` for legal state transitions and `execution/execution_runner_service.py` for the independent runner. The composition modules bind dependencies; they do not own lifecycle rules. Shared infrastructure and trust types live together in `models/infrastructure.py`.
+Start with `owner_service.py` for lifecycle commands, `journal/journal_model.py` for legal state transitions and `execution/execution_runner_service.py` for the independent runner. The composition modules bind dependencies; they do not own lifecycle rules. Shared infrastructure and trust types live together in `models/infrastructure_model.py`.
 
 Models and protocols are pure. `ExperimentService` receives the scientific method and source operations explicitly; `ExperimentManifestService` receives a repository-bound inventory from composition. `LearningCommonsAdapter` is a transitional source-specific reader for reconstruction of the existing pinned experiments; it accepts an injected opener. It is not a permanent scientific Auditor responsibility. The current reader and verification safeguards remain required by the existing experiment contracts. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
 
@@ -153,7 +153,7 @@ Current hard bounds (not default deployment quotas):
 | Checkout / journal Git | 30 / 45 s max |
 | Paid budget | Exactly zero |
 
-See [policy models](models/experiment.py), [runtime policy](models/infrastructure.py), [manifest reader](experiment/experiment_manifest_service.py) and [transport](execution/execution_transport_adapter.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
+See [policy models](models/experiment_model.py), [runtime policy](models/infrastructure_model.py), [manifest reader](experiment/experiment_manifest_service.py) and [transport](execution/execution_transport_adapter.py) for exact validation and other input bounds. Reservations use conservative request bytes + output cap + reviewed margin; they are not tokenizer measurements. Review available minute/day quota externally. Preparation and runner checks enforce the time window using a maximum 70 s attempt bound plus spacing; completion must precede expiry.
 
 Curl 8.4+ is required. HTTPS, TLS 1.2 minimum, bounded private files; no redirects, retries, proxies or automatic decompression. Diagnostic markers and allowlisted error codes do not expose raw exception text. Activation/event readers are bounded and reject symlinks.
 
@@ -169,14 +169,14 @@ python -m pytest pipeline/src/features/auditor
 python -m pytest pipeline/src/features/auditor/journal/tests/test_journal_model.py
 ```
 
-Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared helpers live in `tests/`.
+Mirror production module names with `test_<module>.py`, use `Test<ClassName>` or `Test<FunctionName>`, and describe behavior in test names. Central architecture, integration and reproducibility suites are exceptions. Prefer real Git/SQLite and production services with isolated source, clock, HTTP and GitHub dependencies. Shared feature fixtures live in `tests/`; cross-feature readiness and rehearsal live in `pipeline/tests/`.
 
 The ordinary test suite is independent of experiment activation. Candidate validation checks explicit pins without accessing the journal or granting authority. Finalized v3 inventories are verified offline through `verify_finalized_experiment`, including authorization, journal and result bindings. Retained commit IDs are provenance, not proof of deleted Git history. Reuse shared inputs through their existing registered paths; all new experiment-owned artifacts must be registered by the local inventory. Active composition admits only exact independently pinned inputs within the new unfinalized owning directory plus existing registered shared inputs; it does not register them early or grant execution authority.
 
 For separate approved network-enabled reconstruction and isolated rehearsal:
 
 ```sh
-PYTHONPATH=pipeline/src python -m features.auditor.tests.readiness_cli --experiment-id "$experiment_id"
+PYTHONPATH=pipeline/src python -m pipeline.tests.readiness_cli --experiment-id "$experiment_id"
 ```
 
 Select a unique registered experiment directory ID. The command verifies its inventory and exact pinned requests, runs fake-transport scenarios, and checks that registered evidence is unchanged. No provider requests, production journal writes or execution authority.

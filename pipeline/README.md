@@ -37,7 +37,7 @@ For a separately selected registered experiment with a supported profile, recons
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
-python -m features.auditor.tests.readiness_cli --experiment-id "$experiment_id"
+python -m pipeline.tests.readiness_cli --experiment-id "$experiment_id"
 ```
 
 In Actions, select **CI · Knowledge Pipeline**, mode `reconstruct`, and the unique registered experiment directory ID. Pushes and pull requests always use offline verification. Manual mode defaults to offline. Reconstruction requires a reachable pinned source; it is not execution authority.

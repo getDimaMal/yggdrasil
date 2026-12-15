@@ -7,7 +7,7 @@ of production or the test suite.
 """
 
 # A01 — imports: ordering, grouping, aliases and multiline wrapping.
-# Based on features/auditor/models/requests.py and scripts/build_graph.py.
+# Based on features/auditor/models/request_model.py and scripts/build_graph.py.
 import hashlib
 import json
 from contextlib import contextmanager
@@ -20,7 +20,7 @@ from urllib.parse import quote
 import pytest
 
 # A02 — immutable models, annotations, decorator spacing and exact type checks.
-# Adapted from features/auditor/models/experiment.py and features/auditor/models/requests.py.
+# Adapted from features/auditor/models/experiment_model.py and features/auditor/models/request_model.py.
 MAX_BATCH_REQUESTS = 12
 REQUEST_LIMIT = 1024
 RESPONSE_LIMIT = 2048
@@ -384,7 +384,7 @@ def process_experiments(experiments, process):
         if not experiment.is_active:
             continue
 
-        process_tasks(experiment.tasks, process)
+        process_tasks(experiment.get_tasks, process)
 
 
 def process_tasks(tasks, process):

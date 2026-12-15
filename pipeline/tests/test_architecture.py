@@ -168,7 +168,7 @@ def test_production_import_graph():
         (PREFIX + ".execution.impl", PREFIX + ".auditor_composition", True, "compose_runner"),
         ("features.auditor.execution.impl", PREFIX + ".journal", True, "JournalStorage"),
         ("features.auditor.experiment.impl", PREFIX + ".experiment", True, "ExperimentService"),
-        ("pipeline_composition", PREFIX + ".models.infrastructure", False, "ExecutionContext"),
+        ("pipeline_composition", PREFIX + ".models.infrastructure_model", False, "ExecutionContext"),
         ("pipeline_composition", PREFIX, False, "non_public"),
         ("features.auditor.experiment.impl", PREFIX + ".tests.fixtures", True, "EXPERIMENT"),
         ("features.auditor.experiment.impl", "pipeline_composition", False, "compose_owner"),
@@ -238,7 +238,7 @@ class TestDomainArchitecture(unittest.TestCase):
         self.assertNotIn("from common import URL", adapter.read_text())
 
     def test_provider_wire_and_trial_reconstruction_boundaries(self):
-        wire = (ROOT / "models" / "wire.py").read_text()
+        wire = (ROOT / "models" / "wire_protocol.py").read_text()
         self.assertNotIn(".provider.id", wire)
         for legacy_directory in ("adapters", "services", "storage"):
             self.assertFalse((ROOT / legacy_directory).exists())

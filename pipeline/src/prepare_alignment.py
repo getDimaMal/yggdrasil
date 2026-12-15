@@ -9,7 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
-from features.auditor import HEX, build_task, descriptors, digest, require
+from features.auditor import HEX, build_task, collect_descriptors, digest, require
 
 
 def project_tasks(rows, *, left_key, right_key):
@@ -39,7 +39,7 @@ def project_tasks(rows, *, left_key, right_key):
             source_ids.add(ident)
         result.append(build_task(row[left_key], row[right_key]))
     require(len({t["task_id"] for t in result}) == len(result), "alignment_duplicate_pair")
-    descriptors(result)  # Reject inconsistent source descriptors across pairs.
+    collect_descriptors(result)  # Reject inconsistent source descriptors across pairs.
     return result
 
 

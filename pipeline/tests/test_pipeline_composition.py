@@ -9,8 +9,8 @@ import pytest
 from features.auditor.auditor_utils import ValidationError, digest
 from features.auditor.experiment import ExperimentManifestService
 from features.auditor.journal import JournalStorage
-from features.auditor.models.experiment import ExperimentProfile
-from features.auditor.models.infrastructure import ExecutionContext
+from features.auditor.models.experiment_model import ExperimentProfile
+from features.auditor.models.infrastructure_model import ExecutionContext
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import (
     DEPLOYMENT,
@@ -28,7 +28,7 @@ from pipeline_composition import (
     compose_experiment,
     compose_owner,
     compose_planning,
-    journal_checks,
+    compose_journal_checks,
 )
 from pipeline_composition import compose_journal as configured_store
 
@@ -102,7 +102,7 @@ class TestComposeExperiment(unittest.TestCase):
                     self.compose(path, original_pin)
                 other = self.compose(path, other_pin)
                 self.assertEqual(other.profile.experiment_id, "another-experiment-fixture")
-                self.assertEqual(other.receipt_contexts(), original.receipt_contexts())
+                self.assertEqual(other.build_receipt_contexts(), original.build_receipt_contexts())
         self.assertEqual(
             compose_experiment(
                 profile_path=PROFILE_PATH,
@@ -146,7 +146,6 @@ class TestComposeOwner(unittest.TestCase):
             service = compose_owner(store, context=context, experiment=EXPERIMENT)
         build.assert_called_once_with(EXPERIMENT)
         self.assertIs(service.authorization._planning, service.planning)
-        self.assertEqual(service.finalize, service.record_result)
 
     def test_init_rejects_modified_execution_policy(self):
         from features.auditor.experiment import ExperimentService
@@ -203,7 +202,7 @@ class TestComposeJournal(unittest.TestCase):
 
     def test_rejects_other_journal(self):
         with self.assertRaisesRegex(ValidationError, "execution_identity_missing"):
-            journal_checks(self.experiment)
+            compose_journal_checks(self.experiment)
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
             configured_store(
                 context=ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME),
@@ -252,7 +251,7 @@ class TestComposeJournal(unittest.TestCase):
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f" * 64))
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
             compose_owner(store, context=context, experiment=other)
-        _, attempts = self.experiment.receipt_contexts()
+        _, attempts = self.experiment.build_receipt_contexts()
         identity = attempts[0]["identity"]
         store.checks.identity(identity)
         for key in ("request_sha256", "payload_sha256", "source_sha256", "tasks_sha256"):

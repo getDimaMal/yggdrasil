@@ -12,10 +12,10 @@ from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError, digest, encode, utc
 from features.auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
-from features.auditor.experiment import ExperimentManifestService, activation_message
+from features.auditor.experiment import ExperimentManifestService, build_activation_message
 from features.auditor.journal import JournalStorage, validate_batch_plan_schema
-from features.auditor.models.infrastructure import ExecutionContext, ExecutionTrust
-from features.auditor.owner_service import observed_result_candidate
+from features.auditor.models.infrastructure_model import ExecutionContext, ExecutionTrust
+from features.auditor.owner_service import build_observed_result_candidate
 from features.auditor.protocols import academic_alignment
 from features.auditor.tests.fixtures import (
     EXPERIMENT,
@@ -31,7 +31,7 @@ from features.auditor.tests.fixtures import (
     workflow_records,
 )
 from features.auditor.tests.profile_fixture import ProfileFixture
-from features.auditor.tests.rehearsal import rehearsal_store, reserve_frozen_local
+from pipeline.tests.rehearsal import rehearsal_store, reserve_frozen_local
 from pipeline_composition import (
     compose_authorization,
     compose_github,
@@ -47,7 +47,7 @@ from runner_controller import compose_workflow, workflow_preflight
 
 class TestMockTransport(unittest.TestCase):
     def setUp(self):
-        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -73,7 +73,7 @@ class TestMockTransport(unittest.TestCase):
 
 class TestPlanLedgerIntegration(unittest.TestCase):
     def setUp(self):
-        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -120,12 +120,12 @@ class TestPlanLedgerIntegration(unittest.TestCase):
 class TestLocalRehearsalIsolation(unittest.TestCase):
     def test_reserve_rejects_remote_before_io(self):
         store = reviewed_journal()
-        with patch.object(store, "_publish_transition", side_effect=AssertionError("remote write")):
+        with patch.object(store, "publish_transition", side_effect=AssertionError("remote write")):
             with self.assertRaisesRegex(ValidationError, "academic_reservation_local_only"):
                 reserve_frozen_local(store, {}, [], expected_head=GENESIS)
 
     def test_claim_rejects_remote_before_io(self):
-        from features.auditor.tests.rehearsal import claim_frozen_local
+        from pipeline.tests.rehearsal import claim_frozen_local
 
         store = reviewed_journal()
         with patch.object(store, "_load", side_effect=AssertionError("remote read")):
@@ -150,17 +150,17 @@ class TestLocalRehearsalIsolation(unittest.TestCase):
 
 class TestValidatorCohortIntegration(unittest.TestCase):
     def test_supports_multiple_models_in_shared_provider_cohort(self):
-        ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.validators()]
+        ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.assertEqual(
             [p.validator.model.name for p in ps],
             ["fixture/validator-a", "fixture/validator-b", "fixture/validator-c"],
         )
         self.assertEqual(len({p.identity["request_sha256"] for p in ps}), 3)
         self.assertEqual(len({p.payload_sha256 for p in ps}), 1)
-        self.assertEqual(ps[0].validator, EXPERIMENT.validators()["validator-a"])
+        self.assertEqual(ps[0].validator, EXPERIMENT.get_validators()["validator-a"])
         for p in ps:
             b = json.loads(p.body)
-            self.assertEqual(b["response_format"], EXPERIMENT.protocol()[0]["response_format"])
+            self.assertEqual(b["response_format"], EXPERIMENT.get_protocol()[0]["response_format"])
             self.assertEqual(b["messages"], json.loads(ps[0].body)["messages"])
             self.assertEqual(b["reasoning_effort"], "low")
             self.assertEqual(b["max_completion_tokens"], 500)
@@ -345,10 +345,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def _prepare_runner_inputs(self):
         identity = self.identity
-        self.config = compose_authorization(self.experiment).live_activation(
+        self.config = compose_authorization(self.experiment).build_activation(
             self.approval, self.reservation, identity=identity
         )
-        self.message = activation_message(self.plan, self.reservation)
+        self.message = build_activation_message(self.plan, self.reservation)
         self.env = {
             "GITHUB_ACTIONS": "true",
             "RUNNER_ENVIRONMENT": "github-hosted",
@@ -479,7 +479,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         )
         compose_runner(experiment).run(**{**args, **changes})
 
-    def finalize(self, **changes):
+    def record_result(self, **changes):
         def read_logs(repository, job_id):
             self.assertEqual((repository, job_id), (self.identity.repository, "456"))
             return "\n".join(self.lines)
@@ -538,7 +538,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                     env=dict(self.env, GITHUB_RUN_ATTEMPT="2"),
                 )
         self.run_job()
-        receipt = self.finalize()
+        receipt = self.record_result()
 
         self.assertEqual(
             self.calls,
@@ -561,22 +561,22 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         wrong_job = dict(self.final_job, id=457, url=self.final_job["url"].replace("/456", "/457"))
 
         with self.assertRaisesRegex(ValidationError, "controller_observed_job_changed"):
-            self.finalize(job=wrong_job)
+            self.record_result(job=wrong_job)
 
         self.assertEqual(self.store.read(), claim)
-        receipt = self.finalize()
+        receipt = self.record_result()
         self.assertEqual(receipt["totals"]["provisional"], 3)
         self.assertEqual(self.store.read()[0], receipt["result_commit"])
 
     def test_rejects_execution_and_publication_replay(self):
         self.run_job()
-        self.finalize()
+        self.record_result()
         published = self.store.read()
 
         with self.assertRaises(ValidationError):
             self.run_job()
         with self.assertRaises(ValidationError):
-            self.finalize()
+            self.record_result()
 
         self.assertEqual(len(self.keys), 1)
         self.assertEqual(len(self.calls), 3)
@@ -623,7 +623,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.assertEqual(self.waits, [3, 61, 61])
         self.assertEqual(len(self.keys), 1)
         self.assertEqual(len(self.calls), 3)
-        receipt = self.finalize()
+        receipt = self.record_result()
         self.assertEqual(receipt["totals"]["provisional"], 3)
         self.assertEqual(self.diagnostics[-1], "AUDITOR-RUNNER-PHASE receipt completed")
 
@@ -731,7 +731,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     def test_unknown_usage_stops_tail_and_publishes_only_metadata(self):
         self.fault = "unavailable"
         self.run_job()
-        receipt = self.finalize()
+        receipt = self.record_result()
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(receipt["totals"]["usage_unknown"], 1)
         self.assertEqual(receipt["totals"]["not_run"], 2)
@@ -775,7 +775,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     def test_invalid_result_bundle_rejected_before_push(self):
         self.run_job()
         before = self.store.read()
-        candidate, bundle, _ = observed_result_candidate(
+        candidate, bundle, _ = build_observed_result_candidate(
             before,
             run=self.final_run,
             job=self.final_job,
@@ -797,7 +797,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.store._run_git = watch
         try:
             with self.assertRaisesRegex(ValidationError, "store_result_missing"):
-                self.store._publish_transition(
+                self.store.publish_transition(
                     expected_head=before[0],
                     publication_approved=True,
                     build=lambda *_: (candidate, invalid, None),
@@ -810,7 +810,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def test_result_bundle_cannot_be_removed_or_changed(self):
         self.run_job()
-        receipt = self.finalize()
+        receipt = self.record_result()
         head, _ = self.store.read()
         path = self.owner_directory + "/result-" + receipt["bundle_sha256"] + ".json"
 
@@ -887,7 +887,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def test_finalization_rejects_stale_head_and_changed_manifest(self):
         self.run_job()
-        terminal = self.finalize()["result_commit"]
+        terminal = self.record_result()["result_commit"]
         with self.assertRaisesRegex(ValidationError, "store_stale_head"):
             self.owner.finalize_inventory(expected_head=self.activation, publication_approved=True)
         receipt = self.owner.finalize_inventory(expected_head=terminal, publication_approved=True)
@@ -943,7 +943,7 @@ class TestProfileRehearsalIntegration(unittest.TestCase):
     def test_current_synthetic_profile_keeps_offline_results_isolated(self):
         from features.auditor.tests.fixtures import DEPLOYMENT
         from features.auditor.tests.profile_fixture import ProfileFixture
-        from features.auditor.tests.rehearsal import verify_profile_rehearsal
+        from pipeline.tests.rehearsal import verify_profile_rehearsal
 
         with tempfile.TemporaryDirectory() as directory:
             fixture = ProfileFixture(Path(directory), task_count=1)

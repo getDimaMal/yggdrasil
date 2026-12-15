@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError, digest, encode
-from features.auditor.models.infrastructure import ExecutionTrust
+from features.auditor.models.infrastructure_model import ExecutionTrust
 from features.auditor.tests.fixtures import IDENTITY, RUNTIME
 from features.auditor.tests.profile_fixture import ProfileFixture
 from validate_alignment import validate
