@@ -7,10 +7,10 @@ from pathlib import Path
 from features.auditor.auditor_utils import digest, encode, require
 from features.inventory import DataInventoryService, ExperimentInventoryService
 
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = Path(__file__).resolve().parents[2]
 
 
-def registered_profile(root, experiment_id):
+def resolve_registered_profile(root, experiment_id):
     """Select one owning inventory by its directory ID, never by an arbitrary path."""
     inventory = DataInventoryService(root)
     _, local = inventory.load_inventory()
@@ -26,12 +26,12 @@ def registered_profile(root, experiment_id):
 def verify_profile(experiment_id, *, root=ROOT):
     """Reconstruct exact request hashes and exercise isolated publication."""
     root = Path(root).resolve()
-    manifest_path, row = registered_profile(root, experiment_id)
+    manifest_path, row = resolve_registered_profile(root, experiment_id)
     before = (root / manifest_path).read_bytes()
     from features.auditor.experiment import LearningCommonsAdapter
     from features.auditor.protocols import academic_alignment
     from features.auditor.tests.fixtures import DEPLOYMENT
-    from features.auditor.tests.rehearsal import verify_profile_rehearsal
+    from pipeline.tests.rehearsal import verify_profile_rehearsal
     from pipeline_composition import compose_experiment, compose_planning
 
     experiment = compose_experiment(

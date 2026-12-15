@@ -13,8 +13,8 @@ from features.auditor.auditor_utils import digest, encode, require
 from features.auditor.execution import execution_publication_service as publication
 from features.auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
 from features.auditor.experiment import ExperimentManifestService, ExperimentService
-from features.auditor.journal import JournalStorage, initial_state
-from features.auditor.models.infrastructure import (
+from features.auditor.journal import JournalStorage, create_initial_state
+from features.auditor.models.infrastructure_model import (
     ExecutionContext,
     ExecutionTrust,
     JournalConfiguration,
@@ -27,7 +27,7 @@ from pipeline_composition import (
     compose_authorization,
     compose_journal,
     compose_publication,
-    journal_checks,
+    compose_journal_checks,
 )
 
 # All shared execution tests use fabricated data, never a repository experiment.
@@ -81,8 +81,8 @@ class SyntheticIdentityFixture:
     def profile(self):
         return self.experiment.profile
 
-    def validators(self):
-        return self.experiment.validators()
+    def get_validators(self):
+        return self.experiment.get_validators()
 
     def prepare_synthetic(self, validator_id):
         return self.experiment.prepare_synthetic(validator_id)
@@ -90,7 +90,7 @@ class SyntheticIdentityFixture:
     def validate_identity(self, identity):
         if identity["scope"] != "synthetic":
             return self.experiment.validate_identity(identity)
-        validator = self.experiment.validators().get(identity["validator_id"])
+        validator = self.experiment.get_validators().get(identity["validator_id"])
         require(
             validator is not None
             and (identity["provider"], identity["model"])
@@ -110,7 +110,7 @@ MOCK_EXPERIMENT = SyntheticIdentityFixture(EXPERIMENT)
 RESERVED_TOKENS = EXPERIMENT.profile.policy.reserved_tokens
 SPACING_SECONDS = EXPERIMENT.profile.policy.spacing_seconds
 
-REVIEWED_JOURNAL_CHECKS = journal_checks(EXPERIMENT, IDENTITY)
+REVIEWED_JOURNAL_CHECKS = compose_journal_checks(EXPERIMENT, IDENTITY)
 REPOSITORY, BRANCH, ACTOR = IDENTITY.repository, IDENTITY.ref, IDENTITY.actor
 WORKFLOW, JOB, FILE_ACTIVATION = IDENTITY.workflow, IDENTITY.job_key, IDENTITY.activation_path
 WORKFLOW_ID, WORKFLOW_NAME, JOB_NAME = (
@@ -216,8 +216,8 @@ def provider_wire_fixture(prepared):
     import json
     from dataclasses import replace
 
-    from features.auditor.models.catalog import Model, Provider
-    from features.auditor.models.wire import build_request
+    from features.auditor.models.catalog_model import Model, Provider
+    from features.auditor.models.wire_protocol import build_request
 
     provider = Provider(
         "wire-fixture-provider",
@@ -249,7 +249,7 @@ def init_experiment_journal(
         "local_fixture_repository",
     )
     profile = experiment.profile
-    checks = journal_checks(experiment, identity)
+    checks = compose_journal_checks(experiment, identity)
     configuration = JournalConfiguration(
         root,
         identity.ref,
@@ -269,7 +269,7 @@ def init_experiment_journal(
     managed = {
         experiment_directory + "/profile.json": profile.manifest_bytes,
         experiment_directory + "/infrastructure.json": infrastructure,
-        experiment_directory + "/reservations.json": encode(initial_state()),
+        experiment_directory + "/reservations.json": encode(create_initial_state()),
     }
     files = dict(files or {})
     require(not set(files) & set(managed), "local_fixture_repository")
@@ -508,14 +508,14 @@ def post_synthetic(prepared, key, *, run):
     callback is not that authority.
     """
     require(
-        prepared.validator == EXPERIMENT.validators().get(prepared.validator.id)
+        prepared.validator == EXPERIMENT.get_validators().get(prepared.validator.id)
         and prepared == EXPERIMENT.prepare_synthetic(prepared.validator.id),
         "transport_synthetic_only",
     )
     return ExecutionTransportAdapter(run).post(
         prepared,
         key,
-        approved_validator=EXPERIMENT.validators()[prepared.validator.id],
+        approved_validator=EXPERIMENT.get_validators()[prepared.validator.id],
         transport=RUNTIME.transport,
         policy=EXPERIMENT.profile.policy,
     )

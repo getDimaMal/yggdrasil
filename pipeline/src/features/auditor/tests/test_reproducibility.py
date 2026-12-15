@@ -17,9 +17,9 @@ from features.auditor.tests.profile_fixture import (
 
 class TestReproducibility(unittest.TestCase):
     def test_preserves_request_bytes_for_all_validators(self):
-        protocol, protocol_hash = EXPERIMENT.protocol()
+        protocol, protocol_hash = EXPERIMENT.get_protocol()
         self.assertEqual(protocol_hash, PROTOCOL_SHA256)
-        self.assertEqual(tuple(EXPERIMENT.validators()), VALIDATOR_IDS)
+        self.assertEqual(tuple(EXPERIMENT.get_validators()), VALIDATOR_IDS)
 
         task_id = "synthetic-addition-v1"
         payload = {
@@ -62,7 +62,7 @@ class TestReproducibility(unittest.TestCase):
                     self.assertEqual(synthetic.body, prepared.body)
 
     def test_binds_all_twelve_pinned_request_identities(self):
-        contexts, attempts = EXPERIMENT.receipt_contexts()
+        contexts, attempts = EXPERIMENT.build_receipt_contexts()
         self.assertEqual((len(contexts), len(attempts)), (12, 12))
         expected_hashes = {
             request_hash for _, _, hashes in CONTROL_VECTORS for request_hash in hashes
@@ -84,7 +84,7 @@ class TestReproducibility(unittest.TestCase):
         )
 
     def test_build_task_matches_independent_task_ids(self):
-        for task, (task_digest, _, _) in zip(EXPERIMENT.tasks(), CONTROL_VECTORS):
+        for task, (task_digest, _, _) in zip(EXPERIMENT.get_tasks(), CONTROL_VECTORS):
             built = academic_alignment.build_task(task["left"], task["right"])
             self.assertEqual(built["task_id"], "alignment-v2:" + task_digest)
             self.assertEqual(built, task)

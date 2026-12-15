@@ -15,7 +15,7 @@ from features.auditor.execution import execution_publication_service as publicat
 from features.auditor.execution.execution_service import ExecutionService
 from features.auditor.execution.execution_transport_adapter import ExecutionTransportAdapter
 from features.auditor.journal import JournalStorage, record_result, require_claimed_batch
-from features.auditor.models.receipts import BINDING, result_envelope
+from features.auditor.models.receipt_model import BINDING, build_result_envelope
 from features.auditor.tests.fixtures import (
     DEPLOYMENT,
     EXPERIMENT,
@@ -38,7 +38,7 @@ def rehearse_transport(
     )
     prepared = tuple(prepared)
     ExecutionService(experiment, compose_planning(experiment)).verify_plan(plan, prepared)
-    validators = experiment.validators()
+    validators = experiment.get_validators()
     fixture = BatchCurlFixture(prepared, fault=fault, rehearsal=True)
     transport = ExecutionTransportAdapter(fixture)
     # Rehearsals use the frozen manifest; reviewed rehearsals
@@ -96,7 +96,7 @@ def reserve_frozen_local(store, plan, prepared, *, expected_head, experiment=EXP
         candidate = compose_planning(experiment).reserve_batch(previous, expected, prepared)
         return candidate, None, None
 
-    _, sha, state_hash = store._publish_transition(
+    _, sha, state_hash = store.publish_transition(
         expected_head=expected_head,
         publication_approved=True,
         build=build,
@@ -160,7 +160,7 @@ def claim_frozen_local(
         candidate = compose_planning(experiment).claim_batch(previous, binding=binding, nonce=nonce)
         return candidate, None, None
 
-    _, sha, state_hash = store._publish_transition(
+    _, sha, state_hash = store.publish_transition(
         expected_head=head,
         publication_approved=True,
         build=transition,
@@ -186,7 +186,7 @@ def validate_rehearsal(bundle, plan, prepared, batch, claim_commit, *, experimen
 
 
 def save_rehearsal(result, plan, prepared, batch, claim_commit, root, *, experiment=EXPERIMENT):
-    bundle = json.loads(encode(result_envelope(result)))
+    bundle = json.loads(encode(build_result_envelope(result)))
     totals = validate_rehearsal(bundle, plan, prepared, batch, claim_commit, experiment=experiment)
     raw = encode(bundle)
     key = digest(raw)
@@ -323,7 +323,7 @@ def finalize_rehearsal(store, result, plan, prepared, *, expected_head, experime
 
     def transition(head, previous):
         batch = require_claimed_batch(previous)
-        bundle = json.loads(encode(result_envelope(result)))
+        bundle = json.loads(encode(build_result_envelope(result)))
         totals = validate_rehearsal(bundle, plan, prepared, batch, head, experiment=experiment)
         require(store.checks.result(bundle, batch, head) == totals, "academic_result_metadata")
         now = datetime.now(timezone.utc)
@@ -346,7 +346,7 @@ def finalize_rehearsal(store, result, plan, prepared, *, expected_head, experime
         )
         return candidate, bundle, pointer
 
-    pointer, sha, state_hash = store._publish_transition(
+    pointer, sha, state_hash = store.publish_transition(
         expected_head=expected_head,
         publication_approved=True,
         build=transition,
@@ -402,7 +402,7 @@ def verify_atomic_publication(
     )
     persisted = reopened.read_result(receipt["bundle_sha256"])
     require(
-        persisted == result_envelope(result)
+        persisted == build_result_envelope(result)
         and receipt["totals"]["provisional"] == stats["fixture_calls"] == count,
         "academic_atomic_readback",
     )
@@ -508,11 +508,11 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
             approved_at=now.isoformat(),
             expires_at=(now + timedelta(seconds=window)).isoformat(),
         )
-        plan = compose_authorization(experiment).plan_from_approval(approval, identity=identity)
+        plan = compose_authorization(experiment).build_plan_from_approval(approval, identity=identity)
         reservation = reserve_frozen_local(
             store, plan, prepared, expected_head=revision, experiment=experiment
         )["reservation_commit"]
-        config_bytes = compose_authorization(experiment).live_activation(
+        config_bytes = compose_authorization(experiment).build_activation(
             approval, reservation, identity=identity
         )
         activation = store.activate(
