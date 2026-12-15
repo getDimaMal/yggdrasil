@@ -31,8 +31,9 @@ def verify_profile(experiment_id, *, root=ROOT):
     from features.auditor.experiment import LearningCommonsAdapter
     from features.auditor.protocols import academic_alignment
     from features.auditor.tests.fixtures import DEPLOYMENT
-    from pipeline.tests.rehearsal import verify_profile_rehearsal
     from pipeline_composition import compose_experiment, compose_planning
+
+    from pipeline.tests.rehearsal import verify_profile_rehearsal
 
     experiment = compose_experiment(
         profile_path=row["path"],

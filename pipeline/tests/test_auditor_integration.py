@@ -31,7 +31,6 @@ from features.auditor.tests.fixtures import (
     workflow_records,
 )
 from features.auditor.tests.profile_fixture import ProfileFixture
-from pipeline.tests.rehearsal import rehearsal_store, reserve_frozen_local
 from pipeline_composition import (
     compose_authorization,
     compose_github,
@@ -43,6 +42,8 @@ from pipeline_composition import (
     verify_finalized_experiment,
 )
 from runner_controller import compose_workflow, workflow_preflight
+
+from pipeline.tests.rehearsal import rehearsal_store, reserve_frozen_local
 
 
 class TestMockTransport(unittest.TestCase):
@@ -943,6 +944,7 @@ class TestProfileRehearsalIntegration(unittest.TestCase):
     def test_current_synthetic_profile_keeps_offline_results_isolated(self):
         from features.auditor.tests.fixtures import DEPLOYMENT
         from features.auditor.tests.profile_fixture import ProfileFixture
+
         from pipeline.tests.rehearsal import verify_profile_rehearsal
 
         with tempfile.TemporaryDirectory() as directory:
