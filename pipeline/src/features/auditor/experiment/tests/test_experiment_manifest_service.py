@@ -24,119 +24,121 @@ from features.inventory import DataInventoryService
 
 
 def test_requires_independent_pin():
-        assert (
-            ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64) == (IDENTITY, STORAGE, RUNTIME)
-        )
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "infrastructure.json"
-            path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
-            with pytest.raises(ValidationError, match="infrastructure_digest"):
-                ExperimentManifestService.load_infrastructure(
-                    replace(DEPLOYMENT, infrastructure_path=path)
+    assert (
+        ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64) == (IDENTITY, STORAGE, RUNTIME)
+    )
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "infrastructure.json"
+        path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
+        with pytest.raises(ValidationError, match="infrastructure_digest"):
+            ExperimentManifestService.load_infrastructure(
+                replace(DEPLOYMENT, infrastructure_path=path)
+            )
+
+
+def test_rejects_retired_infrastructure_version():
+    from pipeline_composition import compose_context
+
+    doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
+    doc["version"] = 2
+    doc["journal"] = {
+        "remote": STORAGE.remote,
+        "ref": "refs/heads/old-journal",
+        "genesis": "b" * 64,
+        "git_timeout_seconds": 45,
+    }
+    with tempfile.TemporaryDirectory() as d:
+        raw = json.dumps(doc).encode()
+        path = Path(d) / "infrastructure.json"
+        path.write_bytes(raw)
+        trust = replace(DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw))
+        with pytest.raises(ValidationError, match="infrastructure_schema"):
+            compose_context(deployment=trust, reviewed_revision="a" * 64)
+
+
+def test_binds_profile_and_runtime_policy(subtests):
+    doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
+    for changes, error in (
+        ({"profile_blob": "0" * 64}, "infrastructure_profile"),
+        ({"version": True}, "infrastructure_schema"),
+        ({"version": 1}, "infrastructure_schema"),
+        ({"version": 4}, "infrastructure_schema"),
+        ({"storage": doc["journal"]}, "infrastructure_schema"),
+        ({"runtime": {}}, "infrastructure_schema"),
+        (
+            {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)},
+            "runtime_git_timeout",
+        ),
+        (
+            {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=True)},
+            "runtime_git_timeout",
+        ),
+        ({"journal": dict(doc["journal"], git_timeout_seconds=46)}, "store_git_timeout"),
+        ({"journal": dict(doc["journal"], git_timeout_seconds=0)}, "store_git_timeout"),
+        (
+            {
+                "runtime": dict(
+                    doc["runtime"],
+                    transport={"connect_timeout_seconds": 11, "request_timeout_seconds": 60},
                 )
-
-    def test_rejects_retired_infrastructure_version(self):
-        from pipeline_composition import compose_context
-
-        doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
-        doc["version"] = 2
-        doc["journal"] = {
-            "remote": STORAGE.remote,
-            "ref": "refs/heads/old-journal",
-            "genesis": "b" * 64,
-            "git_timeout_seconds": 45,
-        }
-        with tempfile.TemporaryDirectory() as d:
-            raw = json.dumps(doc).encode()
+            },
+            "runtime_transport_policy",
+        ),
+        (
+            {
+                "runtime": dict(
+                    doc["runtime"],
+                    transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 4},
+                )
+            },
+            "runtime_transport_policy",
+        ),
+        (
+            {
+                "runtime": dict(
+                    doc["runtime"],
+                    transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 61},
+                )
+            },
+            "runtime_transport_policy",
+        ),
+        (
+            {"runtime": dict(doc["runtime"], claim_wait_seconds=151, claim_poll_seconds=3)},
+            "runtime_claim_policy",
+        ),
+        (
+            {"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=6)},
+            "runtime_claim_policy",
+        ),
+        (
+            {"runtime": dict(doc["runtime"], claim_wait_seconds=True, claim_poll_seconds=1)},
+            "runtime_claim_policy",
+        ),
+        (
+            {"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=0)},
+            "runtime_claim_policy",
+        ),
+        ({"journal": dict(doc["journal"], ref=IDENTITY.ref)}, "infrastructure_schema"),
+        (
+            {"journal": dict(doc["journal"], remote="https://github.com/other/repo.git")},
+            "infrastructure_schema",
+        ),
+        (
+            {"journal": dict(doc["journal"], profile_blob=DEPLOYMENT.profile_blob)},
+            "infrastructure_schema",
+        ),
+    ):
+        with subtests.test(changes=changes), tempfile.TemporaryDirectory() as d:
             path = Path(d) / "infrastructure.json"
+            raw = json.dumps(dict(doc, **changes)).encode()
             path.write_bytes(raw)
-            trust = replace(DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw))
-            with pytest.raises(ValidationError, match="infrastructure_schema"):
-                compose_context(deployment=trust, reviewed_revision="a" * 64)
-
-    def test_binds_profile_and_runtime_policy(self):
-        doc = json.loads(DEPLOYMENT.infrastructure_path.read_bytes())
-        for changes, error in (
-            ({"profile_blob": "0" * 64}, "infrastructure_profile"),
-            ({"version": True}, "infrastructure_schema"),
-            ({"version": 1}, "infrastructure_schema"),
-            ({"version": 4}, "infrastructure_schema"),
-            ({"storage": doc["journal"]}, "infrastructure_schema"),
-            ({"runtime": {}}, "infrastructure_schema"),
-            (
-                {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=31)},
-                "runtime_git_timeout",
-            ),
-            (
-                {"runtime": dict(doc["runtime"], checkout_git_timeout_seconds=True)},
-                "runtime_git_timeout",
-            ),
-            ({"journal": dict(doc["journal"], git_timeout_seconds=46)}, "store_git_timeout"),
-            ({"journal": dict(doc["journal"], git_timeout_seconds=0)}, "store_git_timeout"),
-            (
-                {
-                    "runtime": dict(
-                        doc["runtime"],
-                        transport={"connect_timeout_seconds": 11, "request_timeout_seconds": 60},
-                    )
-                },
-                "runtime_transport_policy",
-            ),
-            (
-                {
-                    "runtime": dict(
-                        doc["runtime"],
-                        transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 4},
-                    )
-                },
-                "runtime_transport_policy",
-            ),
-            (
-                {
-                    "runtime": dict(
-                        doc["runtime"],
-                        transport={"connect_timeout_seconds": 5, "request_timeout_seconds": 61},
-                    )
-                },
-                "runtime_transport_policy",
-            ),
-            (
-                {"runtime": dict(doc["runtime"], claim_wait_seconds=151, claim_poll_seconds=3)},
-                "runtime_claim_policy",
-            ),
-            (
-                {"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=6)},
-                "runtime_claim_policy",
-            ),
-            (
-                {"runtime": dict(doc["runtime"], claim_wait_seconds=True, claim_poll_seconds=1)},
-                "runtime_claim_policy",
-            ),
-            (
-                {"runtime": dict(doc["runtime"], claim_wait_seconds=5, claim_poll_seconds=0)},
-                "runtime_claim_policy",
-            ),
-            ({"journal": dict(doc["journal"], ref=IDENTITY.ref)}, "infrastructure_schema"),
-            (
-                {"journal": dict(doc["journal"], remote="https://github.com/other/repo.git")},
-                "infrastructure_schema",
-            ),
-            (
-                {"journal": dict(doc["journal"], profile_blob=DEPLOYMENT.profile_blob)},
-                "infrastructure_schema",
-            ),
-        ):
-            with subtests.test(changes=changes), tempfile.TemporaryDirectory() as d:
-                path = Path(d) / "infrastructure.json"
-                raw = json.dumps(dict(doc, **changes)).encode()
-                path.write_bytes(raw)
-                with pytest.raises(ValidationError, match=error):
-                    ExperimentManifestService.load_infrastructure(
-                        replace(
-                            DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw)
-                        ),
-                        reviewed_revision="a" * 64,
-                    )
+            with pytest.raises(ValidationError, match=error):
+                ExperimentManifestService.load_infrastructure(
+                    replace(
+                        DEPLOYMENT, infrastructure_path=path, infrastructure_sha256=digest(raw)
+                    ),
+                    reviewed_revision="a" * 64,
+                )
 
 
 class TestSingleBranchInfrastructure:
@@ -179,7 +181,7 @@ class TestSingleBranchInfrastructure:
         with pytest.raises(ValidationError, match="execution_storage_revision"):
             replace(context, reviewed_revision="b" * 64)
 
-    def test_does_not_infer_reviewed_revision_from_document(self):
+    def test_does_not_infer_reviewed_revision_from_document(self, subtests):
         with pytest.raises(ValidationError, match="execution_revision"):
             ExperimentManifestService.load_infrastructure(self.trust())
         for key in ("genesis", "ref", "remote"):
@@ -192,7 +194,7 @@ class TestSingleBranchInfrastructure:
                     self.trust(doc), reviewed_revision="a" * 64
                 )
 
-    def test_rejects_non_experiment_ref_and_unbound_activation(self):
+    def test_rejects_non_experiment_ref_and_unbound_activation(self, subtests):
         for changes in (
             {"ref": "refs/heads/dev"},
             {"ref": "refs/heads/experiment/nested/name"},
@@ -207,7 +209,7 @@ class TestSingleBranchInfrastructure:
 
 
 class TestLoadProfile:
-    def _setup_current_profile(self):
+    def _setup_current_profile(self, request):
         from pathlib import Path
 
         from features.auditor.tests.profile_fixture import ProfileFixture
@@ -288,7 +290,7 @@ class TestLoadProfile:
             with pytest.raises(ValidationError, match="profile_rights_digest"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
-    def test_rejects_execution_configuration_in_evidence(self):
+    def test_rejects_execution_configuration_in_evidence(self, subtests):
         for section, changes, error in (
             ("protocol", {"provider": "unreviewed"}, "scientific_protocol_schema"),
             ("protocol", {"protocol_id": "other-method"}, "scientific_protocol_schema"),
@@ -316,7 +318,7 @@ class TestLoadProfile:
                 with pytest.raises(ValidationError, match=error):
                     manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
-    def test_requires_independent_profile_pin(self):
+    def test_requires_independent_profile_pin(self, subtests):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
             manifest_service = ExperimentManifestService(DataInventoryService(root))
@@ -335,7 +337,7 @@ class TestLoadProfile:
                     with pytest.raises(ValidationError, match="profile_digest"):
                         manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
-    def test_requires_current_schema_and_version(self):
+    def test_requires_current_schema_and_version(self, subtests):
         with tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
             manifest_service = ExperimentManifestService(DataInventoryService(root))
@@ -382,8 +384,8 @@ class TestLoadProfile:
             with pytest.raises(ValidationError, match="profile_path"):
                 manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
-    def test_rejects_external_catalog_and_duplicate_validators(self):
-        self._setup_current_profile()
+    def test_rejects_external_catalog_and_duplicate_validators(self, request, subtests):
+        self._setup_current_profile(request)
         from features.auditor.tests.profile_fixture import blob
 
         for changes, error in (
@@ -422,27 +424,27 @@ class TestLoadProfile:
                     manifest_service.load_profile(self.entry["profile"], expected_blob=blob(raw))
 
 
-def test_requires_one_ordered_validator_set():
-        def load(doc):
-            return _resolve_validators(doc, PROTOCOL, "fixture-provider")
+def test_requires_one_ordered_validator_set(subtests):
+    def load(doc):
+        return _resolve_validators(doc, PROTOCOL, "fixture-provider")
 
-        assert load(profile_document()) == EXPERIMENT.profile.validators
-        rows = profile_document()["validators"]
-        assert (
-            load(dict(profile_document(), validators=list(reversed(rows)))) == tuple(reversed(EXPERIMENT.profile.validators))
-        )
-        for invalid in (
-            [],
-            rows + [rows[0]],
-            rows[:-1],
-            [dict(rows[0], id="other"), *rows],
-            [dict(rows[0], cohort="other"), *rows[1:]],
+    assert load(profile_document()) == EXPERIMENT.profile.validators
+    rows = profile_document()["validators"]
+    assert (
+        load(dict(profile_document(), validators=list(reversed(rows)))) == tuple(reversed(EXPERIMENT.profile.validators))
+    )
+    for invalid in (
+        [],
+        rows + [rows[0]],
+        rows[:-1],
+        [dict(rows[0], id="other"), *rows],
+        [dict(rows[0], cohort="other"), *rows[1:]],
+    ):
+        with (
+            subtests.test(invalid=invalid),
+            pytest.raises(ValidationError, match="profile_validator_binding"),
         ):
-            with (
-                subtests.test(invalid=invalid),
-                pytest.raises(ValidationError, match="profile_validator_binding"),
-            ):
-                load(dict(profile_document(), validators=invalid))
+            load(dict(profile_document(), validators=invalid))
 
 
 def test_profile_reads_use_injected_inventory(tmp_path):

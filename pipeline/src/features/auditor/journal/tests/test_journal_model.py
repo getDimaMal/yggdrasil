@@ -125,7 +125,7 @@ class TestIndexState:
         with pytest.raises(ValidationError, match="journal_model"):
             self.reserve(s, self.plan("b"))
 
-    def test_rejects_legacy_and_invalid_versions(self):
+    def test_rejects_legacy_and_invalid_versions(self, subtests):
         assert (
             create_initial_state() == {"schema": "reservation-journal", "version": 2, "batches": []}
         )
@@ -231,7 +231,7 @@ class TestValidateBatchPlanSchema:
             state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
         )
 
-    def test_rejects_old_and_malformed_envelopes_and_identities(self):
+    def test_rejects_old_and_malformed_envelopes_and_identities(self, subtests):
         plan = self.plan()
         assert (plan["schema"], plan["version"]) == ("batch-plan", 1)
         legacy = dict(plan, schema="yggdrasil-batch-reservation-v1")

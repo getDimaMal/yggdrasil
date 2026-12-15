@@ -27,7 +27,8 @@ from features.auditor.tests.fixtures import (
 from pipeline_composition import compose_authorization, compose_github, compose_planning
 
 
-"""All persistent lifecycle checks use a parented single-branch repository."""
+class TestJournalStorage:
+    """All persistent lifecycle checks use a parented single-branch repository."""
 
     @pytest.fixture(autouse=True)
     def _context(self, request):
@@ -173,7 +174,7 @@ from pipeline_composition import compose_authorization, compose_github, compose_
         )
         assert self.git("show", head + ":pipeline/src/runner.py") == "reviewed code"
 
-    def test_rejects_mutated_frozen_files_and_independent_pins(self):
+    def test_rejects_mutated_frozen_files_and_independent_pins(self, subtests):
         _, head = self.reserve()
         for path in (
             "pipeline/src/runner.py",
@@ -203,7 +204,7 @@ from pipeline_composition import compose_authorization, compose_github, compose_
         with pytest.raises(ValidationError, match="store_tree_changes"):
             self.store.read()
 
-    def test_rejects_rollback_sibling_and_merge_of_reviewed_genesis(self):
+    def test_rejects_rollback_sibling_and_merge_of_reviewed_genesis(self, subtests):
         parent = self.git("rev-parse", self.genesis + "^")
         tree = self.git("rev-parse", self.genesis + "^{tree}")
         sibling = self.git("commit-tree", tree, "-p", parent, "-m", "Unreviewed start")
@@ -237,7 +238,7 @@ from pipeline_composition import compose_authorization, compose_github, compose_
             "journal_schema",
         )
 
-    def test_requires_flat_ref_complete_configuration_and_current_contract(self):
+    def test_requires_flat_ref_complete_configuration_and_current_contract(self, subtests):
         for changes in (
             {"ref": "refs/heads/experiment/nested/name"},
             {"ref": "refs/heads/dev"},
@@ -321,7 +322,7 @@ from pipeline_composition import compose_authorization, compose_github, compose_
             claim, {self.journal_path: encode(create_initial_state())}, "journal_not_append_only"
         )
 
-    def test_rejects_wrong_activation_and_unauthorized_claim(self):
+    def test_rejects_wrong_activation_and_unauthorized_claim(self, subtests):
         self.plan, self.reservation = self.reserve()
         raw = compose_authorization(self.experiment).build_activation(
             self.approval, "b" * 64, identity=self.identity

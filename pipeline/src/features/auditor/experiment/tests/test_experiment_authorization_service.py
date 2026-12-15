@@ -19,54 +19,55 @@ from features.auditor.tests.fixtures import (
 from pipeline_composition import compose_authorization
 
 
-def test_requires_external_profile_and_credential_review():
-        experiment = EXPERIMENT
-        require_reviewed_profile(experiment, DEPLOYMENT)
-        for changes, error in (
-            ({"profile_blob": "0" * 64}, "execution_profile_pin"),
-            ({"credential_ref": "OTHER_API_KEY"}, "execution_credential_binding"),
-        ):
-            with subtests.test(changes=changes), pytest.raises(ValidationError, match=error):
-                require_reviewed_profile(experiment, replace(DEPLOYMENT, **changes))
-        with pytest.raises(ValidationError, match="deployment_trust"):
-            require_reviewed_profile(experiment, None)
-        with pytest.raises(ValidationError, match="deployment_trust"):
-            ExecutionTrust(Path("relative"), "a" * 64, "b" * 64, "SECRET")
+def test_requires_external_profile_and_credential_review(subtests):
+    experiment = EXPERIMENT
+    require_reviewed_profile(experiment, DEPLOYMENT)
+    for changes, error in (
+        ({"profile_blob": "0" * 64}, "execution_profile_pin"),
+        ({"credential_ref": "OTHER_API_KEY"}, "execution_credential_binding"),
+    ):
+        with subtests.test(changes=changes), pytest.raises(ValidationError, match=error):
+            require_reviewed_profile(experiment, replace(DEPLOYMENT, **changes))
+    with pytest.raises(ValidationError, match="deployment_trust"):
+        require_reviewed_profile(experiment, None)
+    with pytest.raises(ValidationError, match="deployment_trust"):
+        ExecutionTrust(Path("relative"), "a" * 64, "b" * 64, "SECRET")
 
-    def test_rejects_modified_resolved_profile(self):
-        p = EXPERIMENT.profile
-        v = p.validators[0]
-        mutations = (
-            (
-                {"policy": replace(p.policy, spacing_seconds=p.policy.spacing_seconds + 1)},
-                "execution_profile_binding",
-            ),
-            ({"source_url": "https://example.invalid/changed"}, "execution_profile_binding"),
-            (
-                {
-                    "validators": (
-                        replace(
-                            v,
-                            provider=replace(
-                                v.provider, endpoint="https://example.invalid/changed"
-                            ),
+
+def test_rejects_modified_resolved_profile(subtests):
+    p = EXPERIMENT.profile
+    v = p.validators[0]
+    mutations = (
+        (
+            {"policy": replace(p.policy, spacing_seconds=p.policy.spacing_seconds + 1)},
+            "execution_profile_binding",
+        ),
+        ({"source_url": "https://example.invalid/changed"}, "execution_profile_binding"),
+        (
+            {
+                "validators": (
+                    replace(
+                        v,
+                        provider=replace(
+                            v.provider, endpoint="https://example.invalid/changed"
                         ),
-                        *p.validators[1:],
-                    )
-                },
-                "execution_profile_binding",
-            ),
-            ({"manifest_bytes": p.manifest_bytes + b" "}, "execution_profile_pin"),
-            ({"source_rights_bytes": p.source_rights_bytes + b" "}, "profile_rights_digest"),
-            ({"selected_tasks_bytes": b"[]"}, "execution_profile_binding"),
-        )
-        for changes, error in mutations:
-            with subtests.test(changes=changes), pytest.raises(ValidationError, match=error):
-                require_reviewed_profile(SimpleNamespace(profile=replace(p, **changes)), DEPLOYMENT)
+                    ),
+                    *p.validators[1:],
+                )
+            },
+            "execution_profile_binding",
+        ),
+        ({"manifest_bytes": p.manifest_bytes + b" "}, "execution_profile_pin"),
+        ({"source_rights_bytes": p.source_rights_bytes + b" "}, "profile_rights_digest"),
+        ({"selected_tasks_bytes": b"[]"}, "execution_profile_binding"),
+    )
+    for changes, error in mutations:
+        with subtests.test(changes=changes), pytest.raises(ValidationError, match=error):
+            require_reviewed_profile(SimpleNamespace(profile=replace(p, **changes)), DEPLOYMENT)
 
 
 class TestPlanFromApproval:
-    def _setup_current_profile(self):
+    def _setup_current_profile(self, request):
         from pathlib import Path
 
         from features.auditor.tests.profile_fixture import ProfileFixture
@@ -82,8 +83,8 @@ class TestPlanFromApproval:
     def _setup_academic_live(self):
         self.fixture = ExecutionFixture()
 
-    def test_binds_exact_profile_and_budget(self):
-        self._setup_current_profile()
+    def test_binds_exact_profile_and_budget(self, request, subtests):
+        self._setup_current_profile(request)
         from dataclasses import replace
 
         from features.auditor.auditor_utils import encode
@@ -121,7 +122,7 @@ class TestPlanFromApproval:
         with pytest.raises(ValidationError, match="owner_approval_window"):
             authorization.build_plan_from_approval(record, **dict(kwargs, now=record["expires_at"]))
 
-    def test_rejects_missing_rights_and_budget(self):
+    def test_rejects_missing_rights_and_budget(self, subtests):
         self._setup_academic_live()
         for k, v in (
             ("rights_ref", "not-authorized"),
@@ -144,7 +145,7 @@ class TestPlanFromApproval:
             self.fixture.plan["approval_ref"] == "owner-approval-" + digest(encode(self.fixture.approval))
         )
 
-    def test_requires_current_schema_and_exact_profile(self):
+    def test_requires_current_schema_and_exact_profile(self, subtests):
         self._setup_academic_live()
         current = self.fixture.approval
         assert (current["schema"], current["version"]) == ("owner-approval", 2)
@@ -205,7 +206,7 @@ class TestValidateReservationBinding:
             compose_authorization(EXPERIMENT).validate_reservation_binding(**self.args) == self.fixture.binding
         )
 
-    def test_rejects_event_mismatch(self):
+    def test_rejects_event_mismatch(self, subtests):
         for key, value in (
             ("actor", "other"),
             ("ref", "refs/heads/dev"),
@@ -222,7 +223,7 @@ class TestValidateReservationBinding:
                     **dict(self.args, event=dict(self.event, **{key: value}))
                 )
 
-    def test_rejects_unreserved_tampered_expired_or_consumed_plan(self):
+    def test_rejects_unreserved_tampered_expired_or_consumed_plan(self, subtests):
         f = self.fixture
         bad = deepcopy(f.reserved)
         bad["batches"][0]["attempts"][0]["reserved_tokens"] += 1
@@ -251,7 +252,7 @@ class TestVerifyClaimReadback:
         assert result["claim_commit"] == self.fixture.head
         assert result["state_sha256"] == digest(encode(self.fixture.claimed))
 
-    def test_rejects_mismatched_run_or_activation(self):
+    def test_rejects_mismatched_run_or_activation(self, subtests):
         for key, value in (
             ("run_id", "124"),
             ("activation_sha", "f" * 64),
@@ -279,7 +280,7 @@ class TestVerifyClaimReadback:
         with pytest.raises(ValidationError):
             self.fixture.check_claim_readback(after=(self.fixture.head, self.fixture.reserved))
 
-    def test_rejects_expired_or_future_claim(self):
+    def test_rejects_expired_or_future_claim(self, subtests):
         for now in ("2026-01-01T01:00:00+00:00", "2026-01-01T00:01:59+00:00"):
             with subtests.test(now=now), pytest.raises(ValidationError):
                 self.fixture.check_claim_readback(now=now)

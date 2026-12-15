@@ -55,22 +55,22 @@ class TestReserveBatch:
 
 
 def test_rejects_missing_or_synthetic_requests():
-        p = EXPERIMENT.prepare_synthetic("validator-b")
-        kwargs = dict(
-            activation_id="offline-fixture",
-            approval_ref="fixture",
-            rights_ref="fixture",
-            revision="a" * 64,
-            expires_at="2099-01-01T00:00:00+00:00",
-        )
-        with pytest.raises(ValidationError, match="academic_request_set"):
-            compose_planning(EXPERIMENT).build_experiment_plan([p], **kwargs)
-        with pytest.raises(ValidationError, match="academic_request_binding"):
-            compose_planning(EXPERIMENT).build_experiment_plan([p] * 12, **kwargs)
+    p = EXPERIMENT.prepare_synthetic("validator-b")
+    kwargs = dict(
+        activation_id="offline-fixture",
+        approval_ref="fixture",
+        rights_ref="fixture",
+        revision="a" * 64,
+        expires_at="2099-01-01T00:00:00+00:00",
+    )
+    with pytest.raises(ValidationError, match="academic_request_set"):
+        compose_planning(EXPERIMENT).build_experiment_plan([p], **kwargs)
+    with pytest.raises(ValidationError, match="academic_request_binding"):
+        compose_planning(EXPERIMENT).build_experiment_plan([p] * 12, **kwargs)
 
 
 class TestBuildPlan:
-    def _setup_ledger(self):
+    def _setup_ledger(self, request):
         self.tmp = tempfile.TemporaryDirectory()
         request.addfinalizer(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "attempts.sqlite3"
@@ -88,8 +88,8 @@ class TestBuildPlan:
         )
         self.plan = compose_planning(EXPERIMENT).build_plan(**self.args)
 
-    def test_enforces_shared_provider_and_zero_paid_budget(self):
-        self._setup_ledger()
+    def test_enforces_shared_provider_and_zero_paid_budget(self, request):
+        self._setup_ledger(request)
         bad = copy.deepcopy(self.args["provider_budgets"])
         bad["fixture-provider"]["requests"] = 2
         with pytest.raises(ValidationError, match="provider_budget"):

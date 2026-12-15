@@ -16,7 +16,7 @@ from features.auditor.tests.fixtures import (
 
 
 class TestExperimentService:
-    def _setup_current_profile(self):
+    def _setup_current_profile(self, request):
         from features.auditor.tests.profile_fixture import ProfileFixture
 
         directory = tempfile.TemporaryDirectory()
@@ -33,7 +33,7 @@ class TestExperimentService:
         ]
         self.all = [self.g, self.q, self.s]
 
-    def _setup_public_training_policy(self):
+    def _setup_public_training_policy(self, request):
         self.tasks = EXPERIMENT.get_tasks()
         self.tid = self.tasks[0]["task_id"]
         self.render = patch(
@@ -60,7 +60,7 @@ class TestExperimentService:
         assert EXPERIMENT.verify_reconstruction(report) == report
         assert not report["execution_authorized"]
 
-    def test_verify_reconstruction_rejects_changed_metadata(self):
+    def test_verify_reconstruction_rejects_changed_metadata(self, subtests):
         for field in ("request_sha256", "reserved_tokens", "payload_sha256"):
             report = copy.deepcopy(EXPERIMENT.validate_plan())
             report["requests"][0][field] = "changed"
@@ -81,7 +81,7 @@ class TestExperimentService:
             assert set(context.primary_ids) <= set(context.evidence_ids)
             assert not hasattr(context, "body")
 
-    def test_init_rejects_mismatched_inputs_and_policy(self):
+    def test_init_rejects_mismatched_inputs_and_policy(self, subtests):
         from features.auditor.experiment import ExperimentService
 
         experiment = EXPERIMENT
@@ -114,8 +114,8 @@ class TestExperimentService:
         with pytest.raises(ValidationError, match="source_missing"):
             experiment.reconstruct(reader, lambda node, props, **kw: pytest.fail("unexpected record"))
 
-    def test_validate_plan_checks_coverage_and_budget(self):
-        self._setup_current_profile()
+    def test_validate_plan_checks_coverage_and_budget(self, request):
+        self._setup_current_profile(request)
         p = self.profile.policy
         report = self.experiment.validate_plan()
         views, attempts = self.experiment.build_receipt_contexts()
@@ -134,8 +134,8 @@ class TestExperimentService:
         assert self.profile.selected_tasks_bytes == encode([task])
         assert json.loads(self.profile.protocol_bytes) == self.fixture.protocol
 
-    def test_init_rejects_invalid_policy_and_request_metadata(self):
-        self._setup_current_profile()
+    def test_init_rejects_invalid_policy_and_request_metadata(self, request, subtests):
+        self._setup_current_profile(request)
         from features.auditor.auditor_utils import encode
         from features.auditor.experiment import ExperimentService
 
@@ -167,8 +167,8 @@ class TestExperimentService:
                     replace(p, preparation_bytes=raw, preparation_blob=pin), self.experiment.method
                 )
 
-    def test_validate_plan_binds_order_coverage_and_source(self):
-        self._setup_current_profile()
+    def test_validate_plan_binds_order_coverage_and_source(self, request, subtests):
+        self._setup_current_profile(request)
         from features.auditor.auditor_utils import encode
         from features.auditor.experiment import ExperimentService
 
@@ -229,8 +229,8 @@ class TestExperimentService:
             with pytest.raises(ValidationError, match="fixture_description_binding"):
                 experiment.reconstruct(fixture.source_stream, fixture.verify_node)
 
-    def test_reconstruct_rejects_missing_descriptors(self):
-        self._setup_current_profile()
+    def test_reconstruct_rejects_missing_descriptors(self, request):
+        self._setup_current_profile(request)
         with pytest.raises(ValidationError, match="source_missing"):
             self.experiment.reconstruct(lambda *a, **k: None, None)
 
@@ -266,16 +266,16 @@ class TestExperimentService:
         with pytest.raises(ValidationError, match="description_digest"):
             EXPERIMENT.prepare_review("validator-a", EXPERIMENT.get_tasks()[0]["task_id"], {})
 
-    def test_prepare_review_rejects_public_training(self):
-        self._setup_public_training_policy()
+    def test_prepare_review_rejects_public_training(self, request):
+        self._setup_public_training_policy(request)
         for name in EXPERIMENT.get_validators():
             p = EXPERIMENT.prepare_review(name, self.tid, {})
             assert "provider" not in json.loads(p.body)
             with pytest.raises(ValidationError, match="public_training_provider"):
                 EXPERIMENT.prepare_review(name, self.tid, {}, public_training=True)
 
-    def test_prepare_review_rejects_invalid_opt_in_and_task(self):
-        self._setup_public_training_policy()
+    def test_prepare_review_rejects_invalid_opt_in_and_task(self, request):
+        self._setup_public_training_policy(request)
         with pytest.raises(ValidationError, match="task_outside_experiment"):
             EXPERIMENT.prepare_review("validator-a", "other", {}, public_training=True)
         with pytest.raises(ValidationError, match="public_training_policy"):
@@ -283,8 +283,8 @@ class TestExperimentService:
         with pytest.raises(ValidationError, match="unsupported_configuration"):
             EXPERIMENT.prepare_review("unknown-model", self.tid, {})
 
-    def test_prepare_review_rejects_public_training_despite_source_rights(self):
-        self._setup_public_training_policy()
+    def test_prepare_review_rejects_public_training_despite_source_rights(self, request):
+        self._setup_public_training_policy(request)
         for key, value in (
             ("license", "unknown"),
             ("attribution", ""),
