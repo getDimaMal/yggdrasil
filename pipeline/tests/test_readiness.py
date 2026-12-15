@@ -10,8 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from features.auditor.auditor_utils import ValidationError
-from pipeline.tests.readiness_cli import resolve_registered_profile, verify_profile
 from features.inventory import DataInventoryService, ExperimentInventoryService
+from pipeline.tests.readiness_cli import resolve_registered_profile, verify_profile
 
 
 class TestRegisteredProfile(unittest.TestCase):

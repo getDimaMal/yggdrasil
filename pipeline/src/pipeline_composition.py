@@ -18,11 +18,11 @@ from features.auditor import (
 from features.auditor import compose_authorization as compose_authorization
 from features.auditor import compose_github as compose_github
 from features.auditor import compose_journal as bind_journal
+from features.auditor import compose_journal_checks as bind_journal_checks
 from features.auditor import compose_owner as bind_owner
 from features.auditor import compose_planning as compose_planning
 from features.auditor import compose_publication as compose_publication
 from features.auditor import compose_runner as bind_runner
-from features.auditor import compose_journal_checks as bind_journal_checks
 from features.inventory import (
     MAX_ARTIFACT_BYTES,
     DataInventoryService,
@@ -48,7 +48,9 @@ def compose_journal_checks(experiment, identity=None):
 def compose_journal(*, experiment, context=None):
     require(type(context) is ExecutionContext, "execution_context_missing")
     return bind_journal(
-        experiment=experiment, context=context, checks=compose_journal_checks(experiment, context.identity)
+        experiment=experiment,
+        context=context,
+        checks=compose_journal_checks(experiment, context.identity),
     )
 
 

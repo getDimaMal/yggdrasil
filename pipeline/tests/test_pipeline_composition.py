@@ -26,9 +26,9 @@ from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode
 from pipeline_composition import (
     compose_context,
     compose_experiment,
+    compose_journal_checks,
     compose_owner,
     compose_planning,
-    compose_journal_checks,
 )
 from pipeline_composition import compose_journal as configured_store
 

@@ -508,7 +508,8 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
             approved_at=now.isoformat(),
             expires_at=(now + timedelta(seconds=window)).isoformat(),
         )
-        plan = compose_authorization(experiment).build_plan_from_approval(approval, identity=identity)
+        authorization = compose_authorization(experiment)
+        plan = authorization.build_plan_from_approval(approval, identity=identity)
         reservation = reserve_frozen_local(
             store, plan, prepared, expected_head=revision, experiment=experiment
         )["reservation_commit"]

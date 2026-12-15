@@ -20,7 +20,7 @@ from urllib.parse import quote
 import pytest
 
 # A02 — immutable models, annotations, decorator spacing and exact type checks.
-# Adapted from features/auditor/models/experiment_model.py and features/auditor/models/request_model.py.
+# Adapted from experiment_model.py and request_model.py.
 MAX_BATCH_REQUESTS = 12
 REQUEST_LIMIT = 1024
 RESPONSE_LIMIT = 2048
