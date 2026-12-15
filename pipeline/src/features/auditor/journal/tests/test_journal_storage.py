@@ -169,9 +169,8 @@ class TestJournalStorage:
         assert len(self.git("rev-list", "--parents", "-n", "1", self.genesis).split()) == 2
         _, head = self.reserve()
         assert self.reopen().read()[0] == head
-        assert (
-            self.git("diff-tree", "--no-commit-id", "--name-only", "-r", self.genesis, head) == self.journal_path
-        )
+        changed = self.git("diff-tree", "--no-commit-id", "--name-only", "-r", self.genesis, head)
+        assert changed == self.journal_path
         assert self.git("show", head + ":pipeline/src/runner.py") == "reviewed code"
 
     def test_rejects_mutated_frozen_files_and_independent_pins(self, subtests):
@@ -306,16 +305,14 @@ class TestJournalStorage:
 
     def test_exact_reserve_activate_claim_history_and_no_replay(self):
         self.prepare()
-        assert (
-            self.git("rev-list", "--parents", "-n", "1", self.activation) == self.activation + " " + self.reservation
-        )
+        parents = self.git("rev-list", "--parents", "-n", "1", self.activation)
+        assert parents == self.activation + " " + self.reservation
         claim, binding = self.claim()
         assert self.git("rev-list", "--parents", "-n", "1", claim) == claim + " " + self.activation
         assert binding["reservation_commit"] == self.reservation
         assert self.reopen().read()[1]["batches"][-1]["claim"]["activation_sha"] == self.activation
-        assert (
-            self.store.read_reservation(self.reservation, activation_sha=self.activation)[0] == self.reservation
-        )
+        reservation = self.store.read_reservation(self.reservation, activation_sha=self.activation)
+        assert reservation[0] == self.reservation
         with pytest.raises(ValidationError):
             self.claim(self.reopen())
         self.tamper(

@@ -24,9 +24,8 @@ from features.inventory import DataInventoryService
 
 
 def test_requires_independent_pin():
-    assert (
-        ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64) == (IDENTITY, STORAGE, RUNTIME)
-    )
+    context = ExperimentManifestService.load_infrastructure(DEPLOYMENT, reviewed_revision="a" * 64)
+    assert context == (IDENTITY, STORAGE, RUNTIME)
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "infrastructure.json"
         path.write_bytes(DEPLOYMENT.infrastructure_path.read_bytes() + b" ")
@@ -208,220 +207,218 @@ class TestSingleBranchInfrastructure:
                 )
 
 
-class TestLoadProfile:
-    def _setup_current_profile(self, request):
-        from pathlib import Path
+@pytest.fixture
+def profile_fixture():
+    from features.auditor.tests.profile_fixture import ProfileFixture
 
-        from features.auditor.tests.profile_fixture import ProfileFixture
+    with tempfile.TemporaryDirectory() as directory:
+        yield ProfileFixture(Path(directory))
 
-        directory = tempfile.TemporaryDirectory()
-        request.addfinalizer(directory.cleanup)
-        self.root = Path(directory.name)
-        self.fixture = ProfileFixture(self.root)
-        self.entry = self.fixture.entry
-        self.experiment = self.fixture.experiment
-        self.profile = self.experiment.profile
 
-    def test_registered_aliases_preserve_independent_profile_and_input_pins(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = profile_checkout(d)
-            manifest_service = ExperimentManifestService(DataInventoryService(root))
-            document = profile_document()
-            paths = [PROFILE_PATH, *[ref["path"] for ref in document["inputs"].values()]]
-            records = []
-            for old in paths:
-                current = "data/studies/example/experiments/example/" + Path(old).name
-                target = root / current
-                target.parent.mkdir(parents=True, exist_ok=True)
-                (root / old).rename(target)
-                records.append({"path": current, "previous_paths": [old]})
-            manifest = {"schema": "experiment-inventory", "version": 1, "artifacts": records}
-            (root / "data/studies/example/experiments/example/manifest.json").write_text(
-                json.dumps(manifest), encoding="utf-8"
-            )
-            current = records[0]["path"]
-            for path in (PROFILE_PATH, current):
-                assert (
-                    manifest_service.load_profile(path, expected_blob=PROFILE_BLOB) == EXPERIMENT.profile
-                )
-            profile_path = root / current
-            original = profile_path.read_bytes()
-            profile_path.write_bytes(original + b" ")
-            for path in (PROFILE_PATH, current):
-                with pytest.raises(ValidationError, match="profile_digest"):
-                    manifest_service.load_profile(path, expected_blob=PROFILE_BLOB)
-            profile_path.write_bytes(original)
-            rights_path = (
-                root
-                / "data/studies/example/experiments/example"
-                / Path(document["inputs"]["source_rights"]["path"]).name
-            )
-            rights_path.write_bytes(rights_path.read_bytes() + b" ")
-            with pytest.raises(ValidationError, match="profile_rights_digest"):
-                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
-
-    def test_rejects_changed_digest_and_duplicate_keys(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = profile_checkout(d)
-            manifest_service = ExperimentManifestService(DataInventoryService(root))
-            path = root / PROFILE_PATH
-            original = path.read_bytes()
-            path.write_bytes(original + b" ")
+def test_registered_aliases_preserve_independent_profile_and_input_pins():
+    with tempfile.TemporaryDirectory() as d:
+        root = profile_checkout(d)
+        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        document = profile_document()
+        paths = [PROFILE_PATH, *[ref["path"] for ref in document["inputs"].values()]]
+        records = []
+        for old in paths:
+            current = "data/studies/example/experiments/example/" + Path(old).name
+            target = root / current
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (root / old).rename(target)
+            records.append({"path": current, "previous_paths": [old]})
+        manifest = {"schema": "experiment-inventory", "version": 1, "artifacts": records}
+        (root / "data/studies/example/experiments/example/manifest.json").write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+        current = records[0]["path"]
+        for path in (PROFILE_PATH, current):
+            assert manifest_service.load_profile(path, expected_blob=PROFILE_BLOB) == EXPERIMENT.profile
+        profile_path = root / current
+        original = profile_path.read_bytes()
+        profile_path.write_bytes(original + b" ")
+        for path in (PROFILE_PATH, current):
             with pytest.raises(ValidationError, match="profile_digest"):
-                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
-            raw = b'{"schema":"experiment-profile","schema":"experiment-profile"}'
-            path.write_bytes(raw)
-            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            with pytest.raises(ValidationError, match="config_duplicate_key"):
-                manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
+                manifest_service.load_profile(path, expected_blob=PROFILE_BLOB)
+        profile_path.write_bytes(original)
+        rights_path = (
+            root
+            / "data/studies/example/experiments/example"
+            / Path(document["inputs"]["source_rights"]["path"]).name
+        )
+        rights_path.write_bytes(rights_path.read_bytes() + b" ")
+        with pytest.raises(ValidationError, match="profile_rights_digest"):
+            manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
 
-    def test_rejects_missing_or_modified_inputs(self):
-        with tempfile.TemporaryDirectory() as d:
+
+def test_rejects_changed_digest_and_duplicate_keys():
+    with tempfile.TemporaryDirectory() as d:
+        root = profile_checkout(d)
+        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        path = root / PROFILE_PATH
+        original = path.read_bytes()
+        path.write_bytes(original + b" ")
+        with pytest.raises(ValidationError, match="profile_digest"):
+            manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
+        raw = b'{"schema":"experiment-profile","schema":"experiment-profile"}'
+        path.write_bytes(raw)
+        pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+        with pytest.raises(ValidationError, match="config_duplicate_key"):
+            manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
+
+
+def test_rejects_missing_or_modified_inputs():
+    with tempfile.TemporaryDirectory() as d:
+        root = profile_checkout(d)
+        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        protocol = root / profile_document()["inputs"]["protocol"]["path"]
+        original = protocol.read_bytes()
+        protocol.unlink()
+        with pytest.raises(ValidationError, match="baseline_protocol_digest"):
+            manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
+        protocol.write_bytes(original)
+        rights = root / profile_document()["inputs"]["source_rights"]["path"]
+        rights.write_bytes(rights.read_bytes() + b" ")
+        with pytest.raises(ValidationError, match="profile_rights_digest"):
+            manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
+
+
+def test_rejects_execution_configuration_in_evidence(subtests):
+    for section, changes, error in (
+        ("protocol", {"provider": "unreviewed"}, "scientific_protocol_schema"),
+        ("protocol", {"protocol_id": "other-method"}, "scientific_protocol_schema"),
+        ("protocol", {"version": True}, "scientific_protocol_schema"),
+        ("protocol", {"version": 1}, "scientific_protocol_schema"),
+        ("protocol", {"version": 3}, "scientific_protocol_schema"),
+        ("source_rights", {"execution_authorized": True}, "source_rights_schema"),
+        ("source_rights", {"activation": {}}, "source_rights_schema"),
+        ("source_rights", {"arbitrary_provider": {}}, "source_rights_schema"),
+    ):
+        with subtests.test(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
             manifest_service = ExperimentManifestService(DataInventoryService(root))
-            protocol = root / profile_document()["inputs"]["protocol"]["path"]
-            original = protocol.read_bytes()
-            protocol.unlink()
-            with pytest.raises(ValidationError, match="baseline_protocol_digest"):
-                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
-            protocol.write_bytes(original)
-            rights = root / profile_document()["inputs"]["source_rights"]["path"]
-            rights.write_bytes(rights.read_bytes() + b" ")
-            with pytest.raises(ValidationError, match="profile_rights_digest"):
-                manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
+            profile_path = root / PROFILE_PATH
+            doc = json.loads(profile_path.read_bytes())
+            ref = doc["inputs"][section]
+            path = root / ref["path"]
+            modified = dict(json.loads(path.read_bytes()), **changes)
+            raw = json.dumps(modified).encode()
+            path.write_bytes(raw)
+            ref["git_blob_sha256"] = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            profile_raw = json.dumps(doc).encode()
+            profile_path.write_bytes(profile_raw)
+            pin = digest(b"blob " + str(len(profile_raw)).encode() + b"\0" + profile_raw)
+            with pytest.raises(ValidationError, match=error):
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
 
-    def test_rejects_execution_configuration_in_evidence(self, subtests):
-        for section, changes, error in (
-            ("protocol", {"provider": "unreviewed"}, "scientific_protocol_schema"),
-            ("protocol", {"protocol_id": "other-method"}, "scientific_protocol_schema"),
-            ("protocol", {"version": True}, "scientific_protocol_schema"),
-            ("protocol", {"version": 1}, "scientific_protocol_schema"),
-            ("protocol", {"version": 3}, "scientific_protocol_schema"),
-            ("source_rights", {"execution_authorized": True}, "source_rights_schema"),
-            ("source_rights", {"activation": {}}, "source_rights_schema"),
-            ("source_rights", {"arbitrary_provider": {}}, "source_rights_schema"),
+
+def test_requires_independent_profile_pin(subtests):
+    with tempfile.TemporaryDirectory() as d:
+        root = profile_checkout(d)
+        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        path = root / PROFILE_PATH
+        doc = json.loads(path.read_bytes())
+        changed_policy = json.loads(json.dumps(doc))
+        changed_policy["execution_policy"]["spacing_seconds"] += 1
+        changed_preparation = json.loads(json.dumps(doc))
+        changed_preparation["preparation"]["requests"][0]["reserved_tokens"] += 1
+        for section, modified in (
+            ("execution_policy", changed_policy),
+            ("preparation", changed_preparation),
         ):
-            with subtests.test(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
-                root = profile_checkout(d)
-                manifest_service = ExperimentManifestService(DataInventoryService(root))
-                profile_path = root / PROFILE_PATH
-                doc = json.loads(profile_path.read_bytes())
-                ref = doc["inputs"][section]
+            with subtests.test(section=section):
+                path.write_text(json.dumps(modified))
+                with pytest.raises(ValidationError, match="profile_digest"):
+                    manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
+
+
+def test_requires_current_schema_and_version(subtests):
+    with tempfile.TemporaryDirectory() as d:
+        root = profile_checkout(d)
+        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        path = root / PROFILE_PATH
+        doc = json.loads(path.read_bytes())
+        assert doc["schema"] == "experiment-profile"
+        assert doc["version"] == 3
+        for changes in (
+            {"schema": "unknown"},
+            {"version": 1},
+            {"version": 2},
+            {"version": 4},
+            {"version": True},
+            {"version": "1"},
+        ):
+            raw = json.dumps(dict(doc, **changes)).encode()
+            path.write_bytes(raw)
+            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+            with (
+                subtests.test(changes=changes),
+                pytest.raises(ValidationError, match="profile_schema"),
+            ):
+                manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
+
+
+def test_requires_explicit_selection_and_safe_paths():
+    with tempfile.TemporaryDirectory() as d:
+        root = profile_checkout(d)
+        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        path = root / PROFILE_PATH
+        profile = manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
+        assert profile == EXPERIMENT.profile
+        doc = json.loads(path.read_bytes())
+        doc["experiment_id"] = doc["preparation"]["experiment_id"] = "offline-fixture"
+        raw = json.dumps(doc).encode()
+        path.write_bytes(raw)
+        pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+        other = manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
+        assert other.experiment_id == "offline-fixture"
+        assert other.selected_tasks_bytes == profile.selected_tasks_bytes
+        doc["inputs"]["tasks"]["path"] = "data/../outside.json"
+        raw = json.dumps(doc).encode()
+        path.write_bytes(raw)
+        pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
+        with pytest.raises(ValidationError, match="profile_path"):
+            manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
+
+
+def test_rejects_external_catalog_and_duplicate_validators(profile_fixture, subtests):
+    from features.auditor.tests.profile_fixture import blob
+
+    for changes, error in (
+        ({"preparation_schema": "experiment-preparation"}, "profile_schema"),
+        (
+            {"inputs": dict(profile_fixture.document["inputs"], validator_snapshot={})},
+            "profile_schema",
+        ),
+        (
+            {"validators": {"cohort": "fixture", "ids": ["validator-a"]}},
+            "profile_validator_binding",
+        ),
+        (
+            {
+                "validators": [
+                    *profile_fixture.document["validators"],
+                    profile_fixture.document["validators"][0],
+                ]
+            },
+            "profile_validator_binding",
+        ),
+    ):
+        with subtests.test(changes=changes), tempfile.TemporaryDirectory() as d:
+            from pathlib import Path
+            from shutil import copyfile
+
+            root = Path(d)
+            manifest_service = ExperimentManifestService(DataInventoryService(root))
+            for ref in profile_fixture.document["inputs"].values():
                 path = root / ref["path"]
-                modified = dict(json.loads(path.read_bytes()), **changes)
-                raw = json.dumps(modified).encode()
-                path.write_bytes(raw)
-                ref["git_blob_sha256"] = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-                profile_raw = json.dumps(doc).encode()
-                profile_path.write_bytes(profile_raw)
-                pin = digest(b"blob " + str(len(profile_raw)).encode() + b"\0" + profile_raw)
-                with pytest.raises(ValidationError, match=error):
-                    manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
-
-    def test_requires_independent_profile_pin(self, subtests):
-        with tempfile.TemporaryDirectory() as d:
-            root = profile_checkout(d)
-            manifest_service = ExperimentManifestService(DataInventoryService(root))
-            path = root / PROFILE_PATH
-            doc = json.loads(path.read_bytes())
-            changed_policy = json.loads(json.dumps(doc))
-            changed_policy["execution_policy"]["spacing_seconds"] += 1
-            changed_preparation = json.loads(json.dumps(doc))
-            changed_preparation["preparation"]["requests"][0]["reserved_tokens"] += 1
-            for section, modified in (
-                ("execution_policy", changed_policy),
-                ("preparation", changed_preparation),
-            ):
-                with subtests.test(section=section):
-                    path.write_text(json.dumps(modified))
-                    with pytest.raises(ValidationError, match="profile_digest"):
-                        manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
-
-    def test_requires_current_schema_and_version(self, subtests):
-        with tempfile.TemporaryDirectory() as d:
-            root = profile_checkout(d)
-            manifest_service = ExperimentManifestService(DataInventoryService(root))
-            path = root / PROFILE_PATH
-            doc = json.loads(path.read_bytes())
-            assert doc["schema"] == "experiment-profile"
-            assert doc["version"] == 3
-            for changes in (
-                {"schema": "unknown"},
-                {"version": 1},
-                {"version": 2},
-                {"version": 4},
-                {"version": True},
-                {"version": "1"},
-            ):
-                raw = json.dumps(dict(doc, **changes)).encode()
-                path.write_bytes(raw)
-                pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-                with (
-                    subtests.test(changes=changes),
-                    pytest.raises(ValidationError, match="profile_schema"),
-                ):
-                    manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
-
-    def test_requires_explicit_selection_and_safe_paths(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = profile_checkout(d)
-            manifest_service = ExperimentManifestService(DataInventoryService(root))
-            path = root / PROFILE_PATH
-            profile = manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
-            assert profile == EXPERIMENT.profile
-            doc = json.loads(path.read_bytes())
-            doc["experiment_id"] = doc["preparation"]["experiment_id"] = "offline-fixture"
-            raw = json.dumps(doc).encode()
-            path.write_bytes(raw)
-            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            other = manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
-            assert other.experiment_id == "offline-fixture"
-            assert other.selected_tasks_bytes == profile.selected_tasks_bytes
-            doc["inputs"]["tasks"]["path"] = "data/../outside.json"
-            raw = json.dumps(doc).encode()
-            path.write_bytes(raw)
-            pin = digest(b"blob " + str(len(raw)).encode() + b"\0" + raw)
-            with pytest.raises(ValidationError, match="profile_path"):
-                manifest_service.load_profile(PROFILE_PATH, expected_blob=pin)
-
-    def test_rejects_external_catalog_and_duplicate_validators(self, request, subtests):
-        self._setup_current_profile(request)
-        from features.auditor.tests.profile_fixture import blob
-
-        for changes, error in (
-            ({"preparation_schema": "experiment-preparation"}, "profile_schema"),
-            (
-                {"inputs": dict(self.fixture.document["inputs"], validator_snapshot={})},
-                "profile_schema",
-            ),
-            (
-                {"validators": {"cohort": "fixture", "ids": ["validator-a"]}},
-                "profile_validator_binding",
-            ),
-            (
-                {
-                    "validators": [
-                        *self.fixture.document["validators"],
-                        self.fixture.document["validators"][0],
-                    ]
-                },
-                "profile_validator_binding",
-            ),
-        ):
-            with subtests.test(changes=changes), tempfile.TemporaryDirectory() as d:
-                from pathlib import Path
-                from shutil import copyfile
-
-                root = Path(d)
-                manifest_service = ExperimentManifestService(DataInventoryService(root))
-                for ref in self.fixture.document["inputs"].values():
-                    path = root / ref["path"]
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    copyfile(self.root / ref["path"], path)
-                raw = json.dumps(dict(self.fixture.document, **changes)).encode()
-                (root / self.entry["profile"]).write_bytes(raw)
-                with pytest.raises(ValidationError, match=error):
-                    manifest_service.load_profile(self.entry["profile"], expected_blob=blob(raw))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                copyfile(profile_fixture.root / ref["path"], path)
+            raw = json.dumps(dict(profile_fixture.document, **changes)).encode()
+            (root / profile_fixture.entry["profile"]).write_bytes(raw)
+            with pytest.raises(ValidationError, match=error):
+                manifest_service.load_profile(profile_fixture.entry["profile"], expected_blob=blob(raw))
 
 
 def test_requires_one_ordered_validator_set(subtests):
@@ -430,9 +427,8 @@ def test_requires_one_ordered_validator_set(subtests):
 
     assert load(profile_document()) == EXPERIMENT.profile.validators
     rows = profile_document()["validators"]
-    assert (
-        load(dict(profile_document(), validators=list(reversed(rows)))) == tuple(reversed(EXPERIMENT.profile.validators))
-    )
+    reversed_validators = load(dict(profile_document(), validators=list(reversed(rows))))
+    assert reversed_validators == tuple(reversed(EXPERIMENT.profile.validators))
     for invalid in (
         [],
         rows + [rows[0]],

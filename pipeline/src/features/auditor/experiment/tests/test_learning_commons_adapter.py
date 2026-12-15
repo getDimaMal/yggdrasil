@@ -20,9 +20,8 @@ def test_stream_checks_exact_digest_and_line_limit():
     rows = []
     with patch.object(source.urllib.request, "urlopen", return_value=Response(raw)):
         adapter = source.LearningCommonsAdapter()
-        assert (
-            adapter.stream_source(rows.append, sha256(raw).hexdigest(), url=url)["size_bytes"] == len(raw)
-        )
+        result = adapter.stream_source(rows.append, sha256(raw).hexdigest(), url=url)
+        assert result["size_bytes"] == len(raw)
     assert rows == [{"identifier": "node"}]
     with patch.object(source.urllib.request, "urlopen", return_value=Response(raw)):
         adapter = source.LearningCommonsAdapter()

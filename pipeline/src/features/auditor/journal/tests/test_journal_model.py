@@ -18,9 +18,8 @@ from features.auditor.tests.fixtures import EXPERIMENT, IDENTITY, MOCK_EXPERIMEN
 from pipeline_composition import compose_planning, compose_publication
 
 
-class TestAppendValidatedPlan:
-    @pytest.fixture(autouse=True)
-    def _context(self):
+class _ReservationFixture:
+    def __init__(self):
         self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.now = datetime.now(timezone.utc)
 
@@ -48,230 +47,144 @@ class TestAppendValidatedPlan:
             rights_ref="fixture",
         )
 
-    def test_appends_entire_batch_without_raw_data(self):
-        s = create_initial_state()
-        t = self.reserve(s)
-        assert s["batches"] == []
-        assert len(t["batches"][0]["attempts"]) == 3
-        assert len(compose_planning(MOCK_EXPERIMENT).verify_transition(s, t)) == 64
-        assert "Add two integers" not in json.dumps(t)
-        assert "approval_ref" not in json.dumps(t)
-        with pytest.raises(ValidationError, match="journal_not_append_only"):
-            compose_planning(MOCK_EXPERIMENT).verify_transition(t, s)
 
-    def test_rejects_activation_and_semantic_replay(self):
-        s = self.reserve(create_initial_state())
-        with pytest.raises(ValidationError, match="activation_reused"):
-            self.reserve(s)
-        with pytest.raises(ValidationError, match="cross_activation_duplicate"):
-            self.reserve(s, self.plan("b"))
-        changed = [replace(p, body=p.body + b" ") for p in self.p]
-        with pytest.raises(ValidationError, match="cross_activation_duplicate"):
-            self.reserve(s, self.plan("c", changed), changed)
+@pytest.fixture
+def journal():
+    return _ReservationFixture()
 
-    def test_requires_terminal_previous_batch(self):
-        s = self.reserve(create_initial_state(), self.plan("a", self.p[:1]), self.p[:1])
-        with pytest.raises(ValidationError, match="journal_batch_unfinished"):
-            self.reserve(s, self.plan("b", self.p[1:]), self.p[1:])
-        closed = close_batch(
+
+def test_appends_entire_batch_without_raw_data(journal):
+    s = create_initial_state()
+    t = journal.reserve(s)
+    assert s["batches"] == []
+    assert len(t["batches"][0]["attempts"]) == 3
+    assert len(compose_planning(MOCK_EXPERIMENT).verify_transition(s, t)) == 64
+    assert "Add two integers" not in json.dumps(t)
+    assert "approval_ref" not in json.dumps(t)
+    with pytest.raises(ValidationError, match="journal_not_append_only"):
+        compose_planning(MOCK_EXPERIMENT).verify_transition(t, s)
+
+
+def test_rejects_activation_and_semantic_replay(journal):
+    s = journal.reserve(create_initial_state())
+    with pytest.raises(ValidationError, match="activation_reused"):
+        journal.reserve(s)
+    with pytest.raises(ValidationError, match="cross_activation_duplicate"):
+        journal.reserve(s, journal.plan("b"))
+    changed = [replace(p, body=p.body + b" ") for p in journal.p]
+    with pytest.raises(ValidationError, match="cross_activation_duplicate"):
+        journal.reserve(s, journal.plan("c", changed), changed)
+
+
+def test_requires_terminal_previous_batch(journal):
+    s = journal.reserve(create_initial_state(), journal.plan("a", journal.p[:1]), journal.p[:1])
+    with pytest.raises(ValidationError, match="journal_batch_unfinished"):
+        journal.reserve(s, journal.plan("b", journal.p[1:]), journal.p[1:])
+    closed = close_batch(
+        s,
+        reason="interrupted",
+        identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
+        now=journal.now.isoformat(),
+    )
+    planning = compose_planning(MOCK_EXPERIMENT)
+    verified = planning.verify_transition(s, closed, previous_commit="a" * 64)
+    assert len(verified) == 64
+    assert closed["batches"][0]["attempts"] == s["batches"][0]["attempts"]
+    t = journal.reserve(closed, journal.plan("b", journal.p[1:]), journal.p[1:])
+    assert len(t["batches"]) == 2
+    assert t["batches"][0] == closed["batches"][0]
+    assert len(compose_planning(MOCK_EXPERIMENT).verify_transition(closed, t)) == 64
+
+
+def test_rejects_corrupt_history(journal):
+    s = journal.reserve(create_initial_state())
+    s["batches"][0]["attempts"][0]["identity"]["model"] = "wrong"
+    with pytest.raises(ValidationError, match="journal_model"):
+        journal.reserve(s, journal.plan("b"))
+
+
+def test_rejects_legacy_and_invalid_versions(journal, subtests):
+    assert create_initial_state() == {"schema": "reservation-journal", "version": 2, "batches": []}
+    for state in (
+        {"schema": "yggdrasil-cross-run-reservations-v1", "batches": []},
+        {k: v for k, v in create_initial_state().items() if k != "version"},
+        dict(create_initial_state(), version=True),
+        dict(create_initial_state(), version=1),
+        dict(create_initial_state(), version=3),
+    ):
+        with subtests.test(state=state), pytest.raises(ValidationError, match="journal_schema"):
+            journal.reserve(state)
+
+
+def test_does_not_refund_or_reopen(journal):
+    s = journal.reserve(create_initial_state(), journal.plan("a", journal.p[:1]), journal.p[:1])
+    with pytest.raises(ValidationError, match="journal_closure_expiry"):
+        close_batch(
             s,
+            reason="expired",
+            identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
+            now=journal.now.isoformat(),
+        )
+    closed = close_batch(
+        s,
+        reason="interrupted",
+        identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
+        now=journal.now.isoformat(),
+    )
+    with pytest.raises(ValidationError, match="journal_batch_terminal"):
+        close_batch(
+            closed,
             reason="interrupted",
             identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
-            now=self.now.isoformat(),
+            now=journal.now.isoformat(),
         )
-        planning = compose_planning(MOCK_EXPERIMENT)
-        verified = planning.verify_transition(s, closed, previous_commit="a" * 64)
-        assert len(verified) == 64
-        assert closed["batches"][0]["attempts"] == s["batches"][0]["attempts"]
-        t = self.reserve(closed, self.plan("b", self.p[1:]), self.p[1:])
-        assert len(t["batches"]) == 2
-        assert t["batches"][0] == closed["batches"][0]
-        assert len(compose_planning(MOCK_EXPERIMENT).verify_transition(closed, t)) == 64
+    with pytest.raises(ValidationError, match="cross_activation_duplicate"):
+        journal.reserve(closed, journal.plan("b", journal.p[:1]), journal.p[:1])
+    with pytest.raises(ValidationError, match="journal_not_append_only"):
+        compose_planning(MOCK_EXPERIMENT).verify_transition(closed, s, previous_commit="a" * 64)
 
 
-class TestIndexState:
-    @pytest.fixture(autouse=True)
-    def _context(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
-        self.now = datetime.now(timezone.utc)
-
-    def plan(self, activation="a", prepared=None):
-        ps = self.p if prepared is None else prepared
-        caps = {}
-        for p in ps:
-            c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
-            c["requests"] += 1
-            c["tokens"] += 10000
-        return compose_planning(EXPERIMENT).build_plan(
-            activation_id=activation,
-            approval_ref="fixture",
-            revision="a" * 64,
-            expires_at=(self.now + timedelta(hours=1)).isoformat(),
-            prepared=ps,
-            reservations={p.identity["request_sha256"]: 10000 for p in ps},
-            provider_budgets=caps,
-            rights_ref="fixture",
-        )
-
-    def reserve(self, state, plan=None, prepared=None):
-        ps = self.p if prepared is None else prepared
-        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
-        )
-
-    def test_rejects_corrupt_history(self):
-        s = self.reserve(create_initial_state())
-        s["batches"][0]["attempts"][0]["identity"]["model"] = "wrong"
-        with pytest.raises(ValidationError, match="journal_model"):
-            self.reserve(s, self.plan("b"))
-
-    def test_rejects_legacy_and_invalid_versions(self, subtests):
-        assert (
-            create_initial_state() == {"schema": "reservation-journal", "version": 2, "batches": []}
-        )
-        for state in (
-            {"schema": "yggdrasil-cross-run-reservations-v1", "batches": []},
-            {k: v for k, v in create_initial_state().items() if k != "version"},
-            dict(create_initial_state(), version=True),
-            dict(create_initial_state(), version=1),
-            dict(create_initial_state(), version=3),
+def test_rejects_old_and_malformed_envelopes_and_identities(journal, subtests):
+    plan = journal.plan()
+    assert (plan["schema"], plan["version"]) == ("batch-plan", 1)
+    legacy = dict(plan, schema="yggdrasil-batch-reservation-v1")
+    del legacy["version"]
+    missing = {k: v for k, v in plan.items() if k != "version"}
+    for candidate in (
+        legacy,
+        missing,
+        dict(plan, version=True),
+        dict(plan, version=2),
+        dict(plan, version="1"),
+        dict(plan, extra=True),
+    ):
+        with (
+            subtests.test(candidate=candidate),
+            pytest.raises(ValidationError, match="invalid_plan"),
         ):
-            with (
-                subtests.test(state=state),
-                pytest.raises(ValidationError, match="journal_schema"),
-            ):
-                self.reserve(state)
-
-
-class TestCloseBatch:
-    @pytest.fixture(autouse=True)
-    def _context(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
-        self.now = datetime.now(timezone.utc)
-
-    def plan(self, activation="a", prepared=None):
-        ps = self.p if prepared is None else prepared
-        caps = {}
-        for p in ps:
-            c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
-            c["requests"] += 1
-            c["tokens"] += 10000
-        return compose_planning(EXPERIMENT).build_plan(
-            activation_id=activation,
-            approval_ref="fixture",
-            revision="a" * 64,
-            expires_at=(self.now + timedelta(hours=1)).isoformat(),
-            prepared=ps,
-            reservations={p.identity["request_sha256"]: 10000 for p in ps},
-            provider_budgets=caps,
-            rights_ref="fixture",
-        )
-
-    def reserve(self, state, plan=None, prepared=None):
-        ps = self.p if prepared is None else prepared
-        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
-        )
-
-    def test_does_not_refund_or_reopen(self):
-        s = self.reserve(create_initial_state(), self.plan("a", self.p[:1]), self.p[:1])
-        with pytest.raises(ValidationError, match="journal_closure_expiry"):
-            close_batch(
-                s,
-                reason="expired",
+            append_validated_plan(
+                create_initial_state(),
+                candidate,
                 identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
-                now=self.now.isoformat(),
+                now=journal.now,
             )
-        closed = close_batch(
-            s,
-            reason="interrupted",
-            identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
-            now=self.now.isoformat(),
-        )
-        with pytest.raises(ValidationError, match="journal_batch_terminal"):
-            close_batch(
-                closed,
-                reason="interrupted",
-                identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
-                now=self.now.isoformat(),
-            )
-        with pytest.raises(ValidationError, match="cross_activation_duplicate"):
-            self.reserve(closed, self.plan("b", self.p[:1]), self.p[:1])
-        with pytest.raises(ValidationError, match="journal_not_append_only"):
-            compose_planning(MOCK_EXPERIMENT).verify_transition(closed, s, previous_commit="a" * 64)
-
-
-class TestValidateBatchPlanSchema:
-    @pytest.fixture(autouse=True)
-    def _context(self):
-        self.p = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
-        self.now = datetime.now(timezone.utc)
-
-    def plan(self, activation="a", prepared=None):
-        ps = self.p if prepared is None else prepared
-        caps = {}
-        for p in ps:
-            c = caps.setdefault(p.validator.provider.id, {"requests": 0, "tokens": 0})
-            c["requests"] += 1
-            c["tokens"] += 10000
-        return compose_planning(EXPERIMENT).build_plan(
-            activation_id=activation,
-            approval_ref="fixture",
-            revision="a" * 64,
-            expires_at=(self.now + timedelta(hours=1)).isoformat(),
-            prepared=ps,
-            reservations={p.identity["request_sha256"]: 10000 for p in ps},
-            provider_budgets=caps,
-            rights_ref="fixture",
-        )
-
-    def reserve(self, state, plan=None, prepared=None):
-        ps = self.p if prepared is None else prepared
-        return compose_planning(MOCK_EXPERIMENT).reserve_batch(
-            state, self.plan(prepared=ps) if plan is None else plan, ps, now=self.now.isoformat()
-        )
-
-    def test_rejects_old_and_malformed_envelopes_and_identities(self, subtests):
-        plan = self.plan()
-        assert (plan["schema"], plan["version"]) == ("batch-plan", 1)
-        legacy = dict(plan, schema="yggdrasil-batch-reservation-v1")
-        del legacy["version"]
-        missing = {k: v for k, v in plan.items() if k != "version"}
-        for candidate in (
-            legacy,
-            missing,
-            dict(plan, version=True),
-            dict(plan, version=2),
-            dict(plan, version="1"),
-            dict(plan, extra=True),
-        ):
-            with (
-                subtests.test(candidate=candidate),
-                pytest.raises(ValidationError, match="invalid_plan"),
-            ):
-                append_validated_plan(
-                    create_initial_state(),
-                    candidate,
-                    identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity,
-                    now=self.now,
-                )
-        state = self.reserve(create_initial_state())
-        batch = state["batches"][0]
-        assert "plan_sha256" in batch
-        identity = batch["attempts"][0]["identity"]
-        assert "protocol_id" in identity
-        assert "protocol_sha256" in identity
-        old = copy.deepcopy(state)
-        old_batch = old["batches"][0]
-        old_batch["plan_hash"] = old_batch.pop("plan_sha256")
-        with pytest.raises(ValidationError, match="journal_batch"):
-            index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
-        old = copy.deepcopy(state)
-        old_identity = old["batches"][0]["attempts"][0]["identity"]
-        old_identity["protocol"] = old_identity.pop("protocol_id")
-        old_identity["baseline_protocol_sha256"] = old_identity.pop("protocol_sha256")
-        with pytest.raises(ValidationError, match="journal_identity"):
-            index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
+    state = journal.reserve(create_initial_state())
+    batch = state["batches"][0]
+    assert "plan_sha256" in batch
+    identity = batch["attempts"][0]["identity"]
+    assert "protocol_id" in identity
+    assert "protocol_sha256" in identity
+    old = copy.deepcopy(state)
+    old_batch = old["batches"][0]
+    old_batch["plan_hash"] = old_batch.pop("plan_sha256")
+    with pytest.raises(ValidationError, match="journal_batch"):
+        index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
+    old = copy.deepcopy(state)
+    old_identity = old["batches"][0]["attempts"][0]["identity"]
+    old_identity["protocol"] = old_identity.pop("protocol_id")
+    old_identity["baseline_protocol_sha256"] = old_identity.pop("protocol_sha256")
+    with pytest.raises(ValidationError, match="journal_identity"):
+        index_state(old, identity_check=compose_planning(MOCK_EXPERIMENT).validate_identity)
 
 
 def test_lifecycle_is_derived_from_existing_evidence():
