@@ -27,7 +27,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest pipeline
 ```
 
-Use the [repository Python code quality commands](../README.md#python-code-quality) for linting and formatting.
+Use the [repository Python code quality commands](../README.md#python-code-quality) for linting and formatting, and the [coverage commands](../README.md#test-coverage) for the offline Pipeline coverage report and separate line/branch gates.
 
 [Knowledge Pipeline CI](../.github/workflows/knowledge-pipeline.yml) checks Python lint and formatting and verifies a standalone snapshot without Git history, including data inventories and retained finalized experiments. Ordinary CI candidates must not contain activation metadata or unregistered data files. No inference or auditor secrets are needed.
 

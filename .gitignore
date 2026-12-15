@@ -7,3 +7,8 @@ __pycache__/
 /web/dist/
 /web/test-results/
 .DS_Store
+
+.coverage
+.coverage.*
+/coverage/
+/web/coverage/
