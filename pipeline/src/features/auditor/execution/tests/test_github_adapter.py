@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 
 # Fabricated launch metadata, not execution authority.
+import pytest
 from features.auditor.auditor_utils import ValidationError
 from features.auditor.execution import execution_publication_service as publication
 from features.auditor.execution import github_adapter as github
