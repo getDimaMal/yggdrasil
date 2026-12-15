@@ -226,10 +226,8 @@ class TestExperimentService(unittest.TestCase):
             report, prepared = experiment.reconstruct(fixture.source_stream, fixture.verify_node)
             self.assertEqual(report, fixture.document["preparation"])
             self.assertEqual(len(prepared), 12)
-            self.assertEqual(
-                set(experiment.build_reservations(prepared)),
-                {r["request_sha256"] for r in fixture.rows}
-            )
+            reservations = experiment.build_reservations(prepared)
+            self.assertEqual(set(reservations), {r["request_sha256"] for r in fixture.rows})
             self.assertEqual(len(experiment.build_receipt_contexts()[0]), 12)
             fixture.source_rows[0]["properties"]["description"] = "altered"
             with self.assertRaisesRegex(ValidationError, "fixture_description_binding"):
