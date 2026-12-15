@@ -49,7 +49,9 @@ def file_counts(root, profile, document):
     for path, entry in entries.items():
         name = (base / path).resolve().relative_to(root).as_posix()
         if profile == "web":
-            counts = {metric: (entry[metric]["covered"], entry[metric]["total"]) for metric in metrics}
+            counts = {
+                metric: (entry[metric]["covered"], entry[metric]["total"]) for metric in metrics
+            }
         else:
             summary = entry["summary"]
             counts = {
@@ -90,10 +92,7 @@ def owner(path):
 
 def aggregate(rows, metrics):
     return {
-        metric: (
-            sum(row[metric][0] for row in rows),
-            sum(row[metric][1] for row in rows),
-        )
+        metric: (sum(row[metric][0] for row in rows), sum(row[metric][1] for row in rows))
         for metric in metrics
     }
 
@@ -121,7 +120,8 @@ def render_summary(groups, profile, minimums):
     divider = "| --- | " + " | ".join("---:" for _ in metrics) + " |"
     lines = [f"## Coverage: {profile}", "", header, divider]
     for name, counts in groups.items():
-        lines.append("| " + name + " | " + " | ".join(format_rate(counts[m]) for m in metrics) + " |")
+        rates = " | ".join(format_rate(counts[m]) for m in metrics)
+        lines.append(f"| {name} | {rates} |")
     for name, limits in minimums.items():
         for metric, minimum in limits.items():
             lines.append(f"- Minimum {name} {metric}: {minimum / 100:.2f}%")
@@ -158,7 +158,8 @@ def main(argv=None):
         return 1
 
     if failures:
-        summary += "\nCoverage regression:\n" + "\n".join(f"- {failure}" for failure in failures) + "\n"
+        details = "\n".join(f"- {failure}" for failure in failures)
+        summary += f"\nCoverage regression:\n{details}\n"
     print(summary)
     if target := os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(target).open("a", encoding="utf-8") as stream:

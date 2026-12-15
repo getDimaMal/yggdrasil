@@ -44,7 +44,8 @@ def test_source_inventory_includes_unexecuted_files_and_excludes_tests(tmp_path)
 
     assert coverage.source_files(tmp_path, "pipeline") == {"pipeline/src/features/unexecuted.py"}
     assert coverage.source_files(tmp_path, "scripts") == {"scripts/example.py"}
-    assert coverage.source_files(tmp_path, "web") == {"web/src/untested.ts", "web/scripts/command.mjs"}
+    expected = {"web/src/untested.ts", "web/scripts/command.mjs"}
+    assert coverage.source_files(tmp_path, "web") == expected
 
 
 def test_python_report_rejects_missing_sources(tmp_path):
@@ -60,9 +61,7 @@ def test_web_counts_report_separate_languages_and_weighted_totals(tmp_path):
         write_source(tmp_path, "web/scripts/example.mjs"),
     ]
     report = {
-        str(path): {
-            metric: {"covered": covered, "total": total} for metric in coverage.WEB_METRICS
-        }
+        str(path): {metric: {"covered": covered, "total": total} for metric in coverage.WEB_METRICS}
         for path, covered, total in zip(paths, (1, 9), (2, 10))
     }
     files = coverage.file_counts(tmp_path, "web", report)
@@ -75,7 +74,7 @@ def test_web_counts_report_separate_languages_and_weighted_totals(tmp_path):
 
 
 @pytest.mark.parametrize("covered, expected", [(8, 0), (7, 1)])
-def test_regression_gate_returns_nonzero_and_reports_summary(tmp_path, monkeypatch, covered, expected):
+def test_regression_gate_returns_nonzero(tmp_path, monkeypatch, covered, expected):
     write_source(tmp_path, "scripts/example.py")
     report = tmp_path / "report.json"
     report.write_text(json.dumps(python_report(covered, 10, 2, 4)), encoding="utf-8")
