@@ -45,8 +45,7 @@ class TestComposeJournal(unittest.TestCase):
         from features.auditor.auditor_utils import encode
         from features.auditor.models.context import ExecutionContext
         from features.auditor.tests.fixtures import DEPLOYMENT, IDENTITY, RUNTIME, STORAGE
-        from owner_controller import OwnerController
-        from pipeline_composition import compose_journal
+        from pipeline_composition import compose_journal, compose_owner
 
         raw = encode(
             {
@@ -78,11 +77,11 @@ class TestComposeJournal(unittest.TestCase):
         context = ExecutionContext(IDENTITY, configuration, "a" * 64, deployment, RUNTIME)
         # Composition does not contact the remote or authorize inference.
         store = compose_journal(experiment=self.experiment, context=context)
-        owner = OwnerController(store, context=context, experiment=self.experiment)
+        owner = compose_owner(store, context=context, experiment=self.experiment)
         self.assertIs(owner.store, store)
         other = replace(self.experiment, profile=replace(self.profile, profile_blob="f" * 64))
         with self.assertRaisesRegex(ValidationError, "execution_storage_profile"):
-            OwnerController(store, context=context, experiment=other)
+            compose_owner(store, context=context, experiment=other)
         _, attempts = self.experiment.receipt_contexts()
         identity = attempts[0]["identity"]
         store.checks.identity(identity)

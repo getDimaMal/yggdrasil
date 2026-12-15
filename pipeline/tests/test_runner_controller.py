@@ -47,9 +47,9 @@ def test_protected_entry_points_delegate_to_pipeline():
 from auditor.controllers.owner import OwnerController as legacy_owner
 from auditor.controllers.runner import main as legacy_runner
 from auditor.controllers.runner import workflow_preflight as legacy_preflight
-from owner_controller import OwnerController
+from pipeline_composition import compose_owner
 from runner_controller import main, workflow_preflight
-assert legacy_owner is OwnerController
+assert legacy_owner is compose_owner
 assert legacy_runner is main
 assert legacy_preflight is workflow_preflight
 """

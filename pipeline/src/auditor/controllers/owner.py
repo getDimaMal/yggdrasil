@@ -1,3 +1,3 @@
-"""Compatibility import for the existing owner controller."""
+"""Compatibility constructor for owner commands; use compose_owner for new callers."""
 
-from owner_controller import OwnerController as OwnerController
+from pipeline_composition import compose_owner as OwnerController

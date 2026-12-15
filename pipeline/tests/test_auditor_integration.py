@@ -491,7 +491,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             read_job_logs=read_logs,
             publication_approved=True,
         )
-        return self.owner.finalize(**{**args, **changes})
+        return self.owner.record_result(**{**args, **changes})
 
     def test_workflow_requires_independent_pins_and_owner_push(self):
         for key, value in (

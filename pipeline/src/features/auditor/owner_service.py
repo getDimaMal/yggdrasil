@@ -263,7 +263,7 @@ class OwnerService:
         )
         return {"closure_commit": sha, "state_sha256": state_hash}
 
-    def finalize(self, *, expected_head, run, job, read_job_logs, publication_approved=False):
+    def record_result(self, *, expected_head, run, job, read_job_logs, publication_approved=False):
         require_execution_context(self.context, self.store)
 
         def transition(head, previous):
@@ -291,6 +291,9 @@ class OwnerService:
             message="Publish authenticated academic receipt",
         )
         return {**pointer, "result_commit": sha, "state_sha256": state_hash}
+
+    # The historical owner command called receipt publication "finalize".
+    finalize = record_result
 
     def finalize_inventory(self, *, expected_head, approval=None, publication_approved=False):
         """Retain a terminal experiment in place. Never grant execution authority."""

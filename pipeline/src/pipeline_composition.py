@@ -52,8 +52,10 @@ def compose_journal(*, experiment, context=None):
     )
 
 
-def compose_owner(store, *, experiment, context):
+def compose_owner(store, *, experiment=None, context=None):
+    """Build the owner-side lifecycle service with independently reviewed journal checks."""
     require(type(context) is ExecutionContext, "execution_context_missing")
+    require(type(experiment) is ExperimentService, "execution_experiment_missing")
     return bind_owner(
         store,
         experiment=experiment,

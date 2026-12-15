@@ -11,7 +11,7 @@ Supports preparation of research inputs, provisional scientific review and bound
 | [`src/features/inventory/`](src/features/inventory/) | Registered data paths, local inventories and reviewed artifact finalization |
 | `src/validate_alignment.py` | Offline candidate verification |
 | `src/pipeline_composition.py` | Compose Inventory and Auditor through explicit feature APIs |
-| `src/owner_controller.py`, `src/runner_controller.py` | Pipeline lifecycle entry points |
+| `src/runner_controller.py` | Protected runner implementation; owner commands use `compose_owner` directly |
 | `src/auditor/` | Compatibility entry points and byte-pinned scientific protocol document |
 | `tests/` | Pipeline tests |
 
