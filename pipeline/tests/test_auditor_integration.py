@@ -2,7 +2,6 @@ import json
 import os
 import subprocess
 import tempfile
-import unittest
 from contextlib import ExitStack
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
@@ -10,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from features.auditor.auditor_service import build_observed_result_candidate
 from features.auditor.auditor_utils import ValidationError, digest, encode, utc
 from features.auditor.execution.attempt_ledger_storage import AttemptLedgerStorage
@@ -46,12 +46,13 @@ from runner_controller import compose_workflow, workflow_preflight
 from pipeline.tests.rehearsal import rehearsal_store, reserve_frozen_local
 
 
-class TestMockTransport(unittest.TestCase):
-    def setUp(self):
+class TestMockTransport:
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        request.addfinalizer(self.tmp.cleanup)
 
     def test_rejects_changed_payload_endpoint_and_scope(self):
         p = self.ps[0]
@@ -67,17 +68,18 @@ class TestMockTransport(unittest.TestCase):
                 ),
             ),
         ):
-            with self.assertRaisesRegex(ValidationError, "transport_synthetic_only"):
+            with pytest.raises(ValidationError, match="transport_synthetic_only"):
                 post_synthetic(changed, self.key, run=f)
-        self.assertEqual(f.calls, [])
+        assert f.calls == []
 
 
-class TestPlanLedgerIntegration(unittest.TestCase):
-    def setUp(self):
+class TestPlanLedgerIntegration:
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         self.ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
         self.key = "fixture-not-a-real-key"
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        request.addfinalizer(self.tmp.cleanup)
 
     def plan(self, ps, caps=None, *, tokens=10000):
         totals = {}
@@ -101,8 +103,8 @@ class TestPlanLedgerIntegration(unittest.TestCase):
         # production planner/ledger, not a second in-memory rate limiter.
         a, b = self.ps[1:]
         provider = a.validator.provider.id
-        self.assertEqual(provider, b.validator.provider.id)
-        with self.assertRaisesRegex(ValidationError, "provider_budget"):
+        assert provider == b.validator.provider.id
+        with pytest.raises(ValidationError, match="provider_budget"):
             self.plan([a, b], {provider: {"requests": 1, "tokens": 10000}})
         plan = self.plan([a, b])
         ledger = AttemptLedgerStorage(
@@ -112,72 +114,69 @@ class TestPlanLedgerIntegration(unittest.TestCase):
             initialize=True,
         )
         ledger.reserve(a)
-        with self.assertRaisesRegex(ValidationError, "attempt_already_reserved"):
+        with pytest.raises(ValidationError, match="attempt_already_reserved"):
             ledger.reserve(a)
         ledger.reserve(b)
-        self.assertEqual(sum(r["status"] == "reserved" for r in ledger.snapshot()), 2)
+        assert sum(r["status"] == "reserved" for r in ledger.snapshot()) == 2
 
 
-class TestLocalRehearsalIsolation(unittest.TestCase):
-    def test_reserve_rejects_remote_before_io(self):
-        store = reviewed_journal()
-        with patch.object(store, "publish_transition", side_effect=AssertionError("remote write")):
-            with self.assertRaisesRegex(ValidationError, "academic_reservation_local_only"):
-                reserve_frozen_local(store, {}, [], expected_head=GENESIS)
-
-    def test_claim_rejects_remote_before_io(self):
-        from pipeline.tests.rehearsal import claim_frozen_local
-
-        store = reviewed_journal()
-        with patch.object(store, "_load", side_effect=AssertionError("remote read")):
-            with self.assertRaisesRegex(ValidationError, "academic_claim_local_only"):
-                claim_frozen_local(
-                    store,
-                    plan={},
-                    prepared=[],
-                    config=b"",
-                    env={},
-                    raw_event={},
-                    head="a" * 64,
-                    parents=[],
-                    message="",
-                    changes=[],
-                )
-
-    def test_publication_rejects_remote(self):
-        with self.assertRaisesRegex(ValidationError, "academic_publication_local_only"):
-            rehearsal_store(reviewed_journal(), experiment=EXPERIMENT)
+def test_reserve_rejects_remote_before_io():
+    store = reviewed_journal()
+    with patch.object(store, "publish_transition", side_effect=AssertionError("remote write")):
+        with pytest.raises(ValidationError, match="academic_reservation_local_only"):
+            reserve_frozen_local(store, {}, [], expected_head=GENESIS)
 
 
-class TestValidatorCohortIntegration(unittest.TestCase):
-    def test_supports_multiple_models_in_shared_provider_cohort(self):
-        ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
-        self.assertEqual(
-            [p.validator.model.name for p in ps],
-            ["fixture/validator-a", "fixture/validator-b", "fixture/validator-c"],
-        )
-        self.assertEqual(len({p.identity["request_sha256"] for p in ps}), 3)
-        self.assertEqual(len({p.payload_sha256 for p in ps}), 1)
-        self.assertEqual(ps[0].validator, EXPERIMENT.get_validators()["validator-a"])
-        for p in ps:
-            b = json.loads(p.body)
-            self.assertEqual(b["response_format"], EXPERIMENT.get_protocol()[0]["response_format"])
-            self.assertEqual(b["messages"], json.loads(ps[0].body)["messages"])
-            self.assertEqual(b["reasoning_effort"], "low")
-            self.assertEqual(b["max_completion_tokens"], 500)
-            self.assertEqual(p.validator.provider.credential_ref, "FIXTURE_API_KEY")
-            compose_planning(MOCK_EXPERIMENT).validate_identity(p.identity)
-            self.assertEqual(
-                post_synthetic(p, "fixture-only", run=CurlFixture(p)), encode(envelope(p))
+def test_claim_rejects_remote_before_io():
+    from pipeline.tests.rehearsal import claim_frozen_local
+
+    store = reviewed_journal()
+    with patch.object(store, "_load", side_effect=AssertionError("remote read")):
+        with pytest.raises(ValidationError, match="academic_claim_local_only"):
+            claim_frozen_local(
+                store,
+                plan={},
+                prepared=[],
+                config=b"",
+                env={},
+                raw_event={},
+                head="a" * 64,
+                parents=[],
+                message="",
+                changes=[],
             )
-        r = EXPERIMENT.compare(ps, [EXPERIMENT.normalize(p, encode(envelope(p))) for p in ps])
-        self.assertTrue(r["relation_agreement"])
-        self.assertIsNone(r["accepted_relation"])
-        with self.assertRaisesRegex(ValidationError, "validator_set"):
-            EXPERIMENT.compare([*ps[:2], ps[0]], [])
 
 
-class TestOwnerRunnerIntegration(unittest.TestCase):
+def test_publication_rejects_remote():
+    with pytest.raises(ValidationError, match="academic_publication_local_only"):
+        rehearsal_store(reviewed_journal(), experiment=EXPERIMENT)
+
+
+def test_supports_multiple_models_in_shared_provider_cohort():
+    ps = [EXPERIMENT.prepare_synthetic(n) for n in EXPERIMENT.get_validators()]
+    assert (
+        [p.validator.model.name for p in ps] == ["fixture/validator-a", "fixture/validator-b", "fixture/validator-c"]
+    )
+    assert len({p.identity["request_sha256"] for p in ps}) == 3
+    assert len({p.payload_sha256 for p in ps}) == 1
+    assert ps[0].validator == EXPERIMENT.get_validators()["validator-a"]
+    for p in ps:
+        b = json.loads(p.body)
+        assert b["response_format"] == EXPERIMENT.get_protocol()[0]["response_format"]
+        assert b["messages"] == json.loads(ps[0].body)["messages"]
+        assert b["reasoning_effort"] == "low"
+        assert b["max_completion_tokens"] == 500
+        assert p.validator.provider.credential_ref == "FIXTURE_API_KEY"
+        compose_planning(MOCK_EXPERIMENT).validate_identity(p.identity)
+        assert post_synthetic(p, "fixture-only", run=CurlFixture(p)) == encode(envelope(p))
+    r = EXPERIMENT.compare(ps, [EXPERIMENT.normalize(p, encode(envelope(p))) for p in ps])
+    assert r["relation_agreement"]
+    assert r["accepted_relation"] is None
+    with pytest.raises(ValidationError, match="validator_set"):
+        EXPERIMENT.compare([*ps[:2], ps[0]], [])
+
+
+class TestOwnerRunnerIntegration:
     """
     The actual live-shaped path, confined to a disposable synthetic profile.
 
@@ -186,9 +185,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
     patched. No fixture output is retained as scientific/provider evidence.
     """
 
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def _context(self, request):
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        request.addfinalizer(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.profile = ProfileFixture(
             self.root,
@@ -220,7 +220,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
         # All actual Git operations are confined to the disposable repository.
         stack = ExitStack()
-        self.addCleanup(stack.close)
+        request.addfinalizer(stack.close)
         self._isolate_git(stack)
         self._freeze_time(stack)
         self._compose_auditor()
@@ -241,10 +241,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         }
 
         def local_git(args, **kwargs):
-            self.assertEqual(args[:2], ["git", "-C"])
-            self.assertNotIn("env", kwargs)
+            assert args[:2] == ["git", "-C"]
+            assert "env" not in kwargs
             local_args = [str(self.local) if str(arg) == self.remote else str(arg) for arg in args]
-            self.assertFalse(any("://" in arg or arg.startswith("git@") for arg in local_args))
+            assert not any("://" in arg or arg.startswith("git@") for arg in local_args)
             return real_run(local_args, **kwargs, env=git_env)
 
         stack.enter_context(
@@ -407,7 +407,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def emit(self, line):
         if line.startswith("AUDITOR-CLAIM-READY "):
-            self.assertIsNone(self.ready)
+            assert self.ready is None
             self.ready = json.loads(line.split(" ", 1)[1])
             claim = self.owner.claim(
                 self.plan,
@@ -418,27 +418,27 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 job=self.job_record,
                 publication_approved=True,
             )
-            self.assertEqual({k: claim[k] for k in self.ready}, self.ready)
+            assert {k: claim[k] for k in self.ready} == self.ready
         else:
-            self.assertTrue(line.startswith("AUDITOR-LIVE-RECEIPT "))
+            assert line.startswith("AUDITOR-LIVE-RECEIPT ")
             self.lines.append(line)
 
     def read_key(self):
         batch = self.store.read()[1]["batches"][-1]
-        self.assertIn("observation", batch["claim"])
-        self.assertEqual(batch["claim"]["run_id"], "123")
+        assert "observation" in batch["claim"]
+        assert batch["claim"]["run_id"] == "123"
         self.keys.append(True)
         return b"test-only-not-a-real-key"
 
     def transport(self, args, **kw):
         if "--version" in args:
             return SimpleNamespace(returncode=0, stdout=b"curl 8.4.0")
-        self.assertEqual(len(self.keys), 1)
+        assert len(self.keys) == 1
         raw = Path(args[args.index("--data-binary") + 1][1:]).read_bytes()
         matches = [
             p for p in self.prepared if p.body == raw and p.validator.provider.endpoint == args[-1]
         ]
-        self.assertEqual(len(matches), 1)
+        assert len(matches) == 1
         prepared = matches[0]
         self.calls.append(prepared.identity["request_sha256"])
         self.elapsed += 2
@@ -482,7 +482,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def record_result(self, **changes):
         def read_logs(repository, job_id):
-            self.assertEqual((repository, job_id), (self.identity.repository, "456"))
+            assert (repository, job_id) == (self.identity.repository, "456")
             return "\n".join(self.lines)
 
         args = dict(
@@ -494,7 +494,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         )
         return self.owner.record_result(**{**args, **changes})
 
-    def test_workflow_requires_independent_pins_and_owner_push(self):
+    def test_workflow_requires_independent_pins_and_owner_push(self, subtests):
         for key, value in (
             ("AUDITOR_LIVE_ENABLED", ""),
             ("AUDITOR_EXPERIMENT_DIRECTORY", ""),
@@ -511,10 +511,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             ("GITHUB_WORKFLOW_REF", "other"),
             ("GITHUB_JOB", "verify"),
         ):
-            with self.subTest(key=key, value=value), self.assertRaises(ValidationError):
+            with subtests.test(key=key, value=value), pytest.raises(ValidationError):
                 compose_workflow(root=self.root, env=dict(self.env, **{key: value}))
-        self.assertEqual(self.store.read(), self.before)
-        self.assertEqual((self.keys, self.calls), ([], []))
+        assert self.store.read() == self.before
+        assert (self.keys, self.calls) == ([], [])
 
     def test_owner_runner_finalizes_exact_batch_and_verifies_squash(self):
         experiment, context = compose_workflow(root=self.root, env=self.env)
@@ -530,9 +530,9 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             patch("runner_controller.read_activation", return_value=self.config),
         ):
             workflow_preflight(experiment=experiment, context=context, env=self.env)
-            self.assertEqual(self.store.read(), self.before)
-            self.assertEqual((self.keys, self.calls), ([], []))
-            with self.assertRaises(ValidationError):
+            assert self.store.read() == self.before
+            assert (self.keys, self.calls) == ([], [])
+            with pytest.raises(ValidationError):
                 workflow_preflight(
                     experiment=experiment,
                     context=context,
@@ -541,54 +541,53 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.run_job()
         receipt = self.record_result()
 
-        self.assertEqual(
-            self.calls,
-            [attempt["identity"]["request_sha256"] for attempt in self.profile.expected_attempts()],
+        assert (
+            self.calls == [attempt["identity"]["request_sha256"] for attempt in self.profile.expected_attempts()]
         )
-        self.assertEqual(self.waits, [61, 61])
-        self.assertEqual(len(self.keys), 1)
-        self.assertEqual(receipt["totals"]["provisional"], 3)
+        assert self.waits == [61, 61]
+        assert len(self.keys) == 1
+        assert receipt["totals"]["provisional"] == 3
         persisted = self.store.read_result(receipt["bundle_sha256"])
-        self.assertEqual(persisted["canonical_changes"], 0)
-        self.assertEqual(persisted["origin"]["job_id"], "456")
-        self.assertEqual(self.store.read()[0], receipt["result_commit"])
-        self.assertEqual(self.diagnostics[-1], "AUDITOR-RUNNER-PHASE receipt completed")
+        assert persisted["canonical_changes"] == 0
+        assert persisted["origin"]["job_id"] == "456"
+        assert self.store.read()[0] == receipt["result_commit"]
+        assert self.diagnostics[-1] == "AUDITOR-RUNNER-PHASE receipt completed"
         doc = self._verify_squashed_inventory(receipt["result_commit"])
-        self.assertEqual(sum(row["role"] == "result" for row in doc["artifacts"]), 1)
+        assert sum(row["role"] == "result" for row in doc["artifacts"]) == 1
 
     def test_rejects_wrong_job_without_consuming_publication(self):
         self.run_job()
         claim = self.store.read()
         wrong_job = dict(self.final_job, id=457, url=self.final_job["url"].replace("/456", "/457"))
 
-        with self.assertRaisesRegex(ValidationError, "controller_observed_job_changed"):
+        with pytest.raises(ValidationError, match="controller_observed_job_changed"):
             self.record_result(job=wrong_job)
 
-        self.assertEqual(self.store.read(), claim)
+        assert self.store.read() == claim
         receipt = self.record_result()
-        self.assertEqual(receipt["totals"]["provisional"], 3)
-        self.assertEqual(self.store.read()[0], receipt["result_commit"])
+        assert receipt["totals"]["provisional"] == 3
+        assert self.store.read()[0] == receipt["result_commit"]
 
     def test_rejects_execution_and_publication_replay(self):
         self.run_job()
         self.record_result()
         published = self.store.read()
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             self.run_job()
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             self.record_result()
 
-        self.assertEqual(len(self.keys), 1)
-        self.assertEqual(len(self.calls), 3)
-        self.assertEqual(self.store.read(), published)
+        assert len(self.keys) == 1
+        assert len(self.calls) == 3
+        assert self.store.read() == published
 
     def test_invalid_activation_rejected_before_claim_or_key(self):
-        with self.assertRaisesRegex(ValidationError, "runtime_context"):
+        with pytest.raises(ValidationError, match="runtime_context"):
             self.run_job(env=dict(self.env, GITHUB_RUN_ATTEMPT="2"))
-        self.assertEqual(self.store.read(), self.before)
-        self.assertIsNone(self.ready)
-        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+        assert self.store.read() == self.before
+        assert self.ready is None
+        assert (self.keys, self.calls, self.lines) == ([], [], [])
 
     def test_claim_published_during_journal_read(self):
         # Defer the real owner transition until after the runner has fetched
@@ -620,23 +619,21 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         with patch.object(JournalStorage, "_read_head", read_head):
             self.run_job(emit=emit)
 
-        self.assertTrue(raced)
-        self.assertEqual(self.waits, [3, 61, 61])
-        self.assertEqual(len(self.keys), 1)
-        self.assertEqual(len(self.calls), 3)
+        assert raced
+        assert self.waits == [3, 61, 61]
+        assert len(self.keys) == 1
+        assert len(self.calls) == 3
         receipt = self.record_result()
-        self.assertEqual(receipt["totals"]["provisional"], 3)
-        self.assertEqual(self.diagnostics[-1], "AUDITOR-RUNNER-PHASE receipt completed")
+        assert receipt["totals"]["provisional"] == 3
+        assert self.diagnostics[-1] == "AUDITOR-RUNNER-PHASE receipt completed"
 
     def test_rejects_invalid_key_after_claim_without_transport(self):
-        with self.assertRaisesRegex(ValidationError, "transport_key"):
+        with pytest.raises(ValidationError, match="transport_key"):
             self.run_job(read_key=lambda: b"invalid key with spaces")
-        self.assertIn("claim", self.store.read()[1]["batches"][-1])
-        self.assertEqual(self.calls, [])
-        self.assertEqual(self.lines, [])
-        self.assertEqual(
-            self.diagnostics[-1], "AUDITOR-RUNNER-PHASE credential failed transport_key"
-        )
+        assert "claim" in self.store.read()[1]["batches"][-1]
+        assert self.calls == []
+        assert self.lines == []
+        assert self.diagnostics[-1] == "AUDITOR-RUNNER-PHASE credential failed transport_key"
 
     def test_close_observed_terminal_job_and_verify_squash(self):
         self.emit(
@@ -662,17 +659,15 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             publication_approved=True,
         )
         head, state = self.store.read()
-        self.assertEqual(head, receipt["closure_commit"])
+        assert head == receipt["closure_commit"]
         batch = state["batches"][-1]
         closure = batch["closure"]
-        self.assertEqual(closure["reason"], "unknown_outcome")
-        self.assertEqual(closure["observation"]["job_conclusion"], "failure")
-        self.assertLess(utc(closure["closed_at"]), utc(batch["expires_at"]))
-        self.assertEqual(
-            {k: v for k, v in batch.items() if k != "closure"}, before[1]["batches"][-1]
-        )
-        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
-        with self.assertRaises(ValidationError):
+        assert closure["reason"] == "unknown_outcome"
+        assert closure["observation"]["job_conclusion"] == "failure"
+        assert utc(closure["closed_at"]) < utc(batch["expires_at"])
+        assert {k: v for k, v in batch.items() if k != "closure"} == before[1]["batches"][-1]
+        assert (self.keys, self.calls, self.lines) == ([], [], [])
+        with pytest.raises(ValidationError):
             self.owner.close(
                 expected_head=head,
                 reason="unknown_outcome",
@@ -680,17 +675,17 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 job=job_record,
                 publication_approved=True,
             )
-        with self.assertRaisesRegex(ValidationError, "cross_activation_duplicate"):
+        with pytest.raises(ValidationError, match="cross_activation_duplicate"):
             self.owner.reserve(
                 dict(self.approval, activation_id="replay"),
                 expected_head=head,
                 publication_approved=True,
             )
         doc = self._verify_squashed_inventory(head)
-        self.assertFalse(any(row["role"] == "result" for row in doc["artifacts"]))
-        self.assertEqual((self.keys, self.calls), ([], []))
+        assert not any(row["role"] == "result" for row in doc["artifacts"])
+        assert (self.keys, self.calls) == ([], [])
 
-    def test_close_rejects_nonterminal_or_unrelated_job(self):
+    def test_close_rejects_nonterminal_or_unrelated_job(self, subtests):
         self.emit(
             "AUDITOR-CLAIM-READY "
             + json.dumps(
@@ -712,7 +707,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             (self.final_run, wrong_job),
             (dict(self.final_run, run_attempt=2), dict(self.final_job, run_attempt=2)),
         ):
-            with self.subTest(run=run_record, job=job_record), self.assertRaises(ValidationError):
+            with subtests.test(run=run_record, job=job_record), pytest.raises(ValidationError):
                 self.owner.close(
                     expected_head=before[0],
                     reason="unknown_outcome",
@@ -720,8 +715,8 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                     job=job_record,
                     publication_approved=True,
                 )
-            self.assertEqual(self.store.read(), before)
-        with self.assertRaisesRegex(ValidationError, "publication_approval"):
+            assert self.store.read() == before
+        with pytest.raises(ValidationError, match="publication_approval"):
             self.owner.close(
                 expected_head=before[0],
                 reason="unknown_outcome",
@@ -733,10 +728,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         self.fault = "unavailable"
         self.run_job()
         receipt = self.record_result()
-        self.assertEqual(len(self.calls), 1)
-        self.assertEqual(receipt["totals"]["usage_unknown"], 1)
-        self.assertEqual(receipt["totals"]["not_run"], 2)
-        self.assertEqual(receipt["totals"]["provisional"], 0)
+        assert len(self.calls) == 1
+        assert receipt["totals"]["usage_unknown"] == 1
+        assert receipt["totals"]["not_run"] == 2
+        assert receipt["totals"]["provisional"] == 0
 
     def test_lost_claim_acknowledgment_burns_claim_without_transport(self):
         original = self.store._run_git
@@ -749,13 +744,13 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
         self.store._run_git = lost
         try:
-            with self.assertRaisesRegex(ValidationError, "git_operation_unknown"):
+            with pytest.raises(ValidationError, match="git_operation_unknown"):
                 self.run_job()
         finally:
             self.store._run_git = original
-        self.assertIn("claim", self.store.read()[1]["batches"][-1])
-        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
-        with self.assertRaises(ValidationError):
+        assert "claim" in self.store.read()[1]["batches"][-1]
+        assert (self.keys, self.calls, self.lines) == ([], [], [])
+        with pytest.raises(ValidationError):
             self.owner.claim(
                 self.plan,
                 expected_head=self.activation,
@@ -768,10 +763,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
     def test_existing_job_directory_rejected_before_claim(self):
         (self.root / "auditor-live-123").mkdir()
-        with self.assertRaises(FileExistsError):
+        with pytest.raises(FileExistsError):
             self.run_job()
-        self.assertEqual(self.store.read(), self.before)
-        self.assertEqual((self.keys, self.calls, self.lines), ([], [], []))
+        assert self.store.read() == self.before
+        assert (self.keys, self.calls, self.lines) == ([], [], [])
 
     def test_invalid_result_bundle_rejected_before_push(self):
         self.run_job()
@@ -797,7 +792,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
 
         self.store._run_git = watch
         try:
-            with self.assertRaisesRegex(ValidationError, "store_result_missing"):
+            with pytest.raises(ValidationError, match="store_result_missing"):
                 self.store.publish_transition(
                     expected_head=before[0],
                     publication_approved=True,
@@ -806,10 +801,10 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 )
         finally:
             self.store._run_git = original
-        self.assertEqual(pushes, [])
-        self.assertEqual(self.store.read(), before)
+        assert pushes == []
+        assert self.store.read() == before
 
-    def test_result_bundle_cannot_be_removed_or_changed(self):
+    def test_result_bundle_cannot_be_removed_or_changed(self, subtests):
         self.run_job()
         receipt = self.record_result()
         head, _ = self.store.read()
@@ -824,11 +819,11 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         missing = self._git("write-tree")
         changed = self.store._replace_tree_files(self.local, head, {path: b"{}"})
         for tree, error in ((missing, "store_result_missing"), (changed, "store_result_digest")):
-            with self.subTest(error=error):
+            with subtests.test(error=error):
                 bad = self._git("commit-tree", tree, "-p", head, "-m", "Tampered fixture")
                 self._git("update-ref", self.ref, bad, head)
                 try:
-                    with self.assertRaisesRegex(ValidationError, error):
+                    with pytest.raises(ValidationError, match=error):
                         self.store.read()
                 finally:
                     self._git("update-ref", self.ref, head, bad)
@@ -840,20 +835,20 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         receipt = self.owner.finalize_inventory(expected_head=terminal, publication_approved=True)
         final = receipt["finalization_commit"]
         manifest_path = self.owner_directory + "/manifest.json"
-        self.assertEqual(self.store.read()[0], final)
-        self.assertEqual(
+        assert self.store.read()[0] == final
+        assert (
             self._git(
                 "diff-tree", "--no-commit-id", "--name-status", "-r", terminal, final
-            ).splitlines(),
-            [
+            ).splitlines()
+            == [
                 "A\t" + self.owner_directory + "/authorization.json",
                 "A\t" + manifest_path,
                 "D\t" + self.identity.activation_path,
-            ],
+            ]
         )
-        with self.assertRaisesRegex(ValidationError, "store_finalized"):
+        with pytest.raises(ValidationError, match="store_finalized"):
             self.owner.finalize_inventory(expected_head=final, publication_approved=True)
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             self.owner.activate(self.approval, expected_head=final, publication_approved=True)
         dev = self._git("rev-parse", "refs/heads/dev")
         tree = self._git("rev-parse", final + "^{tree}")
@@ -872,24 +867,21 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(raw)
             doc = verify_finalized_experiment(root, manifest_path, method=academic_alignment)
-            self.assertEqual(doc["provenance"]["terminal_commit"], terminal)
-            self.assertEqual(
-                digest((root / manifest_path).read_bytes()), receipt["manifest_sha256"]
-            )
-            self.assertEqual(
-                (root / self.profile.entry["profile"]).read_bytes(),
-                self.experiment.profile.manifest_bytes,
+            assert doc["provenance"]["terminal_commit"] == terminal
+            assert digest((root / manifest_path).read_bytes()) == receipt["manifest_sha256"]
+            assert (
+                (root / self.profile.entry["profile"]).read_bytes() == self.experiment.profile.manifest_bytes
             )
         # Recreating the old reviewed ref must not allow the same ID to execute.
         self._git("update-ref", self.ref, self.genesis)
-        with self.assertRaisesRegex(ValidationError, "store_experiment_already_persisted"):
+        with pytest.raises(ValidationError, match="store_experiment_already_persisted"):
             self.owner.reserve(self.approval, expected_head=self.genesis, publication_approved=True)
         return doc
 
     def test_finalization_rejects_stale_head_and_changed_manifest(self):
         self.run_job()
         terminal = self.record_result()["result_commit"]
-        with self.assertRaisesRegex(ValidationError, "store_stale_head"):
+        with pytest.raises(ValidationError, match="store_stale_head"):
             self.owner.finalize_inventory(expected_head=self.activation, publication_approved=True)
         receipt = self.owner.finalize_inventory(expected_head=terminal, publication_approved=True)
         final = receipt["finalization_commit"]
@@ -899,7 +891,7 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         tree = self.store._replace_tree_files(self.local, final, {path: encode(doc)})
         forged = self._git("commit-tree", tree, "-p", terminal, "-m", "Forged inventory")
         self._git("update-ref", self.ref, forged, final)
-        with self.assertRaisesRegex(ValidationError, "store_finalization_binding"):
+        with pytest.raises(ValidationError, match="store_finalization_binding"):
             self.store.read()
         self._git("update-ref", self.ref, final, forged)
         later = self._git(
@@ -911,24 +903,24 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
             "Disallowed later commit",
         )
         self._git("update-ref", self.ref, later, final)
-        with self.assertRaisesRegex(ValidationError, "store_finalized"):
+        with pytest.raises(ValidationError, match="store_finalized"):
             self.store.read()
 
     def test_inventory_rejects_nonterminal_or_unapproved_publication(self):
-        with self.assertRaisesRegex(ValidationError, "store_finalization_terminal"):
+        with pytest.raises(ValidationError, match="store_finalization_terminal"):
             self.owner.finalize_inventory(expected_head=self.activation, publication_approved=True)
-        with self.assertRaisesRegex(ValidationError, "publication_approval"):
+        with pytest.raises(ValidationError, match="publication_approval"):
             self.owner.finalize_inventory(expected_head=self.activation)
-        self.assertEqual(self.store.read(), self.before)
+        assert self.store.read() == self.before
 
     def test_unactivated_closure_requires_original_approval(self):
         self._git("update-ref", self.ref, self.reservation, self.activation)
         terminal = self.owner.close(
             expected_head=self.reservation, reason="interrupted", publication_approved=True
         )["closure_commit"]
-        with self.assertRaisesRegex(ValidationError, "store_finalization_authorization"):
+        with pytest.raises(ValidationError, match="store_finalization_authorization"):
             self.owner.finalize_inventory(expected_head=terminal, publication_approved=True)
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             self.owner.finalize_inventory(
                 expected_head=terminal,
                 approval=dict(self.approval, activation_id="other"),
@@ -937,29 +929,27 @@ class TestOwnerRunnerIntegration(unittest.TestCase):
         receipt = self.owner.finalize_inventory(
             expected_head=terminal, approval=self.approval, publication_approved=True
         )
-        self.assertEqual(self.store.read()[0], receipt["finalization_commit"])
+        assert self.store.read()[0] == receipt["finalization_commit"]
 
 
-class TestProfileRehearsalIntegration(unittest.TestCase):
-    def test_current_synthetic_profile_keeps_offline_results_isolated(self):
-        from features.auditor.tests.fixtures import DEPLOYMENT
-        from features.auditor.tests.profile_fixture import ProfileFixture
+def test_current_synthetic_profile_keeps_offline_results_isolated():
+    from features.auditor.tests.fixtures import DEPLOYMENT
+    from features.auditor.tests.profile_fixture import ProfileFixture
 
-        from pipeline.tests.rehearsal import verify_profile_rehearsal
+    from pipeline.tests.rehearsal import verify_profile_rehearsal
 
-        with tempfile.TemporaryDirectory() as directory:
-            fixture = ProfileFixture(Path(directory), task_count=1)
-            _, prepared = fixture.experiment.reconstruct(fixture.source_stream, fixture.verify_node)
-            report = verify_profile_rehearsal(fixture.experiment, prepared, deployment=DEPLOYMENT)
-            self.assertTrue(report["ordinary_store_rejected_fixture"])
-            self.assertTrue(report["claim_replay_rejected"])
-            self.assertTrue(report["publication_replay_rejected"])
-            self.assertTrue(report["cross_activation_replay_rejected"])
-            self.assertEqual(report["invalid_activations_rejected"], 5)
-            self.assertEqual(report["provider_calls"], 0)
-            self.assertEqual(report["production_journal_writes"], 0)
-            self.assertIs(report["execution_authorized"], False)
-            self.assertEqual(
-                set(report["transport_rehearsal"]["scenarios"]),
-                {"success", "unavailable", "unknown", "invalid_response", "overrun", "short_wait"},
-            )
+    with tempfile.TemporaryDirectory() as directory:
+        fixture = ProfileFixture(Path(directory), task_count=1)
+        _, prepared = fixture.experiment.reconstruct(fixture.source_stream, fixture.verify_node)
+        report = verify_profile_rehearsal(fixture.experiment, prepared, deployment=DEPLOYMENT)
+        assert report["ordinary_store_rejected_fixture"]
+        assert report["claim_replay_rejected"]
+        assert report["publication_replay_rejected"]
+        assert report["cross_activation_replay_rejected"]
+        assert report["invalid_activations_rejected"] == 5
+        assert report["provider_calls"] == 0
+        assert report["production_journal_writes"] == 0
+        assert report["execution_authorized"] is False
+        assert (
+            set(report["transport_rehearsal"]["scenarios"]) == {"success", "unavailable", "unknown", "invalid_response", "overrun", "short_wait"}
+        )
