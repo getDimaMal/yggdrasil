@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$PWD/pipeline/src"
-          python -m auditor.controllers.runner --preflight
+          python -m runner_controller --preflight
       - name: Verify one-use claim and execute approved batch
         env:
           AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}
@@ -75,4 +75,4 @@ jobs:
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
           export PYTHONPATH="$PWD/pipeline/src"
-          printf '%s' "$GROQ_API_KEY" | env -u GROQ_API_KEY python -m auditor.controllers.runner --execute
+          printf '%s' "$GROQ_API_KEY" | env -u GROQ_API_KEY python -m runner_controller --execute

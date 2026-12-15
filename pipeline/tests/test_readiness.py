@@ -1,14 +1,18 @@
 """Offline regression checks for registered experiment selection."""
 
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from auditor.auditor_utils import ValidationError
-from auditor.tests.readiness_cli import registered_profile, verify_profile
+from features.auditor.auditor_utils import ValidationError
 from features.inventory import DataInventoryService, ExperimentInventoryService
+
+from pipeline.tests.readiness_cli import resolve_registered_profile, verify_profile
 
 
 class TestRegisteredProfile(unittest.TestCase):
@@ -29,17 +33,17 @@ class TestRegisteredProfile(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.register(root, "study-a", "run")
-            path, row = registered_profile(root, "run")
+            path, row = resolve_registered_profile(root, "run")
             self.assertEqual(path, "data/studies/study-a/experiments/run/manifest.json")
             (root / row["path"]).write_bytes(b"[]")
             with self.assertRaisesRegex(ValueError, "artifact_blob_mismatch"):
-                registered_profile(root, "run")
+                resolve_registered_profile(root, "run")
 
     def test_unknown_and_missing_profile_rejected_before_source_acquisition(self):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch(
-                "auditor.experiment.LearningCommonsAdapter.stream_source",
+                "features.auditor.experiment.LearningCommonsAdapter.stream_source",
                 side_effect=AssertionError("network"),
             ) as stream,
         ):
@@ -61,4 +65,18 @@ class TestRegisteredProfile(unittest.TestCase):
             self.register(root, "study-a", "run")
             self.register(root, "study-b", "run")
             with self.assertRaisesRegex(ValidationError, "registered_experiment_id"):
-                registered_profile(root, "run")
+                resolve_registered_profile(root, "run")
+
+
+def test_readiness_module_exposes_explicit_experiment_selection():
+    src = Path(__file__).resolve().parents[1] / "src"
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pipeline.tests.readiness_cli", "--help"],
+        env={**os.environ, "PYTHONPATH": str(src)},
+        cwd=src.parent.parent,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    assert "--experiment-id" in result.stdout

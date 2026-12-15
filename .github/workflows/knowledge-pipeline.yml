@@ -95,4 +95,4 @@ jobs:
           EXPERIMENT_ID: ${{ inputs.experiment_id }}
         run: |
           set -euo pipefail
-          python -m auditor.tests.readiness_cli --experiment-id "$EXPERIMENT_ID"
+          python -m pipeline.tests.readiness_cli --experiment-id "$EXPERIMENT_ID"

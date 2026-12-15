@@ -3,9 +3,9 @@
 import unittest
 from pathlib import Path
 
-from auditor.auditor_composition import verify_finalized_experiment
-from auditor.protocols import academic_alignment
+from features.auditor.protocols import academic_alignment
 from features.inventory import DataInventoryService
+from pipeline_composition import verify_finalized_experiment
 
 ROOT = Path(__file__).resolve().parents[2]
 

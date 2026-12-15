@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.auditor_utils import ValidationError, digest, encode
 from prepare_alignment import prepare, project_tasks
 
 
