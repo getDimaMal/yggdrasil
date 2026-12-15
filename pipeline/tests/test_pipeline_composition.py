@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from features.auditor.auditor_utils import ValidationError, digest, encode
+from features.auditor.auditor_utils import ValidationError, digest
 from features.auditor.experiment import ExperimentManifestService
 from features.auditor.journal import JournalStorage
 from features.auditor.models.experiment import ExperimentProfile
@@ -217,6 +217,8 @@ class TestComposeJournal(unittest.TestCase):
             ExecutionContext(IDENTITY, bound, "a" * 64, DEPLOYMENT, RUNTIME)
 
     def test_binds_profile_and_independent_review(self):
+        from features.auditor.auditor_utils import encode
+
         raw = encode(
             {
                 "schema": "experiment-infrastructure",
