@@ -22,9 +22,8 @@ from features.auditor.tests.fixtures import (
     STORAGE,
 )
 from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode
-from pipeline_composition import compose_context, compose_experiment
+from pipeline_composition import compose_context, compose_experiment, compose_owner, compose_planning
 from pipeline_composition import compose_journal as configured_store
-from pipeline_composition import compose_owner, compose_planning
 
 
 class TestComposeContext(unittest.TestCase):
@@ -140,6 +139,7 @@ class TestComposeOwner(unittest.TestCase):
             service = compose_owner(store, context=context, experiment=EXPERIMENT)
         build.assert_called_once_with(EXPERIMENT)
         self.assertIs(service.authorization._planning, service.planning)
+        self.assertEqual(service.finalize, service.record_result)
 
     def test_init_rejects_modified_execution_policy(self):
         from features.auditor.experiment import ExperimentService
@@ -157,6 +157,10 @@ class TestComposeOwner(unittest.TestCase):
         store = compose_journal(context=context, experiment=reviewed)
         with self.assertRaisesRegex(ValidationError, "execution_profile_binding"):
             compose_owner(store, context=context, experiment=unreviewed)
+
+    def test_init_requires_explicit_context(self):
+        with self.assertRaisesRegex(ValidationError, "execution_context_missing"):
+            compose_owner(None, experiment=EXPERIMENT)
 
     def test_init_requires_explicit_experiment(self):
         context = ExecutionContext(IDENTITY, STORAGE, "a" * 64, DEPLOYMENT, RUNTIME)
