@@ -12,10 +12,9 @@ Supports preparation of research inputs, provisional scientific review and bound
 | `src/validate_alignment.py` | Offline candidate verification |
 | `src/pipeline_composition.py` | Compose Inventory and Auditor through explicit feature APIs |
 | `src/runner_controller.py` | Protected runner implementation; owner commands use `compose_owner` directly |
-| `src/auditor/` | Compatibility entry points and byte-pinned scientific protocol document |
 | `tests/` | Pipeline tests |
 
-Inventory and Auditor are independent functional features. Pipeline composition owns cross-feature wiring, including inventory-backed manifest access and finalized evidence verification. The existing runner and readiness module paths and pinned protocol path remain compatibility contracts. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests and repository inventory integrity checks live with the inventory owner; cross-module retained evidence checks remain in `pipeline/tests/`.
+Inventory and Auditor are independent functional features. Pipeline composition owns cross-feature wiring, including inventory-backed manifest access and finalized evidence verification. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests and repository inventory integrity checks live with the inventory owner; cross-module retained evidence checks remain in `pipeline/tests/`.
 
 ## Verify (offline)
 
@@ -38,14 +37,14 @@ For a separately selected registered experiment with a supported profile, recons
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
-python -m auditor.tests.readiness_cli --experiment-id "$experiment_id"
+python -m features.auditor.tests.readiness_cli --experiment-id "$experiment_id"
 ```
 
 In Actions, select **CI · Knowledge Pipeline**, mode `reconstruct`, and the unique registered experiment directory ID. Pushes and pull requests always use offline verification. Manual mode defaults to offline. Reconstruction requires a reachable pinned source; it is not execution authority.
 
 ## Prepare current alignment tasks
 
-Project an explicitly selected local task packet into the current [academic alignment](src/auditor/protocols/academic_alignment.json) format. Pair identities derive from ordered left/right contexts.
+Project an explicitly selected local task packet into the current [academic alignment](src/features/auditor/protocols/academic_alignment.json) format. Pair identities derive from ordered left/right contexts.
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"

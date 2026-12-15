@@ -1,6 +1,6 @@
 # Auditor
 
-The auditor performs scientific review and bounded experiment execution. The current method is [academic alignment v2](../../auditor/protocols/academic_alignment.json): compare ordered requirements in context and produce provisional, evidence-linked decisions. Agreement between models does not establish scientific truth or change the canonical graph.
+The auditor performs scientific review and bounded experiment execution. The current method is [academic alignment v2](protocols/academic_alignment.json): compare ordered requirements in context and produce provisional, evidence-linked decisions. Agreement between models does not establish scientific truth or change the canonical graph.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ Models and protocols are pure. `ExperimentService` receives the scientific metho
 
 The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are not supported by the current implementation.
 
-The original `pipeline/src/auditor/protocols/academic_alignment.json` path is retained verbatim for registered input pins. The existing `auditor.controllers.runner`, `auditor.controllers.owner` and `auditor.tests.readiness_cli` entry points delegate to the relocated implementation.
+The scientific protocol template lives alongside its implementation in `protocols/academic_alignment.json`. Owner commands use Pipeline composition; runner and reconstruction use their respective module entry points. Historical reviewed revisions retain their original code and paths.
 
 ## Manifests and independent trust
 
@@ -54,8 +54,8 @@ Profile, protocol and rights documents use SHA-256 Git blob digests (including t
 - `pipeline_composition.compose_context(deployment=..., reviewed_revision=...)` takes an `ExecutionTrust` with the absolute infrastructure path, infrastructure digest, profile blob and credential reference.
 - `pipeline_composition.compose_active_experiment(repository_root=..., deployment=..., reviewed_revision=..., method=...)` derives the active profile path from the independently pinned infrastructure. The offline candidate CLI `pipeline/src/validate_alignment.py` uses the same composition; it takes `--infrastructure`, `--infrastructure-sha256`, `--profile-blob`, `--credential-ref` and `--revision`, without a separate profile path.
 - `pipeline_composition.compose_journal(experiment=..., context=...)` binds the journal to the reviewed context.
-- `pipeline_composition.compose_owner(store, experiment=..., context=...)` constructs `OwnerService` with shared planning and authorization instances and independently reviewed journal checks. New callers use the returned service directly; the historical `OwnerController(...)` import is a compatibility constructor, not a separate class. Functional services do not import composition.
-- `pipeline_composition.compose_runner(experiment)` constructs `ExecutionRunnerService` with shared planning, authorization and execution dependencies, including profile checks and journal composition. The protected `controllers.runner` entry point retains its interface.
+- `pipeline_composition.compose_owner(store, experiment=..., context=...)` constructs `OwnerService` with shared planning and authorization instances and independently reviewed journal checks. Callers use the returned service directly. Functional services do not import composition.
+- `pipeline_composition.compose_runner(experiment)` constructs `ExecutionRunnerService` with shared planning, authorization and execution dependencies, including profile checks and journal composition. The protected workflow invokes `python -m runner_controller` with the reviewed command.
 - Execution owns the local ledger, transport and receipt processing. Its journal plan validator and observation rules are injected from the common Auditor composition; execution does not import experiment or journal implementations.
 
 Admission re-resolves pinned inputs and checks resolved values. Do not derive trust anchors from activation metadata or the event itself. These are consistency checks inside trusted code; they do not authenticate an arbitrary caller or protect against malicious workflow code.
@@ -176,7 +176,7 @@ The ordinary test suite is independent of experiment activation. Candidate valid
 For separate approved network-enabled reconstruction and isolated rehearsal:
 
 ```sh
-PYTHONPATH=pipeline/src python -m auditor.tests.readiness_cli --experiment-id "$experiment_id"
+PYTHONPATH=pipeline/src python -m features.auditor.tests.readiness_cli --experiment-id "$experiment_id"
 ```
 
 Select a unique registered experiment directory ID. The command verifies its inventory and exact pinned requests, runs fake-transport scenarios, and checks that registered evidence is unchanged. No provider requests, production journal writes or execution authority.

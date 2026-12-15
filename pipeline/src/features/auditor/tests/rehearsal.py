@@ -579,7 +579,7 @@ def verify_profile_rehearsal(experiment, prepared, *, deployment):
             dict(env=dict(env, GITHUB_RUN_ATTEMPT="2")),
             dict(env=dict(env, GITHUB_JOB="verify")),
             dict(env=dict(env, GITHUB_WORKFLOW_REF="other")),
-            dict(changes=changes + ["M\tpipeline/src/auditor/transport.py"]),
+            dict(changes=changes + ["M\tpipeline/src/features/auditor/execution/execution_transport_adapter.py"]),
             dict(config=config_bytes + b" "),
         ):
             try:

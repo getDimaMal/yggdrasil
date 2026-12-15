@@ -7,7 +7,7 @@ of production or the test suite.
 """
 
 # A01 — imports: ordering, grouping, aliases and multiline wrapping.
-# Based on auditor/models/requests.py and scripts/build_graph.py.
+# Based on features/auditor/models/requests.py and scripts/build_graph.py.
 import hashlib
 import json
 from contextlib import contextmanager
@@ -20,7 +20,7 @@ from urllib.parse import quote
 import pytest
 
 # A02 — immutable models, annotations, decorator spacing and exact type checks.
-# Adapted from auditor/models/experiment.py and auditor/models/requests.py.
+# Adapted from features/auditor/models/experiment.py and features/auditor/models/requests.py.
 MAX_BATCH_REQUESTS = 12
 REQUEST_LIMIT = 1024
 RESPONSE_LIMIT = 2048
@@ -82,7 +82,7 @@ class PreparedRequest:
 
 
 # A03 — short/long signatures, keyword-only args, default values, call layout.
-# Adapted from auditor/services/planning.py and pipeline/src/validate_alignment.py.
+# Adapted from features/auditor/experiment/experiment_planning_service.py and pipeline/src/validate_alignment.py.
 def index_state(state, *, identity_check):
     return [identity_check(item) for item in state]
 
@@ -204,7 +204,7 @@ def compare_calls(consume):
 
 
 # A05 — nested dicts, comprehensions, generators, slicing, ternary, f-strings.
-# Adapted from scripts/build_graph.py and auditor/services/planning.py.
+# Adapted from scripts/build_graph.py and features/auditor/experiment/experiment_planning_service.py.
 def split_list(value):
     return [part.strip() for part in value.split(";") if part.strip()]
 
@@ -242,7 +242,7 @@ def build_node(row, *, source_ids, edges):
 
 
 # A06 — SQL, byte literals, raw strings, f-strings and adjacent literals.
-# Adapted from auditor/storage/ledger.py. No actual database is opened here.
+# Adapted from features/auditor/execution/attempt_ledger_storage.py. No actual database is opened here.
 SQL = """
 CREATE TABLE attempts (
     request_hash TEXT PRIMARY KEY,

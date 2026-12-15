@@ -190,20 +190,9 @@ def test_rejects_cycle():
         assert_acyclic({"a": {"b"}, "b": {"a"}})
 
 
-def test_legacy_namespace_contains_only_compatibility_contracts():
-    actual = {
-        p.relative_to(SRC / "auditor").as_posix()
-        for p in (SRC / "auditor").rglob("*")
-        if p.is_file() and "__pycache__" not in p.parts
-    }
-    expected = {
-        "__init__.py",
-        "controllers/owner.py",
-        "controllers/runner.py",
-        "protocols/academic_alignment.json",
-        "tests/readiness_cli.py",
-    }
-    assert actual == expected
+def test_only_canonical_auditor_feature_exists():
+    assert ROOT.is_dir()
+    assert not (SRC / "auditor").exists()
 
 
 def auditor_modules():
@@ -273,11 +262,9 @@ class TestDomainArchitecture(unittest.TestCase):
 
         # Only the reviewed scientific method document may live in the domain.
         # Experiment profiles, infrastructure and activation JSON remain external.
-        document = SRC / "auditor" / "protocols" / "academic_alignment.json"
+        document = ROOT / "protocols" / "academic_alignment.json"
         self.assertEqual(
-            set(ROOT.rglob("*.json")),
-            set(),
-            "Pinned scientific protocol JSON remains at its compatibility path",
+            set(ROOT.rglob("*.json")), {document}, "Only scientific protocol JSON belongs here"
         )
         academic_alignment.validate_protocol(json.loads(document.read_bytes()))
         for path in auditor_modules().values():

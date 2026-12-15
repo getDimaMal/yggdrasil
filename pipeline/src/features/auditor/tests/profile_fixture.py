@@ -145,7 +145,7 @@ class ProfileFixture:
         ]
         self.source_sha = digest(encode(self.source_rows))
         # Exercise the actual current scientific document, not a parallel test schema.
-        template = Path(__file__).resolve().parents[3] / "auditor/protocols/academic_alignment.json"
+        template = Path(__file__).resolve().parents[1] / "protocols/academic_alignment.json"
         protocol_raw = template.read_bytes()
         self.protocol = json.loads(protocol_raw)
         names = VALIDATOR_IDS

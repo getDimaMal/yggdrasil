@@ -19,7 +19,7 @@ EXCLUDED_DIRECTORIES = {
 READ_ONLY_JSON = (
     "data/manifest.json",
     "knowledge/graph.json",
-    "pipeline/src/auditor/protocols/academic_alignment.json",
+    "pipeline/src/features/auditor/protocols/academic_alignment.json",
 )
 
 

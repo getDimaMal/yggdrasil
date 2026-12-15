@@ -67,19 +67,15 @@ class TestRegisteredProfile(unittest.TestCase):
                 registered_profile(root, "run")
 
 
-def test_legacy_readiness_entry_point_delegates():
+def test_readiness_module_exposes_explicit_experiment_selection():
     src = Path(__file__).resolve().parents[1] / "src"
-    code = """
-from auditor.tests.readiness_cli import main, registered_profile, verify_profile
-from features.auditor.tests import readiness_cli
-assert main is readiness_cli.main
-assert registered_profile is readiness_cli.registered_profile
-assert verify_profile is readiness_cli.verify_profile
-"""
-    subprocess.run(
-        [sys.executable, "-B", "-c", code],
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "features.auditor.tests.readiness_cli", "--help"],
         env={**os.environ, "PYTHONPATH": str(src)},
         cwd=src.parent.parent,
+        capture_output=True,
+        text=True,
         check=True,
         timeout=30,
     )
+    assert "--experiment-id" in result.stdout

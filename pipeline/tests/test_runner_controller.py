@@ -41,22 +41,16 @@ class TestReadActivation(unittest.TestCase):
                 read_activation(path)
 
 
-def test_protected_entry_points_delegate_to_pipeline():
+def test_runner_module_rejects_missing_command():
     src = Path(__file__).resolve().parents[1] / "src"
-    code = """
-from auditor.controllers.owner import OwnerController as legacy_owner
-from auditor.controllers.runner import main as legacy_runner
-from auditor.controllers.runner import workflow_preflight as legacy_preflight
-from pipeline_composition import compose_owner
-from runner_controller import main, workflow_preflight
-assert legacy_owner is compose_owner
-assert legacy_runner is main
-assert legacy_preflight is workflow_preflight
-"""
-    subprocess.run(
-        [sys.executable, "-B", "-c", code],
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "runner_controller"],
         env={**os.environ, "PYTHONPATH": str(src)},
         cwd=src.parent.parent,
-        check=True,
+        capture_output=True,
+        text=True,
         timeout=30,
     )
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.strip() == "academic_live_runner_stopped"
