@@ -9,9 +9,9 @@
 - `src/core/data_contract/` — shared source and academic contracts, deterministic IDs and integrity checks.
 - [`src/features/auditor/`](src/features/auditor/README.md) — scientific review, execution, historical reconstruction and experiment inventory; `ExperimentInventoryService(FileService(root))` resolves registered paths and historical aliases and verifies stored artifacts.
 - `src/features/source/` — source identities, release selection, rights and provenance.
-- `src/acquire_source.py` — local, explicitly authorized source acquisition and optional verified reading.
+- `src/acquire_source.py` — local source acquisition command.
 - `src/prepare_alignment.py`, `src/validate_alignment.py` — task projection and offline candidate verification.
-- `src/pipeline_composition.py` — explicit composition; owner commands use `compose_auditor`.
+- `src/pipeline_composition.py` — explicit composition; owner commands use `compose_source` and `compose_auditor`.
 - `src/runner_controller.py` — protected standard-library-only runner, independent of the source registry and Pydantic.
 - `tests/` — cross-feature data integrity, retained evidence and integration tests.
 
@@ -40,11 +40,11 @@ Activate the [Python environment](../README.md#python-environment) and run from 
 
 ```sh
 python pipeline/src/acquire_source.py --source-key learning-commons --release v1.17.0 \
-  --reader jsonl_v1.py --max-bytes 2147483648 --timeout 900
+  --max-bytes 2147483648 --timeout 900
 ```
 
-- Review the displayed exact release, license references, file URLs and SHA-256 pins. Enter `yes` only if the applicable terms permit local acquisition and reading of the whole selected export. This is not authorization to redistribute it.
-- Optional `--reader jsonl_v1.py` fully reads each file offline after acquisition, reporting record counts without exporting record content. Omit it for non-JSONL inputs.
+- Review the displayed exact release, rights, URL and SHA-256 of each file. Enter `yes` only if the applicable terms permit local acquisition of that file. All file permissions must be granted before download begins. This does not authorize reading or redistribution.
+- Acquisition verifies original bytes; full JSONL parsing is a separate operation via `SourceService.read` with an explicitly supplied read policy.
 - The example explicitly allows up to 2 GiB and 15 minutes per file for this pilot. Without overrides, the service retains its defaults (512 MiB and 60 seconds). Repeating the command verifies existing originals; mismatched files are never overwritten.
 - Originals are saved under the registered release's `raw/` directory, ignored by Git by default. See [source registry paths and rights](../data/README.md#source-registry-paths). No data is published by this command.
 

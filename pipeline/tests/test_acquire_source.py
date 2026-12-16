@@ -7,6 +7,7 @@ import acquire_source
 import pytest
 from core.data_contract import SourceContract
 from features.source import source_service
+from pipeline_composition import compose_source, confirm_source_acquisition
 
 RAW = b'{"name":"test"}\n'
 URL = "https://example.org/export.jsonl"
@@ -46,69 +47,94 @@ def setup(tmp_path, monkeypatch):
     return tmp_path, registry, version, opener
 
 
-def test_acquire_verifies_exact_bytes_and_jsonl(setup, monkeypatch, capsys):
+def test_compose_source_acquires_exact_bytes(setup, monkeypatch, capsys):
     root, _, version, opener = setup
     monkeypatch.setattr("builtins.input", lambda _: "yes")
-    result = acquire_source.acquire(
-        root, "publisher", "2026", reader="jsonl_v1.py", max_bytes=1024, timeout=5
-    )
-    path = root / result["directory"] / "raw/export.jsonl"
+    source = compose_source(root, authorize=confirm_source_acquisition, max_bytes=1024, timeout=5)
+
+    result = source.acquire("publisher", "2026")
+    path = source.resolve_version_path("publisher", "2026") / "raw/export.jsonl"
     assert path.read_bytes() == RAW
-    assert result["sourceVersionId"] == version["id"]
-    assert result["verifiedRecords"] == {"export.jsonl": 1}
-    assert result["files"] == ["export.jsonl"]
+    assert str(result.id) == version["id"]
     assert "https://example.org/license" in capsys.readouterr().out
     assert opener.open.call_args.kwargs == {"timeout": 5}
-    assert acquire_source.acquire(root, "publisher", "2026")["verifiedRecords"] == {}
+    assert source.acquire("publisher", "2026") == result
     assert opener.open.call_count == 1
     assert path.read_bytes() == RAW
 
 
-def test_acquire_requires_explicit_rights_confirmation(setup, monkeypatch):
-    root, _, _, opener = setup
-    monkeypatch.setattr("builtins.input", lambda _: "no")
+def test_source_policy_requires_confirmation_of_every_file(setup, monkeypatch):
+    root, registry, version, opener = setup
+    version["files"].append({**version["files"][0], "path": "second.jsonl"})
+    registry.write_text(json.dumps([version]), encoding="utf-8")
+    prompt = Mock(side_effect=["yes", "no"])
+    monkeypatch.setattr("builtins.input", prompt)
+    source = compose_source(root, authorize=confirm_source_acquisition)
+
     with pytest.raises(ValueError, match="source_rights_not_authorized"):
-        acquire_source.acquire(root, "publisher", "2026")
+        source.acquire("publisher", "2026")
+    assert prompt.call_count == 2
     opener.open.assert_not_called()
     assert not (root / "data/sources/publisher-2026").exists()
 
 
 @pytest.mark.parametrize("field", ["license", "attribution", "reference"])
-def test_acquire_rejects_missing_rights(setup, monkeypatch, field):
+def test_source_policy_rejects_missing_rights(setup, monkeypatch, field):
     root, registry, version, opener = setup
     version["rights"][field] = None
     registry.write_text(json.dumps([version]), encoding="utf-8")
     prompt = Mock(return_value="yes")
     monkeypatch.setattr("builtins.input", prompt)
+    source = compose_source(root, authorize=confirm_source_acquisition)
+
     with pytest.raises(ValueError, match="source_rights_not_authorized"):
-        acquire_source.acquire(root, "publisher", "2026")
+        source.acquire("publisher", "2026")
     prompt.assert_not_called()
     opener.open.assert_not_called()
 
 
-def test_acquire_rejects_unpinned_release_and_reader(setup):
-    root, registry, version, opener = setup
-    with pytest.raises(ValueError, match="unknown_source_version"):
-        acquire_source.acquire(root, "publisher", "latest")
-    with pytest.raises(ValueError, match="unknown_source_reader"):
-        acquire_source.acquire(root, "publisher", "2026", reader="unknown.py")
-    version["files"] = []
-    registry.write_text(json.dumps([version]), encoding="utf-8")
-    with pytest.raises(ValueError, match="missing_source_files"):
-        acquire_source.acquire(root, "publisher", "2026")
-    opener.open.assert_not_called()
+def test_source_policy_does_not_authorize_reading(setup, monkeypatch):
+    root, _, _, _ = setup
+    source = compose_source(root, authorize=confirm_source_acquisition)
+    version = source.select_version("publisher", "2026")
+    prompt = Mock(return_value="yes")
+    monkeypatch.setattr("builtins.input", prompt)
+    assert confirm_source_acquisition("read", version, version.files[0]) is False
+    assert confirm_source_acquisition("publish", version, version.files[0]) is False
+    prompt.assert_not_called()
 
 
-def test_main_reports_success_and_errors(monkeypatch, capsys):
-    acquire = Mock(return_value={"files": ["original.pdf"]})
-    monkeypatch.setattr(acquire_source, "acquire", acquire)
+def test_main_delegates_to_source_service(monkeypatch, capsys):
+    source = Mock()
+    source.acquire.return_value.model_dump_json.return_value = '{"files": ["original.pdf"]}'
+    compose = Mock(return_value=source)
+    monkeypatch.setattr(acquire_source, "compose_source", compose)
     arguments = ["--source-key", "publisher", "--release", "2026"]
+
     acquire_source.main(arguments)
     assert json.loads(capsys.readouterr().out) == {"files": ["original.pdf"]}
-    assert acquire.call_args.args[1:] == ("publisher", "2026")
-    assert acquire.call_args.kwargs == {"reader": None, "max_bytes": None, "timeout": None}
-    acquire.side_effect = ValueError("source_digest_mismatch")
+    source.acquire.assert_called_once_with("publisher", "2026")
+    assert compose.call_args.kwargs == {
+        "authorize": confirm_source_acquisition,
+        "max_bytes": None,
+        "timeout": None,
+    }
+    source.acquire.return_value.model_dump_json.assert_called_once_with(by_alias=True, indent=2)
+
+    source.acquire.side_effect = ValueError("source_digest_mismatch")
     with pytest.raises(SystemExit) as error:
         acquire_source.main(arguments)
     assert error.value.code == 1
     assert "source_digest_mismatch" in capsys.readouterr().err
+
+
+def test_main_does_not_accept_reader(monkeypatch, capsys):
+    compose = Mock()
+    monkeypatch.setattr(acquire_source, "compose_source", compose)
+    with pytest.raises(SystemExit) as error:
+        acquire_source.main(
+            ["--source-key", "publisher", "--release", "2026", "--reader", "jsonl_v1.py"]
+        )
+    assert error.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
+    compose.assert_not_called()
