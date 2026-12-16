@@ -10,13 +10,11 @@ def _nonblank(value: str) -> str:
 
 
 NonBlank = Annotated[str, AfterValidator(_nonblank)]
+Record = TypeVar("Record", bound="DataContractModel")
 
 
 class DataContractModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
-
-
-Record = TypeVar("Record", bound=DataContractModel)
 
 
 class DataContractCollection(DataContractModel, Generic[Record]):
