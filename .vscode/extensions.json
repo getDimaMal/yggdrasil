@@ -1,5 +1,6 @@
 {
   "recommendations": [
+    "ms-python.python",
     "c75.quick-css-modules",
     "dbaeumer.vscode-eslint",
     "stylelint.vscode-stylelint",

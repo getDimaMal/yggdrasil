@@ -1,4 +1,5 @@
 {
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
   "js/ts.tsdk.path": "web/node_modules/typescript/lib",
   "eslint.workingDirectories": [{"directory": "web", "changeProcessCWD": true}],
   "stylelint.validate": ["css", "scss"],

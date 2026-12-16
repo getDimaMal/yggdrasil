@@ -299,7 +299,7 @@ class ExperimentAuthorizationService:
         )
         try:
             obj = json.loads(config)
-        except (ValueError, UnicodeError):
+        except ValueError, UnicodeError:
             require(False, "academic_activation_config")
         require(
             isinstance(obj, dict) and set(obj) == {"approval", "plan", "reservation_commit"},

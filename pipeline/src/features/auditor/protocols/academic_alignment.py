@@ -76,7 +76,7 @@ def validate_protocol(protocol):
             ),
             "alignment_protocol",
         )
-    except (KeyError, TypeError, AttributeError):
+    except KeyError, TypeError, AttributeError:
         raise ValidationError("alignment_protocol") from None
 
 

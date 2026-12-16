@@ -23,7 +23,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
+          python-version-file: '.python-version'
       - name: Generate demo graph
         run: python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json --mode mock
       - uses: ./.github/actions/build-atlas

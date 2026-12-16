@@ -247,7 +247,7 @@ def git(*args, timeout_seconds):
         p = subprocess.run(
             ["git", *args], capture_output=True, check=False, timeout=timeout_seconds
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         raise ValidationError("runtime_git_error") from None
     require(p.returncode == 0, "runtime_git_error")
     return p.stdout.decode().strip()

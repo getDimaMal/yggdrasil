@@ -76,7 +76,7 @@ def compose_experiment(
     """Read independently reviewed inputs; composition grants no live authority."""
     try:
         inventory = DataInventoryService(Path(repository_root).resolve())
-    except (OSError, ValueError, TypeError, RuntimeError):
+    except OSError, ValueError, TypeError, RuntimeError:
         raise ValidationError("profile_schema") from None
 
     profile = ExperimentManifestService(inventory).load_profile(

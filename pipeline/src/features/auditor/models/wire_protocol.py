@@ -116,7 +116,7 @@ def normalize(prepared, raw, *, validate_decision):
         }
     except ValidationError:
         raise
-    except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+    except ValueError, TypeError, KeyError, IndexError, AttributeError:
         raise ValidationError("invalid_response") from None
 
 
