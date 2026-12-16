@@ -21,45 +21,6 @@ def create_source_id(key: str) -> UUID:
     return identity
 
 
-def _portable_raw_path(value):
-    path = PurePosixPath(value)
-    if (
-        path.is_absolute()
-        or str(path) != value
-        or value == "."
-        or ":" in value
-        or any(
-            part == ".." or len(part.encode("utf-8")) > 255 or ntpath.isreserved(part)
-            for part in path.parts
-        )
-        or "\\" in value
-    ):
-        raise ValueError("unsafe_raw_path")
-    return value
-
-
-def _path_key(parts):
-    return tuple(normalize("NFC", part).casefold() for part in parts)
-
-
-def _validate_file_paths(files):
-    prefixes = {}
-    paths = set()
-    for file in files:
-        parts = PurePosixPath(file.path).parts
-        key = _path_key(parts)
-        if key in paths:
-            raise ValueError("duplicate_raw_path")
-        paths.add(key)
-        for length in range(1, len(parts) + 1):
-            prefix = parts[:length]
-            if prefixes.setdefault(key[:length], prefix) != prefix:
-                raise ValueError("conflicting_raw_path")
-
-    if any(key[:length] in paths for key in paths for length in range(1, len(key))):
-        raise ValueError("conflicting_raw_path")
-
-
 class Rights(DataContractModel):
     license: NonBlank | None
     attribution: NonBlank | None
@@ -75,7 +36,20 @@ class SourceFile(DataContractModel):
     @field_validator("path")
     @classmethod
     def validate_path(cls, value):
-        return _portable_raw_path(value)
+        path = PurePosixPath(value)
+        if (
+            path.is_absolute()
+            or str(path) != value
+            or value == "."
+            or ":" in value
+            or any(
+                part == ".." or len(part.encode("utf-8")) > 255 or ntpath.isreserved(part)
+                for part in path.parts
+            )
+            or "\\" in value
+        ):
+            raise ValueError("unsafe_raw_path")
+        return value
 
     @field_validator("url")
     @classmethod
@@ -117,7 +91,29 @@ class SourceVersion(DataContractModel):
     def validate_identity(self):
         if self.id != self.create_id(self.source_key, self.version):
             raise ValueError("invalid_source_version_id")
-        _validate_file_paths(self.files)
+        return self
+
+    @staticmethod
+    def _path_key(parts):
+        return tuple(normalize("NFC", part).casefold() for part in parts)
+
+    @model_validator(mode="after")
+    def validate_files(self):
+        prefixes = {}
+        paths = set()
+        for file in self.files:
+            parts = PurePosixPath(file.path).parts
+            key = self._path_key(parts)
+            if key in paths:
+                raise ValueError("duplicate_raw_path")
+            paths.add(key)
+            for length in range(1, len(parts) + 1):
+                prefix = parts[:length]
+                if prefixes.setdefault(key[:length], prefix) != prefix:
+                    raise ValueError("conflicting_raw_path")
+
+        if any(key[:length] in paths for key in paths for length in range(1, len(key))):
+            raise ValueError("conflicting_raw_path")
         return self
 
 

@@ -176,6 +176,18 @@ def test_rejects_duplicate_or_conflicting_file_descriptors(paths, error):
         SourceVersion.model_validate_json(json.dumps(row))
 
 
+def test_invalid_identity_is_rejected_before_conflicting_files():
+    row = _row() | {
+        "id": str(SourceService.create_version_id("other", "2024")),
+        "files": [_file("a.json"), _file("A.json")],
+    }
+    with pytest.raises(ValidationError, match="invalid_source_version_id") as error:
+        SourceVersion.model_validate_json(json.dumps(row))
+
+    assert error.value.error_count() == 1
+    assert error.value.errors()[0]["loc"] == ()
+
+
 def test_preserves_old_version_id_for_same_source_key_and_release():
     assert SourceService.create_version_id("learning-commons", "v1.17.0") == UUID(
         "40306506-10d8-55ae-83b7-64f9473afcac"
