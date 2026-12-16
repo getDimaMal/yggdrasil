@@ -42,7 +42,7 @@ def test_rejects_symlink_and_oversized_input():
 def test_runner_module_rejects_missing_command():
     src = Path(__file__).resolve().parents[1] / "src"
     result = subprocess.run(
-        [sys.executable, "-B", "-m", "runner_controller"],
+        [sys.executable, "-S", "-B", "-m", "runner_controller"],
         env={**os.environ, "PYTHONPATH": str(src)},
         cwd=src.parent.parent,
         capture_output=True,

@@ -1,48 +1,57 @@
 # Knowledge Pipeline
 
-Supports preparation of research inputs, provisional scientific review and bounded experiment execution. The active data inventory contains only registered current research; historical prototypes do not constrain the current implementation.
+- Research input preparation, provisional scientific review and bounded experiment execution.
+- Separate source and experiment ownership; historical prototypes do not constrain the current implementation.
 
 ## Components
 
-| Path | Responsibility |
-|---|---|
-| `src/core/data_contract/` | Shared source and academic domain models, deterministic identifiers and integrity invariants |
-| `src/prepare_alignment.py` | Project tasks into the current scientific format |
-| [`src/features/auditor/`](src/features/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
-| [`src/features/inventory/`](src/features/inventory/) | Registered data paths, local inventories and reviewed artifact finalization |
-| `src/validate_alignment.py` | Offline candidate verification |
-| `src/pipeline_composition.py` | Compose Inventory and Auditor through explicit feature APIs |
-| `src/runner_controller.py` | Protected runner implementation; owner commands use `compose_auditor` directly |
-| `tests/` | Pipeline tests |
+- `src/core/file/` — `FileService` (sole export): canonical root-relative paths, symlink rejection, bounded reads, exclusive writes with rollback and static JSON/digest methods preserving distinct byte contracts.
+- `src/core/data_contract/` — shared source and academic contracts, deterministic IDs and integrity checks.
+- [`src/features/auditor/`](src/features/auditor/README.md) — scientific review, execution, historical reconstruction and experiment inventory; `ExperimentInventoryService(FileService(root))` resolves registered paths and historical aliases and verifies stored artifacts.
+- `src/features/source/` — source identities, release selection, rights and provenance.
+- `src/prepare_alignment.py`, `src/validate_alignment.py` — task projection and offline candidate verification.
+- `src/pipeline_composition.py` — explicit composition; owner commands use `compose_auditor`.
+- `src/runner_controller.py` — protected standard-library-only runner, independent of the source registry and Pydantic.
+- `tests/` — cross-feature data integrity, retained evidence and integration tests.
 
-Inventory and Auditor are independent functional features. Pipeline composition owns cross-feature wiring, including inventory-backed manifest access and finalized evidence verification. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests and repository inventory integrity checks live with the inventory owner; cross-module retained evidence checks remain in `pipeline/tests/`.
+- Features own paths, validation, size limits and publication decisions; compose through explicit APIs and inject `FileService(root)`.
+- No direct sibling dependencies or implicit registration/authorization by file access.
+
+## Source registry
+
+- `SourceRegistryService(FileService(root))` — the sole public export of `features.source`; loads three format-v1 arrays and validates cross-collection integrity via `SourceService`.
+- Exposes sources, versions and provenance in source order; select explicitly with `get_source(id)`, `get_version(id)` or `select_version(source_id, release)`.
+- `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths).
+- Registry reads do not acquire data, authorize use or change independent experiment pins.
 
 ## Verify (offline)
 
-From the repository root, with the [Python environment](../README.md#python-environment) active and Git supporting SHA-256:
+From the repository root with the [Python environment](../README.md#python-environment) active and Git supporting SHA-256:
 
 ```sh
 python -m pytest pipeline
 ```
 
-Use the [repository Python code quality commands](../README.md#python-code-quality) for linting and formatting, and the [coverage commands](../README.md#test-coverage) for the offline Pipeline coverage report and separate line/branch gates.
-
-[Knowledge Pipeline CI](../.github/workflows/knowledge-pipeline.yml) checks Python lint and formatting and verifies a standalone snapshot without Git history, including data inventories and retained finalized experiments. Ordinary CI candidates must not contain activation metadata or unregistered data files. No inference or auditor secrets are needed.
+- [Lint and format](../README.md#python-code-quality); [coverage and line/branch gates](../README.md#test-coverage).
+- [Knowledge Pipeline CI](../.github/workflows/knowledge-pipeline.yml) verifies lint, formatting, inventories and retained experiments in a standalone snapshot without Git history.
+- Ordinary CI rejects activation metadata and unregistered data files; no inference or secrets.
 
 ## Reconstruct (network)
 
-For a separately selected registered experiment with a supported profile, reconstruct pinned requests and rehearse isolated publication using fake transport:
+Reconstruct pinned requests for an explicitly selected registered experiment with a supported profile and rehearse isolated publication with fake transport:
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
 python -m pipeline.tests.readiness_cli --experiment-id "$experiment_id"
 ```
 
-In Actions, select **CI · Knowledge Pipeline**, mode `reconstruct`, and the unique registered experiment directory ID. Pushes and pull requests always use offline verification. Manual mode defaults to offline. Reconstruction requires a reachable pinned source; it is not execution authority.
+- Actions: **CI · Knowledge Pipeline**, mode `reconstruct`, unique experiment directory ID.
+- Pushes and PRs use offline verification; manual mode defaults to offline.
+- Requires a reachable pinned source; never authorizes execution.
 
 ## Prepare current alignment tasks
 
-Project an explicitly selected local task packet into the current [academic alignment](src/features/auditor/protocols/academic_alignment.json) format. Pair identities derive from ordered left/right contexts.
+Project an explicitly selected local packet into the [academic alignment](src/features/auditor/protocols/academic_alignment.json) format; pair IDs derive from ordered left/right contexts.
 
 ```sh
 export PYTHONPATH="$PWD/pipeline/src"
@@ -51,12 +60,15 @@ python pipeline/src/prepare_alignment.py --input "$input_tasks" \
   --right-key "$right_field" --output "$new_tasks"
 ```
 
-Use a new output file. Record input/output hashes and field mapping; pin the tasks, protocol, rights evidence and prepared requests in the new profile. Task preparation does not establish rights or authorize inference.
+- Use a new output file; record input/output hashes and field mapping.
+- Pin tasks, protocol, rights evidence and prepared requests in the new profile.
+- Task preparation establishes neither rights nor inference authorization.
 
 ## Auditor verification and execution
 
-See the [Auditor README](src/features/auditor/README.md) for composition, contracts, safety limits, the execution lifecycle and testing. Live execution requires fresh review and approval; completed experiments cannot be replayed.
+- [Auditor README](src/features/auditor/README.md) — composition, contracts, limits, lifecycle and testing.
+- Live execution requires fresh review and approval; completed experiments cannot be replayed.
 
 ## Data and evidence
 
-See the [Data README](../data/README.md) for storage ownership, domain layout, manifest resolution, integrity, source rights and research evidence.
+- [Data README](../data/README.md) — storage ownership, layout, manifests, integrity, rights and evidence.

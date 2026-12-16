@@ -20,6 +20,7 @@ These guidelines define repository-wide engineering principles for AI agents and
 - Nested modules must not depend on their parent's implementation.
 - Compose interacting modules at their nearest common ownership level, such as an application, page or parent module.
 - Communicate through explicit contracts, parameters and injected dependencies.
+- Prefer a single primary service as the public interface of each functional module. Keep implementation details private. Expose additional services, models and contracts only when they represent distinct, justified responsibilities.
 - Place shared functionality at the nearest common ownership level. Keep global foundations domain-independent.
 - Prefer module isolation, cohesion and simplicity over eliminating incidental duplication.
 - Extract shared abstractions only when they represent a stable common responsibility.
@@ -55,6 +56,7 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Prefer established domain terminology and use it consistently across modules.
 - Avoid vague names, unnecessary abbreviations and redundant context.
 - Name modules by their functional responsibility and files by their responsibility within the module.
+- Prefer singular names for functional modules that represent a domain or capability. Use plural names for directories that group files of the same kind, such as `tests/`, `models/` and `protocols/`.
 - Group small, closely related models in `<domain>_models.py`; extract standalone `<entity>_model.py` files when complexity warrants it. Do not require one file per class.
 - Name functions and methods by their behavior; name types and entities by the concepts they represent.
 - Avoid names tied to temporary implementations, tickets, refactoring history or incidental technical details.

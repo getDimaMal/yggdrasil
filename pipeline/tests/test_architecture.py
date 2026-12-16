@@ -56,19 +56,23 @@ def check_edge(name, target, *, relative, alias, apis):
     assert not (target == "auditor" or target.startswith("auditor.")), (name, target)
     if name.startswith("core."):
         assert target.startswith("core."), (name, target)
+        if name == "core.file" or name.startswith("core.file."):
+            assert target.startswith("core.file."), (name, target)
     if target.startswith("core.") and not name.startswith("core."):
-        assert target == "core.data_contract", (name, target)
+        assert target in {"core.data_contract", "core.file"}, (name, target)
+        if target == "core.file" and source_feature == "auditor":
+            assert auditor_owner(name) not in {"models", "protocols", "auditor_utils"}, (
+                name,
+                target,
+            )
         assert alias in apis[target], (name, target, alias)
         return
     if source_feature:
         assert source_feature == target_feature, (name, target)
         assert relative, (name, target, "internal imports must be relative")
     elif target_feature:
-        assert target in {PREFIX, "features.inventory"}, (name, target)
+        assert target in {PREFIX, "features.source"}, (name, target)
         assert alias in apis[target], (name, target, alias)
-    if source_feature == "inventory":
-        assert target.startswith("features.inventory."), (name, target)
-        assert len(target.split(".")) == 3, (name, target)
     if source_feature == "auditor":
         source, dest = auditor_owner(name), auditor_owner(target)
         assert target != PREFIX, (name, target, "self package import")
@@ -144,6 +148,8 @@ def check_external(name, target, modules):
     assert "tests" not in target.split("."), (name, target)
     assert not any(part.startswith("test_") for part in target.split(".")), (name, target)
     assert root in sys.stdlib_module_names or root == "pydantic", (name, target)
+    if name == "core.file" or name.startswith("core.file."):
+        assert root in sys.stdlib_module_names, (name, target)
     assert root not in modules, (name, target)
 
 
@@ -169,10 +175,25 @@ def test_production_import_graph():
 
 
 @pytest.mark.parametrize(
+    ("module", "service"),
+    [("core/file", "FileService"), ("features/source", "SourceRegistryService")],
+)
+def test_single_primary_service_export(module, service):
+    assert public_exports(SRC / module / "__init__.py") == {service}
+
+
+@pytest.mark.parametrize(
     ("source", "target", "relative", "alias"),
     [
-        ("features.auditor.experiment.impl", "features.inventory", False, "DataInventoryService"),
-        ("features.inventory.storage", PREFIX, False, "compose_auditor"),
+        ("features.auditor.experiment.impl", "features.source", False, "SourceRegistryService"),
+        ("features.source.reader", PREFIX, False, "compose_auditor"),
+        ("core.file.file_service", "features.source", False, "SourceRegistryService"),
+        ("core.file.file_service", "core.data_contract", False, "Source"),
+        (PREFIX + ".models.example", "core.file", False, "FileService"),
+        (PREFIX + ".protocols.example", "core.file", False, "FileService"),
+        ("pipeline_composition", "core.file.file_service", False, "FileService"),
+        ("pipeline_composition", "core.file", False, "parse_json"),
+        ("pipeline_composition", "features.source", False, "SourceVersion"),
         (PREFIX + ".execution.impl", PREFIX + ".auditor_service", True, "compose_runner"),
         ("features.auditor.execution.impl", PREFIX + ".journal", True, "JournalStorage"),
         ("features.auditor.experiment.impl", PREFIX + ".experiment", True, "ExperimentService"),
@@ -190,7 +211,8 @@ def test_production_import_graph():
 def test_rejects_forbidden_dependencies(source, target, relative, alias):
     apis = {
         PREFIX: {"compose_auditor"},
-        "features.inventory": {"DataInventoryService"},
+        "features.source": {"SourceRegistryService"},
+        "core.file": {"FileService"},
         PREFIX + ".journal": {"JournalStorage"},
         PREFIX + ".experiment": {"ExperimentService"},
     }
@@ -199,10 +221,12 @@ def test_rejects_forbidden_dependencies(source, target, relative, alias):
 
 
 def test_pipeline_external_dependencies():
-    for module in ("features.inventory.storage", "pipeline_composition"):
+    for module in ("features.source.reader", "pipeline_composition"):
         check_external(module, "pydantic", {})
         with pytest.raises(AssertionError):
             check_external(module, "pytest", {})
+    with pytest.raises(AssertionError):
+        check_external("core.file.file_service", "pydantic", {})
 
 
 def test_rejects_cycle():
@@ -213,6 +237,11 @@ def test_rejects_cycle():
 def test_only_canonical_auditor_feature_exists():
     assert ROOT.is_dir()
     assert not (SRC / "auditor").exists()
+    assert not (SRC / "features/inventory").exists()
+    assert not (SRC / "features/sources").exists()
+    assert not (SRC / "core/files").exists()
+    assert (SRC / "features/source/source_registry_service.py").is_file()
+    assert (SRC / "core/file/file_service.py").is_file()
     assert (ROOT / "auditor_service.py").is_file()
     assert not (ROOT / "owner_service.py").exists()
     assert not (ROOT / "auditor_composition.py").exists()
@@ -346,7 +375,7 @@ def test_workflow_names_are_ticket_independent():
 
 
 def test_unit_test_filenames_mirror_production_modules():
-    exceptions = {"test_reproducibility.py", "test_inventory_integrity.py"}
+    exceptions = {"test_reproducibility.py"}
     for path in SRC.rglob("test_*.py"):
         owner = path.parent.parent if path.parent.name == "tests" else path.parent
         if owner.parent == SRC / "features" and path.name in exceptions:

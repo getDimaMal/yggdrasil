@@ -3,9 +3,11 @@
 from hashlib import sha256
 from pathlib import Path
 
-from features.inventory import DataInventoryService, ExperimentInventoryService
+from core.file import FileService
+from features.auditor import ExperimentInventoryService
+from features.source import SourceRegistryService
 
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def sha(raw):
@@ -17,24 +19,30 @@ def blob_sha(raw):
 
 
 def test_public_data_inventory(subtests):
-    inventory = DataInventoryService(ROOT)
-    experiments_service = ExperimentInventoryService(inventory)
+    files = FileService(ROOT)
+    inventory = ExperimentInventoryService(files)
     local = inventory.load_inventory()
     records = [row for doc in local.values() for row in doc["artifacts"]]
 
     for manifest_path in local:
         with subtests.test(manifest=manifest_path):
-            experiments_service.verify_inventory(manifest_path)
+            inventory.verify_inventory(manifest_path)
 
     index = inventory.load_path_index()
     documentation = {"data/README.md"}
+    registries = {
+        "data/sources/sources.json",
+        "data/sources/source-versions.json",
+        "data/sources/source-version-relationships.json",
+    }
+    SourceRegistryService(files)
     metadata = set(local)
     expected = metadata | {row["path"] for row in records}
-    assert documentation.isdisjoint(expected)
+    assert (documentation | registries).isdisjoint(expected)
     entries = list((ROOT / "data").rglob("*"))
     assert not any(path.is_symlink() for path in entries)
     actual = {path.relative_to(ROOT).as_posix() for path in entries if path.is_file()}
-    assert actual == expected | documentation
+    assert actual == expected | documentation | registries
 
     for row in records:
         with subtests.test(path=row["path"]):

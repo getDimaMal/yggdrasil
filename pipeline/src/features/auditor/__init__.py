@@ -14,7 +14,9 @@ from .auditor_service import (
 from .auditor_utils import HEX, ValidationError, digest, require, utc
 from .execution import read_checkout, read_event
 from .experiment import (
+    MAX_ARTIFACT_BYTES,
     MAX_CONFIG_BYTES,
+    ExperimentInventoryService,
     ExperimentManifestService,
     ExperimentService,
     LearningCommonsAdapter,
@@ -26,10 +28,12 @@ from .protocols.academic_alignment import build_task, collect_descriptors
 
 __all__ = [
     "HEX",
+    "MAX_ARTIFACT_BYTES",
     "MAX_CONFIG_BYTES",
     "AuditorService",
     "ExecutionContext",
     "ExecutionTrust",
+    "ExperimentInventoryService",
     "ExperimentManifestService",
     "ExperimentService",
     "LearningCommonsAdapter",

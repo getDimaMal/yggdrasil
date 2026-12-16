@@ -1,0 +1,86 @@
+"""Read and validate the source-owned registry without granting acquisition rights."""
+
+from __future__ import annotations
+
+import ntpath
+import re
+from pathlib import Path
+from uuid import UUID
+
+from core.data_contract import Source, SourceService, SourceVersion, validate_json_array
+from core.file import FileService
+
+SOURCE_DIRECTORY = "data/sources"
+SOURCE_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+RELEASE_DIRECTORY = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*")
+
+
+def _portable_name(value, pattern):
+    return (
+        isinstance(value, str)
+        and len(value) <= 255
+        and pattern.fullmatch(value) is not None
+        and not ntpath.isreserved(value)
+    )
+
+
+class SourceRegistryService:
+    def __init__(self, files: FileService):
+        self._files = files
+        sources = self._read("sources")
+        versions = self._read("source-versions")
+        relationships = self._read("source-version-relationships")
+        SourceService.validate(sources, versions, relationships)
+
+        self._sources = {source.id: source for source in sources}
+        self._versions = {version.id: version for version in versions}
+        self._relationships = tuple(relationships)
+
+    def _read(self, schema):
+        path = f"{SOURCE_DIRECTORY}/{schema}.json"
+        if not self._files.resolve_path(path).is_file():
+            raise ValueError("missing_source_registry")
+        raw = self._files.read_bytes(path)
+        # JSON parsing rejects duplicate object keys before typed validation.
+        FileService.parse_json(raw)
+        return validate_json_array(raw, schema=schema, version=1)
+
+    @property
+    def sources(self):
+        return tuple(self._sources.values())
+
+    @property
+    def versions(self):
+        return tuple(self._versions.values())
+
+    @property
+    def relationships(self):
+        return self._relationships
+
+    def get_source(self, source_id: UUID) -> Source:
+        if source_id not in self._sources:
+            raise ValueError("unknown_source")
+        return self._sources[source_id]
+
+    def get_version(self, version_id: UUID) -> SourceVersion:
+        if version_id not in self._versions:
+            raise ValueError("unknown_source_version")
+        return self._versions[version_id]
+
+    def select_version(self, source_id: UUID, release: str) -> SourceVersion:
+        self.get_source(source_id)
+        return self.get_version(SourceService.create_version_id(source_id, release))
+
+    def resolve_version_path(self, source_key: str, release: str) -> Path:
+        """Resolve the owning directory without creating it or implying publication."""
+        if not _portable_name(source_key, SOURCE_KEY):
+            raise ValueError("unsafe_source_key")
+        version = self.select_version(SourceService.create_source_id(source_key), release)
+        if not _portable_name(version.version, RELEASE_DIRECTORY):
+            raise ValueError("unsafe_source_version")
+
+        directory = f"{SOURCE_DIRECTORY}/{source_key}/{version.version}"
+        path = self._files.resolve_path(directory)
+        if any(part.exists() and not part.is_dir() for part in (path.parent, path)):
+            raise ValueError("unsafe_data_path")
+        return path

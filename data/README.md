@@ -11,7 +11,7 @@ data/
 │   ├── sources.json
 │   ├── source-versions.json
 │   ├── source-version-relationships.json
-│   └── {source-id}/{source-version}/
+│   └── {source-key}/{release-label}/
 │       ├── raw/
 │       └── normalized/{academic-edition}/
 │           ├── academic-items.json
@@ -22,11 +22,17 @@ data/
         └── experiments/{experiment-id}/
 ```
 
-- Sources: shared registries of source identity, versions, rights and provenance.
-- Each acquired release owns its raw inputs and normalized academic editions. The [array contracts](../pipeline/src/core/data_contract/README.md#format-versioning) define future collections. They do not populate the registries or register experiment paths.
+- Sources: three shared [format-v1 arrays](../pipeline/src/core/data_contract/README.md#format-versioning) for identities, versions, rights and provenance. All are initially empty; no acquisition yet.
+- Releases own raw inputs and normalized academic editions; the registry excludes experiment paths.
 - Studies: research questions, candidate sets, frozen experiments and provisional evidence.
-- Canonical knowledge and reproducible releases are reserved domains. Create directories only when needed.
-- Use kebab-case paths and preserve independent stable identities.
+- Canonical knowledge and reproducible releases: reserved domains; create directories when needed.
+- Use kebab-case domain keys and preserve independent stable identities.
+
+## Source registry paths
+
+- Stable kebab-case key (e.g. `learning-commons`) → `Source.id` via `SourceService.create_source_id`. Select the exact original release via `SourceVersion.id`, never the latest implicitly.
+- Use portable lowercase original labels (alphanumeric segments separated by dots/hyphens, e.g. `v1.17.0`) as directories. Other labels remain valid in the registry but cannot resolve paths; defer mapping and snapshot numbering until needed.
+- `SourceRegistryService.resolve_version_path(source_key, release)` resolves without creating directories. Registry records imply neither data availability nor redistribution rights.
 
 ## Manifest and integrity
 
