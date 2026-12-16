@@ -306,9 +306,6 @@ class TestOwnerRunnerIntegration:
         }
         del files[self.profile.entry["profile"]]
         del files[self.owner_directory + "/infrastructure.json"]
-        catalog = b'{"generated":[],"evidence_objects":[]}'
-        (self.root / "data/manifest.json").write_bytes(catalog)
-        files["data/manifest.json"] = catalog
         files["pipeline/src/runner.py"] = b"reviewed fixture code"
         seed = init_experiment_journal(
             self.local,

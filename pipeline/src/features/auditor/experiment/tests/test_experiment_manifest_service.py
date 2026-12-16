@@ -20,6 +20,7 @@ from features.auditor.tests.fixtures import (
     profile_checkout,
     profile_document,
 )
+from features.auditor.tests.profile_fixture import register_fixture_paths
 from features.inventory import DataInventoryService
 
 
@@ -218,6 +219,7 @@ def test_registered_aliases_preserve_independent_profile_and_input_pins():
         manifest_service = ExperimentManifestService(DataInventoryService(root))
         document = profile_document()
         paths = [PROFILE_PATH, *[ref["path"] for ref in document["inputs"].values()]]
+        (root / Path(PROFILE_PATH).parent / "manifest.json").unlink()
         records = []
         for old in paths:
             current = "data/studies/example/experiments/example/" + Path(old).name
@@ -415,6 +417,10 @@ def test_rejects_external_catalog_and_duplicate_validators(profile_fixture, subt
                 copyfile(profile_fixture.root / ref["path"], path)
             raw = json.dumps(dict(profile_fixture.document, **changes)).encode()
             (root / profile_fixture.entry["profile"]).write_bytes(raw)
+            register_fixture_paths(
+                root,
+                [profile_fixture.entry["profile"], *[ref["path"] for ref in profile_fixture.document["inputs"].values()]],
+            )
             with pytest.raises(ValidationError, match=error):
                 manifest_service.load_profile(
                     profile_fixture.entry["profile"], expected_blob=blob(raw)

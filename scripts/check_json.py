@@ -17,7 +17,6 @@ EXCLUDED_DIRECTORIES = {
     ".ruff_cache",
 }
 READ_ONLY_JSON = (
-    "data/manifest.json",
     "knowledge/graph.json",
     "pipeline/src/features/auditor/protocols/academic_alignment.json",
 )

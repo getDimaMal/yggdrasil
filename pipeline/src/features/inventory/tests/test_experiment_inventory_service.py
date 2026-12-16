@@ -69,9 +69,6 @@ def test_finalize_existing_directory_without_rewriting_inputs():
         evidence.mkdir()
         result_path = evidence / "result.json"
         result_path.write_bytes(result)
-        catalog = root / "data/manifest.json"
-        original = b'{"generated":[],"evidence_objects":[]}\n'
-        catalog.write_bytes(original)
         reviewed = {
             "input.json": ("input", hashlib.sha256(frozen).hexdigest()),
             "evidence/result.json": ("result", hashlib.sha256(result).hexdigest()),
@@ -99,8 +96,7 @@ def test_finalize_existing_directory_without_rewriting_inputs():
         assert (owner / "input.json").read_bytes() == frozen
         assert result_path.read_bytes() == result
         assert inventory.resolve_path(result_path.relative_to(root).as_posix()) == result_path
-        assert len(inventory.load_inventory()[1]) == 1
-        assert catalog.read_bytes() == original
+        assert len(inventory.load_inventory()) == 1
         saved = manifest.read_bytes()
         with pytest.raises(FileExistsError):
             experiments.finalize_inventory(

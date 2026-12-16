@@ -88,6 +88,22 @@ def write_json(root, path, value):
     return raw
 
 
+FIXTURE_DIRECTORY = "data/studies/example/experiments/profile-fixture"
+
+
+def register_fixture_paths(root, paths):
+    owner = Path(paths[0]).parent
+    write_json(
+        root,
+        (owner / "manifest.json").as_posix(),
+        {
+            "schema": "experiment-inventory",
+            "version": 1,
+            "artifacts": [{"path": path} for path in paths],
+        },
+    )
+
+
 class ProfileFixture:
     """
     Fabricate a complete current-format profile and deterministic source reader.
@@ -97,9 +113,11 @@ class ProfileFixture:
     uses production code during construction.
     """
 
-    def __init__(self, root, *, task_count=1, directory="data/fixtures"):
+    def __init__(self, root, *, task_count=1, directory=None):
         require(type(task_count) is int and 1 <= task_count <= 4, "fixture_task_count")
         self.root = root = Path(root)
+        active_directory = directory
+        directory = directory or FIXTURE_DIRECTORY
         self.version = "fixture-source-v1"
         self.url = "https://source.example.invalid/fixture.json"
         self.protocol_id = "academic-alignment-v2"
@@ -239,15 +257,18 @@ class ProfileFixture:
             },
         }
         path = directory + (
-            "/experiment-profile.json" if directory == "data/fixtures" else "/profile.json"
+            "/experiment-profile.json" if active_directory is None else "/profile.json"
         )
         raw = write_json(root, path, self.document)
         self.entry = {"profile": path, "git_blob_sha256": blob(raw)}
+        if active_directory is None:
+            register_fixture_paths(root, [path, *[ref["path"] for ref in self.document["inputs"].values()]])
         self.experiment = compose_experiment(
             profile_path=path,
             expected_blob=self.entry["git_blob_sha256"],
             repository_root=root,
             method=academic_alignment,
+            active_directory=active_directory,
         )
 
     def expected_attempts(self):

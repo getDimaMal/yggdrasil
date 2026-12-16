@@ -22,7 +22,7 @@ from features.auditor.tests.fixtures import (
     RUNTIME,
     STORAGE,
 )
-from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode
+from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode, register_fixture_paths
 from pipeline_composition import (
     compose_auditor,
     compose_context,
@@ -78,7 +78,7 @@ class TestComposeExperiment:
         doc = json.loads((self.root / path).read_bytes())
         expected = {path, *(ref["path"] for ref in doc["inputs"].values())}
         actual = {p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()}
-        assert actual == expected
+        assert actual == expected | {str(Path(path).with_name("manifest.json"))}
         experiment = self.compose(path, self.entry["git_blob_sha256"])
         assert isinstance(experiment.profile, ExperimentProfile)
         assert experiment == self.fixture.experiment
@@ -94,6 +94,9 @@ class TestComposeExperiment:
         for path in (original_path, str(Path(original_path).with_name("another-profile.json"))):
             with subtests.test(path=path):
                 (self.root / path).write_bytes(raw)
+                register_fixture_paths(
+                    self.root, [path, *[ref["path"] for ref in doc["inputs"].values()]]
+                )
                 with pytest.raises(ValidationError, match="profile_digest"):
                     self.compose(path, original_pin)
                 other = self.compose(path, other_pin)

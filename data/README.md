@@ -7,7 +7,6 @@ Permanent storage for source-derived datasets and research evidence, independent
 ```text
 data/
 ├── README.md
-├── manifest.json
 ├── sources/
 │   └── {source-id}/{source-version}/
 │       ├── raw/          (when available and distributable)
@@ -31,7 +30,7 @@ Source versions, studies, candidate sets and experiments have independent identi
 
 ## Manifest and integrity
 
-The [root manifest](manifest.json) registers shared generated data and evidence. It may be empty before the first current research dataset is registered. Each experiment owns its local `manifest.json`: artifact references, integrity and provenance. Local inventories are discovered without editing a global experiment registry.
+Each finalized experiment owns its local `manifest.json`: artifact references, integrity and provenance. No root or source manifest is used. Experiment path resolution rejects unregistered paths, except explicitly pinned inputs in an admitted active experiment.
 
 - Register persistent data and retain stable identifiers and source provenance.
 - Keep shared inputs in one location. Resolve registered paths and unambiguous aliases through the owning inventories.

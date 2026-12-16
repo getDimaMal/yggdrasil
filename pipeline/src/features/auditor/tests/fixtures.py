@@ -20,7 +20,7 @@ from features.auditor.models.infrastructure_model import (
     JournalConfiguration,
     WorkflowIdentity,
 )
-from features.auditor.tests.profile_fixture import ProfileFixture
+from features.auditor.tests.profile_fixture import ProfileFixture, register_fixture_paths
 from features.auditor.tests.profile_fixture import digest as fixture_digest
 from features.auditor.tests.profile_fixture import encode as fixture_encode
 from pipeline_composition import (
@@ -64,6 +64,7 @@ def profile_checkout(directory):
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         copyfile(PROFILE_ROOT / path, target)
+    register_fixture_paths(root, paths)
     return root
 
 

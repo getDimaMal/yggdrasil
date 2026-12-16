@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_retained_execution_evidence(subtests):
-    _, local = DataInventoryService(ROOT).load_inventory()
+    local = DataInventoryService(ROOT).load_inventory()
     for manifest_path in local:
         with subtests.test(manifest=manifest_path):
             verify_finalized_experiment(ROOT, manifest_path, method=academic_alignment)
