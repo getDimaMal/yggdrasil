@@ -14,3 +14,6 @@ ruff==0.15.17
 
 # Python line and branch coverage.
 coverage==7.13.3
+
+# Executable source and academic data contracts.
+pydantic==2.13.5

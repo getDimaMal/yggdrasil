@@ -11,6 +11,7 @@ from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.models.infrastructure_model import ExecutionTrust
 from features.auditor.tests.fixtures import IDENTITY, RUNTIME
 from features.auditor.tests.profile_fixture import ProfileFixture
+from features.inventory import DataInventoryService, ExperimentInventoryService
 from validate_alignment import validate
 
 
@@ -39,8 +40,6 @@ def candidate():
         trust = ExecutionTrust(
             path, digest(raw), profile.profile_blob, profile.validators[0].provider.credential_ref
         )
-        # A registered checkout must admit its one new, independently pinned owner.
-        (root / "data/manifest.json").write_text('{"generated":[],"evidence_objects":[]}')
         yield root, owner, trust
 
 
@@ -73,7 +72,7 @@ def test_active_inputs_may_use_registered_shared_paths_only(candidate):
     root, owner, trust = candidate
     path = root / owner / "profile.json"
     doc = json.loads(path.read_bytes())
-    shared = "data/sources/example/v1/protocol.json"
+    shared = "data/studies/example/experiments/registered/protocol.json"
     target = root / shared
     target.parent.mkdir(parents=True)
     target.write_bytes((root / doc["inputs"]["protocol"]["path"]).read_bytes())
@@ -88,8 +87,11 @@ def test_active_inputs_may_use_registered_shared_paths_only(candidate):
     trust = replace(trust, profile_blob=pin, infrastructure_sha256=digest(raw))
     with pytest.raises(ValidationError, match="profile_path"):
         validate_candidate(root, trust)
-    (root / "data/manifest.json").write_bytes(
-        encode({"generated": [], "evidence_objects": [{"path": shared}]})
+    ExperimentInventoryService(DataInventoryService(root)).finalize_inventory(
+        "example",
+        "registered",
+        {"protocol.json": ("protocol", digest(target.read_bytes()))},
+        provenance={"fixture": True},
     )
     assert validate_candidate(root, trust)["request_count"] == 12
     # A registered or finalized owner cannot be admitted as a new candidate.

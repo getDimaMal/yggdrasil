@@ -5,7 +5,6 @@ from pathlib import Path, PurePosixPath
 
 from .inventory_utils import without_symlinks
 
-MANIFEST = "data/manifest.json"
 MAX_MANIFEST_BYTES = 2_000_000
 
 
@@ -25,7 +24,7 @@ def _safe_path(value):
 
 def _data_path(value):
     value = _safe_path(value)
-    if not value.startswith("data/") or value == MANIFEST:
+    if not value.startswith("data/") or value == "data/manifest.json":
         raise ValueError("unsafe_data_path")
     return value
 
@@ -59,24 +58,23 @@ class DataInventoryService:
         return self._root
 
     @staticmethod
-    def build_path_index(manifest, experiment_records=()):
+    def build_path_index(records):
         """Derive one index from the owning records, including historical aliases."""
         index = {}
-        for rows in (manifest["generated"], manifest["evidence_objects"], experiment_records):
-            if not isinstance(rows, (list, tuple)):
+        if not isinstance(records, (list, tuple)):
+            raise ValueError("invalid_data_index")
+        for row in records:
+            current = _data_path(row["path"])
+            previous = row.get("previous_paths", [])
+            if not isinstance(previous, list):
                 raise ValueError("invalid_data_index")
-            for row in rows:
-                current = _data_path(row["path"])
-                previous = row.get("previous_paths", [])
-                if not isinstance(previous, list):
-                    raise ValueError("invalid_data_index")
-                aliases = [_data_path(p) for p in previous]
-                if "original_path" in row:
-                    aliases.append(_safe_path(row["original_path"]))
-                for name in [current, *aliases]:
-                    if name in index or name == MANIFEST or name.endswith("/manifest.json"):
-                        raise ValueError("ambiguous_data_path")
-                    index[name] = current
+            aliases = [_data_path(p) for p in previous]
+            if "original_path" in row:
+                aliases.append(_safe_path(row["original_path"]))
+            for name in [current, *aliases]:
+                if name in index or name.endswith("/manifest.json"):
+                    raise ValueError("ambiguous_data_path")
+                index[name] = current
         return index
 
     @staticmethod
@@ -135,31 +133,20 @@ class DataInventoryService:
                     yield path, self.read_experiment_manifest(path)
 
     def load_inventory(self):
-        """Return root release records and local experiment records, without I/O to Git."""
-        root = self._root.resolve()
-        path = without_symlinks(root, MANIFEST)
-        release = self.read_manifest(path) if path.exists() else None
-        local = dict(self.discover_experiment_manifests())
-        return release, local
+        """Return the discovered experiment-owned inventories."""
+        return dict(self.discover_experiment_manifests())
+
+    def load_path_index(self):
+        return self.build_path_index(
+            [row for doc in self.load_inventory().values() for row in doc["artifacts"]]
+        )
 
     def resolve_path(self, value, *, index=None):
-        """
-        Resolve an exact path; callers still verify independently pinned bytes.
-
-        Isolated checkouts without a manifest may use explicit data paths.
-        Present inventories are authoritative and unknown paths are rejected.
-        """
+        """Resolve registered paths; callers still verify independently pinned bytes."""
         root = self._root.resolve()
         value = _safe_path(value)
         if index is None:
-            release, local = self.load_inventory()
-            if release is not None or local:
-                index = self.build_path_index(
-                    release or {"generated": [], "evidence_objects": []},
-                    [row for doc in local.values() for row in doc["artifacts"]],
-                )
-        if index is None:
-            return without_symlinks(root, _data_path(value))
+            index = self.load_path_index()
         if value not in index:
             raise ValueError("unknown_data_path")
         current = _data_path(index[value])

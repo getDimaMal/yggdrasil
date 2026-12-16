@@ -1,4 +1,3 @@
-import json
 import tempfile
 from pathlib import Path
 
@@ -12,10 +11,7 @@ from features.inventory import DataInventoryService
 def test_index_rejects_ambiguous_and_unsafe_aliases(alias):
     with pytest.raises(ValueError):
         DataInventoryService.build_path_index(
-            {
-                "generated": [{"path": "data/current.json", "previous_paths": [alias]}],
-                "evidence_objects": [],
-            }
+            [{"path": "data/current.json", "previous_paths": [alias]}]
         )
 
 
@@ -39,16 +35,18 @@ def test_resolution_rejects_unknown_collision_and_symlink():
             inventory.resolve_path("data/current.json", index=index)
 
 
-def test_present_manifest_never_falls_back_to_unregistered_file():
-    with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
-        inventory = DataInventoryService(root)
-        (root / "data").mkdir()
-        (root / "data/new.json").write_text("{}")
-        manifest = {"generated": [], "evidence_objects": []}
-        (root / "data/manifest.json").write_text(json.dumps(manifest))
-        with pytest.raises(ValueError, match="unknown_data_path"):
-            inventory.resolve_path("data/new.json")
-        (root / "data/manifest.json").write_text('{"generated":[],"generated":[]}')
-        with pytest.raises(ValueError, match="duplicate_manifest_key"):
-            inventory.resolve_path("data/new.json")
+def test_empty_inventory_rejects_unregistered_file(tmp_path):
+    inventory = DataInventoryService(tmp_path)
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data/new.json").write_text("{}")
+    with pytest.raises(ValueError, match="unknown_data_path"):
+        inventory.resolve_path("data/new.json")
+
+
+def test_local_manifest_rejects_duplicate_keys(tmp_path):
+    inventory = DataInventoryService(tmp_path)
+    owner = tmp_path / "data/studies/example/experiments/run"
+    owner.mkdir(parents=True)
+    (owner / "manifest.json").write_text('{"schema":"experiment-inventory","schema":"duplicate"}')
+    with pytest.raises(ValueError, match="duplicate_manifest_key"):
+        inventory.load_inventory()

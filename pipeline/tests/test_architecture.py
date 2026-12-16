@@ -19,7 +19,7 @@ def production_modules(root=SRC):
     return {
         ".".join(p.relative_to(root).with_suffix("").parts).removesuffix(".__init__"): p
         for p in root.rglob("*.py")
-        if "tests" not in p.relative_to(root).parts
+        if "tests" not in p.relative_to(root).parts and not p.name.startswith("test_")
     }
 
 
@@ -50,8 +50,16 @@ def auditor_owner(name):
 def check_edge(name, target, *, relative, alias, apis):
     source_feature, target_feature = feature_owner(name), feature_owner(target)
     assert "tests" not in target.split(".") and "tests" not in alias.split("."), (name, target)
+    assert not any(part.startswith("test_") for part in target.split(".")), (name, target)
+    assert not any(part.startswith("test_") for part in alias.split(".")), (name, alias)
     assert name != target, (name, target)
     assert not (target == "auditor" or target.startswith("auditor.")), (name, target)
+    if name.startswith("core."):
+        assert target.startswith("core."), (name, target)
+    if target.startswith("core.") and not name.startswith("core."):
+        assert target == "core.data_contract", (name, target)
+        assert alias in apis[target], (name, target, alias)
+        return
     if source_feature:
         assert source_feature == target_feature, (name, target)
         assert relative, (name, target, "internal imports must be relative")
@@ -134,7 +142,8 @@ def dependency_graph(modules):
 def check_external(name, target, modules):
     root = target.split(".")[0]
     assert "tests" not in target.split("."), (name, target)
-    assert root in sys.stdlib_module_names, (name, target)
+    assert not any(part.startswith("test_") for part in target.split(".")), (name, target)
+    assert root in sys.stdlib_module_names or root == "pydantic", (name, target)
     assert root not in modules, (name, target)
 
 
@@ -187,6 +196,13 @@ def test_rejects_forbidden_dependencies(source, target, relative, alias):
     }
     with pytest.raises(AssertionError):
         check_edge(source, target, relative=relative, alias=alias, apis=apis)
+
+
+def test_pipeline_external_dependencies():
+    for module in ("features.inventory.storage", "pipeline_composition"):
+        check_external(module, "pydantic", {})
+        with pytest.raises(AssertionError):
+            check_external(module, "pytest", {})
 
 
 def test_rejects_cycle():
@@ -295,6 +311,7 @@ def test_fresh_imports_do_not_open_config_or_use_network():
     code = r"""
 import builtins, importlib, os, pathlib, socket, subprocess, sys
 import dataclasses, typing, sqlite3, hashlib, json, re, base64, math, tempfile
+from pydantic import BaseModel, ConfigDict, AfterValidator, Field, UUID5, model_validator
 from unittest.mock import patch
 from contextlib import ExitStack
 
@@ -312,7 +329,7 @@ with ExitStack() as stack:
 """
     proc = subprocess.run(
         [sys.executable, "-B", "-c", code, *sorted(production_modules())],
-        env={**os.environ, "PYTHONPATH": str(SRC)},
+        env={**os.environ, "PYTHONPATH": str(SRC), "PYDANTIC_DISABLE_PLUGINS": "__all__"},
         capture_output=True,
         text=True,
         timeout=30,
@@ -330,12 +347,11 @@ def test_workflow_names_are_ticket_independent():
 
 def test_unit_test_filenames_mirror_production_modules():
     exceptions = {"test_reproducibility.py", "test_inventory_integrity.py"}
-    for path in (SRC / "features").rglob("test_*.py"):
-        parts = path.relative_to(SRC / "features").parts
-        assert parts[-2] == "tests", path
-        if len(parts) == 3 and path.name in exceptions:
+    for path in SRC.rglob("test_*.py"):
+        owner = path.parent.parent if path.parent.name == "tests" else path.parent
+        if owner.parent == SRC / "features" and path.name in exceptions:
             continue
-        assert path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path
+        assert owner.joinpath(path.name.removeprefix("test_")).is_file(), path
 
 
 def test_maintained_tests_use_native_pytest():

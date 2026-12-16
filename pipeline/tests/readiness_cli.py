@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def resolve_registered_profile(root, experiment_id):
     """Select one owning inventory by its directory ID, never by an arbitrary path."""
     inventory = DataInventoryService(root)
-    _, local = inventory.load_inventory()
+    local = inventory.load_inventory()
     matches = [(path, doc) for path, doc in local.items() if path.split("/")[-2] == experiment_id]
     require(len(matches) == 1, "registered_experiment_id")
     path, _ = matches[0]

@@ -55,6 +55,7 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Prefer established domain terminology and use it consistently across modules.
 - Avoid vague names, unnecessary abbreviations and redundant context.
 - Name modules by their functional responsibility and files by their responsibility within the module.
+- Group small, closely related models in `<domain>_models.py`; extract standalone `<entity>_model.py` files when complexity warrants it. Do not require one file per class.
 - Name functions and methods by their behavior; name types and entities by the concepts they represent.
 - Avoid names tied to temporary implementations, tickets, refactoring history or incidental technical details.
 - Use technical and architectural suffixes only when they accurately describe a component's role. In Python, use `_service.py`/`Service`, `_storage.py`/`Storage`, `_adapter.py`/`Adapter` and `_controller.py`/`Controller` for those roles; use `_model.py` for domain models or pure invariants. Omit implementation qualifiers when there is only one implementation and the role is unambiguous.
@@ -68,6 +69,7 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Write documentation in English.
 - Organize documentation recursively according to functional module boundaries.
 - Keep documentation concise, current and proportional to module complexity.
+- Prefer short bullet lists for module README notes; use prose only when needed to explain behavior or rationale.
 - Describe responsibilities, interfaces, architectural relationships, usage, verification and relevant limitations.
 - Create additional documentation only when it serves a distinct purpose.
 - Describe the current state only; update or remove superseded documentation in place. Do not maintain changelogs, dated progress entries, migration histories or implementation diaries in documentation. Use Git commits and pull requests for change history. Preserve required scientific evidence and operational audit records separately in their owning domains.
@@ -97,10 +99,11 @@ Avoid duplicating information across documents. Reference its authoritative sour
 - Do not perform unrelated refactoring or speculative architectural improvements.
 - Preserve existing contracts and backward compatibility unless changes are explicitly within scope.
 - Follow module-specific integrity, security and operational requirements.
-- Colocate unit tests with their owning modules.
+- Colocate unit tests with their owning modules. For new or modified test layouts, keep a single test file beside its implementation; group two or more test files and their test-only fixtures in a local `tests/` directory.
 - Place integration and cross-module tests at the appropriate common ownership level.
 - Keep production code independent of tests and test infrastructure.
 - Prefer deterministic and isolated tests.
+- Group Python module declarations by kind: imports, constants, helper functions and validators, type aliases and type variables, then classes. Respect declaration dependencies and keep related declarations together.
 - Use native pytest conventions for Python tests: plain test functions, assertions, fixtures and parametrization. Use test classes only when justified.
 - Before writing or modifying code, read the current effective linting, formatting and editor configuration for the affected language and directory, including applicable nested configurations. Read the corresponding reference in [examples/code-style](examples/code-style/README.md) when available. Do not rely on memorized settings or tool defaults.
 - Follow the configured naming, linting and formatting conventions. Treat tool configuration as authoritative for automated rules; examples illustrate their application.

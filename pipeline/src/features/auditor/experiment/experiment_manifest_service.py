@@ -269,11 +269,7 @@ class ExperimentManifestService:
                     not inventory.resolve_path(manifest, index={manifest: manifest}).exists(),
                     "profile_active_finalized",
                 )
-                release, local = inventory.load_inventory()
-                index = inventory.build_path_index(
-                    release or {"generated": [], "evidence_objects": []},
-                    [row for doc in local.values() for row in doc["artifacts"]],
-                )
+                index = inventory.load_path_index()
 
             def resolve(value):
                 return _resolve_data_path(

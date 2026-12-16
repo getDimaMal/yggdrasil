@@ -3,7 +3,7 @@
 from hashlib import sha256
 from pathlib import Path
 
-from features.inventory import MANIFEST, DataInventoryService, ExperimentInventoryService
+from features.inventory import DataInventoryService, ExperimentInventoryService
 
 ROOT = Path(__file__).resolve().parents[5]
 
@@ -19,18 +19,16 @@ def blob_sha(raw):
 def test_public_data_inventory(subtests):
     inventory = DataInventoryService(ROOT)
     experiments_service = ExperimentInventoryService(inventory)
-    manifest, local = inventory.load_inventory()
-    experiments = [row for doc in local.values() for row in doc["artifacts"]]
-    assert set(manifest) == {"generated", "evidence_objects"}
+    local = inventory.load_inventory()
+    records = [row for doc in local.values() for row in doc["artifacts"]]
 
     for manifest_path in local:
         with subtests.test(manifest=manifest_path):
             experiments_service.verify_inventory(manifest_path)
 
-    records = manifest["generated"] + manifest["evidence_objects"] + experiments
-    index = inventory.build_path_index(manifest, experiments)
+    index = inventory.load_path_index()
     documentation = {"data/README.md"}
-    metadata = {MANIFEST, *local}
+    metadata = set(local)
     expected = metadata | {row["path"] for row in records}
     assert documentation.isdisjoint(expected)
     entries = list((ROOT / "data").rglob("*"))
