@@ -11,7 +11,7 @@ data/
 │   ├── sources.json
 │   ├── source-versions.json
 │   ├── source-version-relationships.json
-│   └── {source-key}/{release-directory}/
+│   └── {source-key}/{release-label}/
 │       ├── raw/
 │       └── normalized/{academic-edition}/
 │           ├── academic-items.json
@@ -31,7 +31,7 @@ data/
 ## Source registry paths
 
 - A stable kebab-case source key, such as `learning-commons`, determines `Source.id` through `SourceService.create_source_id`. Select the exact original release label through `SourceVersion.id`; never infer the latest release.
-- A portable lowercase release label with alphanumeric segments separated by dots or hyphens is its directory name (for example `v1.17.0`). Other labels use `uuid-{source-version-id}` so exact labels remain unchanged. The `uuid-` prefix is reserved for this mapping, preventing collisions.
+- Use the original release label as its directory name (for example `v1.17.0`) when it is a portable lowercase name with alphanumeric segments separated by dots or hyphens. Other labels remain valid registry values but cannot resolve a directory. Define a path mapping or independent snapshot numbering only when an actual source requires it.
 - `SourceRegistryService.resolve_version_path(source_key, release)` resolves a registered owner's directory without creating it. Registry records do not imply that raw or normalized data exist or may be redistributed.
 
 ## Manifest and integrity

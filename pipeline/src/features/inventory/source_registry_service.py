@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 SOURCE_DIRECTORY = "data/sources"
 SOURCE_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 RELEASE_DIRECTORY = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*")
-VERSION_ID_PREFIX = "uuid-"
 
 
 def _portable_name(value, pattern):
@@ -27,13 +26,6 @@ def _portable_name(value, pattern):
         and pattern.fullmatch(value) is not None
         and not ntpath.isreserved(value)
     )
-
-
-def _release_directory(version):
-    label = version.version
-    if _portable_name(label, RELEASE_DIRECTORY) and not label.startswith(VERSION_ID_PREFIX):
-        return label
-    return VERSION_ID_PREFIX + str(version.id)
 
 
 class SourceRegistryService:
@@ -97,7 +89,10 @@ class SourceRegistryService:
         if not _portable_name(source_key, SOURCE_KEY):
             raise ValueError("unsafe_source_key")
         version = self.select_version(SourceService.create_source_id(source_key), release)
-        directory = f"{SOURCE_DIRECTORY}/{source_key}/{_release_directory(version)}"
+        if not _portable_name(version.version, RELEASE_DIRECTORY):
+            raise ValueError("unsafe_source_version")
+
+        directory = f"{SOURCE_DIRECTORY}/{source_key}/{version.version}"
         path = without_symlinks(self._root, directory)
         if any(part.exists() and not part.is_dir() for part in (path.parent, path)):
             raise ValueError("unsafe_data_path")

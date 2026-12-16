@@ -182,10 +182,9 @@ def test_resolve_registered_provider_release_without_creating_data(tmp_path, rec
 
 
 @pytest.mark.parametrize(
-    "label",
-    ["../escape", "2023/2024", "2023 edition", "V1", "con", "x" * 256, "uuid-explicit", "修订版"],
+    "label", ["../escape", "2023/2024", "2023 edition", "V1", "con", "x" * 256, "修订版"]
 )
-def test_release_directory_fallback_preserves_exact_label(tmp_path, records, label):
+def test_unsupported_path_preserves_exact_release_label(tmp_path, records, label):
     sources, versions, relationships = records
     version = _version(sources[1], label, versions[1].rights)
     versions.append(version)
@@ -193,22 +192,19 @@ def test_release_directory_fallback_preserves_exact_label(tmp_path, records, lab
     service = SourceRegistryService(DataInventoryService(tmp_path))
 
     assert service.select_version(sources[1].id, label).version == label
-    assert (
+    with pytest.raises(ValueError, match="unsafe_source_version"):
         service.resolve_version_path("provider", label)
-        == tmp_path / "data/sources/provider" / f"uuid-{version.id}"
-    )
 
 
-def test_fallback_namespace_cannot_collide_with_literal_label(tmp_path, records):
+def test_literal_release_label_has_no_reserved_prefix(tmp_path, records):
     sources, versions, relationships = records
-    original = _version(sources[1], "2023 edition", versions[1].rights)
-    literal = _version(sources[1], f"uuid-{original.id}", versions[1].rights)
-    _write(tmp_path, sources, [*versions, original, literal], relationships)
+    literal = _version(sources[1], "uuid-explicit", versions[1].rights)
+    _write(tmp_path, sources, [*versions, literal], relationships)
     service = SourceRegistryService(DataInventoryService(tmp_path))
 
-    assert service.resolve_version_path(
-        "provider", original.version
-    ) != service.resolve_version_path("provider", literal.version)
+    assert service.resolve_version_path("provider", literal.version) == (
+        tmp_path / "data/sources/provider/uuid-explicit"
+    )
 
 
 @pytest.mark.parametrize("key", ["..", "a/b", "a\\b", "Provider", "con", "x" * 256])
