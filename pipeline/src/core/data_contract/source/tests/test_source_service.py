@@ -39,26 +39,25 @@ def test_source_provenance_graph():
 
 
 def test_deterministic_identity():
-    source = SourceService.create_source_id("publisher")
     version = SourceService.create_version_id("publisher", "2024")
     assert PROJECT_NAMESPACE == uuid5(NAMESPACE_URL, "https://github.com/getDimaMal/yggdrasil")
-    assert source == uuid5(PROJECT_NAMESPACE, "publisher")
-    assert version == uuid5(source, "2024")
-    assert SourceService.create_relationship_id(source, version) == uuid5(
-        PROJECT_NAMESPACE, f"source-version-relationship:{source}:{version}"
+    assert version == uuid5(uuid5(PROJECT_NAMESPACE, "publisher"), "2024")
+    previous = SourceService.create_version_id("publisher", "2023")
+    assert SourceService.create_relationship_id(previous, version) == uuid5(
+        PROJECT_NAMESPACE, f"source-version-relationship:{previous}:{version}"
     )
 
 
 @pytest.mark.parametrize("value", ["", " ", None, 1])
 def test_invalid_identity_keys(value):
     with pytest.raises(ValueError, match="empty_source_key"):
-        SourceService.create_source_id(value)
+        SourceService.create_version_id(value, "2024")
     with pytest.raises(ValueError, match="empty_version"):
         SourceService.create_version_id("publisher", value)
 
 
 def test_rejects_self_relationship():
-    id_ = SourceService.create_source_id("self")
+    id_ = SourceService.create_version_id("self", "1")
     with pytest.raises(ValidationError, match="self_relationship"):
         _version_edge(id_, id_)
 
@@ -66,7 +65,7 @@ def test_rejects_self_relationship():
 def test_rejects_wrong_relationship_id():
     with pytest.raises(ValidationError, match="invalid_relationship_id"):
         SourceVersionRelationship(
-            id=SourceService.create_source_id("wrong"),
-            sourceId=SourceService.create_source_id("a"),
-            targetId=SourceService.create_source_id("b"),
+            id=SourceService.create_version_id("wrong", "1"),
+            sourceId=SourceService.create_version_id("a", "1"),
+            targetId=SourceService.create_version_id("b", "1"),
         )

@@ -149,7 +149,7 @@ def test_rejects_legacy_source_version_row(tmp_path):
     _write(tmp_path, [], [])
     row = {
         "id": str(SourceService.create_version_id("publisher", "2024")),
-        "sourceId": str(SourceService.create_source_id("publisher")),
+        "sourceId": "8e2215df-be19-5801-99ee-52d2eee5834d",
         "version": "2024",
         "rights": {"license": None, "attribution": None, "restrictions": None, "reference": None},
     }

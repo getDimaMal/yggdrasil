@@ -1,14 +1,10 @@
 from uuid import UUID
 
 from ..data_contract_utils import validate_graph, validate_unique_ids
-from .source_models import SourceVersion, SourceVersionRelationship, create_source_id
+from .source_models import SourceVersion, SourceVersionRelationship
 
 
 class SourceService:
-    @staticmethod
-    def create_source_id(key: str) -> UUID:
-        return create_source_id(key)
-
     @staticmethod
     def create_version_id(source_key: str, version: str) -> UUID:
         return SourceVersion.create_id(source_key, version)

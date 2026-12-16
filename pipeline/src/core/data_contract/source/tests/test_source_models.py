@@ -51,13 +51,14 @@ def test_version_can_register_metadata_without_acquired_files():
 @pytest.mark.parametrize(
     "change",
     [
-        {"id": str(SourceService.create_source_id("wrong"))},
+        {"id": str(SourceService.create_version_id("wrong", "2024"))},
+        {"id": "8e2215df-be19-5801-99ee-52d2eee5834d"},  # Legacy source namespace.
         {"sourceKey": "other"},
         {"sourceKey": "Provider"},
         {"sourceKey": "../escape"},
         {"sourceKey": "con"},
         {"sourceKey": "x" * 256},
-        {"sourceId": str(SourceService.create_source_id("publisher"))},
+        {"sourceId": "8e2215df-be19-5801-99ee-52d2eee5834d"},
         {"title": " "},
         {"version": 2024},
         {"rights": {"license": None}},

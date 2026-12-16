@@ -13,14 +13,6 @@ from ..data_contract_utils import PROJECT_NAMESPACE, create_id, create_relations
 SOURCE_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
-def create_source_id(key: str) -> UUID:
-    """Derive the stable source namespace without a separate source record."""
-    identity = create_id(PROJECT_NAMESPACE, key, error="empty_source_key")
-    if len(key) > 255 or not SOURCE_KEY.fullmatch(key) or ntpath.isreserved(key):
-        raise ValueError("unsafe_source_key")
-    return identity
-
-
 class Rights(DataContractModel):
     license: NonBlank | None
     attribution: NonBlank | None
@@ -85,7 +77,14 @@ class SourceVersion(DataContractModel):
 
     @staticmethod
     def create_id(source_key: str, version: str) -> UUID:
-        return create_id(create_source_id(source_key), version, error="empty_version")
+        source_namespace = create_id(PROJECT_NAMESPACE, source_key, error="empty_source_key")
+        if (
+            len(source_key) > 255
+            or not SOURCE_KEY.fullmatch(source_key)
+            or ntpath.isreserved(source_key)
+        ):
+            raise ValueError("unsafe_source_key")
+        return create_id(source_namespace, version, error="empty_version")
 
     @model_validator(mode="after")
     def validate_identity(self):

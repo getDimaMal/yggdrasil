@@ -115,7 +115,7 @@ def test_academic_items_preserve_original_content():
     ],
 )
 def test_same_endpoint_fields_use_distinct_relationship_contracts(schema, service, model, other):
-    a, b = [SourceService.create_source_id(key) for key in ("a", "b")]
+    a, b = [SourceService.create_version_id(key, "1") for key in ("a", "b")]
     edge = model(id=service.create_relationship_id(a, b), sourceId=a, targetId=b)
     raw = json.dumps([edge.model_dump(mode="json", by_alias=True)])
 
