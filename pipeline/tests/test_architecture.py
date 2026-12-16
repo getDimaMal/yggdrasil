@@ -325,7 +325,7 @@ with ExitStack() as stack:
 """
     proc = subprocess.run(
         [sys.executable, "-B", "-c", code, *sorted(production_modules())],
-        env={**os.environ, "PYTHONPATH": str(SRC)},
+        env={**os.environ, "PYTHONPATH": str(SRC), "PYDANTIC_DISABLE_PLUGINS": "__all__"},
         capture_output=True,
         text=True,
         timeout=30,
