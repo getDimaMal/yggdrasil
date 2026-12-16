@@ -4,27 +4,23 @@ The auditor performs scientific review and bounded experiment execution. The cur
 
 ## Architecture
 
-A modular monolith with explicit composition. Pipeline composition supplies a repository-bound `FileService` to Auditor's experiment inventory; Auditor does not import Sources or Pipeline implementation.
+- `auditor_service.py` — internal composition and owner-side lifecycle orchestration.
+- `experiment/` — pinned input and infrastructure readers, experiment preparation, planning, authorization, manifest inventory and artifact verification.
+- `models/` — pure experiment, catalog, infrastructure/trust (`infrastructure_model.py`), request, receipt and wire contracts.
+- `protocols/` — pure scientific payload, decisions, evidence and comparison; [method template](protocols/academic_alignment.json).
+- `execution/` — independent runner (`execution_runner_service.py`), bounded transport, local attempt ledger, runner admission, GitHub observations and receipt publication.
+- `journal/` — reservation transitions in `journal_model.py`; append-only Git storage with injected checks.
+- `auditor_utils.py` — shared serialization, hashing and validation; preserve canonical request bytes.
+- `../../pipeline_composition.py`, `../../runner_controller.py` — owner composition and protected runner; reconstruction uses its own entry point.
+- `tests/` — shared fixtures and reproducibility tests; unit tests are co-located.
 
-| Path | Responsibility |
-|---|---|
-| `auditor_utils.py` | Shared Auditor serialization, hashing and validation utilities; preserves canonical request bytes |
-| `models/` | Pure shared contracts: experiment, catalog, infrastructure and trust, requests, receipts and wire |
-| `experiment/` | Pinned input and infrastructure readers, experiment preparation, planning, authorization and transitional source acquisition |
-| `protocols/` | Scientific payload, decisions, evidence and comparison |
-| `execution/` | Bounded transport, local attempt ledger, runner admission, GitHub observations and receipt publication |
-| `auditor_service.py` | Internal composition and owner-side lifecycle orchestration |
-| `journal/` | Pure reservation journal model and append-only Git storage with injected checks |
-| `../../pipeline_composition.py`, `../../runner_controller.py` | Pipeline composition and protected runner entry point |
-| `tests/` | Shared feature fixtures and reproducibility tests; unit tests are co-located |
+**Ownership and limits**
 
-Start with `auditor_service.py` for lifecycle commands, `journal/journal_model.py` for legal state transitions and `execution/execution_runner_service.py` for the independent runner. The service module binds dependencies and orchestrates lifecycle commands; journal invariants remain in the journal model. Shared infrastructure and trust types live together in `models/infrastructure_model.py`.
-
-Models and protocols are pure. `ExperimentService` receives the scientific method and source operations explicitly; `ExperimentManifestService` receives an `ExperimentInventoryService` from composition for registered paths and historical aliases. The inventory owns experiment manifests and artifact verification, delegating low-level filesystem access to `core.file.FileService`. `LearningCommonsAdapter` is a transitional source-specific reader for reconstruction of the existing pinned experiments; it accepts an injected opener. It is not a permanent scientific Auditor responsibility. The current reader and verification safeguards remain required by the existing experiment contracts. Storage uses injected checks. Scientific code does not select frameworks, experiments, providers or deployment paths. Production does not import tests, perform application I/O during import or introduce dependency cycles.
-
-The current implementation supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent scientific benchmarking are not supported by the current implementation.
-
-The scientific protocol template lives alongside its implementation in `protocols/academic_alignment.json`. Owner commands use Pipeline composition; runner and reconstruction use their respective module entry points. Historical reviewed revisions retain their original code and paths.
+- Inject the method/source operations into `ExperimentService`; inject `ExperimentInventoryService(FileService(root))` into `ExperimentManifestService` for registered paths and aliases. The inventory owns experiment manifests and artifact verification; `core.file.FileService` owns filesystem operations.
+- Auditor never imports `features.source` or Pipeline implementation. Scientific models/protocols do not select frameworks, experiments, providers or deployment paths. No test imports, import-time application I/O or dependency cycles.
+- `LearningCommonsAdapter` is a transitional reader with injected opener; retain existing pinned reconstruction and verification safeguards.
+- Supports one pinned source export/version and one provider with an ordered cohort of distinct models. General cross-source acquisition, multi-provider orchestration and independent benchmarking are unsupported.
+- Historical reviewed revisions retain their original code and paths.
 
 ## Manifests and independent trust
 
