@@ -1,7 +1,6 @@
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
-
 from core.data_contract import (
     PROJECT_NAMESPACE,
     academic_item_id,

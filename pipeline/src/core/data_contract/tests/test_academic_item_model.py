@@ -2,9 +2,8 @@ import json
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
-
 from core.data_contract import AcademicItem, AcademicItemKind, academic_item_id, source_id
+from pydantic import ValidationError
 
 
 @pytest.mark.parametrize(

@@ -1,9 +1,8 @@
 import json
 
 import pytest
-from pydantic import ValidationError
-
 from core.data_contract import Rights, Source, SourceVersion, source_id, source_version_id
+from pydantic import ValidationError
 
 
 def test_source_and_version_round_trip():

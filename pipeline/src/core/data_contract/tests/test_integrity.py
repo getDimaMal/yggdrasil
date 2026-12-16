@@ -1,6 +1,4 @@
 import pytest
-from pydantic import ValidationError
-
 from core.data_contract import (
     AcademicItem,
     AcademicItemKind,
@@ -17,6 +15,7 @@ from core.data_contract import (
     validate_academic_data,
     validate_sources,
 )
+from pydantic import ValidationError
 
 
 def _academic_edge(source, target):
