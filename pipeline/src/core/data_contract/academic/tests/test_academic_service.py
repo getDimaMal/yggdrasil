@@ -12,20 +12,18 @@ from pydantic import ValidationError
 
 
 def _academic_edge(source, target):
-    return AcademicRelationship(
-        id=AcademicService.create_relationship_id(source, target), sourceId=source, targetId=target
-    )
+    id_ = AcademicService.create_relationship_id(source, target)
+    return AcademicRelationship(id=id_, sourceId=source, targetId=target)
 
 
 @pytest.fixture
 def academic_items():
     version = SourceService.create_version_id(SourceService.create_source_id("fixture"), "1")
-    return [
-        AcademicItem(
-            id=AcademicService.create_item_id(version, key), kind=AcademicItemKind.GROUP, content=key
-        )
-        for key in ("section", "subsection", "requirement")
-    ]
+    items = []
+    for key in ("section", "subsection", "requirement"):
+        id_ = AcademicService.create_item_id(version, key)
+        items.append(AcademicItem(id=id_, kind=AcademicItemKind.GROUP, content=key))
+    return items
 
 
 def test_academic_graph(academic_items):
@@ -42,11 +40,11 @@ def test_rejects_invalid_academic_graph(academic_items):
     with pytest.raises(ValueError, match="duplicate_id"):
         AcademicService.validate(academic_items, [edge, edge])
     with pytest.raises(ValueError, match="unknown_relationship_endpoint"):
-        AcademicService.validate(
-            academic_items, [_academic_edge(a, SourceService.create_source_id("missing"))]
-        )
+        missing = SourceService.create_source_id("missing")
+        AcademicService.validate(academic_items, [_academic_edge(a, missing)])
     with pytest.raises(ValueError, match="relationship_cycle"):
-        AcademicService.validate(academic_items, [edge, _academic_edge(b, c), _academic_edge(c, a)])
+        edges = [edge, _academic_edge(b, c), _academic_edge(c, a)]
+        AcademicService.validate(academic_items, edges)
 
 
 def test_create_item_id():
