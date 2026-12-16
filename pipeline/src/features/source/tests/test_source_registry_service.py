@@ -4,20 +4,20 @@ from uuid import UUID
 import pytest
 from core.data_contract import (
     Rights,
+    SourceContract,
     SourceFile,
-    SourceService,
     SourceVersion,
     SourceVersionRelationship,
 )
 from core.file import FileService
-from features.source import SourceRegistryService
+from features.source.source_registry_service import SourceRegistryService
 
 SCHEMAS = ("source-versions", "source-version-relationships")
 
 
 def _version(key, label, rights, files=()):
     return SourceVersion(
-        id=SourceService.create_version_id(key, label),
+        id=SourceContract.create_version_id(key, label),
         sourceKey=key,
         title=key.title(),
         version=label,
@@ -28,7 +28,7 @@ def _version(key, label, rights, files=()):
 
 def _relationship(upstream, downstream):
     return SourceVersionRelationship(
-        id=SourceService.create_relationship_id(upstream.id, downstream.id),
+        id=SourceContract.create_relationship_id(upstream.id, downstream.id),
         sourceId=upstream.id,
         targetId=downstream.id,
     )
@@ -77,7 +77,7 @@ def test_read_registry_preserves_order_rights_files_and_provenance(tmp_path, rec
 def test_empty_registry_and_unknown_source_version(tmp_path):
     _write(tmp_path, [], [])
     service = SourceRegistryService(FileService(tmp_path))
-    missing = SourceService.create_version_id("missing", "v1")
+    missing = SourceContract.create_version_id("missing", "v1")
 
     assert service.versions == service.relationships == ()
     with pytest.raises(ValueError, match="unknown_source_version"):
@@ -148,7 +148,7 @@ def test_rejects_tampered_version_id(tmp_path, records):
 def test_rejects_legacy_source_version_row(tmp_path):
     _write(tmp_path, [], [])
     row = {
-        "id": str(SourceService.create_version_id("publisher", "2024")),
+        "id": str(SourceContract.create_version_id("publisher", "2024")),
         "sourceId": "8e2215df-be19-5801-99ee-52d2eee5834d",
         "version": "2024",
         "rights": {"license": None, "attribution": None, "restrictions": None, "reference": None},

@@ -86,3 +86,47 @@ def test_preserves_distinct_byte_and_object_digests():
     assert FileService.object_sha256(FileService.parse_json(raw)) == FileService.object_sha256(
         FileService.parse_json(stored)
     )
+
+
+def test_stream_creation_is_exclusive_and_published_after_success(tmp_path):
+    files = FileService(tmp_path)
+    with files.create_stream("new/nested/source.jsonl") as stream:
+        stream.write(b"{}\n")
+        assert not files.resolve_path("new/nested/source.jsonl").exists()
+    with files.open_read("new/nested/source.jsonl") as stream:
+        assert stream.read() == b"{}\n"
+    with pytest.raises(FileExistsError):
+        with files.create_stream("new/nested/source.jsonl"):
+            pytest.fail("must not overwrite")
+    assert files.list_files("new") == {"new/nested/source.jsonl"}
+
+
+def test_stream_creation_removes_staging_bytes_on_failure_or_collision(tmp_path):
+    files = FileService(tmp_path)
+    with pytest.raises(KeyboardInterrupt):
+        with files.create_stream("rejected.jsonl") as stream:
+            stream.write(b"partial")
+            raise KeyboardInterrupt
+    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(FileExistsError):
+        with files.create_stream("concurrent.jsonl") as stream:
+            stream.write(b"staged")
+            (tmp_path / "concurrent.jsonl").write_bytes(b"other")
+    assert (tmp_path / "concurrent.jsonl").read_bytes() == b"other"
+    assert list(tmp_path.iterdir()) == [tmp_path / "concurrent.jsonl"]
+
+
+def test_open_read_rejects_nonfiles_and_symlinks(tmp_path):
+    files = FileService(tmp_path)
+    (tmp_path / "directory").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "directory", target_is_directory=True)
+    for value in ("directory", "link"):
+        with pytest.raises(ValueError, match="unsafe_data_path"):
+            with files.open_read(value):
+                pytest.fail("must be a regular file")
+    with pytest.raises(FileNotFoundError):
+        with files.open_read("missing"):
+            pytest.fail("must exist")
+    with pytest.raises(ValueError, match="unsafe_data_path"):
+        with files.create_stream("link/escape.jsonl"):
+            pytest.fail("must not traverse links")

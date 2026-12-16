@@ -4,7 +4,7 @@ from ..data_contract_utils import validate_graph, validate_unique_ids
 from .source_models import SourceVersion, SourceVersionRelationship
 
 
-class SourceService:
+class SourceContract:
     @staticmethod
     def create_version_id(source_key: str, version: str) -> UUID:
         return SourceVersion.create_id(source_key, version)

@@ -2,6 +2,9 @@
 
 import hashlib
 import json
+import os
+import stat
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
@@ -26,9 +29,12 @@ class FileService:
         self._root = Path(root).resolve()
 
     @staticmethod
-    def parse_json(raw):
+    def parse_json(raw, *, parse_float=float):
         return json.loads(
-            raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid_constant
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique,
+            parse_constant=_invalid_constant,
+            parse_float=parse_float,
         )
 
     @staticmethod
@@ -129,3 +135,30 @@ class FileService:
         except Exception:
             path.unlink()
             raise
+
+    @contextmanager
+    def open_read(self, value):
+        """Read a regular, root-relative file as a binary stream."""
+        path = self.resolve_path(value)
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError("unsafe_data_path")
+        with path.open("rb") as stream:
+            yield stream
+
+    @contextmanager
+    def create_stream(self, value):
+        """Stage bytes in the owning directory and publish exclusively on success."""
+        path = self.resolve_path(value)
+        if path.exists():
+            raise FileExistsError(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path = self.resolve_path(value)
+        temporary = tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, delete=False)
+        staged = Path(temporary.name)
+        try:
+            with temporary:
+                yield temporary
+            path = self.resolve_path(value)
+            os.link(staged, path)
+        finally:
+            staged.unlink()

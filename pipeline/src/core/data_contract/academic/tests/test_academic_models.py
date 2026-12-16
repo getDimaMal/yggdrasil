@@ -2,7 +2,7 @@ import json
 from uuid import uuid4
 
 import pytest
-from core.data_contract import AcademicItem, AcademicItemKind, AcademicService, SourceService
+from core.data_contract import AcademicContract, AcademicItem, AcademicItemKind, SourceContract
 from pydantic import ValidationError
 
 
@@ -21,7 +21,7 @@ from pydantic import ValidationError
     ],
 )
 def test_json_round_trip(kind, content):
-    id_ = AcademicService.create_item_id(SourceService.create_version_id("fixture", "1"), kind)
+    id_ = AcademicContract.create_item_id(SourceContract.create_version_id("fixture", "1"), kind)
     raw = json.dumps({"id": str(id_), "kind": kind, "content": content}, ensure_ascii=False)
     item = AcademicItem.model_validate_json(raw)
 
@@ -42,8 +42,8 @@ def test_json_round_trip(kind, content):
     ],
 )
 def test_rejects_invalid_item(change):
-    version = SourceService.create_version_id("fixture", "1")
-    id_ = AcademicService.create_item_id(version, "item")
+    version = SourceContract.create_version_id("fixture", "1")
+    id_ = AcademicContract.create_item_id(version, "item")
     row = {"id": str(id_), "kind": "title", "content": "Number"} | change
     with pytest.raises(ValidationError):
         AcademicItem.model_validate_json(json.dumps(row))

@@ -1,5 +1,5 @@
-"""Source identities, editions and upstream provenance."""
+"""Acquisition and reading of exact registered source versions."""
 
-from .source_registry_service import SourceRegistryService
+from .source_service import SourceService
 
-__all__ = ["SourceRegistryService"]
+__all__ = ["SourceService"]

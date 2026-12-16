@@ -4,10 +4,10 @@ import pytest
 from pydantic import ValidationError
 
 from core.data_contract import (
+    AcademicContract,
     AcademicItem,
     AcademicRelationship,
-    AcademicService,
-    SourceService,
+    SourceContract,
     SourceVersion,
     SourceVersionRelationship,
     validate_json_array,
@@ -62,7 +62,7 @@ def test_rejects_unknown_schema(schema):
 def test_release_labels_remain_independent_of_format_version():
     rows = [
         {
-            "id": str(SourceService.create_version_id("provider", label)),
+            "id": str(SourceContract.create_version_id("provider", label)),
             "sourceKey": "provider",
             "title": "Provider",
             "version": label,
@@ -89,8 +89,8 @@ def test_release_labels_remain_independent_of_format_version():
 
 
 def test_academic_items_preserve_original_content():
-    version = SourceService.create_version_id("publisher", "2023")
-    item_id = AcademicService.create_item_id(version, "title")
+    version = SourceContract.create_version_id("publisher", "2023")
+    item_id = AcademicContract.create_item_id(version, "title")
     row = {"id": str(item_id), "kind": "title", "content": "  Математика  "}
     (item,) = validate_json_array(json.dumps([row]), schema="academic-items", version=1)
     assert isinstance(item, AcademicItem)
@@ -102,20 +102,20 @@ def test_academic_items_preserve_original_content():
     [
         (
             "academic-relationships",
-            AcademicService,
+            AcademicContract,
             AcademicRelationship,
             "source-version-relationships",
         ),
         (
             "source-version-relationships",
-            SourceService,
+            SourceContract,
             SourceVersionRelationship,
             "academic-relationships",
         ),
     ],
 )
 def test_same_endpoint_fields_use_distinct_relationship_contracts(schema, service, model, other):
-    a, b = [SourceService.create_version_id(key, "1") for key in ("a", "b")]
+    a, b = [SourceContract.create_version_id(key, "1") for key in ("a", "b")]
     edge = model(id=service.create_relationship_id(a, b), sourceId=a, targetId=b)
     raw = json.dumps([edge.model_dump(mode="json", by_alias=True)])
 

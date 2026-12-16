@@ -22,7 +22,7 @@ data/
         └── experiments/{experiment-id}/
 ```
 
-- Sources: two shared [versioned arrays](../pipeline/src/core/data_contract/README.md#format-versioning) for source versions, raw-file descriptors, rights and provenance. Both are empty; acquisition and normalized publication are not implemented.
+- Sources: two shared [versioned arrays](../pipeline/src/core/data_contract/README.md#format-versioning) for source versions, raw-file descriptors, rights and provenance. Both are empty; the source acquisition and reader API is available, but no real releases have been registered or acquired. Normalized publication is not implemented.
 - Releases own raw inputs and normalized academic editions; the registry excludes experiment paths. The normalized layout is reserved for versioned publication.
 - Studies: research questions, candidate sets, frozen experiments and provisional evidence.
 - Canonical knowledge and reproducible releases: reserved domains; create directories when needed.
@@ -32,7 +32,7 @@ data/
 
 - `SourceVersion.sourceKey` is a stable kebab-case key (e.g. `learning-commons`). Select the exact original release via `SourceVersion.id` or `(source_key, release)`; never select the latest implicitly.
 - Flat release directory: `learning-commons-v1.17.0`. Use portable lowercase original release labels (alphanumeric segments separated by dots/hyphens); reject collisions between different key/release pairs. Do not recover identities by splitting directory names. Other original labels remain valid registry metadata but cannot resolve paths.
-- `SourceRegistryService.resolve_version_path(source_key, release)` resolves without creating directories. Each version lists the raw-relative file path, exact HTTPS URL and SHA-256 pin; registry records imply neither data availability nor redistribution rights.
+- `SourceService.resolve_version_path(source_key, release)` resolves without creating directories. Each version lists the raw-relative file path, exact HTTPS URL and SHA-256 pin; registry records imply neither data availability nor redistribution rights.
 
 ## Manifest and integrity
 

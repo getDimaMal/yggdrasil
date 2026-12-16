@@ -4,7 +4,7 @@ from ..data_contract_utils import create_id, validate_graph, validate_unique_ids
 from .academic_models import AcademicItem, AcademicRelationship
 
 
-class AcademicService:
+class AcademicContract:
     @staticmethod
     def create_item_id(version_id: UUID, occurrence_key: str) -> UUID:
         return create_id(version_id, occurrence_key, error="empty_occurrence_key")
