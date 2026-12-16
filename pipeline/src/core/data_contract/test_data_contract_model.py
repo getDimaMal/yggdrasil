@@ -1,6 +1,8 @@
 import json
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
+
 from core.data_contract import (
     AcademicItem,
     AcademicRelationship,
@@ -9,7 +11,6 @@ from core.data_contract import (
     SourceVersion,
     SourceVersionRelationship,
 )
-from pydantic import TypeAdapter, ValidationError
 
 RECORD_TYPES = [
     AcademicItem,
