@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import UUID
 
 from core.data_contract import Source, SourceService, SourceVersion, validate_json_array
-from core.files import FileService, parse_json
+from core.files import FileService
 
 SOURCE_DIRECTORY = "data/sources"
 SOURCE_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -42,7 +42,7 @@ class SourceRegistryService:
             raise ValueError("missing_source_registry")
         raw = self._files.read_bytes(path)
         # JSON parsing rejects duplicate object keys before typed validation.
-        parse_json(raw)
+        FileService.parse_json(raw)
         return validate_json_array(raw, schema=schema, version=1)
 
     @property

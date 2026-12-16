@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from core.files import FileService, parse_json
+from core.files import FileService
 from features.auditor import (
     HEX,
     MAX_ARTIFACT_BYTES,
@@ -198,7 +198,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
         and identity.ref == provenance["experiment_ref"],
         "finalized_provenance",
     )
-    state = parse_json(artifact("journal-state", "reservations.json")[0])
+    state = FileService.parse_json(artifact("journal-state", "reservations.json")[0])
     index_state(state, identity_check=experiment.validate_identity)
     require(len(state["batches"]) == 1 and is_terminal(state["batches"][0]), "finalized_terminal")
     batch = state["batches"][0]
@@ -229,7 +229,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     if "result" in batch:
         pointer = batch["result"]
         data, _ = artifact("result", "result-" + pointer["bundle_sha256"] + ".json")
-        bundle = parse_json(data)
+        bundle = FileService.parse_json(data)
         require(
             digest(data) == pointer["bundle_sha256"]
             and pointer["claim_commit"] not in commits

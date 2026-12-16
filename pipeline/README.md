@@ -16,13 +16,13 @@ Supports preparation of research inputs, provisional scientific review and bound
 | `src/runner_controller.py` | Protected runner implementation; owner commands use `compose_auditor` directly |
 | `tests/` | Pipeline tests |
 
-Features own storage conventions, validation, size limits and publication decisions. Inject a shared `FileService(root)` from `core.files` into their domain services; it resolves canonical relative paths, rejects symlinks, reads bounded bytes and creates files exclusively with rollback on validation failure. Shared JSON and digest functions preserve the distinct stored JSON, object and Git blob byte contracts. File access alone neither registers data nor authorizes use. The standard-library-only protected runner remains independent of the source registry and Pydantic.
+Features own storage conventions, validation, size limits and publication decisions. Inject a shared `FileService(root)` from `core.files` into their domain services; it resolves canonical relative paths, rejects symlinks, reads bounded bytes and creates files exclusively with rollback on validation failure. `FileService` is the sole public export of `core.files`; its static JSON and digest methods preserve the distinct stored JSON, object and Git blob byte contracts. File access alone neither registers data nor authorizes use. The standard-library-only protected runner remains independent of the source registry and Pydantic.
 
 Auditor owns experiment manifests, registered paths and historical aliases, verified through `ExperimentInventoryService(FileService(root))`. The source registry belongs to Sources, without a direct dependency between features. Cross-feature data integrity and retained evidence checks live in `pipeline/tests/`.
 
 ## Source registry
 
-`SourceRegistryService(FileService(root))` reads the three format-v1 source registries as one validated snapshot. It uses `SourceService` for cross-collection integrity and exposes sources, versions and provenance in source order. Use `get_source(id)`, `get_version(id)` or `select_version(source_id, release)` for explicit selection. `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths). Reading the registry does not acquire data, authorize use or change the experiment profile's independent pins.
+`SourceRegistryService` is the sole public export of `features.sources`. `SourceRegistryService(FileService(root))` reads the three format-v1 source registries as one validated snapshot. It uses `SourceService` for cross-collection integrity and exposes sources, versions and provenance in source order. Use `get_source(id)`, `get_version(id)` or `select_version(source_id, release)` for explicit selection. `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths). Reading the registry does not acquire data, authorize use or change the experiment profile's independent pins.
 
 ## Verify (offline)
 

@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from core.files import FileService, encode_stored_json
+from core.files import FileService
 from features.auditor.experiment import ExperimentInventoryService
 
 
@@ -96,7 +96,7 @@ def test_local_manifest_cannot_register_other_domain():
             "example", "run", artifacts, provenance={"revision": "fixture"}
         )
         doc["artifacts"][0]["path"] = "data/studies/example/experiments/other/result.json"
-        (owner / "manifest.json").write_bytes(encode_stored_json(doc))
+        (owner / "manifest.json").write_bytes(FileService.encode_stored_json(doc))
         with pytest.raises(ValueError, match="invalid_experiment_owner"):
             inventory.load_inventory()
 
@@ -108,7 +108,7 @@ def test_finalize_existing_directory_without_rewriting_inputs():
         owner = root / "data/studies/example/experiments/run"
         owner.mkdir(parents=True)
         frozen = b'{"frozen": true}'
-        result = encode_stored_json({"outcome": "provisional", "label": "λ"})
+        result = FileService.encode_stored_json({"outcome": "provisional", "label": "λ"})
         (owner / "input.json").write_bytes(frozen)
         evidence = owner / "evidence"
         evidence.mkdir()

@@ -20,6 +20,7 @@ These guidelines define repository-wide engineering principles for AI agents and
 - Nested modules must not depend on their parent's implementation.
 - Compose interacting modules at their nearest common ownership level, such as an application, page or parent module.
 - Communicate through explicit contracts, parameters and injected dependencies.
+- Prefer a single primary service as the public interface of each functional module. Keep implementation details private. Expose additional services, models and contracts only when they represent distinct, justified responsibilities.
 - Place shared functionality at the nearest common ownership level. Keep global foundations domain-independent.
 - Prefer module isolation, cohesion and simplicity over eliminating incidental duplication.
 - Extract shared abstractions only when they represent a stable common responsibility.

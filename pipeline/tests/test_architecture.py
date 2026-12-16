@@ -175,6 +175,14 @@ def test_production_import_graph():
 
 
 @pytest.mark.parametrize(
+    ("module", "service"),
+    [("core/files", "FileService"), ("features/sources", "SourceRegistryService")],
+)
+def test_single_primary_service_export(module, service):
+    assert public_exports(SRC / module / "__init__.py") == {service}
+
+
+@pytest.mark.parametrize(
     ("source", "target", "relative", "alias"),
     [
         ("features.auditor.experiment.impl", "features.sources", False, "SourceRegistryService"),
@@ -184,6 +192,8 @@ def test_production_import_graph():
         (PREFIX + ".models.example", "core.files", False, "FileService"),
         (PREFIX + ".protocols.example", "core.files", False, "FileService"),
         ("pipeline_composition", "core.files.file_service", False, "FileService"),
+        ("pipeline_composition", "core.files", False, "parse_json"),
+        ("pipeline_composition", "features.sources", False, "SourceVersion"),
         (PREFIX + ".execution.impl", PREFIX + ".auditor_service", True, "compose_runner"),
         ("features.auditor.execution.impl", PREFIX + ".journal", True, "JournalStorage"),
         ("features.auditor.experiment.impl", PREFIX + ".experiment", True, "ExperimentService"),

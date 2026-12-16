@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import PurePosixPath
 
-from core.files import FileService, artifact_hashes, encode_stored_json, object_sha256, parse_json
+from core.files import FileService
 
 SCHEMA = "experiment-inventory"
 VERSION = 1
@@ -179,14 +179,14 @@ class ExperimentInventoryService:
                 raise ValueError("duplicate_artifact")
             seen.add(path)
             raw = self._read_artifact(path)
-            hashes = artifact_hashes(raw)
+            hashes = FileService.artifact_hashes(raw)
             if row.get("git_blob_sha256") != hashes["git_blob_sha256"]:
                 raise ValueError("artifact_blob_mismatch")
             for key in ("size_bytes", "sha256"):
                 if key in row and row[key] != hashes[key]:
                     raise ValueError("artifact_digest_mismatch")
-            value = parse_json(raw)
-            if "object_sha256" in row and row["object_sha256"] != object_sha256(value):
+            value = FileService.parse_json(raw)
+            if "object_sha256" in row and row["object_sha256"] != FileService.object_sha256(value):
                 raise ValueError("artifact_object_mismatch")
         self._check_files(owner, seen | {manifest_path})
         return doc
@@ -212,16 +212,21 @@ class ExperimentInventoryService:
         for name, (role, expected_sha256) in sorted(artifacts.items()):
             path = f"{owner}/{name}"
             raw = self._read_artifact(path)
-            hashes = artifact_hashes(raw)
+            hashes = FileService.artifact_hashes(raw)
             if hashes["sha256"] != expected_sha256:
                 raise ValueError("artifact_reviewed_digest_mismatch")
-            parsed = parse_json(raw)
+            parsed = FileService.parse_json(raw)
             rows.append(
-                {"path": path, "role": role, **hashes, "object_sha256": object_sha256(parsed)}
+                {
+                    "path": path,
+                    "role": role,
+                    **hashes,
+                    "object_sha256": FileService.object_sha256(parsed),
+                }
             )
         self._check_files(owner, {row["path"] for row in rows})
         doc = {"schema": SCHEMA, "version": VERSION, "artifacts": rows, "provenance": provenance}
-        manifest = encode_stored_json(doc)
+        manifest = FileService.encode_stored_json(doc)
         # Exclusive creation; rollback only the newly created manifest.
         with self._files.create_bytes(manifest_path, manifest):
             return self.verify_inventory(manifest_path)

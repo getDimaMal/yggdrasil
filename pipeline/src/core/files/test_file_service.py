@@ -2,19 +2,19 @@ import json
 
 import pytest
 
-from core.files import FileService, artifact_hashes, encode_stored_json, object_sha256, parse_json
+from core.files import FileService
 
 
 def test_json_round_trip_and_digest_reproducibility():
     a = {"b": [1, True, None], "a": "λ"}
     b = {"a": "λ", "b": [1, True, None]}
 
-    assert encode_stored_json(a) == encode_stored_json(b)
-    assert json.loads(encode_stored_json(a)) == a
-    assert object_sha256(a) == object_sha256(b)
+    assert FileService.encode_stored_json(a) == FileService.encode_stored_json(b)
+    assert json.loads(FileService.encode_stored_json(a)) == a
+    assert FileService.object_sha256(a) == FileService.object_sha256(b)
 
     with pytest.raises(ValueError):
-        encode_stored_json({"invalid": float("nan")})
+        FileService.encode_stored_json({"invalid": float("nan")})
 
 
 @pytest.mark.parametrize(
@@ -74,8 +74,15 @@ def test_exclusive_creation_and_failed_validation_rollback(tmp_path):
 
 def test_preserves_distinct_byte_and_object_digests():
     raw = b'{"a":1}'
-    stored = encode_stored_json({"a": 1})
-    assert parse_json(raw) == parse_json(stored)
-    assert artifact_hashes(raw)["sha256"] != artifact_hashes(stored)["sha256"]
-    assert artifact_hashes(raw)["git_blob_sha256"] != artifact_hashes(raw)["sha256"]
-    assert object_sha256(parse_json(raw)) == object_sha256(parse_json(stored))
+    stored = FileService.encode_stored_json({"a": 1})
+    assert FileService.parse_json(raw) == FileService.parse_json(stored)
+    assert (
+        FileService.artifact_hashes(raw)["sha256"] != FileService.artifact_hashes(stored)["sha256"]
+    )
+    assert (
+        FileService.artifact_hashes(raw)["git_blob_sha256"]
+        != FileService.artifact_hashes(raw)["sha256"]
+    )
+    assert FileService.object_sha256(FileService.parse_json(raw)) == FileService.object_sha256(
+        FileService.parse_json(stored)
+    )
