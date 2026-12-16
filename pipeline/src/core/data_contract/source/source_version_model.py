@@ -1,7 +1,7 @@
 from pydantic import UUID5, Field, model_validator
 
-from .contract_model import ContractModel, NonBlank
-from .identity import source_version_id
+from ..contract_model import ContractModel, NonBlank
+from ..identity import source_version_id
 from .rights_model import Rights
 
 

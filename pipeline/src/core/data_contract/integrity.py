@@ -1,10 +1,7 @@
 from graphlib import CycleError, TopologicalSorter
 
-from .academic_item_model import AcademicItem
-from .academic_relationship_model import AcademicRelationship
-from .source_model import Source
-from .source_version_model import SourceVersion
-from .source_version_relationship_model import SourceVersionRelationship
+from .academic import AcademicItem, AcademicRelationship
+from .source import Source, SourceVersion, SourceVersionRelationship
 
 
 def _unique_ids(records):

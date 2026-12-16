@@ -1,4 +1,4 @@
-from .contract_model import ContractModel, NonBlank
+from ..contract_model import ContractModel, NonBlank
 
 
 class Rights(ContractModel):

@@ -2,7 +2,7 @@ from enum import Enum
 
 from pydantic import UUID5
 
-from .contract_model import ContractModel, NonBlank
+from ..contract_model import ContractModel, NonBlank
 
 
 class AcademicItemKind(str, Enum):
