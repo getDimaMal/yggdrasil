@@ -5,6 +5,8 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from core.files import FileService
+from features.auditor import ExperimentInventoryService
 from features.auditor.auditor_utils import ValidationError, digest
 from features.auditor.experiment import ExperimentManifestService
 from features.auditor.experiment.experiment_manifest_service import _resolve_validators
@@ -21,7 +23,6 @@ from features.auditor.tests.fixtures import (
     profile_document,
 )
 from features.auditor.tests.profile_fixture import register_fixture_paths
-from features.inventory import DataInventoryService
 
 
 def test_requires_independent_pin():
@@ -216,7 +217,7 @@ def profile_fixture():
 def test_registered_aliases_preserve_independent_profile_and_input_pins():
     with tempfile.TemporaryDirectory() as d:
         root = profile_checkout(d)
-        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        manifest_service = ExperimentManifestService(ExperimentInventoryService(FileService(root)))
         document = profile_document()
         paths = [PROFILE_PATH, *[ref["path"] for ref in document["inputs"].values()]]
         (root / Path(PROFILE_PATH).parent / "manifest.json").unlink()
@@ -255,7 +256,7 @@ def test_registered_aliases_preserve_independent_profile_and_input_pins():
 def test_rejects_changed_digest_and_duplicate_keys():
     with tempfile.TemporaryDirectory() as d:
         root = profile_checkout(d)
-        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        manifest_service = ExperimentManifestService(ExperimentInventoryService(FileService(root)))
         path = root / PROFILE_PATH
         original = path.read_bytes()
         path.write_bytes(original + b" ")
@@ -271,7 +272,7 @@ def test_rejects_changed_digest_and_duplicate_keys():
 def test_rejects_missing_or_modified_inputs():
     with tempfile.TemporaryDirectory() as d:
         root = profile_checkout(d)
-        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        manifest_service = ExperimentManifestService(ExperimentInventoryService(FileService(root)))
         protocol = root / profile_document()["inputs"]["protocol"]["path"]
         original = protocol.read_bytes()
         protocol.unlink()
@@ -297,7 +298,9 @@ def test_rejects_execution_configuration_in_evidence(subtests):
     ):
         with subtests.test(section=section, changes=changes), tempfile.TemporaryDirectory() as d:
             root = profile_checkout(d)
-            manifest_service = ExperimentManifestService(DataInventoryService(root))
+            manifest_service = ExperimentManifestService(
+                ExperimentInventoryService(FileService(root))
+            )
             profile_path = root / PROFILE_PATH
             doc = json.loads(profile_path.read_bytes())
             ref = doc["inputs"][section]
@@ -316,7 +319,7 @@ def test_rejects_execution_configuration_in_evidence(subtests):
 def test_requires_independent_profile_pin(subtests):
     with tempfile.TemporaryDirectory() as d:
         root = profile_checkout(d)
-        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        manifest_service = ExperimentManifestService(ExperimentInventoryService(FileService(root)))
         path = root / PROFILE_PATH
         doc = json.loads(path.read_bytes())
         changed_policy = json.loads(json.dumps(doc))
@@ -336,7 +339,7 @@ def test_requires_independent_profile_pin(subtests):
 def test_requires_current_schema_and_version(subtests):
     with tempfile.TemporaryDirectory() as d:
         root = profile_checkout(d)
-        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        manifest_service = ExperimentManifestService(ExperimentInventoryService(FileService(root)))
         path = root / PROFILE_PATH
         doc = json.loads(path.read_bytes())
         assert doc["schema"] == "experiment-profile"
@@ -362,7 +365,7 @@ def test_requires_current_schema_and_version(subtests):
 def test_requires_explicit_selection_and_safe_paths():
     with tempfile.TemporaryDirectory() as d:
         root = profile_checkout(d)
-        manifest_service = ExperimentManifestService(DataInventoryService(root))
+        manifest_service = ExperimentManifestService(ExperimentInventoryService(FileService(root)))
         path = root / PROFILE_PATH
         profile = manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)
         assert profile == EXPERIMENT.profile
@@ -410,7 +413,9 @@ def test_rejects_external_catalog_and_duplicate_validators(profile_fixture, subt
             from shutil import copyfile
 
             root = Path(d)
-            manifest_service = ExperimentManifestService(DataInventoryService(root))
+            manifest_service = ExperimentManifestService(
+                ExperimentInventoryService(FileService(root))
+            )
             for ref in profile_fixture.document["inputs"].values():
                 path = root / ref["path"]
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -454,7 +459,9 @@ def test_requires_one_ordered_validator_set(subtests):
 
 def test_profile_reads_use_injected_inventory(tmp_path):
     root = profile_checkout(tmp_path)
-    inventory = Mock(spec=DataInventoryService, wraps=DataInventoryService(root))
+    inventory = Mock(
+        spec=ExperimentInventoryService, wraps=ExperimentInventoryService(FileService(root))
+    )
     manifest_service = ExperimentManifestService(inventory)
 
     profile = manifest_service.load_profile(PROFILE_PATH, expected_blob=PROFILE_BLOB)

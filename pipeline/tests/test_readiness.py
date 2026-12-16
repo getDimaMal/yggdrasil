@@ -9,8 +9,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from core.files import FileService
+from features.auditor import ExperimentInventoryService
 from features.auditor.auditor_utils import ValidationError
-from features.inventory import DataInventoryService, ExperimentInventoryService
 
 from pipeline.tests.readiness_cli import resolve_registered_profile, verify_profile
 
@@ -20,7 +21,7 @@ def register(root, study, name, role="profile"):
     owner.mkdir(parents=True)
     raw = b"{}"
     (owner / "profile.json").write_bytes(raw)
-    inventory = ExperimentInventoryService(DataInventoryService(root))
+    inventory = ExperimentInventoryService(FileService(root))
     artifacts = {"profile.json": (role, sha256(raw).hexdigest())}
     inventory.finalize_inventory(study, name, artifacts, provenance={"fixture": True})
 

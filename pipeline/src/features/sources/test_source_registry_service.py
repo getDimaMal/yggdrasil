@@ -9,7 +9,8 @@ from core.data_contract import (
     SourceVersion,
     SourceVersionRelationship,
 )
-from features.inventory import DataInventoryService, SourceRegistryService
+from core.files import FileService
+from features.sources import SourceRegistryService
 
 SCHEMAS = ("sources", "source-versions", "source-version-relationships")
 
@@ -58,7 +59,7 @@ def records():
 
 def test_read_registry_preserves_order_rights_and_provenance(tmp_path, records):
     _write(tmp_path, *records)
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
     sources, versions, relationships = records
 
     assert service.sources == tuple(sources)
@@ -72,7 +73,7 @@ def test_read_registry_preserves_order_rights_and_provenance(tmp_path, records):
 
 def test_empty_registry_and_unknown_source_version(tmp_path):
     _write(tmp_path, [], [], [])
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
     missing = SourceService.create_source_id("missing")
 
     assert service.sources == service.versions == service.relationships == ()
@@ -86,7 +87,7 @@ def test_empty_registry_and_unknown_source_version(tmp_path):
 
 def test_rejects_unknown_release_and_cross_source_selection(tmp_path, records):
     _write(tmp_path, *records)
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
 
     with pytest.raises(ValueError, match="unknown_source_version"):
         service.select_version(records[0][0].id, "v1.17.0")
@@ -99,7 +100,7 @@ def test_missing_collection_is_rejected(tmp_path, schema):
     _write(tmp_path, [], [], [])
     (tmp_path / f"data/sources/{schema}.json").unlink()
     with pytest.raises(ValueError, match="missing_source_registry"):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 @pytest.mark.parametrize("raw", [b"{}", b'[{"id": 1}]', b'[{"id": 1, "id": 2}]', b"[NaN]", b"\xff"])
@@ -107,7 +108,7 @@ def test_rejects_invalid_json_or_schema(tmp_path, raw):
     _write(tmp_path, [], [], [])
     (tmp_path / "data/sources/sources.json").write_bytes(raw)
     with pytest.raises(ValueError):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 @pytest.mark.parametrize("collection", [0, 1, 2])
@@ -115,21 +116,21 @@ def test_rejects_duplicate_records(tmp_path, records, collection):
     records[collection].append(records[collection][0])
     _write(tmp_path, *records)
     with pytest.raises(ValueError):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 def test_rejects_orphan_version(tmp_path, records):
     sources, versions, relationships = records
     _write(tmp_path, sources[:1], versions, relationships)
     with pytest.raises(ValueError, match="unknown_source"):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 def test_rejects_missing_relationship_endpoint(tmp_path, records):
     sources, versions, relationships = records
     _write(tmp_path, sources, [versions[0]], relationships)
     with pytest.raises(ValueError):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 def test_rejects_provenance_cycle(tmp_path, records):
@@ -137,7 +138,7 @@ def test_rejects_provenance_cycle(tmp_path, records):
     relationships.append(_relationship(versions[1], versions[0]))
     _write(tmp_path, sources, versions, relationships)
     with pytest.raises(ValueError):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 def test_rejects_tampered_version_id(tmp_path, records):
@@ -148,7 +149,7 @@ def test_rejects_tampered_version_id(tmp_path, records):
     values[0]["id"] = str(UUID("85f20762-1798-5594-a210-5000bc25865f"))
     path.write_text(json.dumps(values))
     with pytest.raises(ValueError, match="invalid_source_version_id"):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 @pytest.mark.parametrize("name", ["data", "data/sources", "data/sources/sources.json"])
@@ -159,12 +160,12 @@ def test_rejects_symlinked_registry(tmp_path, name):
     path.rename(moved)
     path.symlink_to(moved, target_is_directory=moved.is_dir())
     with pytest.raises(ValueError, match="unsafe_data_path"):
-        SourceRegistryService(DataInventoryService(tmp_path))
+        SourceRegistryService(FileService(tmp_path))
 
 
 def test_resolve_registered_provider_release_without_creating_data(tmp_path, records):
     _write(tmp_path, *records)
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
     old = service.resolve_version_path("provider", "v1.17.0")
     current = service.resolve_version_path("provider", "v2.0.0")
 
@@ -189,7 +190,7 @@ def test_unsupported_path_preserves_exact_release_label(tmp_path, records, label
     version = _version(sources[1], label, versions[1].rights)
     versions.append(version)
     _write(tmp_path, sources, versions, relationships)
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
 
     assert service.select_version(sources[1].id, label).version == label
     with pytest.raises(ValueError, match="unsafe_source_version"):
@@ -200,7 +201,7 @@ def test_literal_release_label_has_no_reserved_prefix(tmp_path, records):
     sources, versions, relationships = records
     literal = _version(sources[1], "uuid-explicit", versions[1].rights)
     _write(tmp_path, sources, [*versions, literal], relationships)
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
 
     assert service.resolve_version_path("provider", literal.version) == (
         tmp_path / "data/sources/provider/uuid-explicit"
@@ -210,7 +211,7 @@ def test_literal_release_label_has_no_reserved_prefix(tmp_path, records):
 @pytest.mark.parametrize("key", ["..", "a/b", "a\\b", "Provider", "con", "x" * 256])
 def test_rejects_unsafe_source_key(tmp_path, records, key):
     _write(tmp_path, *records)
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
     with pytest.raises(ValueError, match="unsafe_source_key"):
         service.resolve_version_path(key, "v1.17.0")
 
@@ -223,7 +224,7 @@ def test_rejects_symlinked_release_directory(tmp_path, records, name):
     path = tmp_path / "data/sources" / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.symlink_to(destination, target_is_directory=True)
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
     with pytest.raises(ValueError, match="unsafe_data_path"):
         service.resolve_version_path("provider", "v1.17.0")
 
@@ -234,6 +235,6 @@ def test_rejects_release_directory_occupied_by_file(tmp_path, records, name):
     path = tmp_path / "data/sources" / name
     path.parent.mkdir(exist_ok=True)
     path.write_text("occupied")
-    service = SourceRegistryService(DataInventoryService(tmp_path))
+    service = SourceRegistryService(FileService(tmp_path))
     with pytest.raises(ValueError, match="unsafe_data_path"):
         service.resolve_version_path("provider", "v1.17.0")

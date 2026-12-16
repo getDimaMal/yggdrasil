@@ -1,11 +1,14 @@
-"""Compose Inventory and Auditor at their common Pipeline boundary."""
+"""Compose Auditor dependencies at the Pipeline boundary."""
 
 from pathlib import Path
 
+from core.files import FileService, parse_json
 from features.auditor import (
     HEX,
+    MAX_ARTIFACT_BYTES,
     ExecutionContext,
     ExecutionTrust,
+    ExperimentInventoryService,
     ExperimentManifestService,
     ExperimentService,
     ValidationError,
@@ -23,16 +26,10 @@ from features.auditor import compose_journal_checks as bind_journal_checks
 from features.auditor import compose_planning as compose_planning
 from features.auditor import compose_publication as compose_publication
 from features.auditor import compose_runner as bind_runner
-from features.inventory import (
-    MAX_ARTIFACT_BYTES,
-    DataInventoryService,
-    ExperimentInventoryService,
-    parse_json,
-)
 
 
 def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
-    inventory = ExperimentInventoryService(DataInventoryService(root))
+    inventory = ExperimentInventoryService(FileService(root))
     inventory.finalize_inventory(study, experiment, artifacts, provenance=provenance)
 
 
@@ -75,7 +72,7 @@ def compose_experiment(
 ):
     """Read independently reviewed inputs; composition grants no live authority."""
     try:
-        inventory = DataInventoryService(Path(repository_root).resolve())
+        inventory = ExperimentInventoryService(FileService(repository_root))
     except OSError, ValueError, TypeError, RuntimeError:
         raise ValidationError("profile_schema") from None
 
@@ -99,7 +96,9 @@ def compose_active_experiment(*, repository_root, deployment, reviewed_revision,
     try:
         path = deployment.infrastructure_path.relative_to(root).as_posix()
         require(
-            DataInventoryService(root).resolve_path(path, index={path: path}).is_file(),
+            ExperimentInventoryService(FileService(root))
+            .resolve_path(path, index={path: path})
+            .is_file(),
             "execution_storage_binding",
         )
     except (OSError, ValueError, AttributeError) as exc:
@@ -128,7 +127,7 @@ def verify_finalized_experiment(root, manifest_path, *, method):
     are retained for provenance; this function cannot authenticate deleted refs.
     """
     root = Path(root).resolve()
-    doc = ExperimentInventoryService(DataInventoryService(root)).verify_inventory(manifest_path)
+    doc = ExperimentInventoryService(FileService(root)).verify_inventory(manifest_path)
     owner = manifest_path.rsplit("/", 1)[0]
     provenance = doc.get("provenance")
     require(

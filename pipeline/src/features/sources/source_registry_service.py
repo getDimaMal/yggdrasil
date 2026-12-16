@@ -5,14 +5,10 @@ from __future__ import annotations
 import ntpath
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
 from uuid import UUID
 
-from .data_inventory_service import DataInventoryService
-from .inventory_utils import parse_json, without_symlinks
-
-if TYPE_CHECKING:
-    from core.data_contract import Source, SourceVersion
+from core.data_contract import Source, SourceService, SourceVersion, validate_json_array
+from core.files import FileService, parse_json
 
 SOURCE_DIRECTORY = "data/sources"
 SOURCE_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -29,11 +25,8 @@ def _portable_name(value, pattern):
 
 
 class SourceRegistryService:
-    def __init__(self, data_inventory: DataInventoryService):
-        # The protected historical runner imports Inventory without third-party packages.
-        from core.data_contract import SourceService
-
-        self._root = data_inventory.root.resolve()
+    def __init__(self, files: FileService):
+        self._files = files
         sources = self._read("sources")
         versions = self._read("source-versions")
         relationships = self._read("source-version-relationships")
@@ -44,12 +37,10 @@ class SourceRegistryService:
         self._relationships = tuple(relationships)
 
     def _read(self, schema):
-        from core.data_contract import validate_json_array
-
-        path = without_symlinks(self._root, f"{SOURCE_DIRECTORY}/{schema}.json")
-        if not path.is_file():
+        path = f"{SOURCE_DIRECTORY}/{schema}.json"
+        if not self._files.resolve_path(path).is_file():
             raise ValueError("missing_source_registry")
-        raw = path.read_bytes()
+        raw = self._files.read_bytes(path)
         # JSON parsing rejects duplicate object keys before typed validation.
         parse_json(raw)
         return validate_json_array(raw, schema=schema, version=1)
@@ -77,15 +68,11 @@ class SourceRegistryService:
         return self._versions[version_id]
 
     def select_version(self, source_id: UUID, release: str) -> SourceVersion:
-        from core.data_contract import SourceService
-
         self.get_source(source_id)
         return self.get_version(SourceService.create_version_id(source_id, release))
 
     def resolve_version_path(self, source_key: str, release: str) -> Path:
         """Resolve the owning directory without creating it or implying publication."""
-        from core.data_contract import SourceService
-
         if not _portable_name(source_key, SOURCE_KEY):
             raise ValueError("unsafe_source_key")
         version = self.select_version(SourceService.create_source_id(source_key), release)
@@ -93,7 +80,7 @@ class SourceRegistryService:
             raise ValueError("unsafe_source_version")
 
         directory = f"{SOURCE_DIRECTORY}/{source_key}/{version.version}"
-        path = without_symlinks(self._root, directory)
+        path = self._files.resolve_path(directory)
         if any(part.exists() and not part.is_dir() for part in (path.parent, path)):
             raise ValueError("unsafe_data_path")
         return path

@@ -4,20 +4,21 @@ import argparse
 import json
 from pathlib import Path
 
+from core.files import FileService
+from features.auditor import ExperimentInventoryService
 from features.auditor.auditor_utils import digest, encode, require
-from features.inventory import DataInventoryService, ExperimentInventoryService
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def resolve_registered_profile(root, experiment_id):
     """Select one owning inventory by its directory ID, never by an arbitrary path."""
-    inventory = DataInventoryService(root)
+    inventory = ExperimentInventoryService(FileService(root))
     local = inventory.load_inventory()
     matches = [(path, doc) for path, doc in local.items() if path.split("/")[-2] == experiment_id]
     require(len(matches) == 1, "registered_experiment_id")
     path, _ = matches[0]
-    doc = ExperimentInventoryService(inventory).verify_inventory(path)
+    doc = inventory.verify_inventory(path)
     profiles = [row for row in doc["artifacts"] if row["role"] == "profile"]
     require(len(profiles) == 1, "registered_experiment_profile")
     return path, profiles[0]
@@ -52,7 +53,7 @@ def verify_profile(experiment_id, *, root=ROOT):
         rights_ref="not-authorized",
     )
     rehearsal = verify_profile_rehearsal(experiment, prepared, deployment=DEPLOYMENT)
-    ExperimentInventoryService(DataInventoryService(root)).verify_inventory(manifest_path)
+    ExperimentInventoryService(FileService(root)).verify_inventory(manifest_path)
     require((root / manifest_path).read_bytes() == before, "registered_experiment_mutated")
     return {
         "experiment_id": experiment_id,

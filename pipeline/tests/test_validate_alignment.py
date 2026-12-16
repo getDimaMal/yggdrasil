@@ -7,11 +7,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from core.files import FileService
+from features.auditor import ExperimentInventoryService
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.models.infrastructure_model import ExecutionTrust
 from features.auditor.tests.fixtures import IDENTITY, RUNTIME
 from features.auditor.tests.profile_fixture import ProfileFixture
-from features.inventory import DataInventoryService, ExperimentInventoryService
 from validate_alignment import validate
 
 
@@ -87,7 +88,7 @@ def test_active_inputs_may_use_registered_shared_paths_only(candidate):
     trust = replace(trust, profile_blob=pin, infrastructure_sha256=digest(raw))
     with pytest.raises(ValidationError, match="profile_path"):
         validate_candidate(root, trust)
-    ExperimentInventoryService(DataInventoryService(root)).finalize_inventory(
+    ExperimentInventoryService(FileService(root)).finalize_inventory(
         "example",
         "registered",
         {"protocol.json": ("protocol", digest(target.read_bytes()))},

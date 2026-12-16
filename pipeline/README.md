@@ -1,25 +1,28 @@
 # Knowledge Pipeline
 
-Supports preparation of research inputs, provisional scientific review and bounded experiment execution. The active data inventory contains the source registry and registered current research; historical prototypes do not constrain the current implementation.
+Supports preparation of research inputs, provisional scientific review and bounded experiment execution. Sources and research artifacts have separate functional owners; historical prototypes do not constrain the current implementation.
 
 ## Components
 
 | Path | Responsibility |
 |---|---|
+| `src/core/files/` | Root-bound file access, bounded reads, exclusive writes and shared JSON/digest primitives |
 | `src/core/data_contract/` | Shared source and academic domain models, deterministic identifiers and integrity invariants |
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
-| [`src/features/auditor/`](src/features/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
-| [`src/features/inventory/`](src/features/inventory/) | Source registry, registered paths, local inventories and reviewed artifact finalization |
+| [`src/features/auditor/`](src/features/auditor/README.md) | Scientific review, bounded execution, historical source reconstruction, experiment inventories and evidence verification |
+| `src/features/sources/` | Source identities, release selection, rights and provenance |
 | `src/validate_alignment.py` | Offline candidate verification |
-| `src/pipeline_composition.py` | Compose Inventory and Auditor through explicit feature APIs |
+| `src/pipeline_composition.py` | Compose Auditor through explicit feature APIs |
 | `src/runner_controller.py` | Protected runner implementation; owner commands use `compose_auditor` directly |
 | `tests/` | Pipeline tests |
 
-Inventory and Auditor are independent functional features. Pipeline composition owns cross-feature wiring, including inventory-backed manifest access and finalized evidence verification. `features.inventory` exports `DataInventoryService` for registered paths and manifests, and `ExperimentInventoryService` for finalization and verification of stored evidence. Construct the latter with the former so both use one repository root. Shared JSON, digest and path helpers live in `inventory_utils.py`; storage JSON and object digests retain distinct byte contracts. Unit tests and repository inventory integrity checks live with the inventory owner; cross-module retained evidence checks remain in `pipeline/tests/`.
+Features own storage conventions, validation, size limits and publication decisions. Inject a shared `FileService(root)` from `core.files` into their domain services; it resolves canonical relative paths, rejects symlinks, reads bounded bytes and creates files exclusively with rollback on validation failure. Shared JSON and digest functions preserve the distinct stored JSON, object and Git blob byte contracts. File access alone neither registers data nor authorizes use. The standard-library-only protected runner remains independent of the source registry and Pydantic.
+
+Auditor owns experiment manifests, registered paths and historical aliases, verified through `ExperimentInventoryService(FileService(root))`. The source registry belongs to Sources, without a direct dependency between features. Cross-feature data integrity and retained evidence checks live in `pipeline/tests/`.
 
 ## Source registry
 
-`SourceRegistryService(DataInventoryService(root))` reads the three format-v1 source registries as one validated snapshot. It uses `SourceService` for cross-collection integrity and exposes sources, versions and provenance in source order. Use `get_source(id)`, `get_version(id)` or `select_version(source_id, release)` for explicit selection. `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths). Reading the registry does not acquire data, authorize use or change the experiment profile's independent pins.
+`SourceRegistryService(FileService(root))` reads the three format-v1 source registries as one validated snapshot. It uses `SourceService` for cross-collection integrity and exposes sources, versions and provenance in source order. Use `get_source(id)`, `get_version(id)` or `select_version(source_id, release)` for explicit selection. `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths). Reading the registry does not acquire data, authorize use or change the experiment profile's independent pins.
 
 ## Verify (offline)
 
