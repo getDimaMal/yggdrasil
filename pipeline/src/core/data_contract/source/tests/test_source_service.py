@@ -1,7 +1,13 @@
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
-from core.data_contract import Rights, Source, SourceService, SourceVersion, SourceVersionRelationship
+from core.data_contract import (
+    Rights,
+    Source,
+    SourceService,
+    SourceVersion,
+    SourceVersionRelationship,
+)
 from core.data_contract.data_contract_utils import PROJECT_NAMESPACE
 from pydantic import ValidationError
 

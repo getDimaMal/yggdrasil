@@ -1,8 +1,9 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import UUID5, Field, model_validator
 
-from ..data_contract_model import DataContractModel, NonBlank
+from ..data_contract_model import DataContractCollection, DataContractModel, NonBlank
 from ..data_contract_utils import create_id, create_relationship_id
 
 
@@ -51,3 +52,15 @@ class SourceVersionRelationship(DataContractModel):
         if self.id != self.create_id(self.source_id, self.target_id):
             raise ValueError("invalid_relationship_id")
         return self
+
+
+class SourceCollection(DataContractCollection[Source]):
+    schema_name: Literal["source"] = Field(alias="schema")
+
+
+class SourceVersionCollection(DataContractCollection[SourceVersion]):
+    schema_name: Literal["source-version"] = Field(alias="schema")
+
+
+class SourceVersionRelationshipCollection(DataContractCollection[SourceVersionRelationship]):
+    schema_name: Literal["source-version-relationship"] = Field(alias="schema")
