@@ -19,8 +19,8 @@
 
 ## Source registry
 
-- `SourceRegistryService(FileService(root))` — the sole public export of `features.source`; loads three format-v1 arrays and validates cross-collection integrity via `SourceService`.
-- Exposes sources, versions and provenance in source order; select explicitly with `get_source(id)`, `get_version(id)` or `select_version(source_id, release)`.
+- `SourceRegistryService(FileService(root))` — the sole public export of `features.source`; loads source versions (format 2) and version relationships (format 1), validates cross-collection integrity via `SourceService` and rejects flat-directory collisions.
+- Source versions own their source key, title, rights and ordered raw-file descriptors. Exposes `versions` and `relationships` in stored order; select explicitly with `get_version(id)` or `select_version(source_key, release)`.
 - `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths).
 - Registry reads do not acquire data, authorize use or change independent experiment pins.
 

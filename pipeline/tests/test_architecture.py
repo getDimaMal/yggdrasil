@@ -188,7 +188,7 @@ def test_single_primary_service_export(module, service):
         ("features.auditor.experiment.impl", "features.source", False, "SourceRegistryService"),
         ("features.source.reader", PREFIX, False, "compose_auditor"),
         ("core.file.file_service", "features.source", False, "SourceRegistryService"),
-        ("core.file.file_service", "core.data_contract", False, "Source"),
+        ("core.file.file_service", "core.data_contract", False, "SourceVersion"),
         (PREFIX + ".models.example", "core.file", False, "FileService"),
         (PREFIX + ".protocols.example", "core.file", False, "FileService"),
         ("pipeline_composition", "core.file.file_service", False, "FileService"),

@@ -4,11 +4,10 @@ from pydantic import TypeAdapter
 
 from .academic import AcademicItem, AcademicRelationship
 from .data_contract_model import DataContractModel
-from .source import Source, SourceVersion, SourceVersionRelationship
+from .source import SourceVersion, SourceVersionRelationship
 
 _FORMATS = {
-    ("sources", 1): TypeAdapter(list[Source]),
-    ("source-versions", 1): TypeAdapter(list[SourceVersion]),
+    ("source-versions", 2): TypeAdapter(list[SourceVersion]),
     ("source-version-relationships", 1): TypeAdapter(list[SourceVersionRelationship]),
     ("academic-items", 1): TypeAdapter(list[AcademicItem]),
     ("academic-relationships", 1): TypeAdapter(list[AcademicRelationship]),

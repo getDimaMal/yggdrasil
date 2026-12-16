@@ -31,7 +31,6 @@ def test_public_data_inventory(subtests):
     index = inventory.load_path_index()
     documentation = {"data/README.md"}
     registries = {
-        "data/sources/sources.json",
         "data/sources/source-versions.json",
         "data/sources/source-version-relationships.json",
     }
