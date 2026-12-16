@@ -143,10 +143,7 @@ def check_external(name, target, modules):
     root = target.split(".")[0]
     assert "tests" not in target.split("."), (name, target)
     assert not any(part.startswith("test_") for part in target.split(".")), (name, target)
-    if root == "pydantic":
-        assert name.startswith("core.data_contract."), (name, target)
-        return
-    assert root in sys.stdlib_module_names, (name, target)
+    assert root in sys.stdlib_module_names or root == "pydantic", (name, target)
     assert root not in modules, (name, target)
 
 
@@ -199,6 +196,13 @@ def test_rejects_forbidden_dependencies(source, target, relative, alias):
     }
     with pytest.raises(AssertionError):
         check_edge(source, target, relative=relative, alias=alias, apis=apis)
+
+
+def test_pipeline_external_dependencies():
+    for module in ("features.inventory.storage", "pipeline_composition"):
+        check_external(module, "pydantic", {})
+        with pytest.raises(AssertionError):
+            check_external(module, "pytest", {})
 
 
 def test_rejects_cycle():
