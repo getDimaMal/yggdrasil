@@ -1,25 +1,18 @@
 # Data contract
 
-Shared domain contracts independent of functional features, storage and transport.
-The `source/` and `academic/` modules own their respective models and tests.
-`SourceService` and `AcademicService` expose identity creation and collection validation.
-Models enforce record-local invariants; `data_contract_utils.py` supplies shared UUID and graph helpers.
-Pydantic v2 validates source identities, editions/releases, embedded rights,
-provenance edges, academic occurrences and explicit structural links. JSON uses
-camel-case relationship endpoints; serialize with `by_alias=True`. Source
-version labels are not schema versions.
+- `source/` — sources, versions, rights and provenance.
+- `academic/` — academic items and structural relationships.
+- `SourceService` / `AcademicService` — deterministic IDs and collection validation.
+- `DataContractModel` — strict, immutable Pydantic v2 models; no extra fields.
+- `data_contract_utils.py` — shared UUID and graph helpers.
 
-Use UUID v5 with the fixed project namespace. Source keys and occurrence keys
-are stable producer inputs, not inferred academic identities. A source version
-ID derives from its source ID and exact version label. Academic occurrences
-derive from the relevant source version and an unambiguous occurrence key.
-Relationship IDs include model name and ordered endpoints. Preserve original
-content and ordering; unknown rights are represented by explicit null fields,
-never permission.
+## Rules
 
-Producers validate complete collections before publication; consumers validate
-their input contracts without duplicating extraction. The graph checks reject
-duplicate IDs, missing endpoints and cycles. The models do not perform I/O,
-semantic analysis, source-specific parsing or research authorization.
-
-Existing experiment and historical wire formats remain separate.
+- UUID v5: fixed project namespace, stable source keys, exact version labels and unambiguous occurrence keys.
+- Relationship IDs include the contract kind and ordered endpoints.
+- Preserve explicit source structure, original content and order; do not infer semantics.
+- Unknown rights are explicit nulls, not permission.
+- Reject duplicate IDs, missing endpoints and cycles.
+- JSON uses camel-case endpoint aliases (`by_alias=True`).
+- Producers validate output; consumers validate input without re-extraction.
+- No I/O, source-specific parsing or research authorization. Historical and experiment contracts remain separate.

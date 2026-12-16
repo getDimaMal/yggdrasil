@@ -68,6 +68,7 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Write documentation in English.
 - Organize documentation recursively according to functional module boundaries.
 - Keep documentation concise, current and proportional to module complexity.
+- Prefer short bullet lists for module README notes; use prose only when needed to explain behavior or rationale.
 - Describe responsibilities, interfaces, architectural relationships, usage, verification and relevant limitations.
 - Create additional documentation only when it serves a distinct purpose.
 - Describe the current state only; update or remove superseded documentation in place. Do not maintain changelogs, dated progress entries, migration histories or implementation diaries in documentation. Use Git commits and pull requests for change history. Preserve required scientific evidence and operational audit records separately in their owning domains.
