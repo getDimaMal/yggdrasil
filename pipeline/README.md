@@ -41,11 +41,13 @@ Activate the [Python environment](../README.md#python-environment) and run from 
 ```sh
 python pipeline/src/acquire_source.py --source-key learning-commons --release v1.17.0 \
   --max-bytes 2147483648 --timeout 900
+
+python pipeline/src/acquire_source.py --source-key washington-ospi --release 2026
 ```
 
 - Review the displayed exact release, rights, URL and SHA-256 of each file. Enter `yes` only if the applicable terms permit local acquisition of that file. All file permissions must be granted before download begins. This does not authorize reading or redistribution.
 - Acquisition verifies original bytes; full JSONL parsing is a separate operation via `SourceService.read` with an explicitly supplied read policy.
-- The example explicitly allows up to 2 GiB and 15 minutes per file for this pilot. Without overrides, the service retains its defaults (512 MiB and 60 seconds). Repeating the command verifies existing originals; mismatched files are never overwritten.
+- The Learning Commons command explicitly allows up to 2 GiB and 15 minutes per file for this pilot. Without overrides, the service retains its defaults (512 MiB and 60 seconds). Repeating the command verifies existing originals; mismatched files are never overwritten.
 - Originals are saved under the registered release's `raw/` directory, ignored by Git by default. See [source registry paths and rights](../data/README.md#source-registry-paths). No data is published by this command.
 
 ## Verify (offline)

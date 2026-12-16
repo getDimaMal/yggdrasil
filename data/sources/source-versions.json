@@ -22,5 +22,24 @@
         "sha256": "e8ce6bc06d1befff9cd77bb705fd6fd4a02afd5adf20b34c50430c138a54435b"
       }
     ]
+  },
+  {
+    "id": "a4f2fc5f-0388-5a00-9d07-e2aaa78f1f0b",
+    "sourceKey": "washington-ospi",
+    "title": "Washington State K–12 Learning Standards for Mathematics",
+    "version": "2026",
+    "rights": {
+      "license": "Creative Commons Attribution License, except where otherwise noted.",
+      "attribution": "Washington State K–12 Learning Standards for Mathematics by the Office of Superintendent of Public Instruction (OSPI).",
+      "restrictions": "Preserve the legal notice and attribution. Respect alternate licenses and third-party rights; review exceptions before redistribution.",
+      "reference": "https://ospi.k12.wa.us/ospi-site-information"
+    },
+    "files": [
+      {
+        "path": "wa-learning-standards-mathematics.pdf",
+        "url": "https://ospi.k12.wa.us/sites/default/files/2026-08/wa-learning-standards-mathematics.pdf",
+        "sha256": "dbee601534a3ae5ce173ca8aac05771ae9f2606b3177935aed5b1771967d97bd"
+      }
+    ]
   }
 ]
