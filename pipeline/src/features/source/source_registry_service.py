@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from uuid import UUID
 
-from core.data_contract import SourceService, SourceVersion, validate_json_array
+from core.data_contract import SourceContract, SourceVersion, validate_json_array
 from core.file import FileService
 
 SOURCE_DIRECTORY = "data/sources"
@@ -38,7 +38,7 @@ class SourceRegistryService:
         self._files = files
         versions = self._read("source-versions", version=2)
         relationships = self._read("source-version-relationships", version=1)
-        SourceService.validate(versions, relationships)
+        SourceContract.validate(versions, relationships)
         _validate_version_directories(versions)
 
         self._versions = {version.id: version for version in versions}
@@ -68,18 +68,22 @@ class SourceRegistryService:
         return self._versions[version_id]
 
     def select_version(self, source_key: str, release: str) -> SourceVersion:
-        version_id = SourceService.create_version_id(source_key, release)
+        version_id = SourceContract.create_version_id(source_key, release)
         if source_key not in self._source_keys:
             raise ValueError("unknown_source")
         return self.get_version(version_id)
 
-    def resolve_version_path(self, source_key: str, release: str) -> Path:
-        """Resolve the owning directory without creating it or implying publication."""
+    def version_directory(self, source_key: str, release: str) -> str:
+        """Return the validated root-relative release directory."""
         version = self.select_version(source_key, release)
         directory = _version_directory(version)
         if directory is None:
             raise ValueError("unsafe_source_version")
-        path = self._files.resolve_path(f"{SOURCE_DIRECTORY}/{directory}")
+        relative = f"{SOURCE_DIRECTORY}/{directory}"
+        path = self._files.resolve_path(relative)
         if any(part.exists() and not part.is_dir() for part in (path.parent, path)):
             raise ValueError("unsafe_data_path")
-        return path
+        return relative
+
+    def resolve_version_path(self, source_key: str, release: str) -> Path:
+        return self._files.resolve_path(self.version_directory(source_key, release))

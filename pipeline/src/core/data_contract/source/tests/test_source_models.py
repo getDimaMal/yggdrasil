@@ -2,13 +2,13 @@ import json
 from uuid import UUID
 
 import pytest
-from core.data_contract import Rights, SourceFile, SourceService, SourceVersion
+from core.data_contract import Rights, SourceContract, SourceFile, SourceVersion
 from pydantic import ValidationError
 
 
 def _row():
     return {
-        "id": str(SourceService.create_version_id("publisher", "2024")),
+        "id": str(SourceContract.create_version_id("publisher", "2024")),
         "sourceKey": "publisher",
         "title": "Publisher",
         "version": "2024",
@@ -38,7 +38,7 @@ def test_source_version_round_trip_preserves_descriptors_and_rights():
 
 def test_version_can_register_metadata_without_acquired_files():
     version = SourceVersion(
-        id=SourceService.create_version_id("publisher", "2024"),
+        id=SourceContract.create_version_id("publisher", "2024"),
         sourceKey="publisher",
         title="Publisher",
         version="2024",
@@ -51,7 +51,7 @@ def test_version_can_register_metadata_without_acquired_files():
 @pytest.mark.parametrize(
     "change",
     [
-        {"id": str(SourceService.create_version_id("wrong", "2024"))},
+        {"id": str(SourceContract.create_version_id("wrong", "2024"))},
         {"id": "8e2215df-be19-5801-99ee-52d2eee5834d"},  # Legacy source namespace.
         {"sourceKey": "other"},
         {"sourceKey": "Provider"},
@@ -179,7 +179,7 @@ def test_rejects_duplicate_or_conflicting_file_descriptors(paths, error):
 
 def test_invalid_identity_is_rejected_before_conflicting_files():
     row = _row() | {
-        "id": str(SourceService.create_version_id("other", "2024")),
+        "id": str(SourceContract.create_version_id("other", "2024")),
         "files": [_file("a.json"), _file("A.json")],
     }
     with pytest.raises(ValidationError, match="invalid_source_version_id") as error:
@@ -190,6 +190,6 @@ def test_invalid_identity_is_rejected_before_conflicting_files():
 
 
 def test_preserves_old_version_id_for_same_source_key_and_release():
-    assert SourceService.create_version_id("learning-commons", "v1.17.0") == UUID(
+    assert SourceContract.create_version_id("learning-commons", "v1.17.0") == UUID(
         "40306506-10d8-55ae-83b7-64f9473afcac"
     )

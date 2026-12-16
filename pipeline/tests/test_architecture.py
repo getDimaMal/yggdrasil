@@ -175,8 +175,7 @@ def test_production_import_graph():
 
 
 @pytest.mark.parametrize(
-    ("module", "service"),
-    [("core/file", "FileService"), ("features/source", "SourceRegistryService")],
+    ("module", "service"), [("core/file", "FileService"), ("features/source", "SourceService")]
 )
 def test_single_primary_service_export(module, service):
     assert public_exports(SRC / module / "__init__.py") == {service}
@@ -185,15 +184,23 @@ def test_single_primary_service_export(module, service):
 @pytest.mark.parametrize(
     ("source", "target", "relative", "alias"),
     [
-        ("features.auditor.experiment.impl", "features.source", False, "SourceRegistryService"),
-        ("features.source.reader", PREFIX, False, "compose_auditor"),
-        ("core.file.file_service", "features.source", False, "SourceRegistryService"),
+        ("features.auditor.experiment.impl", "features.source", False, "SourceService"),
+        ("features.source.readers.jsonl_v1", PREFIX, False, "compose_auditor"),
+        ("core.file.file_service", "features.source", False, "SourceService"),
         ("core.file.file_service", "core.data_contract", False, "SourceVersion"),
         (PREFIX + ".models.example", "core.file", False, "FileService"),
         (PREFIX + ".protocols.example", "core.file", False, "FileService"),
         ("pipeline_composition", "core.file.file_service", False, "FileService"),
         ("pipeline_composition", "core.file", False, "parse_json"),
         ("pipeline_composition", "features.source", False, "SourceVersion"),
+        ("pipeline_composition", "features.source", False, "SourceRegistryService"),
+        ("pipeline_composition", "features.source.readers.jsonl_v1", False, "JsonlV1"),
+        (
+            "pipeline_composition",
+            "features.source.source_registry_service",
+            False,
+            "SourceRegistryService",
+        ),
         (PREFIX + ".execution.impl", PREFIX + ".auditor_service", True, "compose_runner"),
         ("features.auditor.execution.impl", PREFIX + ".journal", True, "JournalStorage"),
         ("features.auditor.experiment.impl", PREFIX + ".experiment", True, "ExperimentService"),
@@ -211,7 +218,7 @@ def test_single_primary_service_export(module, service):
 def test_rejects_forbidden_dependencies(source, target, relative, alias):
     apis = {
         PREFIX: {"compose_auditor"},
-        "features.source": {"SourceRegistryService"},
+        "features.source": {"SourceService"},
         "core.file": {"FileService"},
         PREFIX + ".journal": {"JournalStorage"},
         PREFIX + ".experiment": {"ExperimentService"},
@@ -221,7 +228,7 @@ def test_rejects_forbidden_dependencies(source, target, relative, alias):
 
 
 def test_pipeline_external_dependencies():
-    for module in ("features.source.reader", "pipeline_composition"):
+    for module in ("features.source.readers.jsonl_v1", "pipeline_composition"):
         check_external(module, "pydantic", {})
         with pytest.raises(AssertionError):
             check_external(module, "pytest", {})

@@ -1,11 +1,11 @@
 """Verify the public data inventory, independently of experiment execution."""
 
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from pathlib import Path
 
 from core.file import FileService
 from features.auditor import ExperimentInventoryService
-from features.source import SourceRegistryService
+from features.source import SourceService
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,14 +34,31 @@ def test_public_data_inventory(subtests):
         "data/sources/source-versions.json",
         "data/sources/source-version-relationships.json",
     }
-    SourceRegistryService(files)
+    source = SourceService(files)
+    source_raw = set()
+    for version in source.versions:
+        try:
+            directory = source.resolve_version_path(version.source_key, version.version)
+        except ValueError as error:
+            if str(error) != "unsafe_source_version":
+                raise
+            continue
+        for file in version.files:
+            raw_path = (directory / "raw" / file.path).relative_to(ROOT).as_posix()
+            path = files.resolve_path(raw_path)
+            if not path.exists():
+                continue
+            with files.open_read(raw_path) as stream:
+                assert file_digest(stream, "sha256").hexdigest() == file.sha256
+            source_raw.add(raw_path)
+
     metadata = set(local)
     expected = metadata | {row["path"] for row in records}
     assert (documentation | registries).isdisjoint(expected)
     entries = list((ROOT / "data").rglob("*"))
     assert not any(path.is_symlink() for path in entries)
     actual = {path.relative_to(ROOT).as_posix() for path in entries if path.is_file()}
-    assert actual == expected | documentation | registries
+    assert actual == expected | documentation | registries | source_raw
 
     for row in records:
         with subtests.test(path=row["path"]):
