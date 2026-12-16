@@ -3,7 +3,11 @@
 from hashlib import sha256
 from pathlib import Path
 
-from features.inventory import DataInventoryService, ExperimentInventoryService
+from features.inventory import (
+    DataInventoryService,
+    ExperimentInventoryService,
+    SourceRegistryService,
+)
 
 ROOT = Path(__file__).resolve().parents[5]
 
@@ -28,13 +32,19 @@ def test_public_data_inventory(subtests):
 
     index = inventory.load_path_index()
     documentation = {"data/README.md"}
+    registries = {
+        "data/sources/sources.json",
+        "data/sources/source-versions.json",
+        "data/sources/source-version-relationships.json",
+    }
+    SourceRegistryService(inventory)
     metadata = set(local)
     expected = metadata | {row["path"] for row in records}
-    assert documentation.isdisjoint(expected)
+    assert (documentation | registries).isdisjoint(expected)
     entries = list((ROOT / "data").rglob("*"))
     assert not any(path.is_symlink() for path in entries)
     actual = {path.relative_to(ROOT).as_posix() for path in entries if path.is_file()}
-    assert actual == expected | documentation
+    assert actual == expected | documentation | registries
 
     for row in records:
         with subtests.test(path=row["path"]):

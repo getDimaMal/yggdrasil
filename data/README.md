@@ -11,7 +11,7 @@ data/
 │   ├── sources.json
 │   ├── source-versions.json
 │   ├── source-version-relationships.json
-│   └── {source-id}/{source-version}/
+│   └── {source-key}/{release-directory}/
 │       ├── raw/
 │       └── normalized/{academic-edition}/
 │           ├── academic-items.json
@@ -22,11 +22,17 @@ data/
         └── experiments/{experiment-id}/
 ```
 
-- Sources: shared registries of source identity, versions, rights and provenance.
-- Each acquired release owns its raw inputs and normalized academic editions. The [array contracts](../pipeline/src/core/data_contract/README.md#format-versioning) define future collections. They do not populate the registries or register experiment paths.
+- Sources: three shared registries of source identity, versions, rights and provenance. The [array contracts](../pipeline/src/core/data_contract/README.md#format-versioning) use explicit format version 1. All three registries are present and initially empty; no source is acquired yet.
+- Each acquired release owns its raw inputs and normalized academic editions; the source registry does not register experiment paths.
 - Studies: research questions, candidate sets, frozen experiments and provisional evidence.
 - Canonical knowledge and reproducible releases are reserved domains. Create directories only when needed.
-- Use kebab-case paths and preserve independent stable identities.
+- Use kebab-case domain keys and preserve independent stable identities.
+
+## Source registry paths
+
+- A stable kebab-case source key, such as `learning-commons`, determines `Source.id` through `SourceService.create_source_id`. Select the exact original release label through `SourceVersion.id`; never infer the latest release.
+- A portable lowercase release label with alphanumeric segments separated by dots or hyphens is its directory name (for example `v1.17.0`). Other labels use `uuid-{source-version-id}` so exact labels remain unchanged. The `uuid-` prefix is reserved for this mapping, preventing collisions.
+- `SourceRegistryService.resolve_version_path(source_key, release)` resolves a registered owner's directory without creating it. Registry records do not imply that raw or normalized data exist or may be redistributed.
 
 ## Manifest and integrity
 
