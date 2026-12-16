@@ -52,6 +52,12 @@ def check_edge(name, target, *, relative, alias, apis):
     assert "tests" not in target.split(".") and "tests" not in alias.split("."), (name, target)
     assert name != target, (name, target)
     assert not (target == "auditor" or target.startswith("auditor.")), (name, target)
+    if name.startswith("core."):
+        assert target.startswith("core."), (name, target)
+    if target.startswith("core.") and not name.startswith("core."):
+        assert target == "core.data_contract", (name, target)
+        assert alias in apis[target], (name, target, alias)
+        return
     if source_feature:
         assert source_feature == target_feature, (name, target)
         assert relative, (name, target, "internal imports must be relative")
@@ -134,6 +140,9 @@ def dependency_graph(modules):
 def check_external(name, target, modules):
     root = target.split(".")[0]
     assert "tests" not in target.split("."), (name, target)
+    if root == "pydantic":
+        assert name.startswith("core.data_contract."), (name, target)
+        return
     assert root in sys.stdlib_module_names, (name, target)
     assert root not in modules, (name, target)
 
@@ -295,6 +304,7 @@ def test_fresh_imports_do_not_open_config_or_use_network():
     code = r"""
 import builtins, importlib, os, pathlib, socket, subprocess, sys
 import dataclasses, typing, sqlite3, hashlib, json, re, base64, math, tempfile
+from pydantic import BaseModel, ConfigDict, AfterValidator, Field, UUID5, model_validator
 from unittest.mock import patch
 from contextlib import ExitStack
 

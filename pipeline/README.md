@@ -6,6 +6,7 @@ Supports preparation of research inputs, provisional scientific review and bound
 
 | Path | Responsibility |
 |---|---|
+| `src/core/data_contract/` | Shared source and academic domain models, deterministic identifiers and integrity invariants |
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
 | [`src/features/auditor/`](src/features/auditor/README.md) | Scientific review, bounded execution, source reconstruction and evidence verification |
 | [`src/features/inventory/`](src/features/inventory/) | Registered data paths, local inventories and reviewed artifact finalization |
