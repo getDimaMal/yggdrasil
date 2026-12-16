@@ -53,7 +53,7 @@ def _call(run, args, *, input_bytes=b"", timeout):
             check=False,
             timeout=timeout,
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         raise ValidationError("transport_unknown_outcome") from None
 
 

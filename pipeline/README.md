@@ -19,12 +19,9 @@ Inventory and Auditor are independent functional features. Pipeline composition 
 
 ## Verify (offline)
 
-From the repository root, with Python 3.12 and Git supporting SHA-256:
+From the repository root, with the [Python environment](../README.md#python-environment) active and Git supporting SHA-256:
 
 ```sh
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
 python -m pytest pipeline
 ```
 

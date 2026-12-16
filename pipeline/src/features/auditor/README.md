@@ -160,10 +160,9 @@ Publish only normalized provisional decisions and safe metadata with source attr
 
 ## Testing
 
-From the repository root, with Python 3.12 and Git supporting SHA-256:
+From the repository root, with the [Python environment](../../../../README.md#python-environment) active and Git supporting SHA-256:
 
 ```sh
-python -m pip install -r requirements-dev.txt
 python -m pytest pipeline/src/features/auditor
 python -m pytest pipeline/src/features/auditor/journal/tests/test_journal_model.py
 ```

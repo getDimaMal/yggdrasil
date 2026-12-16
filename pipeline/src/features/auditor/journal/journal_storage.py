@@ -104,7 +104,7 @@ class JournalStorage:
                 check=False,
                 timeout=self.configuration.git_timeout_seconds,
             )
-        except (OSError, subprocess.TimeoutExpired):
+        except OSError, subprocess.TimeoutExpired:
             raise ValidationError("git_operation_unknown") from None
         # Never propagate raw git stderr or credential-helper diagnostics.
         require(p.returncode == 0, "git_operation_rejected")
@@ -216,7 +216,7 @@ class JournalStorage:
         require(len(raw) <= MAX_STATE_BYTES, "store_size")
         try:
             value = json.loads(raw)
-        except (ValueError, UnicodeError):
+        except ValueError, UnicodeError:
             raise ValidationError("store_json") from None
         require(raw == encode(value) or raw == encode(value) + b"\n", "store_encoding")
         index_state(value, identity_check=self.checks.identity)

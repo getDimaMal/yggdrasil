@@ -131,7 +131,7 @@ def claim_frozen_local(
     )
     try:
         record = json.loads(config)
-    except (ValueError, UnicodeError):
+    except ValueError, UnicodeError:
         raise ValidationError("academic_activation_config") from None
     require(
         isinstance(record, dict) and set(record) == {"approval", "plan", "reservation_commit"},

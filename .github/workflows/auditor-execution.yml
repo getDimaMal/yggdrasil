@@ -49,7 +49,7 @@ jobs:
           test -z "$(git status --porcelain)"
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version-file: '.python-version'
       - name: Verify independent pins and reservation before credentials
         env:
           AUDITOR_LIVE_ENABLED: ${{ vars.AUDITOR_LIVE_ENABLED }}

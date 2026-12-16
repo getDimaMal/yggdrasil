@@ -26,18 +26,31 @@ These principles describe the intended direction, not a claim that the complete 
 
 The Atlas currently consumes synthetic demonstration data. The pipeline and auditor operate separately; integration of research results into the canonical graph is not implemented. Live experiments require separate owner authorization.
 
+## Python environment
+
+The supported runtime is Python 3.15. The exact CPython release is pinned in [`.python-version`](.python-version) and used by every Python GitHub Actions job. Install that release, then create a fresh virtual environment at the repository root:
+
+```bash
+python3.15 -m venv .venv
+source .venv/bin/activate
+python --version
+python -m pip install -r requirements-dev.txt
+```
+
+On Windows, use `py -3.15 -m venv .venv` and activate with `.venv\Scripts\Activate.ps1` in PowerShell. Verify `python --version` matches `.python-version`. If an existing `.venv` uses another version, recreate it. In VS Code, install the recommended Python extension and select the workspace `.venv` via **Python: Select Interpreter** if an interpreter was previously selected. The workspace defaults to `.venv`.
+
 ## Atlas
 
 The prototype displays 125 synthetic nodes across mathematics, physics, chemistry, computer science and engineering. Its map contract is provisional; demonstration content and external codes are not academic evidence.
 
 ### Local Development
 
-Requirements: Python 3.10 or later, Node.js 20.19+ (20.x) or 22.12+, and npm.
+Requirements: the [Python environment](#python-environment), Node.js 20.19+ (20.x) or 22.12+, and npm.
 
 From the repository root:
 
 ```bash
-python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
+python scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
 cd web
 npm ci
 npm run dev
@@ -54,11 +67,8 @@ The table supports column sorting. Search by name or ID and filters apply to bot
 From the repository root:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
 python -m pytest tests scripts/tests
-python3 scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
+python scripts/build_graph.py --input map/mock_academic_map.csv --output knowledge/graph.json
 cd web
 npm ci
 npm run typecheck
@@ -66,7 +76,7 @@ npm run build
 npm run preview
 ```
 
-Run all Python tests from the repository root with `python -m pytest` (Python 3.12 and Git with SHA-256 support are required for the pipeline suite). Run `python -m pytest --collect-only -q` to inspect discovery. The shared configuration in `pyproject.toml` discovers colocated native pytest tests. Prefer plain test functions, assertions, `pytest.raises`, named fixtures and parametrization; use native subtests for generated cases and classes only for justified shared context. `unittest.mock` remains supported.
+Run all Python tests from the repository root with `python -m pytest` in the activated environment. The Pipeline suite also requires Git with SHA-256 support. Run `python -m pytest --collect-only -q` to inspect discovery. The shared configuration in `pyproject.toml` discovers colocated native pytest tests. Prefer plain test functions, assertions, `pytest.raises`, named fixtures and parametrization; use native subtests for generated cases and classes only for justified shared context. `unittest.mock` remains supported.
 
 Regenerate the JSON after changing the input CSV. Vite consumes `knowledge/graph.json` directly and includes it as a static asset in `web/dist/`. The generated file is also available to agents in `knowledge/`.
 
@@ -118,7 +128,7 @@ The converter preserves row and list order. It rejects duplicate IDs and edges, 
 Once a reviewed export is available using the CSV contract, pass it to the converter in audit mode. For example, with a future `map/academic_map.csv`:
 
 ```bash
-python3 scripts/build_graph.py --input map/academic_map.csv --output knowledge/graph.json --mode audit
+python scripts/build_graph.py --input map/academic_map.csv --output knowledge/graph.json --mode audit
 ```
 
 The default `mock` mode displays the Demo / Mock data label; `audit` removes it. Rebuild the application after replacing the data. A different export schema would require a compatible converter adaptation. The mode itself does not establish academic validity or approval.
@@ -140,7 +150,7 @@ For initial setup, select **Settings → Pages → Build and deployment → Sour
 The artifact is checked before upload: it contains `index.html`, built JavaScript, CSS, fonts and a single demonstration graph JSON. Run the same check locally from the repository root after building with demo data:
 
 ```bash
-python3 scripts/check_pages_artifact.py
+python scripts/check_pages_artifact.py
 ```
 
 ## Knowledge Pipeline
@@ -153,10 +163,9 @@ See the [Pipeline README](pipeline/README.md) for components, offline verificati
 
 ### Python code quality
 
-Install the pinned development tools from the repository root:
+With the [Python environment](#python-environment) active, run from the repository root:
 
 ```sh
-python -m pip install -r requirements-dev.txt
 ruff check .
 ruff format --check .
 ```
@@ -192,7 +201,7 @@ python scripts/report_coverage.py web web/coverage/coverage-summary.json
 
 The Python runs measure separately `scripts/` and `pipeline/src/`, including unimported Python files and namespace packages; tests and fixtures within test directories are excluded. Web V8 coverage measures `web/src/` and `web/scripts/`, including unimported source files; test directories, test/spec/fixture/mock suffixes and declaration-only `.d.ts` files are excluded. Build and test configuration, style-only assets, external dependencies, generated output, examples and research data are outside executable production coverage. The reporter verifies the exact eligible source inventory and aggregates covered/total counts rather than averaging file percentages. Empty metrics display as not applicable.
 
-These are in-process offline unit/integration measurements: child-process CLI execution and browser Playwright coverage are not collected. Tests of those paths still run; the code remains in the denominator. The two Python suites run on their existing CI interpreter versions (3.13 for Application, 3.12 for Pipeline); use the corresponding versions to reproduce baselines. Do not mix Python and web metrics or count live experiments.
+These are in-process offline unit/integration measurements: child-process CLI execution and browser Playwright coverage are not collected. Tests of those paths still run; the code remains in the denominator. Both Python suites use the runtime pinned in `.python-version` in local development and CI. Do not mix Python and web metrics or count live experiments.
 
 Regression gates are defined in [scripts/report_coverage.py](scripts/report_coverage.py), rounded down to hundredths of a percentage point from measured baselines. A failing metric exits nonzero; lowering a minimum or changing scope requires owner review. No automatic threshold updates.
 

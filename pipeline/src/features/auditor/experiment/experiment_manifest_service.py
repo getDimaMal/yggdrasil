@@ -45,7 +45,7 @@ def _read_pinned_bytes(path, expected, code, *, blob=True, maximum=2_000_000):
         return raw
     except ValidationError:
         raise
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         raise ValidationError(code) from None
 
 
@@ -290,7 +290,7 @@ class ExperimentManifestService:
             return profile
         except ValidationError:
             raise
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
+        except OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError:
             raise ValidationError("profile_schema") from None
 
     @staticmethod
@@ -366,7 +366,7 @@ class ExperimentManifestService:
             return identity, configuration, runtime
         except ValidationError:
             raise
-        except (ValueError, TypeError, KeyError, AttributeError):
+        except ValueError, TypeError, KeyError, AttributeError:
             raise ValidationError("infrastructure_schema") from None
 
     @staticmethod
@@ -404,5 +404,5 @@ class ExperimentManifestService:
             require(resolved == profile, "execution_profile_binding")
         except ValidationError:
             raise
-        except (ValueError, TypeError, KeyError, AttributeError):
+        except ValueError, TypeError, KeyError, AttributeError:
             raise ValidationError("execution_profile_binding") from None

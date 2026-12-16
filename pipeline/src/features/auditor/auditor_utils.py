@@ -37,7 +37,7 @@ def utc(value):
         if d.tzinfo is None:
             raise ValueError()
         return d.astimezone(timezone.utc)
-    except (ValueError, TypeError, AttributeError):
+    except ValueError, TypeError, AttributeError:
         raise ValidationError("invalid_expiry") from None
 
 
