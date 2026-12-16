@@ -9,6 +9,7 @@
 - `src/core/data_contract/` — shared source and academic contracts, deterministic IDs and integrity checks.
 - [`src/features/auditor/`](src/features/auditor/README.md) — scientific review, execution, historical reconstruction and experiment inventory; `ExperimentInventoryService(FileService(root))` resolves registered paths and historical aliases and verifies stored artifacts.
 - `src/features/source/` — source identities, release selection, rights and provenance.
+- `src/acquire_source.py` — local, explicitly authorized source acquisition and optional verified reading.
 - `src/prepare_alignment.py`, `src/validate_alignment.py` — task projection and offline candidate verification.
 - `src/pipeline_composition.py` — explicit composition; owner commands use `compose_auditor`.
 - `src/runner_controller.py` — protected standard-library-only runner, independent of the source registry and Pydantic.
@@ -23,7 +24,7 @@
 - `acquire(source_key, release)` verifies all file permissions and existing pins before downloading missing files. HTTPS only, exact URL, no redirects, 60-second socket timeout and elapsed deadline checks; 512 MiB per artifact by default. Stage and publish each verified original exclusively; a later failure can leave earlier verified files, but the operation does not return success. No overwrite of mismatched originals.
 - Keep readers in `src/features/source/readers/` with versioned filenames (`<format>_vN.py`); register supported names explicitly in `SourceService`. Preserve existing versions when reading behavior changes.
 - `read(source_version_id, path, reader, expected_sha256)` is an offline context manager. `reader="jsonl_v1.py"` selects the only supported reader by exact filename; no implicit latest version, path lookup or dynamic code loading. The context provides `version`, `file` and a single-use `records` iterator (original object in `value`, 1-based `line_number`). UTF-8 object records only, decimal values retained as `Decimal`, duplicate keys/nonfinite constants and blank lines rejected; 2 MiB line limit and the artifact limit apply. Do not publish derived data before successful full iteration and context exit (SHA-256 verified at EOF).
-- `authorize(action, version, file)` is an explicitly supplied, trusted policy for `acquire` or `read`; exact `True` and known license/attribution are required. The policy must review rights/restrictions for the operation; metadata alone grants no permission. Per-record source rights remain in the original objects, without provider-specific interpretation. Registry currently contains no real releases; no live retrieval or normalized publication is performed by CI.
+- `authorize(action, version, file)` is an explicitly supplied, trusted policy for `acquire` or `read`; exact `True` and known license/attribution are required. The policy must review rights/restrictions for the operation; metadata alone grants no permission. Per-record source rights remain in the original objects, without provider-specific interpretation. No live retrieval or normalized publication is performed by CI.
 - `FileService` owns regular-file reads and staging/exclusive publication; source owns download bounds, raw paths and input integrity. Auditor retains its independent historical reader until normalized inputs are introduced.
 
 ```python
@@ -32,6 +33,20 @@ with source.read(version.id, file.path, "jsonl_v1.py", file.sha256) as result:
         stage(record.value, record.line_number)
 # Only a successful exit establishes a complete verified read.
 ```
+
+## Acquire registered source originals (local)
+
+Activate the [Python environment](../README.md#python-environment) and run from the repository root:
+
+```sh
+python pipeline/src/acquire_source.py --source-key learning-commons --release v1.17.0 \
+  --reader jsonl_v1.py --max-bytes 2147483648 --timeout 900
+```
+
+- Review the displayed exact release, license references, file URLs and SHA-256 pins. Enter `yes` only if the applicable terms permit local acquisition and reading of the whole selected export. This is not authorization to redistribute it.
+- Optional `--reader jsonl_v1.py` fully reads each file offline after acquisition, reporting record counts without exporting record content. Omit it for non-JSONL inputs.
+- The example explicitly allows up to 2 GiB and 15 minutes per file for this pilot. Without overrides, the service retains its defaults (512 MiB and 60 seconds). Repeating the command verifies existing originals; mismatched files are never overwritten.
+- Originals are saved under the registered release's `raw/` directory, ignored by Git by default. See [source registry paths and rights](../data/README.md#source-registry-paths). No data is published by this command.
 
 ## Verify (offline)
 
