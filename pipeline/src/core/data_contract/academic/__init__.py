@@ -1,17 +1,4 @@
-from .academic_models import (
-    AcademicItem,
-    AcademicItemCollection,
-    AcademicItemKind,
-    AcademicRelationship,
-    AcademicRelationshipCollection,
-)
+from .academic_models import AcademicItem, AcademicItemKind, AcademicRelationship
 from .academic_service import AcademicService
 
-__all__ = [
-    "AcademicItem",
-    "AcademicItemCollection",
-    "AcademicItemKind",
-    "AcademicRelationship",
-    "AcademicRelationshipCollection",
-    "AcademicService",
-]
+__all__ = ["AcademicItem", "AcademicItemKind", "AcademicRelationship", "AcademicService"]

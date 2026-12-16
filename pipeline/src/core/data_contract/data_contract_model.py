@@ -1,6 +1,6 @@
-from typing import Annotated, Generic, TypeVar
+from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict
 
 
 def _nonblank(value: str) -> str:
@@ -10,13 +10,7 @@ def _nonblank(value: str) -> str:
 
 
 NonBlank = Annotated[str, AfterValidator(_nonblank)]
-Record = TypeVar("Record", bound="DataContractModel")
 
 
 class DataContractModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
-
-
-class DataContractCollection(DataContractModel, Generic[Record]):
-    version: int = Field(ge=1, le=1)
-    records: list[Record]

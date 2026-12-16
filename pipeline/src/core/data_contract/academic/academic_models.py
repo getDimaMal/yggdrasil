@@ -1,10 +1,9 @@
 from enum import Enum
-from typing import Literal
 from uuid import UUID
 
 from pydantic import UUID5, Field, model_validator
 
-from ..data_contract_model import DataContractCollection, DataContractModel, NonBlank
+from ..data_contract_model import DataContractModel, NonBlank
 from ..data_contract_utils import create_relationship_id
 
 
@@ -45,11 +44,3 @@ class AcademicRelationship(DataContractModel):
         if self.id != self.create_id(self.source_id, self.target_id):
             raise ValueError("invalid_relationship_id")
         return self
-
-
-class AcademicItemCollection(DataContractCollection[AcademicItem]):
-    schema_name: Literal["academic-item"] = Field(alias="schema")
-
-
-class AcademicRelationshipCollection(DataContractCollection[AcademicRelationship]):
-    schema_name: Literal["academic-relationship"] = Field(alias="schema")
