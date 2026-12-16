@@ -18,7 +18,7 @@ def _academic_edge(source, target):
 
 @pytest.fixture
 def academic_items():
-    version = SourceService.create_version_id(SourceService.create_source_id("fixture"), "1")
+    version = SourceService.create_version_id("fixture", "1")
     items = []
     for key in ("section", "subsection", "requirement"):
         id_ = AcademicService.create_item_id(version, key)
@@ -48,12 +48,11 @@ def test_rejects_invalid_academic_graph(academic_items):
 
 
 def test_create_item_id():
-    version = SourceService.create_version_id(SourceService.create_source_id("publisher"), "2024")
+    version = SourceService.create_version_id("publisher", "2024")
     item = AcademicService.create_item_id(version, "section/1")
     assert item == uuid5(version, "section/1")
     assert item != AcademicService.create_item_id(version, "section/2")
-    source = SourceService.create_source_id("publisher")
-    other_version = SourceService.create_version_id(source, "2025")
+    other_version = SourceService.create_version_id("publisher", "2025")
     assert item != AcademicService.create_item_id(other_version, "section/1")
 
 

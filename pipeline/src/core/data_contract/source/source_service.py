@@ -1,17 +1,17 @@
 from uuid import UUID
 
-from ..data_contract_utils import PROJECT_NAMESPACE, create_id, validate_graph, validate_unique_ids
-from .source_models import Source, SourceVersion, SourceVersionRelationship
+from ..data_contract_utils import validate_graph, validate_unique_ids
+from .source_models import SourceVersion, SourceVersionRelationship, create_source_id
 
 
 class SourceService:
     @staticmethod
     def create_source_id(key: str) -> UUID:
-        return create_id(PROJECT_NAMESPACE, key, error="empty_source_key")
+        return create_source_id(key)
 
     @staticmethod
-    def create_version_id(source_id: UUID, version: str) -> UUID:
-        return SourceVersion.create_id(source_id, version)
+    def create_version_id(source_key: str, version: str) -> UUID:
+        return SourceVersion.create_id(source_key, version)
 
     @staticmethod
     def create_relationship_id(source_id: UUID, target_id: UUID) -> UUID:
@@ -19,15 +19,6 @@ class SourceService:
 
     @staticmethod
     def validate(
-        sources: list[Source],
-        versions: list[SourceVersion],
-        relationships: list[SourceVersionRelationship],
+        versions: list[SourceVersion], relationships: list[SourceVersionRelationship]
     ) -> None:
-        source_ids = validate_unique_ids(sources)
-        version_ids = validate_unique_ids(versions)
-
-        for version in versions:
-            if version.source_id not in source_ids:
-                raise ValueError("unknown_source")
-
-        validate_graph(version_ids, relationships)
+        validate_graph(validate_unique_ids(versions), relationships)

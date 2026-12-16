@@ -1,4 +1,4 @@
-from .source_models import Rights, Source, SourceVersion, SourceVersionRelationship
+from .source_models import Rights, SourceFile, SourceVersion, SourceVersionRelationship
 from .source_service import SourceService
 
-__all__ = ["Rights", "Source", "SourceService", "SourceVersion", "SourceVersionRelationship"]
+__all__ = ["Rights", "SourceFile", "SourceService", "SourceVersion", "SourceVersionRelationship"]

@@ -1,6 +1,6 @@
 from .academic import AcademicItem, AcademicItemKind, AcademicRelationship, AcademicService
 from .data_contract_format import validate_json_array
-from .source import Rights, Source, SourceService, SourceVersion, SourceVersionRelationship
+from .source import Rights, SourceFile, SourceService, SourceVersion, SourceVersionRelationship
 
 __all__ = [
     "AcademicItem",
@@ -8,7 +8,7 @@ __all__ = [
     "AcademicRelationship",
     "AcademicService",
     "Rights",
-    "Source",
+    "SourceFile",
     "SourceService",
     "SourceVersion",
     "SourceVersionRelationship",
