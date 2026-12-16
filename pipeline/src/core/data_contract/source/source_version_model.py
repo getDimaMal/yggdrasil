@@ -2,12 +2,12 @@ from uuid import UUID
 
 from pydantic import UUID5, Field, model_validator
 
-from ..contract_model import ContractModel, NonBlank
+from ..data_contract_model import DataContractModel, NonBlank
 from ..data_contract_utils import create_id
 from .rights_model import Rights
 
 
-class SourceVersion(ContractModel):
+class SourceVersion(DataContractModel):
     id: UUID5
     source_id: UUID5 = Field(alias="sourceId")
     version: NonBlank

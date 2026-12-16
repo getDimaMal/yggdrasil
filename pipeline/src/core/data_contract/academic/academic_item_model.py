@@ -2,7 +2,7 @@ from enum import Enum
 
 from pydantic import UUID5
 
-from ..contract_model import ContractModel, NonBlank
+from ..data_contract_model import DataContractModel, NonBlank
 
 
 class AcademicItemKind(str, Enum):
@@ -20,7 +20,7 @@ class AcademicItemKind(str, Enum):
     # fmt: on
 
 
-class AcademicItem(ContractModel):
+class AcademicItem(DataContractModel):
     id: UUID5
     kind: AcademicItemKind
     content: NonBlank

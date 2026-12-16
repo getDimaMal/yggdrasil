@@ -1,8 +1,8 @@
 from pydantic import UUID5
 
-from ..contract_model import ContractModel, NonBlank
+from ..data_contract_model import DataContractModel, NonBlank
 
 
-class Source(ContractModel):
+class Source(DataContractModel):
     id: UUID5
     title: NonBlank

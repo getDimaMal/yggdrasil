@@ -2,11 +2,11 @@ from uuid import UUID
 
 from pydantic import UUID5, Field, model_validator
 
-from ..contract_model import ContractModel
+from ..data_contract_model import DataContractModel
 from ..data_contract_utils import create_relationship_id
 
 
-class AcademicRelationship(ContractModel):
+class AcademicRelationship(DataContractModel):
     id: UUID5
     source_id: UUID5 = Field(alias="sourceId")
     target_id: UUID5 = Field(alias="targetId")

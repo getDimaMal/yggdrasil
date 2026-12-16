@@ -1,7 +1,7 @@
-from ..contract_model import ContractModel, NonBlank
+from ..data_contract_model import DataContractModel, NonBlank
 
 
-class Rights(ContractModel):
+class Rights(DataContractModel):
     license: NonBlank | None
     attribution: NonBlank | None
     restrictions: NonBlank | None

@@ -12,5 +12,5 @@ def _nonblank(value: str) -> str:
 NonBlank = Annotated[str, AfterValidator(_nonblank)]
 
 
-class ContractModel(BaseModel):
+class DataContractModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
