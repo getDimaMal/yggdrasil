@@ -262,7 +262,9 @@ class ProfileFixture:
         raw = write_json(root, path, self.document)
         self.entry = {"profile": path, "git_blob_sha256": blob(raw)}
         if active_directory is None:
-            register_fixture_paths(root, [path, *[ref["path"] for ref in self.document["inputs"].values()]])
+            register_fixture_paths(
+                root, [path, *[ref["path"] for ref in self.document["inputs"].values()]]
+            )
         self.experiment = compose_experiment(
             profile_path=path,
             expected_blob=self.entry["git_blob_sha256"],

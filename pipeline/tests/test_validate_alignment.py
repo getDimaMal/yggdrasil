@@ -88,7 +88,9 @@ def test_active_inputs_may_use_registered_shared_paths_only(candidate):
     with pytest.raises(ValidationError, match="profile_path"):
         validate_candidate(root, trust)
     ExperimentInventoryService(DataInventoryService(root)).finalize_inventory(
-        "example", "registered", {"protocol.json": ("protocol", digest(target.read_bytes()))},
+        "example",
+        "registered",
+        {"protocol.json": ("protocol", digest(target.read_bytes()))},
         provenance={"fixture": True},
     )
     assert validate_candidate(root, trust)["request_count"] == 12

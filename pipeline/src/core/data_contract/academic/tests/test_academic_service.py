@@ -21,7 +21,9 @@ def _academic_edge(source, target):
 def academic_items():
     version = SourceService.create_version_id(SourceService.create_source_id("fixture"), "1")
     return [
-        AcademicItem(id=AcademicService.create_item_id(version, key), kind=AcademicItemKind.GROUP, content=key)
+        AcademicItem(
+            id=AcademicService.create_item_id(version, key), kind=AcademicItemKind.GROUP, content=key
+        )
         for key in ("section", "subsection", "requirement")
     ]
 
@@ -40,7 +42,9 @@ def test_rejects_invalid_academic_graph(academic_items):
     with pytest.raises(ValueError, match="duplicate_id"):
         AcademicService.validate(academic_items, [edge, edge])
     with pytest.raises(ValueError, match="unknown_relationship_endpoint"):
-        AcademicService.validate(academic_items, [_academic_edge(a, SourceService.create_source_id("missing"))])
+        AcademicService.validate(
+            academic_items, [_academic_edge(a, SourceService.create_source_id("missing"))]
+        )
     with pytest.raises(ValueError, match="relationship_cycle"):
         AcademicService.validate(
             academic_items, [edge, _academic_edge(b, c), _academic_edge(c, a)]
@@ -60,12 +64,9 @@ def test_create_item_id():
 
 def test_create_relationship_id():
     a, b = [SourceService.create_source_id(key) for key in ("a", "b")]
-    assert AcademicService.create_relationship_id(a, b) != AcademicService.create_relationship_id(
-        b, a
-    )
-    assert AcademicService.create_relationship_id(a, b) != SourceService.create_relationship_id(
-        a, b
-    )
+    relationship = AcademicService.create_relationship_id(a, b)
+    assert relationship != AcademicService.create_relationship_id(b, a)
+    assert relationship != SourceService.create_relationship_id(a, b)
 
 
 @pytest.mark.parametrize("value", ["", " ", None, 1])

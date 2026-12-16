@@ -419,7 +419,10 @@ def test_rejects_external_catalog_and_duplicate_validators(profile_fixture, subt
             (root / profile_fixture.entry["profile"]).write_bytes(raw)
             register_fixture_paths(
                 root,
-                [profile_fixture.entry["profile"], *[ref["path"] for ref in profile_fixture.document["inputs"].values()]],
+                [
+                    profile_fixture.entry["profile"],
+                    *[ref["path"] for ref in profile_fixture.document["inputs"].values()],
+                ],
             )
             with pytest.raises(ValidationError, match=error):
                 manifest_service.load_profile(

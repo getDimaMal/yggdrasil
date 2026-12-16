@@ -19,11 +19,15 @@ def _version_edge(source, target):
 
 
 def test_source_provenance_graph():
-    a, b = [Source(id=SourceService.create_source_id(key), title=key) for key in ("publisher", "provider")]
+    keys = ("publisher", "provider")
+    a, b = [Source(id=SourceService.create_source_id(key), title=key) for key in keys]
     rights = Rights(license=None, attribution=None, restrictions=None, reference=None)
     versions = [
         SourceVersion(
-            id=SourceService.create_version_id(source.id, "1"), sourceId=source.id, version="1", rights=rights
+            id=SourceService.create_version_id(source.id, "1"),
+            sourceId=source.id,
+            version="1",
+            rights=rights,
         )
         for source in (a, b)
     ]

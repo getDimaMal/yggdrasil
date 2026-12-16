@@ -42,6 +42,7 @@ def test_json_round_trip(kind, content):
     ],
 )
 def test_rejects_invalid_item(change):
-    row = {"id": str(SourceService.create_source_id("item")), "kind": "title", "content": "Number"} | change
+    id_ = SourceService.create_source_id("item")
+    row = {"id": str(id_), "kind": "title", "content": "Number"} | change
     with pytest.raises(ValidationError):
         AcademicItem.model_validate_json(json.dumps(row))
