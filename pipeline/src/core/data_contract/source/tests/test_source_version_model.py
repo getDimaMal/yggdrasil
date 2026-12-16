@@ -1,14 +1,14 @@
 import json
 
 import pytest
-from core.data_contract import Rights, Source, SourceVersion, source_id, source_version_id
+from core.data_contract import Rights, Source, SourceService, SourceVersion
 from pydantic import ValidationError
 
 
 def test_source_and_version_round_trip():
-    source = Source(id=source_id("publisher"), title="Publisher")
+    source = Source(id=SourceService.create_source_id("publisher"), title="Publisher")
     version = SourceVersion(
-        id=source_version_id(source.id, "2024"),
+        id=SourceService.create_version_id(source.id, "2024"),
         sourceId=source.id,
         version="2024",
         rights=Rights(license=None, attribution=None, restrictions=None, reference=None),
@@ -23,7 +23,7 @@ def test_source_and_version_round_trip():
 @pytest.mark.parametrize(
     "change",
     [
-        {"id": str(source_id("wrong"))},
+        {"id": str(SourceService.create_source_id("wrong"))},
         {"version": 2024},
         {"rights": {"license": None}},
         {"rights": None},
@@ -32,9 +32,9 @@ def test_source_and_version_round_trip():
     ],
 )
 def test_invalid_source_version(change):
-    id_ = source_id("publisher")
+    id_ = SourceService.create_source_id("publisher")
     row = {
-        "id": str(source_version_id(id_, "2024")),
+        "id": str(SourceService.create_version_id(id_, "2024")),
         "sourceId": str(id_),
         "version": "2024",
         "rights": {"license": None, "attribution": None, "restrictions": None, "reference": None},

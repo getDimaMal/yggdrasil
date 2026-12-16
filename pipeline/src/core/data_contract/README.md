@@ -2,7 +2,8 @@
 
 Shared domain contracts independent of functional features, storage and transport.
 The `source/` and `academic/` modules own their respective models and tests.
-Shared identity and collection integrity checks live at the common contract boundary.
+`SourceService` and `AcademicService` expose identity creation and collection validation.
+Models enforce record-local invariants; `data_contract_utils.py` supplies shared UUID and graph helpers.
 Pydantic v2 validates source identities, editions/releases, embedded rights,
 provenance edges, academic occurrences and explicit structural links. JSON uses
 camel-case relationship endpoints; serialize with `by_alias=True`. Source
