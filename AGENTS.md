@@ -56,6 +56,7 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Prefer established domain terminology and use it consistently across modules.
 - Avoid vague names, unnecessary abbreviations and redundant context.
 - Name modules by their functional responsibility and files by their responsibility within the module.
+- Prefer singular names for functional modules that represent a domain or capability. Use plural names for directories that group files of the same kind, such as `tests/`, `models/` and `protocols/`.
 - Group small, closely related models in `<domain>_models.py`; extract standalone `<entity>_model.py` files when complexity warrants it. Do not require one file per class.
 - Name functions and methods by their behavior; name types and entities by the concepts they represent.
 - Avoid names tied to temporary implementations, tickets, refactoring history or incidental technical details.

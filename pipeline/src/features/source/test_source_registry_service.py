@@ -9,8 +9,8 @@ from core.data_contract import (
     SourceVersion,
     SourceVersionRelationship,
 )
-from core.files import FileService
-from features.sources import SourceRegistryService
+from core.file import FileService
+from features.source import SourceRegistryService
 
 SCHEMAS = ("sources", "source-versions", "source-version-relationships")
 

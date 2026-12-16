@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from core.files import FileService
+from core.file import FileService
 from features.auditor import ExperimentInventoryService
 from features.auditor.auditor_utils import ValidationError, digest, encode
 from features.auditor.models.infrastructure_model import ExecutionTrust

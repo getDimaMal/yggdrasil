@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from core.files import FileService
+from core.file import FileService
 from features.auditor import ExperimentInventoryService
 from features.auditor.protocols import academic_alignment
 from pipeline_composition import verify_finalized_experiment

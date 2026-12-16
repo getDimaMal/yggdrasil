@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from core.files import FileService
+from core.file import FileService
 
 
 def test_json_round_trip_and_digest_reproducibility():

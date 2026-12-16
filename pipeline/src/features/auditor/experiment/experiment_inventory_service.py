@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import PurePosixPath
 
-from core.files import FileService
+from core.file import FileService
 
 SCHEMA = "experiment-inventory"
 VERSION = 1

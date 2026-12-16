@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from core.files import FileService
+from core.file import FileService
 from features.auditor.experiment import ExperimentInventoryService
 
 

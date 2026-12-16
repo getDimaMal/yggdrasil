@@ -3,9 +3,9 @@
 from hashlib import sha256
 from pathlib import Path
 
-from core.files import FileService
+from core.file import FileService
 from features.auditor import ExperimentInventoryService
-from features.sources import SourceRegistryService
+from features.source import SourceRegistryService
 
 ROOT = Path(__file__).resolve().parents[2]
 

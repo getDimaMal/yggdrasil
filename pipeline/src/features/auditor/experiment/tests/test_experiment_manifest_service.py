@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from core.files import FileService
+from core.file import FileService
 from features.auditor import ExperimentInventoryService
 from features.auditor.auditor_utils import ValidationError, digest
 from features.auditor.experiment import ExperimentManifestService

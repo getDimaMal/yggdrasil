@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from core.files import FileService
+from core.file import FileService
 from features.auditor import ExperimentInventoryService
 from features.auditor.auditor_utils import digest, encode, require
 

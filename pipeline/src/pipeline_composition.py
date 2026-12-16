@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from core.files import FileService
+from core.file import FileService
 from features.auditor import (
     HEX,
     MAX_ARTIFACT_BYTES,

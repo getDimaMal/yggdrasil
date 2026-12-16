@@ -6,23 +6,23 @@ Supports preparation of research inputs, provisional scientific review and bound
 
 | Path | Responsibility |
 |---|---|
-| `src/core/files/` | Root-bound file access, bounded reads, exclusive writes and shared JSON/digest primitives |
+| `src/core/file/` | Root-bound file access, bounded reads, exclusive writes and shared JSON/digest primitives |
 | `src/core/data_contract/` | Shared source and academic domain models, deterministic identifiers and integrity invariants |
 | `src/prepare_alignment.py` | Project tasks into the current scientific format |
 | [`src/features/auditor/`](src/features/auditor/README.md) | Scientific review, bounded execution, historical source reconstruction, experiment inventories and evidence verification |
-| `src/features/sources/` | Source identities, release selection, rights and provenance |
+| `src/features/source/` | Source identities, release selection, rights and provenance |
 | `src/validate_alignment.py` | Offline candidate verification |
 | `src/pipeline_composition.py` | Compose Auditor through explicit feature APIs |
 | `src/runner_controller.py` | Protected runner implementation; owner commands use `compose_auditor` directly |
 | `tests/` | Pipeline tests |
 
-Features own storage conventions, validation, size limits and publication decisions. Inject a shared `FileService(root)` from `core.files` into their domain services; it resolves canonical relative paths, rejects symlinks, reads bounded bytes and creates files exclusively with rollback on validation failure. `FileService` is the sole public export of `core.files`; its static JSON and digest methods preserve the distinct stored JSON, object and Git blob byte contracts. File access alone neither registers data nor authorizes use. The standard-library-only protected runner remains independent of the source registry and Pydantic.
+Features own storage conventions, validation, size limits and publication decisions. Inject a shared `FileService(root)` from `core.file` into their domain services; it resolves canonical relative paths, rejects symlinks, reads bounded bytes and creates files exclusively with rollback on validation failure. `FileService` is the sole public export of `core.file`; its static JSON and digest methods preserve the distinct stored JSON, object and Git blob byte contracts. File access alone neither registers data nor authorizes use. The standard-library-only protected runner remains independent of the source registry and Pydantic.
 
 Auditor owns experiment manifests, registered paths and historical aliases, verified through `ExperimentInventoryService(FileService(root))`. The source registry belongs to Sources, without a direct dependency between features. Cross-feature data integrity and retained evidence checks live in `pipeline/tests/`.
 
 ## Source registry
 
-`SourceRegistryService` is the sole public export of `features.sources`. `SourceRegistryService(FileService(root))` reads the three format-v1 source registries as one validated snapshot. It uses `SourceService` for cross-collection integrity and exposes sources, versions and provenance in source order. Use `get_source(id)`, `get_version(id)` or `select_version(source_id, release)` for explicit selection. `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths). Reading the registry does not acquire data, authorize use or change the experiment profile's independent pins.
+`SourceRegistryService` is the sole public export of `features.source`. `SourceRegistryService(FileService(root))` reads the three format-v1 source registries as one validated snapshot. It uses `SourceService` for cross-collection integrity and exposes sources, versions and provenance in source order. Use `get_source(id)`, `get_version(id)` or `select_version(source_id, release)` for explicit selection. `resolve_version_path(source_key, release)` follows the [source directory convention](../data/README.md#source-registry-paths). Reading the registry does not acquire data, authorize use or change the experiment profile's independent pins.
 
 ## Verify (offline)
 
