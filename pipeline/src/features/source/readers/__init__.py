@@ -1,1 +1,0 @@
-"""Internal versioned source readers."""
