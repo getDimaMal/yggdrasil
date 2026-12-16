@@ -1,9 +1,7 @@
 from uuid import UUID
 
 from ..data_contract_utils import PROJECT_NAMESPACE, create_id, validate_graph, validate_unique_ids
-from .source_model import Source
-from .source_version_model import SourceVersion
-from .source_version_relationship_model import SourceVersionRelationship
+from .source_models import Source, SourceVersion, SourceVersionRelationship
 
 
 class SourceService:

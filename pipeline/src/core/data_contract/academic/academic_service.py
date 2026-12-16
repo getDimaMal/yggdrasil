@@ -1,8 +1,7 @@
 from uuid import UUID
 
 from ..data_contract_utils import create_id, validate_graph, validate_unique_ids
-from .academic_item_model import AcademicItem
-from .academic_relationship_model import AcademicRelationship
+from .academic_models import AcademicItem, AcademicRelationship
 
 
 class AcademicService:

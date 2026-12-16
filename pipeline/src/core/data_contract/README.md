@@ -1,7 +1,7 @@
 # Data contract
 
-- `source/` — sources, versions, rights and provenance.
-- `academic/` — academic items and structural relationships.
+- `source/source_models.py` — sources, versions, rights and provenance.
+- `academic/academic_models.py` — academic items and structural relationships.
 - `SourceService` / `AcademicService` — deterministic IDs and collection validation.
 - `DataContractModel` — strict, immutable Pydantic v2 models; no extra fields.
 - `data_contract_utils.py` — shared UUID and graph helpers.

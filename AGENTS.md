@@ -55,6 +55,7 @@ Apply MVC and complementary architectural patterns within functional modules as 
 - Prefer established domain terminology and use it consistently across modules.
 - Avoid vague names, unnecessary abbreviations and redundant context.
 - Name modules by their functional responsibility and files by their responsibility within the module.
+- Group small, closely related models in `<domain>_models.py`; extract standalone `<entity>_model.py` files when complexity warrants it. Do not require one file per class.
 - Name functions and methods by their behavior; name types and entities by the concepts they represent.
 - Avoid names tied to temporary implementations, tickets, refactoring history or incidental technical details.
 - Use technical and architectural suffixes only when they accurately describe a component's role. In Python, use `_service.py`/`Service`, `_storage.py`/`Storage`, `_adapter.py`/`Adapter` and `_controller.py`/`Controller` for those roles; use `_model.py` for domain models or pure invariants. Omit implementation qualifiers when there is only one implementation and the role is unambiguous.
