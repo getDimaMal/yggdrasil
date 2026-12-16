@@ -46,9 +46,7 @@ def test_rejects_invalid_academic_graph(academic_items):
             academic_items, [_academic_edge(a, SourceService.create_source_id("missing"))]
         )
     with pytest.raises(ValueError, match="relationship_cycle"):
-        AcademicService.validate(
-            academic_items, [edge, _academic_edge(b, c), _academic_edge(c, a)]
-        )
+        AcademicService.validate(academic_items, [edge, _academic_edge(b, c), _academic_edge(c, a)])
 
 
 def test_create_item_id():
@@ -56,9 +54,8 @@ def test_create_item_id():
     item = AcademicService.create_item_id(version, "section/1")
     assert item == uuid5(version, "section/1")
     assert item != AcademicService.create_item_id(version, "section/2")
-    other_version = SourceService.create_version_id(
-        SourceService.create_source_id("publisher"), "2025"
-    )
+    source = SourceService.create_source_id("publisher")
+    other_version = SourceService.create_version_id(source, "2025")
     assert item != AcademicService.create_item_id(other_version, "section/1")
 
 
