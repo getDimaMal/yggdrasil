@@ -97,7 +97,7 @@ Avoid duplicating information across documents. Reference its authoritative sour
 - Do not perform unrelated refactoring or speculative architectural improvements.
 - Preserve existing contracts and backward compatibility unless changes are explicitly within scope.
 - Follow module-specific integrity, security and operational requirements.
-- Colocate unit tests with their owning modules.
+- Colocate unit tests with their owning modules. For new or modified test layouts, keep a single test file beside its implementation; group two or more test files and their test-only fixtures in a local `tests/` directory.
 - Place integration and cross-module tests at the appropriate common ownership level.
 - Keep production code independent of tests and test infrastructure.
 - Prefer deterministic and isolated tests.

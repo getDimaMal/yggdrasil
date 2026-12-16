@@ -19,7 +19,7 @@ def production_modules(root=SRC):
     return {
         ".".join(p.relative_to(root).with_suffix("").parts).removesuffix(".__init__"): p
         for p in root.rglob("*.py")
-        if "tests" not in p.relative_to(root).parts
+        if "tests" not in p.relative_to(root).parts and not p.name.startswith("test_")
     }
 
 
@@ -50,6 +50,8 @@ def auditor_owner(name):
 def check_edge(name, target, *, relative, alias, apis):
     source_feature, target_feature = feature_owner(name), feature_owner(target)
     assert "tests" not in target.split(".") and "tests" not in alias.split("."), (name, target)
+    assert not any(part.startswith("test_") for part in target.split(".")), (name, target)
+    assert not any(part.startswith("test_") for part in alias.split(".")), (name, alias)
     assert name != target, (name, target)
     assert not (target == "auditor" or target.startswith("auditor.")), (name, target)
     if name.startswith("core."):
@@ -140,6 +142,7 @@ def dependency_graph(modules):
 def check_external(name, target, modules):
     root = target.split(".")[0]
     assert "tests" not in target.split("."), (name, target)
+    assert not any(part.startswith("test_") for part in target.split(".")), (name, target)
     if root == "pydantic":
         assert name.startswith("core.data_contract."), (name, target)
         return
@@ -340,12 +343,11 @@ def test_workflow_names_are_ticket_independent():
 
 def test_unit_test_filenames_mirror_production_modules():
     exceptions = {"test_reproducibility.py", "test_inventory_integrity.py"}
-    for path in (SRC / "features").rglob("test_*.py"):
-        parts = path.relative_to(SRC / "features").parts
-        assert parts[-2] == "tests", path
-        if len(parts) == 3 and path.name in exceptions:
+    for path in SRC.rglob("test_*.py"):
+        owner = path.parent.parent if path.parent.name == "tests" else path.parent
+        if owner.parent == SRC / "features" and path.name in exceptions:
             continue
-        assert path.parent.parent.joinpath(path.name.removeprefix("test_")).is_file(), path
+        assert owner.joinpath(path.name.removeprefix("test_")).is_file(), path
 
 
 def test_maintained_tests_use_native_pytest():
