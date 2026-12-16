@@ -22,7 +22,12 @@ from features.auditor.tests.fixtures import (
     RUNTIME,
     STORAGE,
 )
-from features.auditor.tests.profile_fixture import ProfileFixture, blob, encode, register_fixture_paths
+from features.auditor.tests.profile_fixture import (
+    ProfileFixture,
+    blob,
+    encode,
+    register_fixture_paths,
+)
 from pipeline_composition import (
     compose_auditor,
     compose_context,
