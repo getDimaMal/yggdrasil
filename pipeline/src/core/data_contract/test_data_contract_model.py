@@ -1,6 +1,8 @@
 import json
 
 import pytest
+from pydantic import ValidationError
+
 from core.data_contract import (
     AcademicItemCollection,
     AcademicRelationshipCollection,
@@ -8,7 +10,6 @@ from core.data_contract import (
     SourceVersionCollection,
     SourceVersionRelationshipCollection,
 )
-from pydantic import ValidationError
 
 COLLECTIONS = [
     (AcademicItemCollection, "academic-item"),
