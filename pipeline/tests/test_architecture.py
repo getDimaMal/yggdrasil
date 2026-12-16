@@ -185,7 +185,7 @@ def test_single_primary_service_export(module, service):
     ("source", "target", "relative", "alias"),
     [
         ("features.auditor.experiment.impl", "features.source", False, "SourceService"),
-        ("features.source.reader", PREFIX, False, "compose_auditor"),
+        ("features.source.readers.jsonl_v1", PREFIX, False, "compose_auditor"),
         ("core.file.file_service", "features.source", False, "SourceService"),
         ("core.file.file_service", "core.data_contract", False, "SourceVersion"),
         (PREFIX + ".models.example", "core.file", False, "FileService"),
@@ -194,6 +194,7 @@ def test_single_primary_service_export(module, service):
         ("pipeline_composition", "core.file", False, "parse_json"),
         ("pipeline_composition", "features.source", False, "SourceVersion"),
         ("pipeline_composition", "features.source", False, "SourceRegistryService"),
+        ("pipeline_composition", "features.source.readers.jsonl_v1", False, "JsonlV1"),
         (
             "pipeline_composition",
             "features.source.source_registry_service",
@@ -227,7 +228,7 @@ def test_rejects_forbidden_dependencies(source, target, relative, alias):
 
 
 def test_pipeline_external_dependencies():
-    for module in ("features.source.reader", "pipeline_composition"):
+    for module in ("features.source.readers.jsonl_v1", "pipeline_composition"):
         check_external(module, "pydantic", {})
         with pytest.raises(AssertionError):
             check_external(module, "pytest", {})

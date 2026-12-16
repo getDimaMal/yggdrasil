@@ -10,7 +10,7 @@ from uuid import UUID
 from core.data_contract import SourceVersion
 from core.file import FileService
 
-from .jsonl_reader import JsonlReader
+from .readers.jsonl_v1 import JsonlV1
 from .source_models import SourceRead
 from .source_registry_service import SourceRegistryService
 
@@ -18,7 +18,7 @@ MAX_BYTES = 512 * 1024 * 1024
 MAX_LINE = 2 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
 TIMEOUT = 60
-JSONL_READER = "jsonl_reader.py"
+_READERS = {"jsonl_v1.py": JsonlV1}
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -161,7 +161,7 @@ class SourceService:
 
     @contextmanager
     def read(self, source_version_id: UUID, path: str, reader: str, expected_sha256: str):
-        if reader != JSONL_READER:
+        if not isinstance(reader, str) or reader not in _READERS:
             raise ValueError("unknown_source_reader")
         version = self.get_version(source_version_id)
         file = next((file for file in version.files if file.path == path), None)
@@ -171,7 +171,7 @@ class SourceService:
             raise ValueError("source_digest_mismatch")
         self._require_permission("read", version, file)
         with self._files.open_read(self._raw_path(version, file)) as stream:
-            parser = JsonlReader(
+            parser = _READERS[reader](
                 stream,
                 expected_sha256=expected_sha256,
                 max_bytes=self._max_bytes,

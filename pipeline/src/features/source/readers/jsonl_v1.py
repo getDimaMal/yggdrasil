@@ -3,10 +3,10 @@ from decimal import Decimal
 
 from core.file import FileService
 
-from .source_models import SourceRecord
+from ..source_models import SourceRecord
 
 
-class JsonlReader:
+class JsonlV1:
     def __init__(self, stream, *, expected_sha256, max_bytes, max_line):
         self._stream = stream
         self._expected_sha256 = expected_sha256

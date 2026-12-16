@@ -13,7 +13,7 @@ from features.source import SourceService, source_service
 
 RAW = b'{"title":"first","n":0.1234567890123456789012345}\r\n{"title":"second","x":[null,true,1]}'
 URL = "https://example.org/export.jsonl"
-READER = "jsonl_reader.py"
+READER = "jsonl_v1.py"
 DIRECTORY = "data/sources/publisher-v1/raw"
 PATH = f"{DIRECTORY}/nested/export.jsonl"
 
@@ -253,7 +253,12 @@ def test_existing_mismatched_bytes_are_never_replaced(setup_source):
     [
         ("../escape", READER, _sha(RAW), "unknown_source_file"),
         ("Nested/export.jsonl", READER, _sha(RAW), "unknown_source_file"),
-        ("nested/export.jsonl", "../jsonl_reader.py", _sha(RAW), "unknown_source_reader"),
+        ("nested/export.jsonl", "../jsonl_v1.py", _sha(RAW), "unknown_source_reader"),
+        ("nested/export.jsonl", "readers/jsonl_v1.py", _sha(RAW), "unknown_source_reader"),
+        ("nested/export.jsonl", "jsonl_reader.py", _sha(RAW), "unknown_source_reader"),
+        ("nested/export.jsonl", "jsonl_v2.py", _sha(RAW), "unknown_source_reader"),
+        ("nested/export.jsonl", "jsonl.py", _sha(RAW), "unknown_source_reader"),
+        ("nested/export.jsonl", None, _sha(RAW), "unknown_source_reader"),
         ("nested/export.jsonl", READER, "0" * 64, "source_digest_mismatch"),
     ],
 )
