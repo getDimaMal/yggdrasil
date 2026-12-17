@@ -12,3 +12,6 @@ __pycache__/
 .coverage.*
 /coverage/
 /web/coverage/
+
+# Local raw originals require separate rights and size review before publication.
+/data/sources/*/raw/

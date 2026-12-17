@@ -1,4 +1,4 @@
-"""Compose Auditor dependencies at the Pipeline boundary."""
+"""Compose feature dependencies at the Pipeline boundary."""
 
 from pathlib import Path
 
@@ -26,6 +26,29 @@ from features.auditor import compose_journal_checks as bind_journal_checks
 from features.auditor import compose_planning as compose_planning
 from features.auditor import compose_publication as compose_publication
 from features.auditor import compose_runner as bind_runner
+
+
+def confirm_source_acquisition(action, version, file):
+    """Owner policy for one pinned original; never grants reading or redistribution rights."""
+    if action != "acquire" or version.rights.reference is None:
+        return False
+
+    print(f"{version.source_key} {version.version}")
+    print(version.rights.model_dump_json(indent=2))
+    print(file.model_dump_json(indent=2))
+    return input("Reviewed rights for local acquisition only? [yes/no] ") == "yes"
+
+
+def compose_source(repository_root, *, authorize, max_bytes=None, timeout=None):
+    # The protected Auditor runner imports this module without third-party dependencies.
+    from features.source import SourceService
+
+    limits = {
+        key: value
+        for key, value in (("max_bytes", max_bytes), ("timeout", timeout))
+        if value is not None
+    }
+    return SourceService(FileService(repository_root), authorize=authorize, **limits)
 
 
 def _finalize_inventory(root, study, experiment, artifacts, *, provenance):
